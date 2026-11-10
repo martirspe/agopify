@@ -478,7 +478,7 @@ Reglas:
 
 ## Color principal
 
-Brand Primary (CTA / señal): **`#C8F542`**
+Brand Primary (CTA / señal): **`#CCFF00`**
 
 Nunca modificarlo sin autorización explícita.
 
@@ -488,7 +488,7 @@ Definir y usar solo CSS variables / tokens DS:
 
 | Token | Valor |
 | --- | --- |
-| Brand Primary | `#C8F542` |
+| Brand Primary | `#CCFF00` |
 | Brand Ink / marketing background | `#0B0D12` |
 | Brand Surface elevated (marketing) | `#141822` |
 | Accent secondary (links / focus) | `#5B8CFF` |

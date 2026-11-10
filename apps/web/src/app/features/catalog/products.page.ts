@@ -355,6 +355,7 @@ export class ProductsPage {
   /** Selected tile in the Shopify-style media grid (alt / caption / ambient). */
   readonly selectedMediaIndex = signal<number | null>(null);
   readonly mediaDraggingIndex = signal<number | null>(null);
+  readonly mediaDropTargetIndex = signal<number | null>(null);
   readonly uploading = signal(false);
   readonly detailsEnabled = signal(false);
   readonly setEnabled = signal(false);
@@ -800,6 +801,7 @@ export class ProductsPage {
     this.media.set([]);
     this.selectedMediaIndex.set(null);
     this.mediaDraggingIndex.set(null);
+    this.mediaDropTargetIndex.set(null);
     this.categoryDraft.set('');
     this.variantDrafts.set([]);
     this.axes.set([]);
@@ -909,6 +911,7 @@ export class ProductsPage {
     );
     this.selectedMediaIndex.set(null);
     this.mediaDraggingIndex.set(null);
+    this.mediaDropTargetIndex.set(null);
     this.categoryDraft.set('');
     const details = product.details ?? {};
     this.faqs.set((details.faqs ?? []).map((faq) => ({ ...faq })));
@@ -1063,6 +1066,7 @@ export class ProductsPage {
     this.media.set([]);
     this.selectedMediaIndex.set(null);
     this.mediaDraggingIndex.set(null);
+    this.mediaDropTargetIndex.set(null);
     this.draftDirty.set(false);
   }
 
@@ -1155,19 +1159,24 @@ export class ProductsPage {
 
   onMediaDragStart(index: number, event: DragEvent): void {
     this.mediaDraggingIndex.set(index);
+    this.mediaDropTargetIndex.set(null);
     event.dataTransfer?.setData('text/plain', String(index));
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 
-  onMediaDragOver(event: DragEvent): void {
+  onMediaDragOver(event: DragEvent, targetIndex?: number): void {
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    if (targetIndex !== undefined) {
+      this.mediaDropTargetIndex.set(targetIndex === this.mediaDraggingIndex() ? null : targetIndex);
+    }
   }
 
   onMediaDrop(targetIndex: number, event: DragEvent): void {
     event.preventDefault();
     const from = this.mediaDraggingIndex() ?? Number(event.dataTransfer?.getData('text/plain'));
     this.mediaDraggingIndex.set(null);
+    this.mediaDropTargetIndex.set(null);
     if (!Number.isInteger(from) || from === targetIndex || from < 0 || from >= this.media().length) return;
     this.media.update((list) => {
       const next = [...list];
@@ -1181,6 +1190,7 @@ export class ProductsPage {
 
   onMediaDragEnd(): void {
     this.mediaDraggingIndex.set(null);
+    this.mediaDropTargetIndex.set(null);
   }
 
   async onFiles(input: HTMLInputElement): Promise<void> {

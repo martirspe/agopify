@@ -22,6 +22,7 @@ export const routes: Routes = [
   ...LEGAL_SLUGS.map((slug) => legalRoute(slug, slug)),
   {
     path: '',
+    pathMatch: 'full',
     loadComponent: () =>
       import('./features/marketing/marketing-home.page').then(
         (m) => m.MarketingHomePage,
@@ -50,14 +51,14 @@ export const routes: Routes = [
       ),
   },
   {
-    // Full-screen workspace outside the console shell; declared before `app` so it matches first.
-    path: 'app/store/editor',
+    // Full-screen workspace outside the console shell; declared before the console workspace.
+    path: 'store/editor',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/store/store-editor.page').then((m) => m.StoreEditorPage),
   },
   {
-    path: 'app',
+    path: '',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./layout/console-shell.layout').then((m) => m.ConsoleShellLayout),

@@ -190,7 +190,7 @@
             @if (!products().length) {
               <p>
                 No tienes productos físicos publicados y disponibles.
-                <a routerLink="/app/products">Gestionar catálogo</a>
+                <a routerLink="/products">Gestionar catálogo</a>
               </p>
             }
             <div formArrayName="products">
@@ -518,7 +518,7 @@
                         >
                       }
                       @if (reservation.orderId) {
-                        <a routerLink="/app/orders" [queryParams]="{ q: reservation.orderId }"
+                        <a routerLink="/orders" [queryParams]="{ q: reservation.orderId }"
                           >Ver pedido</a
                         >
                       }

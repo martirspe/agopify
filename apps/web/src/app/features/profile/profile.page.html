@@ -80,7 +80,7 @@
           <ds-button variant="ghost" [block]="true" [disabled]="busy()" (click)="logout()"><ds-icon name="logOut" />{{ loggingOut() ? 'Cerrando sesión…' : 'Cerrar sesión aquí' }}</ds-button>
         </ds-form-section>
         <ds-form-section title="Tu acceso" [description]="role()?.description || ''" icon="shieldCheck">
-          @if (isManager) { <nav class="tw:grid tw:gap-2" aria-label="Accesos del negocio"><a routerLink="/app/settings" class="tw:console-action-secondary">Ajustes del negocio</a><a routerLink="/app/team" class="tw:console-action-secondary">Equipo</a></nav> }
+          @if (isManager) { <nav class="tw:grid tw:gap-2" aria-label="Accesos del negocio"><a routerLink="/settings" class="tw:console-action-secondary">Ajustes del negocio</a><a routerLink="/team" class="tw:console-action-secondary">Equipo</a></nav> }
         </ds-form-section>
         <ds-disclosure title="¿Qué ocurre al cerrar las demás sesiones?"><p class="tw:m-0 tw:text-sm tw:text-muted">Se revocan las otras sesiones de tu cuenta. Para volver a entrar desde ellas tendrás que iniciar sesión de nuevo. Este dispositivo permanece conectado.</p></ds-disclosure>
       </aside>

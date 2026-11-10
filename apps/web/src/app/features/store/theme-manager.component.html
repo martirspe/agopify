@@ -7,7 +7,7 @@
     @if (current(); as theme) {
       <article class="theme-current tw:console-card">
         @if (!inEditor()) {
-          <a routerLink="/app/store/editor" class="theme-current__preview" aria-label="Editar el diseño de mi tienda">
+          <a routerLink="/store/editor" class="theme-current__preview" aria-label="Editar el diseño de mi tienda">
             @if (!coverFailed()) {
               <img [src]="theme.assets.cover" [alt]="'Vista previa del diseño ' + theme.displayName" width="1440" height="1000" (error)="coverFailed.set(true)" />
             } @else {
@@ -38,7 +38,7 @@
           </div>
           @if (!inEditor()) {
             <div class="theme-current__actions">
-              <a routerLink="/app/store/editor" class="theme-current__edit">
+              <a routerLink="/store/editor" class="theme-current__edit">
                 <ds-icon name="pencil" [size]="0.95" />
                 Editar tema
               </a>
@@ -57,7 +57,7 @@
                 <ds-button [disabled]="!canPublish() || busy()" (click)="publish()">
                   {{ busy() ? 'Publicando…' : 'Publicar diseño' }}
                 </ds-button>
-                <a routerLink="/app/store/editor" class="theme-current__link">Revisar</a>
+                <a routerLink="/store/editor" class="theme-current__link">Revisar</a>
               </div>
             }
           </div>

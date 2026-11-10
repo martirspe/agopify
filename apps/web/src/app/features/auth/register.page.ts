@@ -94,7 +94,7 @@ export class RegisterPage {
         return;
       }
       await this.authApi.register(this.form.getRawValue(), token);
-      await this.router.navigateByUrl('/app/products');
+      await this.router.navigateByUrl('/products');
     } catch (error) {
       const emailTaken =
         error instanceof HttpErrorResponse && error.status === 409;

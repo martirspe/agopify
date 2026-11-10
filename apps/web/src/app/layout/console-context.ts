@@ -11,16 +11,16 @@ export const STORE_SECTIONS = [
 ] satisfies { label: string; section: string; icon: DsIconName }[];
 export const CONSOLE_CONTEXTS: ConsoleContext[] = [
   { id: 'store', label: 'Tienda web', groups: [
-    { label: 'Diseño y contenido', items: STORE_SECTIONS.map(item => ({ ...item, path: '/app/store' })) },
+    { label: 'Diseño y contenido', items: STORE_SECTIONS.map(item => ({ ...item, path: '/store' })) },
     { label: 'Presencia online', items: [
-      { label: 'Dominio propio', path: '/app/domain', icon: 'globe' },
-      { label: 'Analítica de la tienda', path: '/app/tracking', icon: 'chartColumn' },
+      { label: 'Dominio propio', path: '/domain', icon: 'globe' },
+      { label: 'Analítica de la tienda', path: '/tracking', icon: 'chartColumn' },
     ] },
   ] },
   { id: 'settings', label: 'Ajustes', groups: [
     { label: 'Tu negocio', items: [
-      { label: 'General', path: '/app/settings', icon: 'store' },
-      { label: 'Equipo', path: '/app/team', icon: 'users' },
+      { label: 'General', path: '/settings', icon: 'store' },
+      { label: 'Equipo', path: '/team', icon: 'users' },
     ] },
   ] },
 ];

@@ -55,7 +55,7 @@
         [title]="query() || filterSales() || filterUnattended() ? 'No hay coincidencias' : 'Sin conversaciones todavía'"
         [body]="query() || filterSales() || filterUnattended() ? 'Prueba otra búsqueda o cambia los filtros.' : 'Conecta un canal para recibir aquí los mensajes de tus clientes.'"
       >
-        @if (query() || filterSales() || filterUnattended()) { <ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a routerLink="/app/channels" class="tw:console-action-link">Conectar un canal</a> }
+        @if (query() || filterSales() || filterUnattended()) { <ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a routerLink="/channels" class="tw:console-action-link">Conectar un canal</a> }
       </ds-empty-state>
     } @else {
       <ul>
@@ -166,7 +166,7 @@
         @if (lastOrderId(); as orderId) {
           <div class="tw:feedback tw:feedback-info" role="status">
             Pedido listo.
-            <a [routerLink]="['/app/orders']" [queryParams]="{ orderId }">
+            <a [routerLink]="['/orders']" [queryParams]="{ orderId }">
               Ver en Pedidos
             </a>
           </div>
@@ -185,7 +185,7 @@
               · {{ paymentStatusLabel(order.paymentStatus) }}
             </p>
             <div class="commerce-panel__actions tw:flex tw:flex-wrap tw:gap-4 tw:font-bold tw:text-sm">
-              <a [routerLink]="['/app/orders']" [queryParams]="{ orderId: order.id }">
+              <a [routerLink]="['/orders']" [queryParams]="{ orderId: order.id }">
                 Ver pedido
               </a>
               @if (order.checkoutUrl) {
@@ -210,7 +210,7 @@
               </p>
             </div>
             <div class="template-box">
-              @if (!templates().length) { <p class="tw:col-span-full">No hay plantillas disponibles para enviar. <a routerLink="/app/channels">Revisar canal</a></p> }
+              @if (!templates().length) { <p class="tw:col-span-full">No hay plantillas disponibles para enviar. <a routerLink="/channels">Revisar canal</a></p> }
               <label>
                 Plantilla
                 <ds-select><select
@@ -336,7 +336,7 @@
         </header>
 
         @if (errorMessage(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert">{{ error }}</div> }
-        @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible para crear un pedido. <a routerLink="/app/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
+        @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible para crear un pedido. <a routerLink="/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
 
         <label>
           Producto

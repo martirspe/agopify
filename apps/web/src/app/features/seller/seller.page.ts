@@ -435,7 +435,7 @@ export class SellerPage {
       this.agents.set(await this.api.list());
       this.newAgentOpen.set(false);
       this.dirty.set(false);
-      await this.router.navigate(['/app/seller', 'profile'], {
+      await this.router.navigate(['/seller', 'profile'], {
         queryParams: { agent: created.id },
       });
       this.successMessage.set(

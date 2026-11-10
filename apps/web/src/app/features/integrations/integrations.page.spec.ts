@@ -30,8 +30,8 @@ describe('Integrations state and actions', () => {
   it('offers both WhatsApp modes and shows manual availability while Meta authorization is unavailable', async () => {
     const { page, fixture } = await setup();
     expect(page.cards().find(card => card.id === 'whatsapp')?.actions).toEqual([
-      { label: 'Conectar con Meta', link: '/app/channels?connection=meta', disabled: true },
-      { label: 'Credenciales propias', link: '/app/channels?connection=manual', disabled: false },
+      { label: 'Conectar con Meta', link: '/channels?connection=meta', disabled: true },
+      { label: 'Credenciales propias', link: '/channels?connection=manual', disabled: false },
     ]);
     expect(fixture.nativeElement.textContent).toContain('Credenciales propias');
   });

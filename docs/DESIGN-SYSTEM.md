@@ -29,7 +29,7 @@ Selecta también compone el inicio mediante `_selecta-editorial.scss`: fotograf�
 
 | Categoría | Fuente y decisión vigente |
 | --- | --- |
-| Marca | Primario de marca `#C8F542` e ink `#0B0D12` en marketing, tienda y consola. La consola usa chrome propio (rail oscuro, frame blanco) sin adoptar verdes de terceros. |
+| Marca | Primario de marca `#CCFF00` e ink `#0B0D12` en marketing, tienda y consola. La consola usa chrome propio (rail oscuro, frame blanco) sin adoptar verdes de terceros. |
 | Superficies y contenido | `bg`, `surface`, `surface-elevated`, `text-primary`, `text-secondary`, `border`, `divider`. Consola: canvas `#f1f1f1`, border `#e3e3e3`, sidebar `#ebebeb`. Features consumen nombres semánticos. |
 | Feedback | `success`, `warning`, `danger`, `info` para fondo/señal; sus variantes `*-text` para textos legibles. `ds-banner` para avisos de página con tono y acción. |
 | Foco y disabled | `focus-ring`, `disabled`, `overlay`; foco visible en teclado. Disabled conserva contexto y bloquea la operación. Overlay de modal: `--ds-color-overlay` + `--ds-overlay-blur` (8 px) en `modal-frame::backdrop`; se desactiva con `prefers-reduced-transparency`. |

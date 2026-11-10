@@ -5,11 +5,13 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AiModelRouter } from '../agent-runtime/models/ai-model.router';
 import {
   ImportConsoleAssistantConversationsDto,
   RenameConsoleAssistantConversationDto,
   UpdateConsoleAssistantPreferencesDto,
   UpsertConsoleAssistantConversationDto,
+  ConsoleAssistantReplyDto,
 } from './dto/console-assistant.dto';
 
 const MAX_CONVERSATIONS = 40;
@@ -36,7 +38,45 @@ export type ConsoleAssistantState = {
 
 @Injectable()
 export class ConsoleAssistantService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly models: AiModelRouter,
+  ) {}
+
+  /** Merchant coach only: it has no sales-agent tools or buyer-channel permissions. */
+  async reply(
+    userId: string,
+    tenantId: string,
+    dto: ConsoleAssistantReplyDto,
+  ): Promise<{ text: string; status: string }> {
+    void userId;
+    void tenantId;
+    const prompt = dto.prompt.trim();
+    const result = await settleWithin(
+      this.models.generate({
+        task: 'merchant_coach_reply',
+        temperature: 0.3,
+        maxTokens: 500,
+        timeoutMs: 12_000,
+        messages: [
+        {
+          role: 'system',
+          content: 'Eres el asistente de Agopify para comerciantes. Ayudas a configurar y operar su negocio dentro de Agopify. Responde en español, con pasos breves y accionables. No eres el vendedor que atiende compradores: no envíes mensajes, no crees pedidos, no inventes precios, stock, pagos, envíos ni estados. Si falta información, dilo y dirige al módulo adecuado.',
+        },
+          { role: 'user', content: prompt },
+        ],
+      }),
+      13_000,
+    );
+    const text = result?.message.content?.trim();
+    if (text) {
+      return { text: text.slice(0, 8000), status: 'Respuesta de tu asistente' };
+    }
+    return {
+      text: 'No pude consultar el asistente de IA en este momento. Puedes continuar desde Productos, Vendedor IA, Canales o Pagos; vuelve a intentarlo en unos minutos.',
+      status: 'El asistente no está disponible temporalmente',
+    };
+  }
 
   async getState(userId: string, tenantId: string): Promise<ConsoleAssistantState> {
     const [preference, rows] = await Promise.all([
@@ -215,6 +255,14 @@ export class ConsoleAssistantService {
       where: { userId, tenantId, id: { notIn: keepIds } },
     });
   }
+}
+
+/** Provider transports may ignore AbortSignal on a stalled connection. */
+function settleWithin<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+  ]).catch(() => null);
 }
 
 function mapConversation(row: {

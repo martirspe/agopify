@@ -23,6 +23,14 @@ export class UpdateConsoleAssistantPreferencesDto {
   memoryEnabled!: boolean;
 }
 
+export class ConsoleAssistantReplyDto {
+  @ApiProperty({ example: '¿Cuál es el siguiente paso para publicar mi tienda?' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(4000)
+  prompt!: string;
+}
+
 export class ConsoleAssistantMessageDto {
   @ApiProperty()
   @IsString()

@@ -123,7 +123,7 @@ export class InvitePage {
         { fullName: fullName.trim(), password, acceptTerms },
         turnstileToken,
       );
-      await this.router.navigateByUrl('/app/messages');
+      await this.router.navigateByUrl('/messages');
     } catch (error) {
       this.errorMessage.set(
         authErrorMessage(error) ?? messageFrom(error, 'No pudimos crear tu acceso. Inténtalo de nuevo.'),

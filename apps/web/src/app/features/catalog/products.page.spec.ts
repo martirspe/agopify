@@ -175,6 +175,24 @@ describe('catalog management', () => {
     expect(api.create).not.toHaveBeenCalled(); expect(page.editorOpen()).toBe(true);
   });
 
+  it('shows a drop target while reordering media and clears it after moving the image', async () => {
+    const { page } = await setup();
+    page.media.set([
+      { url: 'https://assets.example.test/one.webp', kind: 'image', alt: '', caption: '' },
+      { url: 'https://assets.example.test/two.webp', kind: 'image', alt: '', caption: '' },
+    ]);
+    page.mediaDraggingIndex.set(0);
+    page.onMediaDragOver({ preventDefault() {} } as DragEvent, 1);
+    expect(page.mediaDropTargetIndex()).toBe(1);
+    page.onMediaDrop(1, { preventDefault() {}, dataTransfer: { getData: () => '0' } } as unknown as DragEvent);
+    expect(page.media().map((item) => item.url)).toEqual([
+      'https://assets.example.test/two.webp',
+      'https://assets.example.test/one.webp',
+    ]);
+    expect(page.mediaDraggingIndex()).toBeNull();
+    expect(page.mediaDropTargetIndex()).toBeNull();
+  });
+
   it('shows a top contextual save bar only when dirty and discard restores the loaded product', async () => {
     const { page, fixture } = await setup();
     const saved = product('p-1');

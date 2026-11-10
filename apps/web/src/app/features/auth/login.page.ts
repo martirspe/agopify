@@ -16,7 +16,7 @@ import { authErrorMessage, CHALLENGE_PENDING } from './auth-errors';
 import { fieldError, focusFirstInvalid } from './auth-form';
 import { AuthShellComponent } from './auth-shell.component';
 
-const DEFAULT_REDIRECT = '/app/products';
+const DEFAULT_REDIRECT = '/products';
 
 @Component({
   selector: 'app-login-page',

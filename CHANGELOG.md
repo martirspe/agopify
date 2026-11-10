@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Consola / Inicio: el asistente deja de simular respuestas de navegación: consulta un merchant coach autenticado y separado del agente de ventas, con límite de espera y respuesta recuperable si el proveedor de IA no está disponible.
+- Consola / Planes: el aviso global de plan vencido ahora usa el banner crítico compartido, con título, CTA y separación del borde superior del marco; los límites de uso conservan una advertencia menos severa.
+- Consola: en `app.agopify.com` las rutas canónicas ya no duplican el subdominio (`/products`, `/orders`, etc.).
+- Consola / Productos: galería multimedia con ícono de portada semántico y un destino de reordenamiento más claro y suave al arrastrar imágenes.
+- Consola / Productos: la ficha deja de mostrar el costo interno por artículo; los costos ya registrados se conservan al editar.
+- Marca: el primario global de Agopify pasa a `#CCFF00` en los tokens compartidos, marketing, consola y tienda.
+
 - Consola / Productos: chrome Publish al Admin Next medido — canvas del editor = workspace blanco (no `#f1f1f1`); `ds-page-header` transparente con `::before`/`::after` (relleno + hairline `rgb(0 0 0 / 7%)`) solo al scroll; cards con sombra Admin Next; miniaturas 100×100 / radio 14 px; título de producto 24/500.
 - Consola / Productos: editor Publish al layout Shopify — Variantes antes de Precio; costo/impuesto, Envío (peso y L×A×H), metacampos libres de producto y variante, SEO con preview tipo Google, Proveedor y Etiquetas en el riel; persistencia en Product/Variant (tags, vendor, shipping, costCents, taxable, metafields).
 - AI Core / Understanding (C2): al pedir un producto o “sólo el unitario” tras un set, ya no se recomienda siempre el pack ni unitarios ajenos del rubro. Se persiste `need` en “quiero comprar…”, la búsqueda standalone conserva tokens de familia del set rechazado, el pool de recomendación prioriza SKUs unitarios si el comprador no pidió pack, y sin tokens de búsqueda ya no se vuelca el top featured del catálogo entero (misma conversación nueva ≠ mismos productos).

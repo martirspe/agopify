@@ -1,6 +1,7 @@
 /** Task labels used by the model router (not vendor-specific). */
 export type AiModelTask =
   | 'sales_reply'
+  | 'merchant_coach_reply'
   | 'structured_json'
   | 'intent_classification'
   | 'memory_summarization'

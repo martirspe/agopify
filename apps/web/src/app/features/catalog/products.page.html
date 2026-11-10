@@ -2,8 +2,8 @@
   @if (!editorOpen()) {
     <ds-page-header title="Productos" icon="package">
       <div dsPageActions class="products-header-actions">
-        <a routerLink="/app/inventory" class="tw:console-action-secondary products-chrome-link" aria-label="Inventario"><ds-icon name="list" [size]="0.9" /><span class="products-chrome-link__label">Inventario</span></a>
-        <a routerLink="/app/products/import" class="tw:console-action-secondary products-chrome-link" aria-label="Importar"><ds-icon name="upload" [size]="0.9" /><span class="products-chrome-link__label">Importar</span></a>
+        <a routerLink="/inventory" class="tw:console-action-secondary products-chrome-link" aria-label="Inventario"><ds-icon name="list" [size]="0.9" /><span class="products-chrome-link__label">Inventario</span></a>
+        <a routerLink="/products/import" class="tw:console-action-secondary products-chrome-link" aria-label="Importar"><ds-icon name="upload" [size]="0.9" /><span class="products-chrome-link__label">Importar</span></a>
         <ds-menu label="Más acciones" menuId="products-header-more" class="products-chrome-more">
           <span dsMenuTrigger><span class="products-chrome-link__label">Más acciones</span> <ds-icon name="chevronDown" [size]="0.85" /></span>
           <button
@@ -50,7 +50,7 @@
         body="Publica el primero: nombre corto, descripción para chat, precio y una foto. ¿Ya tienes tu catálogo en un archivo? Impórtalo completo."
       >
         <ds-button type="button" (click)="openCreate()">Publicar producto</ds-button>
-        <a routerLink="/app/products/import" class="tw:console-action-secondary">
+        <a routerLink="/products/import" class="tw:console-action-secondary">
           <ds-icon name="upload" [size]="0.95" /> Importar catálogo
         </a>
       </ds-empty-state>
@@ -320,8 +320,10 @@
                     [class.is-selected]="selectedMediaIndex() === i"
                     [class.is-related]="item.kind === 'related'"
                     [class.is-dragging]="mediaDraggingIndex() === i"
+                    [class.is-drop-target]="mediaDropTargetIndex() === i && mediaDraggingIndex() !== i"
                     draggable="true"
                     (dragstart)="onMediaDragStart(i, $event)"
+                    (dragover)="onMediaDragOver($event, i)"
                     (drop)="onMediaDrop(i, $event)"
                     (dragend)="onMediaDragEnd()"
                   >
@@ -329,8 +331,8 @@
                       <img [src]="item.url" [alt]="item.alt || ''" loading="lazy" />
                     </button>
                     @if (i === 0 && item.kind === 'image') {
-                      <span class="media-tile__badge media-tile__badge--star" title="Portada" aria-hidden="true">
-                        <ds-icon name="sparkles" [size]="0.7" />
+                      <span class="media-tile__badge media-tile__badge--cover" title="Portada" aria-hidden="true">
+                        <ds-icon name="image" [size]="0.7" />
                       </span>
                     } @else if (item.kind === 'related') {
                       <span class="media-tile__badge media-tile__badge--soft">Ambiente</span>
@@ -338,7 +340,7 @@
                     <div class="media-tile__toolbar">
                       @if (i !== 0) {
                         <button type="button" class="media-tile__action" (click)="setFeaturedMedia(i); $event.stopPropagation()" aria-label="Usar como portada" title="Usar como portada">
-                          <ds-icon name="sparkles" [size]="0.9" />
+                          <ds-icon name="image" [size]="0.9" />
                         </button>
                       }
                       <button type="button" class="media-tile__action media-tile__action--danger" (click)="removeMediaUrl(i); $event.stopPropagation()" aria-label="Quitar foto" title="Quitar">
@@ -600,14 +602,6 @@
                   <input class="tw:console-field" type="number" min="0" step="0.01" formControlName="compareAtPrice" placeholder="0,00" />
                 </div>
                 <span class="field__hint">Para mostrar oferta en la tienda.</span>
-              </label>
-              <label class="field">
-                <span>Costo por artículo</span>
-                <div class="price-row">
-                  <span class="price-row__currency">{{ productForm.controls.currency.value }}</span>
-                  <input class="tw:console-field" type="number" min="0" step="0.01" formControlName="cost" placeholder="0,00" aria-label="Costo por artículo" />
-                </div>
-                <span class="field__hint">Solo para ti; no se muestra al comprador.</span>
               </label>
             </div>
             <ds-checkbox variant="inline">

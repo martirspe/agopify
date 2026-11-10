@@ -54,7 +54,7 @@
                     @if (canManage) { <ds-button variant="ghost" [label]="'Desactivar ' + card.name" [disabled]="busyKey() !== null" (click)="toggle(card)">{{ busyKey() === card.key ? 'Desactivando…' : 'Desactivar' }}</ds-button> }
                   }
                   @case ('needs') { <p class="tw:m-0 tw:text-sm tw:text-muted">Activa primero {{ card.needs?.name }} para usar esta función.</p> }
-                  @case ('locked') { <ds-button variant="secondary" (click)="open('/app/plans')">Ver planes</ds-button> }
+                  @case ('locked') { <ds-button variant="secondary" (click)="open('/plans')">Ver planes</ds-button> }
                   @default { <p class="tw:m-0 tw:text-sm tw:text-muted">Esta función no está disponible para activar en tu cuenta.</p> }
                 }
               </div>

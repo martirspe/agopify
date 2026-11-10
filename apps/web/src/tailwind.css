@@ -1442,7 +1442,7 @@
     width: 1.375rem;
     height: 1.375rem;
     border-radius: 0.35rem;
-    background: var(--ds-color-primary, #c8f542);
+    background: var(--ds-color-primary, #ccff00);
     color: var(--ds-color-ink, #101010);
     transition: opacity var(--ds-motion-fast) var(--ds-ease-out);
   }

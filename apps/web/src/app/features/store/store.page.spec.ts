@@ -9,7 +9,7 @@ import { IntegrationsStateService } from '../../core/integrations/integrations-s
 const storeView: StoreSettingsView = {
   themeStatus: { active: { template: 'classic', version: '1.0.0' }, editing: { template: 'classic', version: '1.0.0' }, activeCompatibility: { status: 'compatible', issues: [] }, compatibility: { status: 'compatible', issues: [] }, update: null },
   availability: { public: false, previewAllowed: true, reason: 'draft' }, url: 'https://prueba.example.test', templateDemoBaseUrl: 'https://prueba.example.test/_templates/', totalProducts: 0, publishedProducts: 0, availableProducts: 0, checklist: [], canPublish: true,
-  storefront: { id: 'store', status: 'DRAFT', displayName: 'Mi tienda', tagline: null, logoUrl: null, heroImageUrl: null, brandColor: '#C8F542', accentColor: '#0B0D12', whatsappPhone: null, contactEmail: null, seoTitle: null, seoDescription: null, publishedAt: null, sellerType: 'BUSINESS', legalName: null, ruc: null, legalAddress: null, dni: null, legalDistrict: null, complaintsBookUrl: null, dataBankCode: null, exchangeDays: 0, industry: 'general', template: 'classic' },
+  storefront: { id: 'store', status: 'DRAFT', displayName: 'Mi tienda', tagline: null, logoUrl: null, heroImageUrl: null, brandColor: '#CCFF00', accentColor: '#0B0D12', whatsappPhone: null, contactEmail: null, seoTitle: null, seoDescription: null, publishedAt: null, sellerType: 'BUSINESS', legalName: null, ruc: null, legalAddress: null, dni: null, legalDistrict: null, complaintsBookUrl: null, dataBankCode: null, exchangeDays: 0, industry: 'general', template: 'classic' },
 };
 async function setup(render = false) {
   const params = new BehaviorSubject(convertToParamMap(render ? { seccion: 'identidad' } : {}));

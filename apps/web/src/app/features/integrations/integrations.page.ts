@@ -142,10 +142,10 @@ export class IntegrationsPage {
         nextStep: this.whatsappConnected()
           ? 'Ver estado en Canales.'
           : 'Conecta WhatsApp para empezar a vender.',
-        link: '/app/channels',
+        link: '/channels',
         actions: [
-          { label: 'Conectar con Meta', link: '/app/channels?connection=meta', disabled: !this.canManage || !this.whatsappConfiguration()?.available },
-          { label: 'Credenciales propias', link: '/app/channels?connection=manual', disabled: !this.canManage || !this.whatsappConfiguration()?.manualAvailable },
+          { label: 'Conectar con Meta', link: '/channels?connection=meta', disabled: !this.canManage || !this.whatsappConfiguration()?.available },
+          { label: 'Credenciales propias', link: '/channels?connection=manual', disabled: !this.canManage || !this.whatsappConfiguration()?.manualAvailable },
         ],
       },
       {
@@ -161,7 +161,7 @@ export class IntegrationsPage {
         nextStep: this.paymentsProvider() === 'mercadopago' && this.paymentsConfigured()
           ? 'Revisa credenciales y webhook en Cobros.'
           : 'Conecta tu cuenta de Mercado Pago en Cobros.',
-        link: '/app/payments',
+        link: '/payments',
       },
       {
         id: 'magento',
@@ -170,9 +170,9 @@ export class IntegrationsPage {
         status: 'ready',
         summary: 'Importa productos configurables, precios e inventario al catálogo unificado.',
         nextStep: 'Conecta con access token y lanza la importación inicial.',
-        link: '/app/commerce-integrations',
+        link: '/commerce-integrations',
         actions: [
-          { label: 'Conectar Magento', link: '/app/commerce-integrations', disabled: false },
+          { label: 'Conectar Magento', link: '/commerce-integrations', disabled: false },
         ],
       },
       {
@@ -182,9 +182,9 @@ export class IntegrationsPage {
         status: 'ready',
         summary: 'Sincroniza productos variables, stock y webhooks de cambios.',
         nextStep: 'Conecta con consumer key/secret y configura el webhook.',
-        link: '/app/commerce-integrations',
+        link: '/commerce-integrations',
         actions: [
-          { label: 'Conectar WooCommerce', link: '/app/commerce-integrations', disabled: false },
+          { label: 'Conectar WooCommerce', link: '/commerce-integrations', disabled: false },
         ],
       },
       {

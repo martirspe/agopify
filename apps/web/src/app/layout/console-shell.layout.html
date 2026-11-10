@@ -11,7 +11,7 @@
   @if (context(); as c) {
     <aside class="tw:console-context-sidebar tw:shrink-0 tw:text-navigation-foreground" aria-label="Ajustes de sección">
       <a
-        routerLink="/app/get-started"
+        routerLink="/get-started"
         class="tw:console-context-back"
         [attr.aria-label]="'Volver desde ' + c.label"
       >
@@ -48,7 +48,7 @@
       </label>
       <a
         class="tw:console-context-identity"
-        [routerLink]="c.id === 'store' ? '/app/store' : '/app/settings'"
+        [routerLink]="c.id === 'store' ? '/store' : '/settings'"
         [attr.aria-current]="c.id === 'settings' || c.id === 'store' ? 'page' : null"
       >
         <span class="tw:console-context-identity__mark" aria-hidden="true">{{ userInitials() || '·' }}</span>
@@ -98,13 +98,21 @@
         }
       </div>
       @if (isHome()) {
-        <a routerLink="/app/plans" class="tw:inline-flex tw:min-h-touch tw:shrink-0 tw:items-center tw:gap-3 tw:rounded-full tw:bg-ink tw:px-4 tw:text-caption tw:font-semibold tw:text-surface! tw:shadow-sm"><span class="tw:size-2 tw:rounded-full tw:bg-primary" aria-hidden="true"></span>Tu plan<ds-icon name="chevronRight" [size]="0.85" /></a>
+        <a routerLink="/plans" class="tw:inline-flex tw:min-h-touch tw:shrink-0 tw:items-center tw:gap-3 tw:rounded-full tw:bg-ink tw:px-4 tw:text-caption tw:font-semibold tw:text-surface! tw:shadow-sm"><span class="tw:size-2 tw:rounded-full tw:bg-primary" aria-hidden="true"></span>Tu plan<ds-icon name="chevronRight" [size]="0.85" /></a>
       }
     </header>
     @if (quotaWarning(); as warning) {
-      <div class="tw:mx-gutter tw:shrink-0 tw:feedback tw:feedback-warning" role="status"><span>{{ warning }}</span>
-        <a class="tw:console-action-secondary" routerLink="/app/plans">Ver planes</a>
-      </div>
+      <ds-banner
+        class="tw:mx-gutter tw:mt-3 tw:mb-1 tw:shrink-0"
+        [tone]="warning.tone"
+        [title]="warning.title"
+      >
+        {{ warning.message }}
+        <a dsBannerAction class="tw:console-action-secondary" routerLink="/plans">
+          Ver planes
+          <ds-icon name="chevronRight" [size]="0.85" />
+        </a>
+      </ds-banner>
     }
     <main id="console-main" tabindex="-1" class="tw:console-workspace console-workspace">
       <div class="tw:console-workspace-scroll console-workspace-scroll">
@@ -198,7 +206,7 @@
         </button>
       }
     } @else {
-      <a class="tw:flex tw:h-9 tw:min-w-0 tw:items-center tw:gap-2 tw:px-1 tw:text-[13px] tw:font-semibold tw:text-[color:var(--ds-console-nav-text-active)] tw:no-underline" [class.tw:px-0.5]="!mobile" routerLink="/app/get-started" aria-label="Agopify" (click)="closeNavigation()"><span class="tw:grid tw:size-7 tw:shrink-0 tw:place-items-center tw:rounded-sm tw:bg-primary tw:text-ink" aria-hidden="true"><ds-icon name="sparkles" [size]="1.05" /></span><span class="tw:console-nav-label">Agopify</span></a>
+      <a class="tw:flex tw:h-9 tw:min-w-0 tw:items-center tw:gap-2 tw:px-1 tw:text-[13px] tw:font-semibold tw:text-[color:var(--ds-console-nav-text-active)] tw:no-underline" [class.tw:px-0.5]="!mobile" routerLink="/get-started" aria-label="Agopify" (click)="closeNavigation()"><span class="tw:grid tw:size-7 tw:shrink-0 tw:place-items-center tw:rounded-sm tw:bg-primary tw:text-ink" aria-hidden="true"><ds-icon name="sparkles" [size]="1.05" /></span><span class="tw:console-nav-label">Agopify</span></a>
     }
     @if (mobile) {
       <button type="button" class="tw:console-rail-button" aria-label="Cerrar navegación" (click)="closeNavigation()"><ds-icon name="x" /></button>
@@ -227,7 +235,7 @@
     consoleRailTooltipKeys="CTRL,K"
     [consoleRailTooltipWhen]="!!compact"
     (click)="closeNavigation(); openPalette()"
-  ><ds-icon name="search" [size]="1.25" />@if (!compact) { <span>Buscar</span><kbd>Ctrl K</kbd> }</button>
+  ><ds-icon name="search" [size]="1" />@if (!compact) { <span>Buscar</span><kbd>Ctrl K</kbd> }</button>
   <nav aria-label="Secciones de tu negocio" class="tw:relative tw:z-1 tw:grid tw:gap-0" [class.tw:px-3]="!compact" [class.tw:px-0]="compact">
     @for (group of navGroups(); track group.id; let first = $first) {
       <div class="tw:console-nav-group" role="group" [attr.aria-label]="group.label ?? 'Inicio'" [attr.data-compact]="compact || null">
@@ -326,13 +334,13 @@
       @if (!compact) {
         <div class="tw:console-trial-notice" role="status">
           <p class="tw:console-trial-notice__label">{{ label }}</p>
-          <a routerLink="/app/plans" class="tw:console-trial-notice__cta" (click)="closeNavigation()">Suscribirse</a>
+          <a routerLink="/plans" class="tw:console-trial-notice__cta" (click)="closeNavigation()">Suscribirse</a>
         </div>
       } @else {
         <ul class="tw:m-0 tw:grid tw:list-none tw:justify-items-center tw:gap-0 tw:p-0" aria-label="Suscripción">
           <li class="tw:w-8">
             <a
-              routerLink="/app/plans"
+              routerLink="/plans"
               class="tw:console-rail-link"
               [attr.aria-label]="label + '. Suscribirse'"
               [consoleRailTooltip]="label"

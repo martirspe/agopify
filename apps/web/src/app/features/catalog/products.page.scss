@@ -397,6 +397,7 @@
   background: var(--ds-color-canvas, #f7f7f7);
   overflow: hidden;
   box-shadow: rgb(0 0 0 / 10%) 0 0 0 1px inset;
+  transition: .2s;
 }
 
 .media-tile.is-featured {
@@ -411,7 +412,12 @@
 }
 
 .media-tile.is-dragging {
-  opacity: 0.45;
+  opacity: 0.6;
+  scale: 0.96;
+}
+
+.media-tile.is-drop-target {
+  outline: 2px solid var(--ds-color-primary);
 }
 
 .media-tile__hit {
@@ -456,8 +462,8 @@
   pointer-events: none;
 }
 
-/* Admin featured mark: compact icon chip on the cover tile. */
-.media-tile__badge--star {
+/* Compact image mark identifies the cover tile. */
+.media-tile__badge--cover {
   width: 1.25rem;
   height: 1.25rem;
   padding: 0;
@@ -779,6 +785,8 @@
 @media (prefers-reduced-motion: reduce) {
   .publish,
   .product-card__hit,
+  .media-tile,
+  .media-tile__hit,
   .media-tile__toolbar {
     animation: none;
     transition: none;

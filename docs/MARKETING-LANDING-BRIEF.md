@@ -31,7 +31,7 @@ Director de producto + lead de diseño de producto + ingeniero frontend senior. 
 
 | Señal | Valor |
 | --- | --- |
-| Primary | `#C8F542` |
+| Primary | `#CCFF00` |
 | Ink / marketing bg | `#0B0D12` |
 | Surface elevated | `#141822` |
 | Accent | `#5B8CFF` |

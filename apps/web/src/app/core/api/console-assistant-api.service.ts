@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { timeout } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { AuthApiService } from '../auth/auth-api.service';
 import type {
@@ -12,6 +13,7 @@ export type ConsoleAssistantState = {
   memoryEnabled: boolean;
   conversations: AssistantConversation[];
 };
+export type ConsoleAssistantReply = { text: string; status: string };
 
 type JwtIdentity = { userId: string; tenantId: string };
 
@@ -70,6 +72,10 @@ export class ConsoleAssistantApiService {
     } catch {
       /* keep optimistic value; next refresh reconciles */
     }
+  }
+
+  reply(prompt: string): Promise<ConsoleAssistantReply> {
+    return firstValueFrom(this.http.post<ConsoleAssistantReply>(`${this.base}/reply`, { prompt }).pipe(timeout(15_000)));
   }
 
   /** Optimistic list replace + persist each changed conversation. */

@@ -12,6 +12,6 @@ export class InstagramPage implements OnInit {
   private readonly router = inject(Router);
 
   ngOnInit(): void {
-    void this.router.navigateByUrl('/app/channels?canal=instagram', { replaceUrl: true });
+    void this.router.navigateByUrl('/channels?canal=instagram', { replaceUrl: true });
   }
 }

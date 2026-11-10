@@ -35,7 +35,7 @@ const editorView: StoreEditorView = {
     { id: 'product', label: 'Producto', role: 'fixed', page: 'product', canHide: false, faq: false, fields: [] },
     { id: 'text', label: 'Texto', description: 'Historia de tu marca', role: 'block', canHide: true, faq: false, fields: [{ id: 'title', label: 'Título', kind: 'text', maxLength: 100 }] },
   ],
-  theme: { options: [], defaults: { primary: '#C8F542', accent: '#0B0D12', font: 'modern', corners: 'soft', logo: '', favicon: '', background: '#FFFFFF', surface: '#FFFFFF', text: '#0B0D12', muted: '#5B6472', border: '#E6E8EE', container: 'standard', spacing: 'standard', typeScale: 'standard' } },
+  theme: { options: [], defaults: { primary: '#CCFF00', accent: '#0B0D12', font: 'modern', corners: 'soft', logo: '', favicon: '', background: '#FFFFFF', surface: '#FFFFFF', text: '#0B0D12', muted: '#5B6472', border: '#E6E8EE', container: 'standard', spacing: 'standard', typeScale: 'standard' } },
 };
 async function setup(render = false) {
   const api = { editor: vi.fn<() => Promise<StoreEditorView>>().mockRejectedValue(new Error('Offline')), publishDraft: vi.fn<() => Promise<StoreEditorState>>(), saveDraft: vi.fn<(content: StoreTemplateContent, savedAt?: string) => Promise<StoreEditorState>>().mockRejectedValue(new Error('Offline')) };

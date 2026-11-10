@@ -3,7 +3,7 @@
     <div dsPageActions>
       <ds-button variant="secondary" [disabled]="loading()" (click)="load()"><ds-icon name="rotateCcw" [size]="0.9" />Actualizar</ds-button>
       @if (summary()?.unattendedOpen) {
-        <a routerLink="/app/messages" [queryParams]="{ unattended: '1' }" class="tw:console-action-secondary">Atender</a>
+        <a routerLink="/messages" [queryParams]="{ unattended: '1' }" class="tw:console-action-secondary">Atender</a>
       }
     </div>
   </ds-page-header>
@@ -19,7 +19,7 @@
   } @else if (summary(); as data) {
     <div class="tw:grid tw:gap-5" [attr.aria-busy]="loading()">
       @if (isEmpty(data)) {
-        <ds-empty-state title="Sin actividad en este período" body="No hay conversaciones, mensajes ni pedidos registrados en los días mostrados. Puedes consultar otro período o revisar la configuración de tu vendedor."><a routerLink="/app/get-started" class="tw:console-action-link">Ver primeros pasos</a></ds-empty-state>
+        <ds-empty-state title="Sin actividad en este período" body="No hay conversaciones, mensajes ni pedidos registrados en los días mostrados. Puedes consultar otro período o revisar la configuración de tu vendedor."><a routerLink="/get-started" class="tw:console-action-link">Ver primeros pasos</a></ds-empty-state>
       } @else {
         <ds-form-section title="Ventas" description="Pedidos creados en el período mostrado y su estado actual." icon="wallet">
           <dl class="tw:m-0 tw:grid tw:gap-3 tw:md:grid-cols-2">
@@ -28,7 +28,7 @@
             <div class="tw:console-metric"><div><dt>Pedidos pagados</dt><dd class="tw:m-0 tw:mt-1"><strong>{{ data.paidOrders }}</strong></dd><small>Incluye preparación, enviados y completados</small></div></div>
             <div class="tw:console-metric"><div><dt>Pedidos pagados / conversaciones</dt><dd class="tw:m-0 tw:mt-1"><strong>{{ data.conversionRate }}%</strong></dd><small>Relación entre los totales del período</small></div></div>
           </dl>
-          <a routerLink="/app/orders" class="tw:console-action-link">Consultar pedidos</a>
+          <a routerLink="/orders" class="tw:console-action-link">Consultar pedidos</a>
         </ds-form-section>
         <ds-form-section title="Conversaciones" description="Conversaciones nuevas y mensajes registrados en el período mostrado." icon="message">
           <dl class="tw:m-0 tw:grid tw:gap-3 tw:md:grid-cols-3">

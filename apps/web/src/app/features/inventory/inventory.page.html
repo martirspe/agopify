@@ -15,8 +15,8 @@
     title="Inventario"
     icon="package"
     parentTitle="Productos"
-    backHref="/app/products"
-    parentHref="/app/products"
+    backHref="/products"
+    parentHref="/products"
     backLabel="Volver a productos"
     crumbsLabel="Ubicación en catálogo"
   />
@@ -44,7 +44,7 @@
     </ds-empty-state>
   } @else if (!rows().length) {
     <ds-empty-state title="Aún no hay productos con inventario" body="Agrega productos al catálogo para gestionar sus unidades aquí.">
-      <a routerLink="/app/products" class="tw:console-action-secondary">Ir a productos<ds-icon name="chevronRight" /></a>
+      <a routerLink="/products" class="tw:console-action-secondary">Ir a productos<ds-icon name="chevronRight" /></a>
     </ds-empty-state>
   } @else {
     <section class="tw:grid tw:grid-cols-2 tw:gap-3 tw:sm:grid-cols-3" aria-label="Resumen del inventario guardado">

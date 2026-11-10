@@ -233,7 +233,7 @@
             <dt>Conversación</dt>
             <dd>
               @if (order.conversationId) {
-                <a [routerLink]="['/app/messages']" [queryParams]="{ conversation: order.conversationId }">Ver en Mensajes</a>
+                <a [routerLink]="['/messages']" [queryParams]="{ conversation: order.conversationId }">Ver en Mensajes</a>
               } @else {
                 Pedido sin conversación vinculada
               }
@@ -433,7 +433,7 @@
         </header>
 
         @if (errorMessage(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert">{{ error }}</div> }
-        @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible. <a routerLink="/app/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
+        @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible. <a routerLink="/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
 
         <div class="tw:grid tw:gap-5 tw:lg:grid-cols-2"><div class="tw:grid tw:content-start tw:gap-4">
         <label>

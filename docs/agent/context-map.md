@@ -39,7 +39,7 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 - Consola chrome: page actions live in `ds-page-header` `[dsPageActions]` (right); dark capsule is only `ds-save-bar` when dirty. `ds-action-bar` defaults to dock.
 
-- Console `/app` uses a dark rail (`#0a0a0a`), light nav text, white rounded frame 16px, 13px page titles, Inter and flat bordered cards, with Agopify brand primary `#C8F542`. Marketing and tenant store keep full Agopify identity. Identifiers, classes and product names must not copy competitor admin chrome.
+- Console `/app` uses a dark rail (`#0a0a0a`), light nav text, white rounded frame 16px, 13px page titles, Inter and flat bordered cards, with Agopify brand primary `#CCFF00`. Marketing and tenant store keep full Agopify identity. Identifiers, classes and product names must not copy competitor admin chrome.
 - AI Core architecture docs describe a greenfield multi-provider brain; the repository already ships that substrate as `sales-engine-v2` / mode alias `ai-core`. Evolve `agent-runtime` in place — do not add a parallel Nest app or duplicate commerce services. Multi-model beyond OpenAI remains incremental (`agent-runtime/models/`).
 - Constitution pause-on-human-reply: Inbox no longer pauses the sales agent when an operator sends a free-form message or template. `agentEnabled` flips only via «Pausar IA» / «Reactivar IA» (and optional pause-on-handoff). Engine turn failures mark the thread unattended for review without pausing the agent.
 - Selecta uses `/tienda` for its full catalog; `/productos` and `/catalogo` remain query-preserving redirects. Other renderers keep `/productos`, preserving existing sitemap and integration entry points.

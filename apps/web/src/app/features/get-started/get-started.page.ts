@@ -27,7 +27,6 @@ import { environment } from '../../../environments/environment';
 import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
 import { ConsoleDictationSession } from './console-dictation';
 import { AssistantComposer } from './assistant-composer';
-import type { AssistantPanelMessage } from './home-assistant.panel';
 
 type ChecklistItemId =
   | 'product'
@@ -101,8 +100,6 @@ export class GetStartedPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly assistant = inject(ConsoleAssistantLayoutService);
   private readonly homeDictation = new ConsoleDictationSession();
-  private replyTimer: ReturnType<typeof setTimeout> | null = null;
-  private messageSeq = 0;
 
   readonly homeDictating = this.homeDictation.active;
   readonly homeDictationSupported = this.homeDictation.supported;
@@ -131,7 +128,6 @@ export class GetStartedPage implements OnInit {
   readonly generateApps = signal(false);
 
   constructor() {
-    // Reply timers write into the shell-owned assistant service — do not cancel on leave.
     this.destroyRef.onDestroy(() => this.homeDictation.destroy());
   }
 
@@ -173,7 +169,7 @@ export class GetStartedPage implements OnInit {
       body: 'Comienza con un título, un precio y una foto. Siempre puedes agregar más detalles más adelante.',
       done: this.hasProduct(),
       cta: 'Agregar producto',
-      link: '/app/products',
+      link: '/products',
       icon: 'package',
     },
     {
@@ -182,7 +178,7 @@ export class GetStartedPage implements OnInit {
       body: 'Elige un tema que se ajuste a tu marca y personalízalo.',
       done: this.themeReady(),
       cta: 'Elegir tema',
-      link: '/app/store',
+      link: '/store',
       icon: 'palette',
     },
     {
@@ -191,7 +187,7 @@ export class GetStartedPage implements OnInit {
       body: 'Elige un proveedor de pagos para que los clientes paguen con tarjeta o billetera digital.',
       done: this.paymentsReady(),
       cta: 'Activar pagos',
-      link: '/app/payments',
+      link: '/payments',
       icon: 'creditCard',
     },
     {
@@ -200,7 +196,7 @@ export class GetStartedPage implements OnInit {
       body: 'Dale a tu tienda una URL con tu marca que sea fácil de encontrar, recordar y genere confianza.',
       done: this.domainReady(),
       cta: 'Configurar dominio',
-      link: '/app/domain',
+      link: '/domain',
       icon: 'globe',
     },
     {
@@ -209,7 +205,7 @@ export class GetStartedPage implements OnInit {
       body: 'Revisa los valores predeterminados que se configuraron según tu sucursal.',
       done: this.shippingReady(),
       cta: 'Revisar tarifas',
-      link: '/app/shipping',
+      link: '/shipping',
       icon: 'truck',
     },
     {
@@ -218,7 +214,7 @@ export class GetStartedPage implements OnInit {
       body: 'Define su personalidad, preguntas frecuentes y límites, y pruébalo antes de activarlo.',
       done: this.agentReady(),
       cta: 'Configurar vendedor',
-      link: '/app/seller',
+      link: '/seller',
       icon: 'bot',
     },
     {
@@ -227,7 +223,7 @@ export class GetStartedPage implements OnInit {
       body: 'Conecta el número de tu negocio para que los clientes te escriban y tu vendedor responda.',
       done: this.channelReady(),
       cta: 'Conectar WhatsApp',
-      link: '/app/channels',
+      link: '/channels',
       icon: 'smartphone',
     },
     {
@@ -236,7 +232,7 @@ export class GetStartedPage implements OnInit {
       body: 'Escribe al WhatsApp de tu negocio y revisa cómo responde tu vendedor IA.',
       done: this.hasConversation(),
       cta: 'Ver mensajes',
-      link: '/app/messages',
+      link: '/messages',
       icon: 'message',
     },
     {
@@ -245,7 +241,7 @@ export class GetStartedPage implements OnInit {
       body: 'Crea un pedido desde una conversación o desde Pedidos y revisa su estado de pago.',
       done: this.hasOrder(),
       cta: 'Ver pedidos',
-      link: '/app/orders',
+      link: '/orders',
       icon: 'shoppingBag',
     },
   ]);
@@ -262,37 +258,37 @@ export class GetStartedPage implements OnInit {
       {
         id: 'product-pub',
         label: 'Crear una publicación de producto',
-        link: '/app/products',
+        link: '/products',
         fillPrompt: 'Ayúdame a crear una publicación de producto',
       },
       {
         id: 'product-search',
         label: 'Ayúdame a buscar productos',
-        link: '/app/products',
+        link: '/products',
         fillPrompt: 'Ayúdame a buscar productos en mi catálogo',
       },
       {
         id: 'start',
         label: 'Ayúdame a empezar',
-        link: '/app/get-started',
+        link: '/get-started',
         fillPrompt: 'Ayúdame a empezar',
       },
       {
         id: 'product-images',
         label: 'Generar imágenes de productos',
-        link: '/app/products',
+        link: '/products',
         fillPrompt: 'Ayúdame a generar imágenes de productos',
       },
       {
         id: 'product-desc',
         label: 'Escribir una descripción de producto',
-        link: '/app/products',
+        link: '/products',
         fillPrompt: 'Ayúdame a escribir una descripción de producto',
       },
       {
         id: 'business-idea',
         label: 'Ayúdame a encontrar una idea de negocio',
-        link: '/app/seller',
+        link: '/seller',
         fillPrompt: 'Ayúdame a encontrar una idea de negocio',
       },
     ];
@@ -301,7 +297,7 @@ export class GetStartedPage implements OnInit {
         {
           id: 'playground',
           label: 'Probar cómo responde mi vendedor',
-          link: '/app/seller/profile',
+          link: '/seller/profile',
           queryParams: { playground: '1' },
           fillPrompt: 'Probar cómo responde mi vendedor',
         },
@@ -344,7 +340,6 @@ export class GetStartedPage implements OnInit {
   readonly readyToSell = computed(() => this.agentReady() && this.hasProduct() && this.channelReady());
 
   ngOnInit(): void {
-    this.destroyRef.onDestroy(() => this.clearReplyTimer());
     interval(4200)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -515,120 +510,17 @@ export class GetStartedPage implements OnInit {
   private openAssistantWith(text: string): void {
     const next = text.trim();
     if (!next) return;
-    this.clearReplyTimer();
-    this.assistant.open.set(true);
-    this.assistant.mode.set('dock');
-    this.assistant.title.set(next.slice(0, 72));
-    this.assistant.messages.set([]);
-    this.assistant.drafting.set(false);
-    this.assistant.plusOpen.set(false);
-    this.appendUserAndReply(next);
-  }
-
-  private appendUserAndReply(text: string): void {
-    const user: AssistantPanelMessage = {
-      id: `u-${++this.messageSeq}`,
-      role: 'user',
-      text,
-    };
-    this.assistant.messages.update((messages) => [...messages, user]);
-    this.assistant.drafting.set(true);
-    this.clearReplyTimer();
-    this.replyTimer = setTimeout(() => {
-      this.assistant.drafting.set(false);
-      this.assistant.messages.update((messages) => [...messages, this.buildAssistantReply(text)]);
-      this.replyTimer = null;
-    }, 700);
-  }
-
-  private buildAssistantReply(text: string): AssistantPanelMessage {
-    const lower = text.toLocaleLowerCase('es');
-    const next = this.nextItem();
-    const pending = this.items().filter((item) => !item.done);
-
-    if (/empezar|primeros pasos|configurar (mi |tu )?negocio|ayúdame a empezar/.test(lower)) {
-      return {
-        id: `a-${++this.messageSeq}`,
-        role: 'assistant',
-        status: 'Se revisó tu avance de configuración',
-        text: `Perfecto. Para dejar ${this.businessName()} listo para vender, te recomiendo este orden:`,
-        bullets: [
-          'Agrega tu primer producto (título, precio y foto).',
-          'Configura la personalidad de tu vendedor IA y pruébalo.',
-          'Conecta WhatsApp para atender clientes reales.',
-          'Revisa tu primera conversación y confirma un pedido de prueba.',
-        ],
-        actions: [
-          {
-            id: 'guide',
-            label: 'Primeros pasos para configurar tu negocio',
-            link: next?.link ?? '/app/seller/profile',
-            queryParams: next ? undefined : { playground: '1' },
-          },
-          ...pending.slice(0, 2).map((item) => ({
-            id: item.id,
-            label: item.cta,
-            link: item.link,
-          })),
-        ].filter(
-          (action, index, list) => list.findIndex((item) => item.link === action.link) === index,
-        ),
-      };
-    }
-
-    const route = this.routeForPrompt(text);
-    const matched = this.items().find((item) => item.link === route.link);
-    return {
-      id: `a-${++this.messageSeq}`,
-      role: 'assistant',
-      status: 'Se consultó tu guía de configuración',
-      text: matched
-        ? `${matched.body} Cuando quieras, abre el módulo y avanza este paso.`
-        : 'Puedo llevarte al módulo correcto de la consola para seguir configurando tu negocio.',
-      actions: [
-        {
-          id: 'go',
-          label: matched?.cta ?? 'Abrir módulo',
-          link: route.link,
-          queryParams: route.queryParams,
-        },
-      ],
-    };
+    this.assistant.openWith(next, 'dock');
   }
 
   private handlePlusAction(id: string): void {
     const next = this.nextItem();
     if (id === 'destination') {
       if (next) this.openAssistantWith(next.title);
-      else void this.router.navigate(['/app/seller/profile'], { queryParams: { playground: '1' } });
+      else void this.router.navigate(['/seller/profile'], { queryParams: { playground: '1' } });
       return;
     }
     this.assistant.onPlus(id);
   }
 
-  private clearReplyTimer(): void {
-    if (this.replyTimer) {
-      clearTimeout(this.replyTimer);
-      this.replyTimer = null;
-    }
-  }
-
-  private routeForPrompt(text: string): { link: string; queryParams?: Record<string, string> } {
-    const lower = text.toLocaleLowerCase('es');
-    if (/producto|catálogo|catalogo|precio|foto|descripci/.test(lower)) return { link: '/app/products' };
-    if (/tema|diseño|diseno|tienda web|personaliz/.test(lower)) return { link: '/app/store' };
-    if (/pago|mercadopago|yape|tarjeta|billetera/.test(lower)) return { link: '/app/payments' };
-    if (/dominio|url|dominio personalizado/.test(lower)) return { link: '/app/domain' };
-    if (/env[ií]o|tarifa|olva|shalom|pickup|recojo/.test(lower)) return { link: '/app/shipping' };
-    if (/whatsapp|canal|instagram|conectar/.test(lower)) return { link: '/app/channels' };
-    if (/pedido|cobro/.test(lower)) return { link: '/app/orders' };
-    if (/mensaje|conversaci|chat|cliente/.test(lower)) return { link: '/app/messages' };
-    if (/probar|playground|atiende|responde/.test(lower)) {
-      return { link: '/app/seller/profile', queryParams: { playground: '1' } };
-    }
-    if (/vendedor|personalidad|faq|límite|limite/.test(lower)) return { link: '/app/seller' };
-    const next = this.nextItem();
-    if (next) return { link: next.link };
-    return { link: '/app/seller/profile', queryParams: { playground: '1' } };
-  }
 }

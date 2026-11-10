@@ -243,7 +243,7 @@ export class StoreEditorPage {
   readonly sectionQuery = signal('');
   readonly libraryQuery = signal('');
   readonly refreshingFrame = signal(false);
-  /** Same home-assistant dock panel as `/app/get-started`. */
+  /** Same home-assistant dock panel as `/get-started`. */
   readonly assistantOpen = signal(false);
   readonly assistantMode = signal<AssistantPanelMode>('dock');
   readonly assistantTitle = signal('Diseño de tu tienda');

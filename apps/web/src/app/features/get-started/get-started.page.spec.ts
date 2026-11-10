@@ -13,6 +13,7 @@ import { OrdersApiService } from '../../core/api/orders-api.service';
 import { PaymentsApiService } from '../../core/api/payments-api.service';
 import { ShippingApiService } from '../../core/api/shipping-api.service';
 import { StoreApiService } from '../../core/api/store-api.service';
+import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
 import { GetStartedPage } from './get-started.page';
 
 const assistantStore = {
@@ -21,6 +22,7 @@ const assistantStore = {
   ready: signal(true),
   ensureLoaded: vi.fn(async () => undefined),
   setMemoryEnabled: vi.fn(async () => undefined),
+  reply: vi.fn(async () => ({ text: 'Respuesta', status: 'Respuesta de tu asistente' })),
   replaceConversations: vi.fn(),
   scheduleUpsert: vi.fn(),
   renameConversation: vi.fn(async () => undefined),
@@ -57,7 +59,10 @@ async function setup(healthStatus = 'CONNECTED', isActive = true, fail = false, 
   return { fixture, page: fixture.componentInstance, catalog };
 }
 
-afterEach(() => TestBed.resetTestingModule());
+afterEach(() => {
+  vi.useRealTimers();
+  TestBed.resetTestingModule();
+});
 
 describe('onboarding readiness and recovery', () => {
   it('renders the seller score against the API maximum', async () => {
@@ -143,5 +148,18 @@ describe('onboarding readiness and recovery', () => {
     expect(page.errorMessage()).toBeNull();
     expect(page.readyToSell()).toBe(true);
     expect(fixture.nativeElement.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('100');
+  });
+
+  it('completes a home assistant request through the shell-owned assistant', async () => {
+    const { page } = await setup();
+    const assistant = TestBed.inject(ConsoleAssistantLayoutService);
+
+    page.onHomeComposerSubmitted('Ayúdame a empezar');
+
+    expect(assistant.open()).toBe(true);
+    await vi.waitFor(() => expect(assistant.drafting()).toBe(false));
+    expect(assistant.drafting()).toBe(false);
+    expect(assistant.messages()).toHaveLength(2);
+    expect(assistant.messages()[1]?.role).toBe('assistant');
   });
 });

@@ -58,7 +58,7 @@
     <nav class="seller-tabs tw:flex tw:min-w-0 tw:gap-1 tw:overflow-x-auto tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:pb-2" aria-label="Secciones del vendedor">
       @for (item of sections; track item.id) {
         <a class="tw:console-nav-link tw:shrink-0 tw:whitespace-nowrap"
-          [routerLink]="['/app/seller', item.id]"
+          [routerLink]="['/seller', item.id]"
           [queryParams]="sectionQuery()"
           [class.is-active]="section() === item.id"
           [attr.aria-current]="section() === item.id ? 'page' : null"
@@ -370,7 +370,7 @@
                 @if (channels().length === 0) {
                   <div class="empty-inline">
                     <p class="empty-note">Aún no conectaste ningún canal.</p>
-                    <a class="link-btn" routerLink="/app/channels">Conectar WhatsApp</a>
+                    <a class="link-btn" routerLink="/channels">Conectar WhatsApp</a>
                   </div>
                 } @else {
                   <ul

@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
 import type {
   AssistantConversation,
   AssistantPanelMessage,
@@ -10,15 +11,16 @@ import { ConsoleDictationSession } from '../features/get-started/console-dictati
 
 /**
  * Global console assistant host (Sidekick-style): floating composer + dock/full
- * panel live in the shell so they persist across every `/app/*` view.
+ * panel live in the shell so they persist across every `/*` view.
  */
 @Injectable({ providedIn: 'root' })
 export class ConsoleAssistantLayoutService {
   private readonly router = inject(Router);
+  private readonly assistantApi = inject(ConsoleAssistantApiService);
   private readonly dictation = new ConsoleDictationSession();
-  private replyTimer: ReturnType<typeof setTimeout> | null = null;
   private messageSeq = 0;
   private openHistoryRequest: (() => void) | null = null;
+  private requestVersion = 0;
 
   readonly open = signal(false);
   readonly mode = signal<AssistantPanelMode>('dock');
@@ -76,7 +78,7 @@ export class ConsoleAssistantLayoutService {
   }
 
   close(): void {
-    this.clearReplyTimer();
+    this.requestVersion++;
     this.open.set(false);
     this.drafting.set(false);
     this.plusOpen.set(false);
@@ -88,14 +90,14 @@ export class ConsoleAssistantLayoutService {
   }
 
   resetChat(): void {
-    this.clearReplyTimer();
+    this.requestVersion++;
     this.messages.set([]);
     this.drafting.set(false);
     this.title.set('Trabaja con tu asistente');
   }
 
   restoreConversation(conversation: AssistantConversation): void {
-    this.clearReplyTimer();
+    this.requestVersion++;
     this.drafting.set(false);
     this.title.set(conversation.title || 'Trabaja con tu asistente');
     this.messages.set(conversation.messages.map((m) => ({ ...m })));
@@ -104,6 +106,7 @@ export class ConsoleAssistantLayoutService {
   openWith(text: string, mode: AssistantPanelMode = 'dock'): void {
     const next = text.trim();
     if (!next) return;
+    this.requestVersion++;
     this.open.set(true);
     this.mode.set(mode);
     this.title.set(next.slice(0, 72));
@@ -139,7 +142,7 @@ export class ConsoleAssistantLayoutService {
     this.plusOpen.set(false);
     switch (id) {
       case 'destination':
-        void this.router.navigate(['/app/get-started']);
+        void this.router.navigate(['/get-started']);
         break;
       case 'mention':
         this.prompt.update((value) => (value.includes('@') ? value : `${value}@`.trimStart()));
@@ -151,10 +154,10 @@ export class ConsoleAssistantLayoutService {
         break;
       case 'store':
       case 'apps':
-        void this.router.navigate(['/app/store']);
+        void this.router.navigate(['/store']);
         break;
       case 'channels':
-        void this.router.navigate(['/app/channels']);
+        void this.router.navigate(['/channels']);
         break;
       default:
         break;
@@ -191,11 +194,11 @@ export class ConsoleAssistantLayoutService {
   }
 
   destroy(): void {
-    this.clearReplyTimer();
     this.dictation.destroy();
   }
 
   private appendUserAndReply(text: string): void {
+    if (this.drafting()) return;
     const user: AssistantPanelMessage = {
       id: `u-${++this.messageSeq}`,
       role: 'user',
@@ -203,38 +206,22 @@ export class ConsoleAssistantLayoutService {
     };
     this.messages.update((messages) => [...messages, user]);
     this.drafting.set(true);
-    this.clearReplyTimer();
-    this.replyTimer = setTimeout(() => {
-      this.drafting.set(false);
-      this.messages.update((messages) => [...messages, this.buildReply(text)]);
-      this.replyTimer = null;
-    }, 700);
+    void this.requestReply(text, this.requestVersion);
   }
 
-  private buildReply(text: string): AssistantPanelMessage {
-    const route = routeForPrompt(text);
-    return {
-      id: `a-${++this.messageSeq}`,
-      role: 'assistant',
-      status: 'Se consultó tu guía de la consola',
-      text: 'Puedo llevarte al módulo correcto para seguir configurando o gestionando tu negocio.',
-      actions: [
-        {
-          id: 'go',
-          label: route.label,
-          link: route.link,
-          queryParams: route.queryParams,
-        },
-      ],
-    };
-  }
-
-  private clearReplyTimer(): void {
-    if (this.replyTimer) {
-      clearTimeout(this.replyTimer);
-      this.replyTimer = null;
+  private async requestReply(text: string, version: number): Promise<void> {
+    try {
+      const reply = await this.assistantApi.reply(text);
+      if (version !== this.requestVersion) return;
+      this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', text: reply.text, status: reply.status }]);
+    } catch {
+      if (version !== this.requestVersion) return;
+      this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', status: 'No pudimos conectar con el asistente', text: 'Revisa tu conexión e inténtalo de nuevo. Tu mensaje no se perdió.' }]);
+    } finally {
+      if (version === this.requestVersion) this.drafting.set(false);
     }
   }
+
 }
 
 function routeForPrompt(text: string): {
@@ -244,43 +231,43 @@ function routeForPrompt(text: string): {
 } {
   const lower = text.toLocaleLowerCase('es');
   if (/empezar|primeros pasos|configurar (mi |tu )?negocio|ayúdame a empezar/.test(lower)) {
-    return { label: 'Ir a Inicio', link: '/app/get-started' };
+    return { label: 'Ir a Inicio', link: '/get-started' };
   }
   if (/producto|catálogo|catalogo|precio|foto|descripci/.test(lower)) {
-    return { label: 'Abrir productos', link: '/app/products' };
+    return { label: 'Abrir productos', link: '/products' };
   }
   if (/tema|diseño|diseno|tienda web|personaliz|editor/.test(lower)) {
-    return { label: 'Abrir tienda web', link: '/app/store' };
+    return { label: 'Abrir tienda web', link: '/store' };
   }
   if (/pago|mercadopago|yape|tarjeta|billetera/.test(lower)) {
-    return { label: 'Abrir pagos', link: '/app/payments' };
+    return { label: 'Abrir pagos', link: '/payments' };
   }
   if (/dominio|url|dominio personalizado/.test(lower)) {
-    return { label: 'Abrir dominio', link: '/app/domain' };
+    return { label: 'Abrir dominio', link: '/domain' };
   }
   if (/env[ií]o|tarifa|olva|shalom|pickup|recojo/.test(lower)) {
-    return { label: 'Abrir envíos', link: '/app/shipping' };
+    return { label: 'Abrir envíos', link: '/shipping' };
   }
   if (/whatsapp|canal|instagram|conectar/.test(lower)) {
-    return { label: 'Abrir canales', link: '/app/channels' };
+    return { label: 'Abrir canales', link: '/channels' };
   }
   if (/pedido|cobro/.test(lower)) {
-    return { label: 'Abrir pedidos', link: '/app/orders' };
+    return { label: 'Abrir pedidos', link: '/orders' };
   }
   if (/mensaje|conversaci|chat|cliente/.test(lower)) {
-    return { label: 'Abrir mensajes', link: '/app/messages' };
+    return { label: 'Abrir mensajes', link: '/messages' };
   }
   if (/probar|playground|atiende|responde/.test(lower)) {
-    return { label: 'Probar vendedor', link: '/app/seller/profile', queryParams: { playground: '1' } };
+    return { label: 'Probar vendedor', link: '/seller/profile', queryParams: { playground: '1' } };
   }
   if (/vendedor|personalidad|faq|límite|limite/.test(lower)) {
-    return { label: 'Abrir vendedor IA', link: '/app/seller' };
+    return { label: 'Abrir vendedor IA', link: '/seller' };
   }
   if (/plan|suscrip|factur/.test(lower)) {
-    return { label: 'Abrir planes', link: '/app/plans' };
+    return { label: 'Abrir planes', link: '/plans' };
   }
   if (/ajuste|cuenta|equipo|permiso/.test(lower)) {
-    return { label: 'Abrir ajustes', link: '/app/settings' };
+    return { label: 'Abrir ajustes', link: '/settings' };
   }
-  return { label: 'Ir a Inicio', link: '/app/get-started' };
+  return { label: 'Ir a Inicio', link: '/get-started' };
 }

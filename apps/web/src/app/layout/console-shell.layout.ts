@@ -27,6 +27,8 @@ import {
 import {
   DsIconComponent,
   DsIconName,
+  DsBannerComponent,
+  DsBannerTone,
   DsMenuComponent,
   DsModalDirective,
 } from '@agopify/ui';
@@ -62,6 +64,12 @@ type PaletteAction = {
   integration?: IntegrationKey;
 };
 
+type QuotaWarning = {
+  tone: DsBannerTone;
+  title: string | null;
+  message: string;
+};
+
 @Component({
   selector: 'app-console-shell',
   standalone: true,
@@ -71,6 +79,7 @@ type PaletteAction = {
     RouterLinkActive,
     NgTemplateOutlet,
     DsIconComponent,
+    DsBannerComponent,
     DsModalDirective,
     DsMenuComponent,
     ConsoleRailTooltipDirective,
@@ -116,7 +125,7 @@ export class ConsoleShellLayout {
     { id: 'ajustes', label: 'Ajustes' },
   ] as const;
   /** Hard limits / expired plan — content banner. Trial uses the rail notice. */
-  readonly quotaWarning = signal<string | null>(null);
+  readonly quotaWarning = signal<QuotaWarning | null>(null);
   /** Compact trial countdown pinned in the navigation rail. */
   readonly trialDaysLeft = signal<number | null>(null);
   readonly trialLabel = computed(() => {
@@ -141,50 +150,50 @@ export class ConsoleShellLayout {
     {
       id: 'start',
       label: null,
-      items: [{ label: 'Inicio', path: '/app/get-started', icon: 'home' }],
+      items: [{ label: 'Inicio', path: '/get-started', icon: 'home' }],
     },
     {
       id: 'sell',
       label: 'Ventas',
       items: [
-        { label: 'Vendedor IA', path: '/app/seller', icon: 'bot' },
-        { label: 'Mensajes', path: '/app/messages', icon: 'message' },
-        { label: 'Pedidos', path: '/app/orders', icon: 'shoppingBag' },
-        { label: 'Envíos', path: '/app/shipping', icon: 'truck' },
+        { label: 'Vendedor IA', path: '/seller', icon: 'bot' },
+        { label: 'Mensajes', path: '/messages', icon: 'message' },
+        { label: 'Pedidos', path: '/orders', icon: 'shoppingBag' },
+        { label: 'Envíos', path: '/shipping', icon: 'truck' },
       ],
     },
     {
       id: 'catalog',
       label: 'Catálogo y tienda',
       items: [
-        { label: 'Productos', path: '/app/products', icon: 'package' },
-        { label: 'Inventario', path: '/app/inventory', icon: 'list' },
-        { label: 'Descuentos', path: '/app/coupons', icon: 'ticketPercent', integration: 'store' },
+        { label: 'Productos', path: '/products', icon: 'package' },
+        { label: 'Inventario', path: '/inventory', icon: 'list' },
+        { label: 'Descuentos', path: '/coupons', icon: 'ticketPercent', integration: 'store' },
       ],
     },
     {
       id: 'connect',
       label: 'Conexiones',
       items: [
-        { label: 'Canales', path: '/app/channels', icon: 'radio' },
-        { label: 'Cobros', path: '/app/payments', icon: 'wallet' },
-        { label: 'Integraciones', path: '/app/integrations', icon: 'plug' },
+        { label: 'Canales', path: '/channels', icon: 'radio' },
+        { label: 'Cobros', path: '/payments', icon: 'wallet' },
+        { label: 'Integraciones', path: '/integrations', icon: 'plug' },
       ],
     },
     {
       id: 'results',
       label: 'Resultados',
-      items: [{ label: 'Métricas', path: '/app/metrics', icon: 'chartColumn' }],
+      items: [{ label: 'Métricas', path: '/metrics', icon: 'chartColumn' }],
     },
   ];
 
   private readonly baseFooterItems: ConsoleNavItem[] = [
-    { label: 'Ajustes', path: '/app/settings', icon: 'settings' },
+    { label: 'Ajustes', path: '/settings', icon: 'settings' },
   ];
   readonly accountItems: ConsoleNavItem[] = [
-    { label: 'Mi perfil', path: '/app/profile', icon: 'user' },
-    { label: 'Tu plan', path: '/app/plans', icon: 'creditCard' },
-    { label: 'Centro de ayuda', path: '/app/help', icon: 'circleHelp' },
+    { label: 'Mi perfil', path: '/profile', icon: 'user' },
+    { label: 'Tu plan', path: '/plans', icon: 'creditCard' },
+    { label: 'Centro de ayuda', path: '/help', icon: 'circleHelp' },
   ];
 
   /** Pages of active integrations, placed right after their closest sibling. */
@@ -231,7 +240,7 @@ export class ConsoleShellLayout {
     ),
     { initialValue: this.router.url },
   );
-  readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/app/get-started');
+  readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/get-started');
   readonly context = computed(() => contextForUrl(this.currentUrl()));
   /**
  * settings: primary nav is forced condensed while the context subnav is open
@@ -261,9 +270,9 @@ export class ConsoleShellLayout {
   readonly currentLocation = computed(() => {
     if (this.context()) return { group: this.context()!.label, label: this.contextLocation() ?? this.context()!.label };
     const path = this.currentUrl().split(/[?#]/)[0];
-    const sellerSection = SELLER_SECTIONS.find(section => path === `/app/seller/${section.id}`);
+    const sellerSection = SELLER_SECTIONS.find(section => path === `/seller/${section.id}`);
     if (sellerSection) return { group: 'Vendedor IA', label: sellerSection.label };
-    if (path === '/app/products/import') return { group: 'Productos', label: 'Importar catálogo' };
+    if (path === '/products/import') return { group: 'Productos', label: 'Importar catálogo' };
     for (const group of this.navGroups()) {
       for (const item of group.items) {
         if (path === item.path || path.startsWith(`${item.path}/`)) {
@@ -276,7 +285,7 @@ export class ConsoleShellLayout {
     return {
       group: 'Tu negocio',
       label:
-        item?.label ?? integration?.name ?? (path === '/app/profile' ? 'Mi perfil' : 'Consola'),
+        item?.label ?? integration?.name ?? (path === '/profile' ? 'Mi perfil' : 'Consola'),
     };
   });
 
@@ -301,56 +310,56 @@ export class ConsoleShellLayout {
       id: 'start',
       label: 'Inicio',
       hint: 'Primeros pasos',
-      path: '/app/get-started',
+      path: '/get-started',
       icon: 'rocket',
     },
     {
       id: 'payments',
       label: 'Conectar Mercado Pago',
       hint: 'Cobros · tarjeta y Yape',
-      path: '/app/payments',
+      path: '/payments',
       icon: 'wallet',
     },
     {
       id: 'whatsapp',
       label: 'Conectar WhatsApp',
       hint: 'Conecta el número de tu negocio',
-      path: '/app/channels',
+      path: '/channels',
       icon: 'whatsapp',
     },
     {
       id: 'test-seller',
       label: 'Probar vendedor',
       hint: 'Prueba el vendedor sin clientes reales',
-      path: '/app/seller/profile',
+      path: '/seller/profile',
       icon: 'bot',
     },
     ...SELLER_SECTIONS.map((section) => ({
       id: `seller-${section.id}`,
       label: section.label,
       hint: `Vendedor IA · ${section.hint}`,
-      path: `/app/seller/${section.id}`,
+      path: `/seller/${section.id}`,
       icon: section.icon,
     })),
     {
       id: 'products',
       label: 'Productos',
       hint: 'Catálogo vendible',
-      path: '/app/products',
+      path: '/products',
       icon: 'package',
     },
     {
       id: 'inventory',
       label: 'Inventario',
       hint: 'Stock por SKU',
-      path: '/app/inventory',
+      path: '/inventory',
       icon: 'list',
     },
     {
       id: 'coupons',
       label: 'Descuentos',
       hint: 'Promociones para tu tienda web',
-      path: '/app/coupons',
+      path: '/coupons',
       icon: 'ticketPercent',
       integration: 'store',
     },
@@ -358,42 +367,42 @@ export class ConsoleShellLayout {
       id: 'messages',
       label: 'Mensajes',
       hint: 'Conversaciones y atención a clientes',
-      path: '/app/messages',
+      path: '/messages',
       icon: 'message',
     },
     {
       id: 'orders',
       label: 'Pedidos',
       hint: 'Pedidos y pagos de compradores',
-      path: '/app/orders',
+      path: '/orders',
       icon: 'shoppingBag',
     },
     {
       id: 'shipping',
       label: 'Envíos',
       hint: 'Delivery, agencias y recojo',
-      path: '/app/shipping',
+      path: '/shipping',
       icon: 'truck',
     },
     {
       id: 'plans',
       label: 'Planes',
       hint: 'Tu plan y límites',
-      path: '/app/plans',
+      path: '/plans',
       icon: 'creditCard',
     },
     {
       id: 'profile',
       label: 'Mi perfil',
       hint: 'Nombre, contraseña y sesiones',
-      path: '/app/profile',
+      path: '/profile',
       icon: 'user',
     },
     {
       id: 'help',
       label: 'Ayuda',
       hint: 'Ayuda de la consola',
-      path: '/app/help',
+      path: '/help',
       icon: 'circleHelp',
     },
   ];
@@ -415,7 +424,7 @@ export class ConsoleShellLayout {
         id: 'integrations',
         label: 'Integraciones',
         hint: 'Canales, cobros, equipo y acceso anticipado a tienda',
-        path: '/app/integrations',
+        path: '/integrations',
         icon: 'plug',
       },
     ];
@@ -428,11 +437,11 @@ export class ConsoleShellLayout {
   readonly searchResults = computed(() => {
     const filter = this.paletteFilter();
     const q = normalizeSearch(this.paletteQuery());
-    const sections = this.filteredPalette().filter(action => filter === 'todos' || filter === 'productos' && ['/app/products', '/app/inventory', '/app/coupons'].includes(action.path) || filter === 'vendedor' && action.path.startsWith('/app/seller') || filter === 'conexiones' && ['/app/channels', '/app/payments', '/app/integrations', '/app/tiktok-live'].includes(action.path) || filter === 'ajustes' && (action.id.startsWith('context-') || ['/app/profile', '/app/help', '/app/plans'].includes(action.path)));
+    const sections = this.filteredPalette().filter(action => filter === 'todos' || filter === 'productos' && ['/products', '/inventory', '/coupons'].includes(action.path) || filter === 'vendedor' && action.path.startsWith('/seller') || filter === 'conexiones' && ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path) || filter === 'ajustes' && (action.id.startsWith('context-') || ['/profile', '/help', '/plans'].includes(action.path)));
     const unique = [...new Map(sections.map(action => [action.path, action])).values()];
  /* búsqueda: empty query shows centered prompt (or Recientes only). */
     if (!q && filter === 'todos') return this.paletteRecent().slice(0, 7);
-    const products: PaletteAction[] = (filter === 'todos' || filter === 'productos') && (q || filter === 'productos') ? this.paletteProducts().filter(product => q.split(/\s+/).every(token => normalizeSearch(product.name + ' ' + (product.sku ?? '') + ' ' + (product.brand ?? '') + ' ' + (product.variants ?? []).map(variant => variant.sku ?? '').join(' ')).includes(token))).slice(0, 12).map(product => ({ id: `product-${product.id}`, label: product.name, hint: `Producto${product.sku ? ' · ' + product.sku : ''} · Ver en el catálogo`, path: '/app/products?q=' + encodeURIComponent(product.name), icon: 'package' })) : [];
+    const products: PaletteAction[] = (filter === 'todos' || filter === 'productos') && (q || filter === 'productos') ? this.paletteProducts().filter(product => q.split(/\s+/).every(token => normalizeSearch(product.name + ' ' + (product.sku ?? '') + ' ' + (product.brand ?? '') + ' ' + (product.variants ?? []).map(variant => variant.sku ?? '').join(' ')).includes(token))).slice(0, 12).map(product => ({ id: `product-${product.id}`, label: product.name, hint: `Producto${product.sku ? ' · ' + product.sku : ''} · Ver en el catálogo`, path: '/products?q=' + encodeURIComponent(product.name), icon: 'package' })) : [];
     return [...products, ...unique.slice(0, 15)];
   });
   readonly selectedSearchResult = computed(() => this.searchResults()[Math.min(this.paletteIndex(), Math.max(0, this.searchResults().length - 1))]);
@@ -496,26 +505,38 @@ export class ConsoleShellLayout {
         usage.planStatus === 'TRIAL' && daysLeft !== null ? Math.max(0, daysLeft) : null,
       );
       if (usage.planStatus === 'EXPIRED') {
-        this.quotaWarning.set(
-          'Tu plan venció: tu vendedor IA no atiende chats nuevos. Renueva tu plan para volver a la normalidad.',
-        );
+        this.quotaWarning.set({
+          tone: 'critical',
+          title: 'Tu plan venció',
+          message: 'Tu vendedor IA no atiende chats nuevos. Renueva tu plan para reactivarlo.',
+        });
       } else if (usage.conversationAtLimit) {
-        this.quotaWarning.set(
-          `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Tu vendedor IA sigue atendiendo a quienes ya te escribieron.`,
-        );
+        this.quotaWarning.set({
+          tone: 'warning',
+          title: null,
+          message: `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Tu vendedor IA sigue atendiendo a quienes ya te escribieron.`,
+        });
       } else if (usage.aiAtLimit) {
-        this.quotaWarning.set(
-          'Usaste las respuestas con IA de este mes: tu vendedor sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
-        );
+        this.quotaWarning.set({
+          tone: 'warning',
+          title: null,
+          message: 'Usaste las respuestas con IA de este mes: tu vendedor sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
+        });
       } else if (usage.productAtLimit) {
-        this.quotaWarning.set(`Llegaste al máximo de ${usage.productQuota} productos de tu plan.`);
+        this.quotaWarning.set({
+          tone: 'warning',
+          title: null,
+          message: `Llegaste al máximo de ${usage.productQuota} productos de tu plan.`,
+        });
       } else if (
         usage.conversationQuota &&
         usage.conversationsUsed / usage.conversationQuota >= 0.85
       ) {
-        this.quotaWarning.set(
-          `Usaste ${usage.conversationsUsed} de tus ${usage.conversationQuota} chats nuevos de este mes.`,
-        );
+        this.quotaWarning.set({
+          tone: 'warning',
+          title: null,
+          message: `Usaste ${usage.conversationsUsed} de tus ${usage.conversationQuota} chats nuevos de este mes.`,
+        });
       } else {
         this.quotaWarning.set(null);
       }
@@ -572,7 +593,7 @@ export class ConsoleShellLayout {
     this.paletteRecent.update(recent => [action, ...recent.filter(item => item.path !== action.path)].slice(0, 4));
     this.closePalette();
     if (action.id === 'test-seller') {
-      void this.router.navigate(['/app/seller/profile'], {
+      void this.router.navigate(['/seller/profile'], {
         queryParams: { playground: '1' },
       });
       return;

@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -108,7 +109,7 @@ export class HomeAssistantPanel {
     effect(() => {
       const msgs = this.messages();
       if (!msgs.length || this.drafting()) return;
-      this.persistActiveConversation(msgs);
+      untracked(() => this.persistActiveConversation(msgs));
     });
 
     const onPointerDown = (event: PointerEvent) => {

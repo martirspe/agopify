@@ -54,6 +54,6 @@ export class IntegrationGateComponent {
   readonly locked = computed(() => !!this.state() && !this.state()!.included);
 
   go(): void {
-    void this.router.navigateByUrl(this.locked() ? '/app/plans' : '/app/integrations');
+    void this.router.navigateByUrl(this.locked() ? '/plans' : '/integrations');
   }
 }

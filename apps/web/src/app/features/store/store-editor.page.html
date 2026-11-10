@@ -23,7 +23,7 @@
     @if (loading()) {
       <div class="editor__workspace tw:min-w-0" aria-busy="true" aria-label="Cargando el editor">
         <div class="editor__toolbar">
-          <a routerLink="/app/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
+          <a routerLink="/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
             <ds-icon name="arrowLeft" [size]="1" />
           </a>
           <span class="editor__toolbar-title">Diseño de tu tienda</span>
@@ -33,7 +33,7 @@
     } @else if (loadError(); as error) {
       <div class="editor__workspace tw:min-w-0">
         <div class="editor__toolbar">
-          <a routerLink="/app/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
+          <a routerLink="/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
             <ds-icon name="arrowLeft" [size]="1" />
           </a>
           <span class="editor__toolbar-title">Diseño de tu tienda</span>
@@ -47,7 +47,7 @@
     } @else if (!active()) {
       <div class="editor__workspace tw:min-w-0">
         <div class="editor__toolbar">
-          <a routerLink="/app/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
+          <a routerLink="/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
             <ds-icon name="arrowLeft" [size]="1" />
           </a>
           <span class="editor__toolbar-title">Diseño de tu tienda</span>
@@ -60,7 +60,7 @@
       <div class="editor__workspace tw:min-w-0">
         <div class="editor__stage">
           <div class="editor__toolbar" role="toolbar" aria-label="Editor de tienda">
-            <a routerLink="/app/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
+            <a routerLink="/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
               <ds-icon name="arrowLeft" [size]="1" />
             </a>
             <button type="button" class="editor__tool" [attr.aria-pressed]="assistantOpen()" [attr.aria-label]="assistantOpen() ? 'Ocultar asistente' : 'Mostrar asistente'" (click)="toggleAssistant()">

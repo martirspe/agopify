@@ -19,6 +19,7 @@ import { RateLimit } from '../rate-limit/rate-limit.decorator';
 import { ConsoleAssistantService } from './console-assistant.service';
 import {
   CONSOLE_ASSISTANT_CONVERSATION_ID,
+  ConsoleAssistantReplyDto,
   ImportConsoleAssistantConversationsDto,
   RenameConsoleAssistantConversationDto,
   UpdateConsoleAssistantPreferencesDto,
@@ -44,6 +45,15 @@ export class ConsoleAssistantController {
   @Get()
   state(@CurrentUser() user: AuthUserPayload) {
     return this.assistant.getState(user.userId, user.tenantId);
+  }
+
+  @RateLimit('console-assistant-reply', 20)
+  @Post('reply')
+  reply(
+    @CurrentUser() user: AuthUserPayload,
+    @Body() dto: ConsoleAssistantReplyDto,
+  ) {
+    return this.assistant.reply(user.userId, user.tenantId, dto);
   }
 
   @RateLimit('console-assistant-prefs', 30)

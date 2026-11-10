@@ -22,31 +22,31 @@ export class HelpPage {
     {
       title: 'Configura lo esencial',
       body: 'Vendedor, un producto con precio y WhatsApp conectado.',
-      link: '/app/get-started',
+      link: '/get-started',
       cta: 'Ir a Empezar',
     },
     {
       title: 'Vendedor IA',
       body: 'Personalidad, preguntas frecuentes y límites. Puedes probar el vendedor sin clientes reales.',
-      link: '/app/seller',
+      link: '/seller',
       cta: 'Configurar vendedor',
     },
     {
       title: 'WhatsApp y ventana 24h',
       body: 'Conecta tu número con Meta, revisa el estado del canal y usa plantillas cuando pasen más de 24 horas.',
-      link: '/app/channels',
+      link: '/channels',
       cta: 'Ir a Canales',
     },
     {
       title: 'Pedido y pago en el chat',
       body: 'Crea el pedido desde Mensajes, envía el link de pago al comprador y sigue su estado en Pedidos.',
-      link: '/app/messages',
+      link: '/messages',
       cta: 'Abrir Mensajes',
     },
     {
       title: 'Plan y límites',
       body: 'Tu plan en Agopify es independiente de los cobros a tus compradores. Sube de plan antes de llegar al límite.',
-      link: '/app/plans',
+      link: '/plans',
       cta: 'Ver planes',
     },
     {

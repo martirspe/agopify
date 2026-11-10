@@ -112,7 +112,7 @@ describe('Profile forms and sessions', () => {
     await page.load(); expect(page.loadError()).toBe(false);
   });
   it('preserves manager-only navigation and makes failed logout recoverable', async () => {
-    const { page, fixture } = await setup(false); expect(fixture.nativeElement.querySelector('a[href="/app/team"]')).toBeNull();
+    const { page, fixture } = await setup(false); expect(fixture.nativeElement.querySelector('a[href="/team"]')).toBeNull();
     await page.logout(); expect(page.loggingOut()).toBe(false); expect(page.sessionNotice()?.tone).toBe('danger');
   });
 });

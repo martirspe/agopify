@@ -51,7 +51,8 @@ describe('ConsoleAssistantService', () => {
       },
     };
 
-    const service = new ConsoleAssistantService(prisma as never);
+    const models = { generate: jest.fn().mockResolvedValue(null) };
+    const service = new ConsoleAssistantService(prisma as never, models as never);
     return { service, prisma };
   }
 
