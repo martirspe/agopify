@@ -57,6 +57,7 @@
                 <nav
                   class="box-navigation d-none d-xl-block"
                   aria-label="Principal"
+                  storeSection="navigation"
                 >
                   <ul class="box-nav-menu font-geist">
                     @if (navigation(); as links) {
@@ -76,7 +77,7 @@
                         >
                       </li>
                       <li class="menu-item">
-                        <a routerLink="/productos" class="item-link"
+                        <a routerLink="/tienda" class="item-link"
                           ><span class="text">{{
                             demo.active ? "SHOP" : "TIENDA"
                           }}</span
@@ -85,8 +86,8 @@
                         <div class="sub-menu">
                           <ul class="sub-menu_list">
                             <li>
-                              <a routerLink="/productos">{{
-                                demo.active ? "Shop All" : "Ver catálogo"
+                              <a routerLink="/tienda">{{
+                                demo.active ? "Shop All" : "Ver la tienda"
                               }}</a>
                             </li>
                             <li>
@@ -240,7 +241,7 @@
             } @else {
               <li><a class="mb-menu-link" routerLink="/">Inicio</a></li>
               <li>
-                <a class="mb-menu-link" routerLink="/productos">Tienda</a>
+                <a class="mb-menu-link" routerLink="/tienda">Tienda</a>
               </li>
               <li>
                 <a class="mb-menu-link" routerLink="/legal">Información</a>
@@ -488,14 +489,14 @@
                 <div class="tf-collapse-content">
                   <ul class="footer-menu-list letter-space--3">
                     <li>
-                      <a class="cl-text-main link" routerLink="/productos">{{
-                        demo.active ? "Shop All" : "Ver catálogo"
+                      <a class="cl-text-main link" routerLink="/tienda">{{
+                        demo.active ? "Shop All" : "Ver la tienda"
                       }}</a>
                     </li>
                     <li>
                       <a
                         class="cl-text-main link"
-                        routerLink="/productos"
+                        routerLink="/tienda"
                         [queryParams]="{ orden: 'newest' }"
                         >{{ demo.active ? "New Arrivals" : "Novedades" }}</a
                       >
@@ -539,12 +540,7 @@
               <div
                 class="ft-text-nocopy font-geist text-uppercase fw-medium lh-22 letter-space--3"
               >
-                © {{ year }} {{ s.displayName }}.
-                {{
-                  demo.active
-                    ? "ALL RIGHTS RESERVED."
-                    : "Todos los derechos reservados."
-                }}
+                © 2026 Agopify · Powered by <a href="https://marrso.com/">MARRSO</a>
               </div>
             </div>
           </div>

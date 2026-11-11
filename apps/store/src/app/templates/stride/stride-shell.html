@@ -20,7 +20,7 @@
   }
   <div class="stride-utility">
     <div class="store-container">
-      <span>MODA · CALZADO · TU ESTILO</span
+      <span>{{ s.displayName }}</span
       ><a routerLink="/legal"
         >Información de compra <ds-icon name="arrowRight" [size]="0.9"
       /></a>
@@ -43,22 +43,22 @@
         >
         }
       </a>
-      <nav class="stride-nav" aria-label="Principal">
+      <nav class="stride-nav" aria-label="Principal" storeSection="navigation">
         @if (navigation(); as links) {
           @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> }
         } @else {
         <a
-          routerLink="/productos"
+          routerLink="/tienda"
           routerLinkActive="is-active"
           [routerLinkActiveOptions]="{ exact: true }"
           >Explorar</a
         >
         @for (category of s.categories.slice(0, 2); track category) {
-        <a routerLink="/productos" [queryParams]="{ categoria: category }"
+        <a routerLink="/tienda" [queryParams]="{ categoria: category }"
           >{{ category }}</a
         >
         }
-        <a routerLink="/productos" [queryParams]="{ orden: 'newest' }"
+        <a routerLink="/tienda" [queryParams]="{ orden: 'newest' }"
           >Novedades <span aria-hidden="true">↗</span></a
         >
         }
@@ -74,12 +74,12 @@
       <form
         class="stride-search"
         role="search"
-        action="/productos"
+        action="/tienda"
         method="get"
         (submit)="search($event, query.value)"
       >
         <label class="visually-hidden" for="stride-search"
-          >Buscar en el catálogo</label
+          >Buscar en la tienda</label
         >
         <input
           #query
@@ -157,11 +157,11 @@
       </div>
       <nav aria-label="Colecciones">
         <strong>ENCUENTRA TU ESTILO</strong
-        ><a routerLink="/productos">Todo el catálogo</a
-        ><a routerLink="/productos" [queryParams]="{ orden: 'newest' }"
+        ><a routerLink="/tienda">Toda la tienda</a
+        ><a routerLink="/tienda" [queryParams]="{ orden: 'newest' }"
           >Novedades</a
         >@for (category of s.categories.slice(0, 4); track category) {
-        <a routerLink="/productos" [queryParams]="{ categoria: category }"
+        <a routerLink="/tienda" [queryParams]="{ categoria: category }"
           >{{ category }}</a
         >
         }
@@ -188,8 +188,7 @@
       </nav>
     </div>
     <div class="store-container stride-footer__bottom">
-      <span>© {{ year }} {{ s.displayName }}</span>@if (s.showPlatformBadge) {
-      <span>Tienda creada con Agopify</span> }
+      <span>© 2026 Agopify · Powered by <a href="https://marrso.com/">MARRSO</a></span>
     </div>
   </footer>
 </div>

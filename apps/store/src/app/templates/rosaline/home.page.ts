@@ -85,7 +85,7 @@ export class RosalineHomePage extends HomePage {
             eyebrow: s?.displayName ?? "",
             title: "CUIDADO EN SERIO.\nTU PROPIO ESTILO.",
             text: s?.tagline ?? "",
-            cta: "Ver catálogo",
+            cta: "Ver la tienda",
           }
         : {}),
       ...(s?.templateContent.sections[id] ?? {}),

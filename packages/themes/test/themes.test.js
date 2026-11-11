@@ -28,7 +28,7 @@ test('identity names remain stable and SemVer comparison preserves numeric order
 
 test('all shipped releases have unique immutable identities and compatible contracts', () => {
   assert.deepEqual(themes.validateCatalog(), []);
-  assert.equal(themes.THEME_CATALOG.length, 8);
+  assert.equal(themes.THEME_CATALOG.length, 12);
   for (const theme of themes.THEME_CATALOG) assert.equal(themes.compatibility(theme).status, 'compatible');
   assert.equal(themes.getTheme('stride', '1.0.0').displayName, 'Impulso');
   assert.equal(themes.getTheme('stride', '1.1.0').id, 'agopify/stride');
@@ -149,8 +149,10 @@ test('a third party can define a unique declarative theme with the existing rend
 
 test('Rosaline console release is available for every industry without changing its presentation', () => {
  const previous=themes.getTheme('rosaline','1.0.0'); const current=themes.getTheme('rosaline');
- assert.equal(current.version,'1.1.0'); assert.equal(current.industries,'all');
- for(const key of ['renderer','sections','presets','tokens','settings','assets']) assert.deepEqual(current[key],previous[key]);
+ assert.equal(current.version,'1.2.0'); assert.equal(current.industries,'all');
+ for(const key of ['renderer','sections','tokens','settings','assets']) assert.deepEqual(current[key],previous[key]);
+ assert.deepEqual(current.presets[0].layout, previous.presets[0].layout);
+ assert.equal(current.presets[0].sections.hero.cta, 'Explorar la tienda');
  const content={version:1,sections:{hero:{title:'Mi negocio'}},theme:{accent:'#123456'},layouts:{rosaline:[{id:'hero',type:'hero'}]}};
  assert.deepEqual(themes.migrateContent(content,'rosaline','1.0.0','1.1.0'),content);
 });

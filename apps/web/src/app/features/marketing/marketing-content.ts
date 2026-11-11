@@ -3,109 +3,90 @@ export const MARKETING_PLANS = [
   {
     name: 'Inicia',
     price: 29,
-    description: 'Poco volumen. Ideal para probar el vendedor IA.',
-    highlights: ['50 chats / mes', '25 productos', '1 usuario'],
-    note: null,
+    description: 'Para tus primeras ventas con IA.',
+    chats: '50',
+    products: '25',
+    seats: '1',
+    onlineStore: false,
+    prioritySupport: false,
     featured: false,
   },
   {
     name: 'Crece',
     price: 79,
-    description: 'El plan para vender todos los días.',
-    highlights: ['400 chats / mes', '100 productos', '2 usuarios'],
-    note: '7 días gratis · sin tarjeta · 100 chats en la prueba',
+    description: 'Para negocios que venden a diario.',
+    chats: '400',
+    products: '100',
+    seats: '2',
+    onlineStore: true,
+    prioritySupport: false,
     featured: true,
   },
   {
     name: 'Escala',
     price: 199,
-    description: 'Más anuncios, más chats y equipo.',
-    highlights: ['1 200 chats / mes', '300 productos', '5 usuarios'],
-    note: null,
+    description: 'Para equipos con más pedidos.',
+    chats: '1 200',
+    products: '300',
+    seats: '5',
+    onlineStore: true,
+    prioritySupport: false,
     featured: false,
   },
   {
     name: 'Lidera',
     price: 549,
-    description: 'Alto volumen y soporte prioritario.',
-    highlights: ['4 000 chats / mes', '1 000 productos', '15 usuarios', 'Soporte prioritario'],
-    note: null,
+    description: 'Para comercios de alto volumen.',
+    chats: '4 000',
+    products: '1 000',
+    seats: '15',
+    onlineStore: true,
+    prioritySupport: true,
     featured: false,
   },
 ] as const;
 
-/** Shared by every plan — shown once above the cards, not repeated per plan. */
 export const MARKETING_INCLUDED_IN_ALL = [
-  'WhatsApp e Instagram con tu vendedor IA',
-  'Catálogo con precios y stock reales',
-  'Links de pago (tarjeta y Yape) en el chat',
-  'Pedidos y mensajes en la consola',
+  'Agente de ventas para WhatsApp e Instagram',
+  'Catálogo con precios y stock',
+  'Enlaces de pago por chat',
+  'Bandeja de mensajes y pedidos',
 ] as const;
 
 export const MARKETING_QUESTIONS = [
   {
-    question: '¿Qué es Agopify?',
-    answer:
-      'Agopify es una plataforma de comercio con IA: un vendedor inteligente en WhatsApp e Instagram que usa tu catálogo real y cobra en el chat, más una consola para operar conversaciones y pedidos. La tienda web está en desarrollo y aún no forma parte oficial de los planes.',
-  },
-  {
-    question: '¿Qué es un agente de ventas con IA?',
-    answer:
-      'Es tu vendedor digital en Agopify. Atiende conversaciones, recomienda productos con precio y stock de tu catálogo, guía la compra y puede enviar un enlace de pago. Tú defines su estilo y puedes pausarlo en cualquier chat.',
-  },
-  {
-    question: '¿Cómo interactúa el agente con los clientes?',
-    answer:
-      'Responde en WhatsApp Business e Instagram Direct. Usa el contexto de la conversación y consulta tu catálogo. No inventa precios ni stock. Si hace falta intervención humana, pausas la IA y continúas desde la consola.',
-  },
-  {
-    question: '¿Agopify incluye una tienda online?',
-    answer:
-      'Hoy el plan cubre tu vendedor IA, catálogo y cobros en el chat. La tienda web está en desarrollo: si aparece en la consola es acceso anticipado, sin formar parte oficial del plan ni del soporte dedicado.',
-  },
-  {
-    question: '¿Cómo funciona el catálogo?',
-    answer:
-      'Cargas productos con fotos, precios, variantes y stock — también puedes importar desde un archivo. El vendedor consulta esa información como fuente de verdad al recomendar y armar pedidos.',
-  },
-  {
-    question: '¿Qué canales de mensajería están disponibles?',
-    answer:
-      'WhatsApp Business (API oficial de Meta) e Instagram Direct. Ambos se gestionan en la misma consola. Otros canales solo se anuncian cuando estén integrados de verdad.',
-  },
-  {
-    question: '¿Puedo personalizar al vendedor IA?',
-    answer:
-      'Sí. Configuras su estilo y comportamiento desde la consola y lo pruebas en el playground antes de atender clientes reales.',
-  },
-  {
     question: '¿Cómo funciona la prueba gratis?',
     answer:
-      'Empiezas con 7 días del plan Crece, sin tarjeta. La prueba incluye hasta 100 chats nuevos. Al terminar, eliges un plan para seguir usando el servicio. No se realiza un cobro automático.',
+      'Tienes 7 días del plan Crece y hasta 100 conversaciones nuevas. Empiezas sin tarjeta ni cobros automáticos. Al terminar, elige un plan para seguir vendiendo con Agopify.',
   },
   {
-    question: '¿Cómo funciona el precio de los planes?',
+    question: '¿Cómo recomienda productos el agente de ventas?',
     answer:
-      'Los planes (Inicia, Crece, Escala y Lidera) se diferencian por capacidad: chats, productos y usuarios. Todos incluyen WhatsApp e Instagram con vendedor IA, catálogo, links de pago y consola. Los precios se muestran en soles con IGV.',
-  },
-  {
-    question: '¿Puedo crecer a medida que escala mi negocio?',
-    answer:
-      'Sí. Puedes cambiar de plan según el volumen de chats, el tamaño del catálogo y el tamaño del equipo. También puedes consultar tu consumo y sumar paquetes de chats desde la consola.',
+      'Usa el contexto de la conversación y consulta los precios, variantes y stock de tu catálogo. Puedes cargar productos desde la consola o importarlos desde un archivo.',
   },
   {
     question: '¿Puedo responder personalmente?',
     answer:
-      'Sí. Puedes escribir desde la consola sin detener al vendedor. Si quieres atender solo tú, usa «Pausar IA» en esa conversación y reáctivalo cuando estés listo.',
+      'Sí. Al enviar un mensaje desde la bandeja, la IA se pausa en esa conversación. Puedes reactivarla cuando termines. También puedes ajustar su estilo y probarlo antes de activar tus canales.',
   },
   {
     question: '¿Cómo recibo el pago de mis clientes?',
     answer:
-      'Conecta tu cuenta de Mercado Pago para enviar enlaces de pago por chat. Los métodos disponibles dependen de tu cuenta y de Mercado Pago. El dinero se abona en tu cuenta; Agopify no cobra comisión por venta. Se aplican las tarifas de Mercado Pago.',
+      'Vincula tu cuenta de Mercado Pago para enviar enlaces de pago desde el chat. Los métodos disponibles, como tarjeta o Yape, dependen de tu cuenta. El dinero llega a tu cuenta de Mercado Pago.',
   },
   {
     question: '¿Hay costos adicionales al plan?',
     answer:
-      'El plan cubre el uso de Agopify según sus límites. Las tarifas de mensajería que aplique Meta y las comisiones de Mercado Pago se pagan por separado a cada proveedor.',
+      'El precio de tu plan se muestra en soles e incluye IGV. Las tarifas de mensajería de Meta y de procesamiento de Mercado Pago se pagan por separado a cada proveedor.',
+  },
+  {
+    question: '¿Puedo cambiar de plan o ampliar mi capacidad?',
+    answer:
+      'Sí. Puedes cambiar de plan según tu volumen de conversaciones, productos y usuarios. También puedes consultar tu consumo y sumar paquetes de chats desde la consola.',
+  },
+  {
+    question: '¿En qué planes está incluida la tienda online?',
+    answer:
+      'La tienda online está incluida desde Crece. Elige una plantilla, personalízala y activa tu tienda con el mismo catálogo que usa tu agente. Para vender, configura tus entregas y conecta tu cuenta de Mercado Pago.',
   },
 ] as const;

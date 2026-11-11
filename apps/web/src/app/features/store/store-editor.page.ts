@@ -62,6 +62,7 @@ import { ConsoleDictationSession } from '../get-started/console-dictation';
 import {
   ContentHistory,
   MAX_BLOCKS,
+  MAX_MENU_LINKS,
   MAX_FAQ,
   THEME_COLORS,
   THEME_CORNERS,
@@ -75,10 +76,12 @@ import {
   canGenerateImage,
   clampValue,
   displayValue,
+  duplicateBlock,
   fieldKey,
   isOverridden,
   isTextField,
   layoutOf,
+  menuOf,
   listPageTextChanges,
   moveItem,
   newBlockId,
@@ -89,6 +92,7 @@ import {
   withFaq,
   withField,
   withLayout,
+  withMenu,
   withTheme,
   withoutField,
 } from './template-editor';
@@ -102,6 +106,7 @@ const NOTICE_MS = 4000;
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error';
 type Device = 'desktop' | 'tablet' | 'mobile';
+type ImageProposal = { section: string; field: string; original: string; originalOverride: string | undefined; url: string };
 const DEVICE_ORDER = ['desktop', 'tablet', 'mobile'] as const satisfies readonly Device[];
 
 /** A section as the panel lists it: `id` is the content key (`hero`, `text-a1b2c3`). */
@@ -189,6 +194,7 @@ export class StoreEditorPage {
   private savedAt: string | undefined;
   private imageTarget: { section: string; field: string } | null = null;
   private aiRequest = 0;
+  private imageRequest = 0;
   private messageSeq = 0;
   readonly homeDictating = this.homeDictation.active;
   readonly homeDictationSupported = this.homeDictation.supported;
@@ -292,8 +298,9 @@ export class StoreEditorPage {
   readonly aiPageSelected = signal<ReadonlySet<string>>(new Set());
   readonly aiPageIncludeBlocks = signal(true);
   readonly aiPagePromptValue = signal('');
-  /** `section.field` whose AI photo is being created; it lands in that field even if the panel closes. */
+  /** `section.field` whose AI photo is being created. Generation never changes the draft. */
   readonly aiImageBusy = signal<string | null>(null);
+  readonly imageProposal = signal<ImageProposal | null>(null);
   readonly fieldKey = fieldKey;
   readonly isText = isTextField;
   readonly canAiImage = canGenerateImage;
@@ -353,6 +360,11 @@ export class StoreEditorPage {
   }
   readonly blockCount = computed(() => this.bodySections().filter((s) => s.role === 'block').length);
   readonly maxBlocks = MAX_BLOCKS;
+  readonly maxMenuLinks = MAX_MENU_LINKS;
+  readonly menuLinks = computed(() => menuOf(this.content()));
+  readonly menuDestinations = computed(() =>
+    this.view()?.sections.find(section => section.id === 'navigation')?.fields.find(field => field.id === 'destination1')?.options ?? [],
+  );
   readonly section = computed(
     () => [...this.bodySections(), ...this.fixedSections()].find((s) => s.id === this.selectedSection()) ?? null,
   );
@@ -377,7 +389,11 @@ export class StoreEditorPage {
   });
 
   readonly assistantPlaceholder = computed(() =>
-    this.view()?.aiText ? 'Trabaja con Agopify' : 'La IA del editor no está disponible',
+    !this.view()?.aiText
+      ? 'La IA del editor no está disponible'
+      : this.inspectorOpen() && this.section()
+        ? `Pide un cambio a «${this.section()!.label}»`
+        : 'Describe el cambio que quieres en tu tienda',
   );
 
   readonly homePlusItems: EditorPlusItem[] = [
@@ -406,6 +422,7 @@ export class StoreEditorPage {
       await this.integrations.refresh();
       if (!this.active()) return;
       const view = await this.api.editor();
+      this.imageProposal.set(null);
       this.view.set(view);
       this.content.set(view.content);
       this.applyState(view);
@@ -494,6 +511,7 @@ export class StoreEditorPage {
 
   /** Clears host + preview selection (Escape or accordion collapse). */
   clearSelection(): void {
+    this.discardImageProposal();
     this.selectedSection.set(null);
     this.selectedField.set(null);
     this.inspectorOpen.set(false);
@@ -751,6 +769,17 @@ export class StoreEditorPage {
     this.selectSection(id);
   }
 
+  duplicateSection(id: string): void {
+    const view = this.view();
+    const section = this.bodySections().find((item) => item.id === id && item.role === 'block');
+    if (!view || !section || this.blockCount() >= MAX_BLOCKS) return;
+    const newId = newBlockId(typeOf(id));
+    this.change(duplicateBlock(this.content(), view.template, this.layout(), id, newId), null);
+    this.push();
+    this.selectSection(newId);
+    this.success('Sección duplicada. Puedes deshacerlo con Ctrl+Z.');
+  }
+
   removeSection(id: string): void {
     const view = this.view();
     if (!view) return;
@@ -786,6 +815,10 @@ export class StoreEditorPage {
   }
 
   value(section: string, field: string): string {
+    const proposal = this.imageProposal();
+    if (proposal?.section === section && proposal.field === field && this.content().sections[section]?.[field] === proposal.originalOverride) {
+      return proposal.original;
+    }
     return displayValue(this.content(), this.snapshot(), section, field);
   }
 
@@ -800,6 +833,8 @@ export class StoreEditorPage {
 
   toggleAi(section: string, field: string): void {
     const key = fieldKey(section, field);
+    const proposal = this.imageProposal();
+    if (proposal && (proposal.section !== section || proposal.field !== field || this.aiField() === key)) this.discardImageProposal();
     this.aiRequest++;
     this.aiBusy.set(null);
     this.aiSuggestions.set(null);
@@ -840,6 +875,9 @@ export class StoreEditorPage {
 
   async createImage(section: string, field: string): Promise<void> {
     const key = fieldKey(section, field);
+    const request = ++this.imageRequest;
+    const original = this.value(section, field);
+    const originalOverride = this.content().sections[section]?.[field];
     this.aiImageBusy.set(key);
     this.aiError.set(null);
     try {
@@ -848,17 +886,61 @@ export class StoreEditorPage {
         field,
         instruction: this.aiInstruction().trim() || undefined,
       });
-      this.change(withField(this.content(), section, field, url), null);
+      if (request !== this.imageRequest || this.aiField() !== key) return;
+      if (this.content().sections[section]?.[field] !== originalOverride) {
+        this.discardImageProposal();
+        this.aiError.set('La imagen cambió mientras preparábamos la propuesta. Genera otra para revisarla.');
+        return;
+      }
+      this.imageProposal.set({ section, field, original, originalOverride, url });
       this.push();
-      if (this.aiField() === key) this.toggleAi(section, field);
-      this.success('Imagen creada y aplicada. Puedes deshacerlo con Ctrl+Z.');
+      this.success('Imagen lista para revisar. Tu borrador no cambió.');
     } catch (error) {
+      if (request !== this.imageRequest) return;
       const text = this.messageFrom(error, 'No pudimos crear la imagen. Inténtalo de nuevo.');
       if (this.aiField() === key) this.aiError.set(text);
       else this.notice.set({ tone: 'danger', text });
     } finally {
+      if (request === this.imageRequest) this.aiImageBusy.set(null);
+    }
+  }
+
+  applyImageProposal(): void {
+    const proposal = this.imageProposal();
+    if (!proposal || this.aiImageBusy()) return;
+    if (this.content().sections[proposal.section]?.[proposal.field] !== proposal.originalOverride) {
+      this.discardImageProposal();
+      this.aiError.set('La imagen original cambió. Genera otra propuesta antes de aplicar.');
+      return;
+    }
+    this.imageProposal.set(null);
+    this.change(withField(this.content(), proposal.section, proposal.field, proposal.url), null);
+    this.push();
+    this.success('Imagen aplicada al borrador. Puedes deshacerlo con Ctrl+Z.');
+  }
+
+  discardImageProposal(): void {
+    const proposal = this.imageProposal();
+    if (!proposal) return;
+    if (this.aiImageBusy()) {
+      this.imageRequest++;
       this.aiImageBusy.set(null);
     }
+    this.imageProposal.set(null);
+    this.snapshot.update((snapshot) => snapshot ? {
+      ...snapshot,
+      fields: { ...snapshot.fields, [fieldKey(proposal.section, proposal.field)]: proposal.original },
+    } : snapshot);
+    this.push();
+  }
+
+  focusSelectedField(section: string, field: StoreEditorField, ai = false): void {
+    this.applySelection(section, field.id);
+    if (ai && this.aiField() !== fieldKey(section, field.id)) this.toggleAi(section, field.id);
+    queueMicrotask(() => {
+      const selector = ai ? `#ai-${CSS.escape(section)}-${CSS.escape(field.id)} input` : `#field-${CSS.escape(section)}-${CSS.escape(field.id)}`;
+      this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+    });
   }
 
   restore(section: string, field: string): void {
@@ -868,6 +950,51 @@ export class StoreEditorPage {
 
   setChoice(section: string, field: string, value: string): void {
     this.change(withField(this.content(), section, field, value), null);
+    this.push();
+  }
+
+  startMenu(): void {
+    this.change(withMenu(this.content(), [
+      { label: 'Inicio', destination: '/' },
+      { label: 'Tienda', destination: '/tienda' },
+    ]), null);
+    this.push();
+  }
+
+  addMenuLink(): void {
+    const links = this.menuLinks();
+    if (!links || links.length >= MAX_MENU_LINKS) return;
+    this.change(withMenu(this.content(), [...links, { label: '', destination: '/tienda' }]), null);
+    this.push();
+  }
+
+  updateMenuLink(index: number, field: 'label' | 'destination', value: string): void {
+    const links = this.menuLinks();
+    if (!links?.[index]) return;
+    if (field === 'destination' && !this.menuDestinations().some(option => option.value === value)) return;
+    const updated = links.map((link, position) => position === index ? { ...link, [field]: value } : link);
+    this.change(withMenu(this.content(), updated), `navigation.${index}.${field}`);
+    this.push();
+  }
+
+  moveMenuLink(index: number, delta: number): void {
+    const links = this.menuLinks();
+    if (!links || index + delta < 0 || index + delta >= links.length) return;
+    const updated = [...links];
+    [updated[index], updated[index + delta]] = [updated[index + delta], updated[index]];
+    this.change(withMenu(this.content(), updated), null);
+    this.push();
+  }
+
+  removeMenuLink(index: number): void {
+    const links = this.menuLinks();
+    if (!links?.[index]) return;
+    this.change(withMenu(this.content(), links.filter((_, position) => position !== index)), null);
+    this.push();
+  }
+
+  restoreMenu(): void {
+    this.change(withMenu(this.content(), null), null);
     this.push();
   }
 
@@ -995,6 +1122,11 @@ export class StoreEditorPage {
 
     if (event.key === 'Escape') {
       if (typing || event.defaultPrevented) return;
+      if (this.imageProposal()) {
+        event.preventDefault();
+        this.discardImageProposal();
+        return;
+      }
       if (this.aiField()) {
         event.preventDefault();
         this.aiRequest++;
@@ -1069,6 +1201,10 @@ export class StoreEditorPage {
 
   async publish(): Promise<void> {
     if (this.busy()) return;
+    if (this.imageProposal()) {
+      this.notice.set({ tone: 'danger', text: 'Aplica o descarta la imagen propuesta antes de publicar.' });
+      return;
+    }
     this.busy.set('publish');
     this.notice.set(null);
     try {
@@ -1099,6 +1235,7 @@ export class StoreEditorPage {
       tone: 'danger',
     });
     if (!confirmed || this.busy()) return;
+    this.discardImageProposal();
     this.busy.set('discard');
     this.notice.set(null);
     try {
@@ -1348,11 +1485,11 @@ export class StoreEditorPage {
   onHomePlus(id: string): void {
     this.homePlusOpen.set(false);
     if (id === 'fill') {
-      void this.openAssistantWith('Rellenar los textos vacíos de mi tienda', 'fillEmpty');
+      void this.openAssistantWith('Rellenar los textos vacíos de mi tienda', 'fillEmpty', 'page');
       return;
     }
     if (id === 'rewrite') {
-      void this.openAssistantWith('Crea la página de inicio de mi tienda con los datos del negocio.', 'rewrite');
+      void this.openAssistantWith('Crea la página de inicio de mi tienda con los datos del negocio.', 'rewrite', 'page');
       return;
     }
     if (id === 'structure') {
@@ -1391,36 +1528,62 @@ export class StoreEditorPage {
     void this.openAssistantWith(text, 'rewrite');
   }
 
-  /** Opens the home dock panel and runs a store page-AI proposal (preview before apply). */
-  private async openAssistantWith(text: string, mode: StorePageAiMode): Promise<void> {
+  /** Opens the dock and routes an explicit page action or the selected block. */
+  private async openAssistantWith(text: string, mode: StorePageAiMode, scope: 'auto' | 'page' = 'auto'): Promise<void> {
     this.assistantOpen.set(true);
     this.assistantMode.set('dock');
     this.assistantTitle.set(text.slice(0, 72) || 'Diseño de tu tienda');
     queueMicrotask(() => this.assistantPanel()?.focusInput());
-    await this.runAssistantPrompt(text, mode);
+    await this.runAssistantPrompt(text, mode, scope);
   }
 
-  private async runAssistantPrompt(text: string, mode: StorePageAiMode = 'rewrite'): Promise<void> {
-    if (!this.view()?.aiText) return;
+  private async runAssistantPrompt(text: string, mode: StorePageAiMode = 'rewrite', scope: 'auto' | 'page' = 'auto'): Promise<void> {
+    if (!this.view()?.aiText || this.aiPageBusy() || this.aiSectionBusy() || this.aiImageBusy()) return;
     const user: AssistantPanelMessage = { id: `u-${++this.messageSeq}`, role: 'user', text };
     this.assistantMessages.update((messages) => [...messages, user]);
     this.assistantDrafting.set(true);
     this.discardPageAi();
-    this.aiPageOpen.set(true);
-    this.aiPageMode.set(mode);
-    this.aiPagePromptValue.set(mode === 'fillEmpty' ? '' : text);
-    await this.generatePageWithAi();
-    this.assistantDrafting.set(false);
-    const draft = this.aiPageDraft();
-    const n = this.aiPageChanges().length;
-    const blocks = draft?.blocks.length ?? 0;
-    const reply =
-      this.aiPageError() ??
-      (draft
+    const selected = scope === 'auto' && mode === 'rewrite' && this.inspectorOpen() ? this.section() : null;
+    const selectedField = selected?.fields.find((field) => field.id === this.selectedField());
+    let reply: string;
+    if (selected && selectedField?.kind === 'image' && this.canAiImage(selected.id, selectedField)) {
+      this.aiPageOpen.set(false);
+      if (text.length > 200) {
+        reply = 'Para generar esta imagen, resume la indicación en 200 caracteres o menos.';
+      } else {
+        if (this.aiField() !== fieldKey(selected.id, selectedField.id)) this.toggleAi(selected.id, selectedField.id);
+        this.aiInstruction.set(text);
+        await this.createImage(selected.id, selectedField.id);
+        reply = this.aiError() ?? (this.imageProposal()
+          ? `Imagen propuesta para «${selected.label}». Compárala en la vista y aplícala o descártala en Propiedades.`
+          : 'No pudimos preparar la imagen. Inténtalo de nuevo.');
+      }
+    } else if (selected && selected.id !== 'navigation' && selected.fields.some(isTextField)) {
+      this.aiPageOpen.set(false);
+      if (text.length > 300) {
+        reply = 'Para trabajar esta sección, resume la indicación en 300 caracteres o menos.';
+      } else {
+        this.discardSectionAi();
+        await this.generateSectionWithAi(text, selected.id);
+        reply = this.aiSectionError() ?? (this.aiSectionDraft()
+          ? `Propuesta lista para «${selected.label}». Revisa cada texto en Propiedades antes de aplicarlo.`
+          : 'No encontré cambios útiles para esta sección. Prueba con otra indicación.');
+      }
+    } else {
+      this.aiPageOpen.set(true);
+      this.aiPageMode.set(mode);
+      this.aiPagePromptValue.set(mode === 'fillEmpty' ? '' : text);
+      await this.generatePageWithAi();
+      const draft = this.aiPageDraft();
+      const n = this.aiPageChanges().length;
+      const blocks = draft?.blocks.length ?? 0;
+      reply = this.aiPageError() ?? (draft
         ? n || blocks
-          ? `Propuesta lista${n ? `: ${n} texto${n === 1 ? '' : 's'}` : ''}${blocks ? ` y ${blocks} sección${blocks === 1 ? '' : 'es'} nueva${blocks === 1 ? '' : 's'}` : ''}. Revísala sobre la vista y aplícala cuando quieras.`
+          ? `Propuesta lista${n ? `: ${n} texto${n === 1 ? '' : 's'}` : ''}${blocks ? ` y ${blocks} sección${blocks === 1 ? '' : 'es'} nueva${blocks === 1 ? '' : 's'}` : ''}. Revisa los cambios en la propuesta y aplícalos al borrador cuando quieras.`
           : 'No encontré cambios que proponer. Prueba con otra indicación.'
         : 'No pudimos generar la propuesta.');
+    }
+    this.assistantDrafting.set(false);
     this.assistantMessages.update((messages) => [
       ...messages,
       { id: `a-${++this.messageSeq}`, role: 'assistant', text: reply },
@@ -1429,6 +1592,8 @@ export class StoreEditorPage {
 
   private applySelection(sectionId: string, fieldId: string | null, mirror = true): void {
     if (![...this.bodySections(), ...this.fixedSections()].some((s) => s.id === sectionId)) return;
+    const proposal = this.imageProposal();
+    if (proposal && (proposal.section !== sectionId || (fieldId && proposal.field !== fieldId))) this.discardImageProposal();
     this.inspectorOpen.set(true);
     this.panelTab.set('sections');
     this.sectionQuery.set('');
@@ -1572,7 +1737,11 @@ export class StoreEditorPage {
   }
 
   private push(): void {
-    this.post({ source: 'agopify-editor', type: 'content', content: this.content() });
+    const proposal = this.imageProposal();
+    if (proposal && this.content().sections[proposal.section]?.[proposal.field] !== proposal.originalOverride) this.imageProposal.set(null);
+    const active = this.imageProposal();
+    const content = active ? withField(this.content(), active.section, active.field, active.url) : this.content();
+    this.post({ source: 'agopify-editor', type: 'content', content });
   }
 
   private post(message: StoreEditorHostMessage): void {

@@ -12,14 +12,14 @@ Director de producto + lead de diseño de producto + ingeniero frontend senior. 
 
 ## Producto
 
-**Agopify**: SaaS multi-tenant — agentes IA de ventas en WhatsApp e Instagram (“del hola al pago”) + tienda web por tenant (hoy: en desarrollo / acceso anticipado, sin compromiso comercial oficial).
+**Agopify**: plataforma de ventas con IA en WhatsApp e Instagram y tienda online por negocio desde el plan Crece.
 
-- El vendedor IA atiende, usa catálogo real (precio/stock) y guía hasta el pago.
+- El agente de ventas atiende, usa el catálogo (precio y stock) y guía hasta el pago. La única marca que se muestra es Agopify.
 - El operador supervisa en consola (inbox, pedidos, pausa IA, playground).
 - Flujo B: cobros vía Mercado Pago a la cuenta del merchant.
 - Flujo A (plan SaaS) y Flujo B (pedido) siempre separados en dominio, UI y copy.
 
-**Prohibido:** capacidades inventadas, métricas falsas, “IA mágica”, tienda web como feature oficial de plan, naming/copy/UI de competidores.
+**Prohibido:** capacidades inventadas, métricas falsas, “IA mágica”, incluir tienda online en Inicia, naming/copy/UI de competidores.
 
 ## Objetivo de conversión
 
@@ -32,6 +32,8 @@ Director de producto + lead de diseño de producto + ingeniero frontend senior. 
 | Señal | Valor |
 | --- | --- |
 | Primary | `#CCFF00` |
+| Acento de campaña de la landing | `#C8F542` |
+| Superficie editorial clara | `#F5F5EE` |
 | Ink / marketing bg | `#0B0D12` |
 | Surface elevated | `#141822` |
 | Accent | `#5B8CFF` |
@@ -58,24 +60,27 @@ Angular 22 standalone, `OnPush`, signals, prerender SSR en marketing. Verificar 
 
 ## Arco de secciones (implementado)
 
-1. Chrome sticky (scroll state)
-2. Hero cinematográfico (marca dominante + promesa + composición chat↔tienda)
-3. Manifiesto tipográfico (`#producto`)
-4. Stage de demo interactivo con chips de mensaje (`#demo`)
-5. Pilares de plataforma (`#plataforma`: agentes IA · tienda pronto)
-6. Historias de producto (chat · control · confianza)
-7. Store story (pronto, honesto) + ecosistema conectado
-8. Cómo funciona (3 pasos) · canales · beneficios · casos (`#casos`)
-9. Integraciones verificadas → Pricing → FAQ → cierre full-bleed → footer columnas
+1. Navegación fija con registro, acceso y secciones clave.
+2. «Del primer hola al pago»: mensaje y demo interactiva de recomendación, cobro y atención humana en el mismo hero (`#demo`).
+3. Problema y resultado: lo que queda asociado a un pedido desde la consola (`#plataforma`).
+4. Tienda online desde Crece: editor visual, dominio propio, carrito, cobro y selector de vistas de Selecta, Clásica e Impulso (`#tienda`).
+5. Canales, pagos y catálogo externo verificados en código (`#producto`), con los pasos de configuración y publicación (`#como-funciona`).
+6. Comparación por límites, preguntas frecuentes, cierre y pie de página.
 
 Planes y FAQ: `marketing-content.ts` (Inicia 29 · Crece 79 featured · Escala 199 · Lidera 549).
+
+## Diagnóstico y dirección
+
+La portada anterior separaba la promesa de su prueba: primero una fotografía grande y luego la interacción. El ejemplo comparte pantalla con el titular: la conversación queda a un lado y el resultado de catálogo, pago o atención humana al otro. La misma compra vuelve en una vista de pedido. La tienda se presenta como otro canal para el mismo catálogo; la comparación por filas aclara dónde está incluida. En móvil se apilan el relato y el ejemplo y se mantienen juntos los límites de cada plan.
+
+Referencias de criterio: presentación del producto y recorrido de compra ([Shopify](https://www.shopify.com/), [Stripe](https://stripe.com/)); interfaz reconocible como evidencia ([Linear](https://linear.app/), [Intercom](https://www.intercom.com/ai-chatbot)); jerarquía y ritmo ([Vercel](https://vercel.com/), [Framer](https://www.framer.com/)); problema de venta por conversación ([Funnelchat](https://funnelchat.com/)). La composición, el caso de compra y la identidad visual son propios de Agopify.
 
 ## Criterios de aceptación
 
 - [ ] First viewport = una composición de marca + producto
-- [ ] Agopify dominante; H1 no apaga la marca
+- [ ] Agopify se reconoce en el logotipo; el hero evita repetir el nombre junto al logo
 - [ ] Demo creíble en desktop y mobile
-- [ ] Sin claims inventados; tienda “pronto”
+- [ ] Sin capacidades inventadas; la tienda online se incluye a partir de Crece
 - [ ] Pricing/FAQ alineados al content canónico
 - [ ] Solo tokens DS; Satoshi/Manrope; `ds-icon`
 - [ ] CTAs a rutas reales de auth

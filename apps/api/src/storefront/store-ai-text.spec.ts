@@ -208,7 +208,7 @@ describe('store AI text', () => {
             { type: 'text', texts: { title: 'Hecho a mano' } },
             { type: 'imageText', texts: { title: 'Nuestra historia' } },
             { type: 'questions', texts: { title: 'Dudas' } },
-            { type: 'cta', texts: { title: 'Mira el catálogo' } },
+            { type: 'cta', texts: { title: 'Mira la tienda' } },
           ],
         },
         request,

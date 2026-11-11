@@ -8,7 +8,7 @@ export const PLATFORM_LEGAL = {
   ruc: '20613518895',
   address: 'Cal. 6 Mza. R Lote 22B Int. 3, A.H. Enrique Montenegro',
   email: 'legal@agopify.com',
-  complaintsBookUrl: 'https://marrso.reclamofacil.com/',
+  complaintsBookUrl: 'https://agopify.reclamofacil.com/',
   /** Registro Nacional de Protección de Datos Personales; null until the data bank is registered. */
   dataBankCode: null as string | null,
 } as const;

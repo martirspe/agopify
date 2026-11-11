@@ -724,7 +724,7 @@ export class SalesAgentToolsService {
   }
 
   /**
-   * Whether the buyer asks to browse ("ver el catálogo", "tienen perfumes?", "ver más")
+   * Whether the buyer asks to browse ("ver la tienda", "tienen perfumes?", "ver más")
    * rather than naming a product. Any extra descriptive word ("perfume floral") keeps the
    * regular search, which ranks by those words.
    */
@@ -939,7 +939,7 @@ export class SalesAgentToolsService {
       .map((item) => item.product);
 
     const asksCatalog =
-      /productos?|catalogo|que\s+tienen|que\s+venden|recomend/.test(query);
+      /tienda?|catalogo|que\s+tienen|que\s+venden|recomend/.test(query);
     if (!matches.length && asksCatalog && sellable.length && tokens.every((token) => BROWSE_WORDS.has(token))) {
       matches = sellable.slice(0, 3);
     }
@@ -950,8 +950,8 @@ export class SalesAgentToolsService {
         name: 'search_catalog',
         status: matches.length ? 'ok' : 'skipped',
         summary: matches.length
-          ? `Catálogo: ${matches.map((item) => item.name).join(', ')}`
-          : 'Sin coincidencias en catálogo',
+          ? `Tienda: ${matches.map((item) => item.name).join(', ')}`
+          : 'Sin coincidencias en la tienda',
         data: {
           matchIds: matches.map((item) => item.id),
           count: matches.length,

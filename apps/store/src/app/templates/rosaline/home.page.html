@@ -93,7 +93,7 @@
       }
       @case ('imageText') {
         @let b = block(item.id);
-        <section class="flat-spacing-3" [storeSection]="item.id"><div class="container"><div class="row align-items-center"><div class="col-md-6">@if(b.image){<img [src]="b.image" alt="" width="720" height="900" loading="lazy" [storeEditImage]="item.id+'.image'" [editValue]="b.image"/>}</div><div class="col-md-6"><div class="sect-heading-v2"><span class="badge-pill" [storeEditText]="item.id+'.eyebrow'" [editValue]="b.eyebrow"></span><h2 class="font-anton text-uppercase" [storeEditText]="item.id+'.title'" [editValue]="b.title"></h2><p [storeEditText]="item.id+'.text'" [editValue]="b.text"></p>@if(b.cta){<a routerLink="/productos" class="tf-btn style-2" [storeEditText]="item.id+'.cta'" [editValue]="b.cta"></a>}</div></div></div></div></section>
+        <section class="flat-spacing-3" [storeSection]="item.id"><div class="container"><div class="row align-items-center"><div class="col-md-6">@if(b.image){<img [src]="b.image" alt="" width="720" height="900" loading="lazy" [storeEditImage]="item.id+'.image'" [editValue]="b.image"/>}</div><div class="col-md-6"><div class="sect-heading-v2"><span class="badge-pill" [storeEditText]="item.id+'.eyebrow'" [editValue]="b.eyebrow"></span><h2 class="font-anton text-uppercase" [storeEditText]="item.id+'.title'" [editValue]="b.title"></h2><p [storeEditText]="item.id+'.text'" [editValue]="b.text"></p>@if(b.cta){<a routerLink="/tienda" class="tf-btn style-2" [storeEditText]="item.id+'.cta'" [editValue]="b.cta"></a>}</div></div></div></div></section>
       }
       @case ('text') {
         @let b = block(item.id);

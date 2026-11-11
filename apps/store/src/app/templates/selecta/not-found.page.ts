@@ -10,7 +10,7 @@ import { SeoService } from '../../core/seo.service';
     <p class="eyebrow">ERROR 404</p>
     <h1>Esta página<br /><em>no existe.</em></h1>
     <p>Es posible que el enlace haya cambiado o que el producto ya no esté disponible.</p>
-    <a class="button" routerLink="/">Ir al catálogo</a>
+    <a class="button" routerLink="/">Ir a la tienda</a>
   </section>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

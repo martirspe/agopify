@@ -8,8 +8,10 @@ import {
   canGenerateImage,
   clampValue,
   displayValue,
+  duplicateBlock,
   isOverridden,
   layoutOf,
+  menuOf,
   moveItem,
   newBlockId,
   removeBlock,
@@ -18,6 +20,7 @@ import {
   withFaq,
   withField,
   withLayout,
+  withMenu,
   withTheme,
   withoutField,
 } from './template-editor';
@@ -34,6 +37,16 @@ describe('theme', () => {
 });
 
 const empty: StoreTemplateContent = { version: 1, sections: {} };
+
+describe('store menu', () => {
+  it('keeps the template menu until personalized and preserves an intentional empty menu', () => {
+    expect(menuOf(empty)).toBeNull();
+    const custom = withMenu(empty, [{ label: 'Tienda', destination: '/tienda' }, { label: 'Envíos', destination: '/envios-y-entregas' }]);
+    expect(menuOf(custom)).toEqual([{ label: 'Tienda', destination: '/tienda' }, { label: 'Envíos', destination: '/envios-y-entregas' }]);
+    expect(menuOf(withMenu(custom, []))).toEqual([]);
+    expect(withMenu(custom, null)).toEqual(empty);
+  });
+});
 const text: StoreEditorField = { id: 'cta', label: 'Botón', kind: 'text', maxLength: 10 };
 const lines: StoreEditorField = { id: 'text', label: 'Texto', kind: 'multiline', maxLength: 20 };
 
@@ -151,6 +164,15 @@ describe('home layout', () => {
     expect(removed.layouts?.['selecta']?.map((i) => i.id)).toEqual(['hero', 'faq']);
     expect(typeOf(id)).toBe('text');
     expect(typeOf('hero')).toBe('hero');
+  });
+
+  it('duplicates an existing block beside the source without sharing its field object', () => {
+    const source = addBlock(empty, 'selecta', layoutOf(empty, 'selecta', schema), schema[2], 'text-aaaaaa', 'hero');
+    const duplicated = duplicateBlock(source, 'selecta', layoutOf(source, 'selecta', schema), 'text-aaaaaa', 'text-bbbbbb');
+    expect(duplicated.layouts?.['selecta']?.map((item) => item.id)).toEqual(['hero', 'text-aaaaaa', 'text-bbbbbb', 'faq']);
+    expect(duplicated.sections['text-bbbbbb']).toEqual(source.sections['text-aaaaaa']);
+    expect(duplicated.sections['text-bbbbbb']).not.toBe(source.sections['text-aaaaaa']);
+    expect(source.sections['text-bbbbbb']).toBeUndefined();
   });
 
   it('applies a generated page: built-in texts, and new blocks in place of the old ones below the cover', () => {

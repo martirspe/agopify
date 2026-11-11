@@ -1,93 +1,93 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { DsIconComponent, DsIconName, DsLinkComponent } from '@agopify/ui';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { DsButtonComponent, DsIconComponent, DsIconName } from '@agopify/ui';
 
-type MarketingStep = { icon: DsIconName; title: string; text: string };
-type Benefit = { icon: DsIconName; title: string; text: string };
-type UseCase = { icon: DsIconName; problem: string; title: string; text: string };
+type MarketingIntegration = { icon: DsIconName; title: string; text: string };
+
+const TEMPLATE_PREVIEWS = [
+  {
+    name: 'Selecta',
+    image: 'selecta.webp',
+    alt: 'Portada editorial de Selecta con una colección de perfumería',
+  },
+  {
+    name: 'Clásica',
+    image: 'classic.webp',
+    alt: 'Portada de Clásica con un bolso de tela y acceso a productos',
+  },
+  {
+    name: 'Impulso',
+    image: 'stride.webp',
+    alt: 'Portada de Impulso con una campaña de moda y calzado',
+  },
+] as const;
+
+type TemplatePreview = (typeof TEMPLATE_PREVIEWS)[number];
 
 @Component({
   selector: 'app-marketing-features',
-  imports: [DsIconComponent, DsLinkComponent],
+  imports: [DsButtonComponent, DsIconComponent],
   templateUrl: './marketing-features.component.html',
   styleUrl: './marketing-features.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketingFeaturesComponent {
-  readonly steps: MarketingStep[] = [
+  readonly templates = TEMPLATE_PREVIEWS;
+  readonly selectedTemplate = signal<TemplatePreview>(TEMPLATE_PREVIEWS[0]);
+
+  readonly features = [
     {
-      icon: 'plug',
-      title: 'Conecta tu negocio',
-      text: 'Vincula WhatsApp Business e Instagram, carga tu catálogo y define condiciones de envío.',
+      title: 'Recomienda con lo que tienes',
+      text: 'El agente consulta precios, variantes y stock antes de sugerir un producto.',
     },
     {
-      icon: 'bot',
-      title: 'Activa tu vendedor IA',
-      text: 'Configura su estilo, pruébalo en el playground y actívalo cuando esté listo para atender.',
+      title: 'Retoma el chat cuando haga falta',
+      text: 'Al responder desde la bandeja, pausas la IA en esa conversación. Puedes reactivarla cuando termines.',
     },
     {
-      icon: 'shoppingBag',
-      title: 'Empieza a vender',
-      text: 'Las conversaciones usan tu catálogo real. Conecta Mercado Pago y gestiona pedidos en la consola.',
+      title: 'Sigue el pedido desde la consola',
+      text: 'Consulta los productos, la entrega y el estado del pago sin buscar el comprobante en otro chat.',
     },
   ];
 
-  readonly benefits: Benefit[] = [
-    {
-      icon: 'message',
-      title: 'Atiende sin perder el hilo',
-      text: 'El vendedor mantiene el contexto de la conversación y responde con información de tu catálogo.',
-    },
-    {
-      icon: 'package',
-      title: 'Descubrimiento de productos real',
-      text: 'Recomendaciones con precio, variantes y stock. Sin inventar datos de venta.',
-    },
-    {
-      icon: 'users',
-      title: 'Control humano cuando hace falta',
-      text: 'Pausa la IA por conversación, responde desde la consola y reáctivala cuando termines.',
-    },
-    {
-      icon: 'layers',
-      title: 'Operación conectada',
-      text: 'Chats, pedidos y cobros viven en el mismo ecosistema — no en herramientas sueltas.',
-    },
-    {
-      icon: 'wallet',
-      title: 'Cobro en el mismo chat',
-      text: 'Envía enlaces de Mercado Pago (tarjeta y Yape según tu cuenta) sin sacar al cliente del hilo.',
-    },
-    {
-      icon: 'shieldCheck',
-      title: 'Confianza operativa',
-      text: 'Plan SaaS y cobros de clientes siempre separados. El dinero de cada venta llega a tu cuenta.',
-    },
-  ];
-
-  readonly useCases: UseCase[] = [
+  readonly integrations: MarketingIntegration[] = [
     {
       icon: 'whatsapp',
-      problem: 'Muchos mensajes, pocas horas',
-      title: 'Negocios que venden por WhatsApp',
-      text: 'El vendedor IA responde consultas frecuentes, muestra productos con stock y guía hasta el enlace de pago mientras tu equipo se enfoca en casos complejos.',
+      title: 'WhatsApp Business',
+      text: 'Atiende consultas de productos y envía el enlace de pago en el mismo chat.',
     },
     {
       icon: 'instagram',
-      problem: 'Interés en Direct que se enfría',
-      title: 'Marcas en Instagram',
-      text: 'Convierte mensajes directos en conversaciones de venta con el mismo catálogo y la misma consola que WhatsApp.',
+      title: 'Instagram Direct',
+      text: 'Responde mensajes de tu cuenta profesional desde la bandeja de Agopify.',
     },
     {
-      icon: 'store',
-      problem: 'Catálogo amplio, respuestas lentas',
-      title: 'Tiendas con muchos productos',
-      text: 'El agente consulta tu catálogo para recomendar con precisión. Tú defines el estilo; Agopify no improvisa precios.',
+      icon: 'wallet',
+      title: 'Mercado Pago',
+      text: 'Recibe el dinero de tus ventas en tu propia cuenta.',
     },
     {
-      icon: 'chartLine',
-      problem: 'Crecer sin multiplicar el equipo',
-      title: 'Comercios en crecimiento',
-      text: 'Escala la atención con planes por capacidad de chats, productos y usuarios. La operación sigue en una sola consola.',
+      icon: 'package',
+      title: 'Magento y WooCommerce',
+      text: 'Importa productos a Agopify desde una tienda conectada.',
+    },
+  ];
+
+  readonly steps = [
+    {
+      title: 'Carga tu catálogo',
+      text: 'Añade productos, variantes, precios y stock.',
+    },
+    {
+      title: 'Conecta tus cuentas',
+      text: 'Vincula un canal de venta y tu cuenta de Mercado Pago.',
+    },
+    {
+      title: 'Prueba tu agente de ventas',
+      text: 'Ajusta su estilo y ensaya una conversación antes de activarlo.',
+    },
+    {
+      title: 'Publica tu tienda',
+      text: 'Desde Crece, elige una plantilla y configura tus formas de entrega para vender online.',
     },
   ];
 }

@@ -48,7 +48,7 @@ export function selectaCopy(store: StorefrontView): SelectaCopy {
       'text',
       'Fragancias que dejan huella y cuidado que se siente. Descubre nuestra selección de perfumes y cuidado personal.',
     ),
-    heroCta: text('hero', 'cta', 'Explorar catálogo'),
+    heroCta: text('hero', 'cta', 'Explorar la tienda'),
     heroNote: text('hero', 'note', 'Pequeños detalles. Grandes momentos.'),
     heroPhotoNote: text('hero', 'photoNote', 'EL ARTE DE CUIDARTE'),
     heroImage: content.sections['hero']?.['image'],

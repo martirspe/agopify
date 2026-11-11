@@ -175,7 +175,7 @@ export class CatalogPage {
             (this.store()?.displayName ?? "nuestra tienda") +
             "."
           : null,
-        path: (this.store()?.template === "selecta" ? "/tienda" : "/productos") + (query ? "?" + query : ""),
+        path: "/tienda" + (query ? "?" + query : ""),
       });
     });
   }

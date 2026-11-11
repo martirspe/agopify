@@ -6,7 +6,7 @@
       <ds-icon name="package" [size]="2.5" />
       <h1>No encontramos este pedido</h1>
       <p>Revisa que el enlace esté completo. Lo encuentras en el correo de confirmación.</p>
-      <a class="store-btn store-btn--primary" routerLink="/productos">Ver productos</a>
+      <a class="store-btn store-btn--primary" routerLink="/tienda">Ver productos</a>
     </div>
   } @else if (order(); as o) {
     <header class="order__head">
@@ -156,7 +156,7 @@
           <div class="summary__total"><dt>Total</dt><dd>{{ o.totalCents | money }}</dd></div>
         </dl>
         @if (paid() || o.status === 'CANCELLED') {
-          <a class="store-btn store-btn--secondary store-btn--block" routerLink="/productos">Seguir comprando</a>
+          <a class="store-btn store-btn--secondary store-btn--block" routerLink="/tienda">Seguir comprando</a>
         }
       </aside>
     </div>

@@ -8,7 +8,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe('Marketing commercial landing', () => {
-  it('renders brand-first hero, platform pillars and product demo stage', async () => {
+  it('keeps the key conversion links and product story reachable', async () => {
     await TestBed.configureTestingModule({
       imports: [MarketingHomePage],
       providers: [provideRouter([])],
@@ -16,14 +16,36 @@ describe('Marketing commercial landing', () => {
     const fixture = TestBed.createComponent(MarketingHomePage);
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
-    expect(host.querySelector('.hero__brand')?.textContent?.trim()).toBe('Agopify');
-    expect(host.querySelector('#hero-title')?.textContent).toContain('Tu vendedor IA');
-    expect(host.querySelector('.manifesto')).toBeTruthy();
-    expect(host.querySelector('#demo')).toBeTruthy();
-    expect(host.querySelector('#plataforma')).toBeTruthy();
-    expect(host.querySelector('#tienda')).toBeTruthy();
-    expect(host.querySelector('#casos')).toBeTruthy();
-    expect(host.querySelector('#planes')).toBeTruthy();
+    expect(host.querySelector('.hero a[href="/auth/register"]')).not.toBeNull();
+    expect(host.querySelector('.hero #demo button')).not.toBeNull();
+    for (const link of host.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+      expect(host.querySelector(link.hash), link.hash).not.toBeNull();
+    }
+    fixture.destroy();
+  });
+
+  it('changes the storefront preview without leaving the landing', async () => {
+    await TestBed.configureTestingModule({
+      imports: [MarketingHomePage],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(MarketingHomePage);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const storefront = host.querySelector('#tienda')!;
+    const classic = Array.from(storefront.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Clásica',
+    )!;
+    expect(storefront.querySelector('img')?.getAttribute('src')).toBe(
+      '/template-previews/selecta.webp',
+    );
+    classic.click();
+    fixture.detectChanges();
+    expect(classic.getAttribute('aria-pressed')).toBe('true');
+    expect(storefront.querySelector('img')?.getAttribute('src')).toBe(
+      '/template-previews/classic.webp',
+    );
+    expect(storefront.querySelector('figcaption')?.textContent).toContain('Clásica');
     fixture.destroy();
   });
 });

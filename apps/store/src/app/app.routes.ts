@@ -43,7 +43,7 @@ export const routes: Routes = [
         resolve: { featured: featuredResolver },
       },
       {
-        path: 'productos',
+        path: 'tienda',
         loadComponent: () =>
           import('./features/catalog/catalog.page').then((m) => m.CatalogPage),
         resolve: { list: catalogResolver },

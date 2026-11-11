@@ -172,7 +172,7 @@ export function buildSectionPrompt(request: SectionAiRequest): {
 } {
   const system = [
     ...WRITER_RULES,
-    '- Elige el tipo de sección del catálogo que mejor responda al pedido y escribe todos sus textos.',
+    '- Elige el tipo de sección de la biblioteca que mejor responda al pedido y escribe todos sus textos.',
     '- Respeta el máximo de caracteres de cada campo; los campos de una línea no llevan saltos de línea.',
     '- Si el pedido no encaja en ningún tipo, usa "text".',
     'Devuelve SOLO JSON válido: {"type":"<id del tipo>","texts":{"<id del campo>":"..."}}.',
@@ -330,7 +330,7 @@ export function buildPagePrompt(request: PageAiRequest): {
     ...WRITER_RULES,
     fillEmpty
       ? '- Completa SOLO los campos vacíos listados en camposVacios. No reescribas textos que ya existen. No agregues bloques nuevos: "blocks" debe ser [].'
-      : '- Escribe la página de inicio completa: los textos de cada sección fija y de 2 a 4 secciones adicionales del catálogo, sin repetir tipos, en el orden en que deben aparecer.',
+      : '- Escribe la página de inicio completa: los textos de cada sección fija y de 2 a 4 secciones adicionales de la biblioteca, sin repetir tipos, en el orden en que deben aparecer.',
     '- Respeta el máximo de caracteres de cada campo; los campos de una línea no llevan saltos de línea.',
     'Devuelve SOLO JSON válido: {"sections":{"<id de la sección>":{"<id del campo>":"..."}},"blocks":[{"type":"<id del tipo>","texts":{"<id del campo>":"..."}}]}.',
   ].join('\n');

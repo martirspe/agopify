@@ -265,7 +265,7 @@ export class CartRecoveryComponent {
     } catch {
       this.failed.set(true);
       this.feedback.set(
-        "Este enlace venció o ya no está disponible. Puedes armar una nueva selección desde el catálogo.",
+        "Este enlace venció o ya no está disponible. Puedes armar una nueva selección desde la tienda.",
       );
     } finally {
       this.busy.set(false);

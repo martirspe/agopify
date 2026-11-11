@@ -20,10 +20,14 @@ describe('template content', () => {
   });
   it('validates semantic tokens, favicon ownership, bounded navigation and platform-specific social destinations', () => {
     const content = sanitizeContent({ version: 1, sections: {
-      navigation: { label1: 'Catálogo', destination1: '/productos', destination2: 'javascript:alert(1)' },
+      navigation: { label1: 'Tienda', destination1: '/tienda', destination2: 'javascript:alert(1)' },
       social: { instagram: 'https://www.instagram.com/shop', facebook: 'https://facebook.com.evil.test/a', tiktok: 'https://user@tiktok.com/a' },
     }, theme: { favicon: 'https://own.test/media/icon.webp', background: '#102030', text: 'red', container: 'wide', spacing: 'airy', typeScale: 'huge', customCss: 'evil' } }, url => url.startsWith('https://own.test/media/'));
-    expect(content.sections['navigation']).toEqual({ label1: 'Catálogo', destination1: '/productos' });
+    expect(content.sections['navigation']).toEqual({ label1: 'Tienda', destination1: '/tienda' });
+    expect(sanitizeContent({ sections: { navigation: {
+      label8: 'Privacidad', destination8: '/politica-de-privacidad',
+      label7: 'Peligro', destination7: 'javascript:alert(1)',
+    } } }).sections['navigation']).toEqual({ label7: 'Peligro', label8: 'Privacidad', destination8: '/politica-de-privacidad' });
     expect(content.sections['social']).toEqual({ instagram: 'https://www.instagram.com/shop' });
     expect(content.theme).toEqual({ favicon: 'https://own.test/media/icon.webp', background: '#102030', container: 'wide', spacing: 'airy' });
     expect(sanitizeContent({ sections: { social: { instagram: 'https://facebook.com/shop' } }, theme: { favicon: 'https://other.test/icon.svg' } }, () => false)).toEqual({ version: 1, sections: {} });

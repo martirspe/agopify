@@ -153,6 +153,8 @@
   & .assistant-panel__input:focus-visible,
   & [class~='tw:console-search-panel__input']:focus,
   & [class~='tw:console-search-panel__input']:focus-visible,
+  & [class~='tw:console-filter-search'] input:focus,
+  & [class~='tw:console-filter-search'] input:focus-visible,
   & [data-focus-chrome='parent']:focus,
   & [data-focus-chrome='parent']:focus-visible {
     outline: none;

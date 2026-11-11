@@ -32,7 +32,7 @@ export class ThemeManagerComponent {
     return data?.themes.find(theme => theme.slug === data.status.editing.template && theme.version === data.status.editing.version);
   });
   readonly functions = computed(() => {
-    const names: Record<string, string> = { catalog: 'Catálogo', cart: 'Carrito', checkout: 'Compra', seo: 'Buscadores', variants: 'Variantes', search: 'Búsqueda', filters: 'Filtros', coupons: 'Cupones', services: 'Servicios', digitalProducts: 'Productos digitales', recommendations: 'Recomendaciones', whatsapp: 'Consulta por WhatsApp' };
+    const names: Record<string, string> = { catalog: 'Tienda', cart: 'Carrito', checkout: 'Compra', seo: 'Buscadores', variants: 'Variantes', search: 'Búsqueda', filters: 'Filtros', coupons: 'Cupones', services: 'Servicios', digitalProducts: 'Productos digitales', recommendations: 'Recomendaciones', whatsapp: 'Consulta por WhatsApp' };
     const theme = this.current();
     return theme ? [...new Set([...theme.capabilities.requires, ...theme.capabilities.supports])].map(key => names[key] ?? 'Función adicional') : [];
   });

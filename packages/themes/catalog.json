@@ -1109,5 +1109,597 @@
       "Disponible para todos los rubros desde la consola.",
       "Conserva el diseño Bold Modern y la personalización existente."
     ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "agopify/stride",
+    "namespace": "agopify",
+    "slug": "stride",
+    "displayName": "Impulso",
+    "version": "1.2.0",
+    "author": "Agopify",
+    "license": "UNLICENSED",
+    "description": "Moda y calzado con portada editorial, categorías visuales y productos protagonistas.",
+    "renderer": "stride@1",
+    "contracts": {
+      "engine": 1,
+      "editor": 1,
+      "storefront": 1,
+      "content": 1
+    },
+    "capabilities": {
+      "requires": [
+        "catalog",
+        "cart",
+        "checkout",
+        "seo"
+      ],
+      "supports": [
+        "variants",
+        "search",
+        "filters",
+        "coupons",
+        "services",
+        "digitalProducts",
+        "recommendations",
+        "whatsapp"
+      ],
+      "optional": []
+    },
+    "industries": [
+      "moda"
+    ],
+    "sections": [
+      "hero",
+      "featured",
+      "editorial",
+      "categories",
+      "spotlight",
+      "stories",
+      "voices",
+      "faq",
+      "closing",
+      "imageText",
+      "text",
+      "benefits",
+      "testimonials",
+      "whatsapp",
+      "gallery",
+      "cta",
+      "announcement",
+      "product",
+      "footer",
+      "navigation",
+      "social"
+    ],
+    "settings": [
+      "logo",
+      "primary",
+      "accent",
+      "font",
+      "corners",
+      "favicon",
+      "background",
+      "surface",
+      "text",
+      "muted",
+      "border",
+      "container",
+      "spacing",
+      "typeScale"
+    ],
+    "tokens": {
+      "primary": "#181a18",
+      "accent": "#c8f542",
+      "font": "modern",
+      "corners": "square"
+    },
+    "assets": {
+      "cover": "/template-previews/stride.webp",
+      "styles": [
+        "/stride.css"
+      ]
+    },
+    "presets": [
+      {
+        "id": "original",
+        "label": "Diseño original",
+        "sections": {
+          "hero": {
+            "title": "Descubre tu próximo favorito",
+            "text": "Explora la tienda y elige con toda la información.",
+            "cta": "Ver la tienda"
+          }
+        },
+        "layout": [
+          {
+            "id": "hero",
+            "type": "hero"
+          },
+          {
+            "id": "featured",
+            "type": "featured"
+          },
+          {
+            "id": "editorial",
+            "type": "editorial"
+          },
+          {
+            "id": "categories",
+            "type": "categories"
+          },
+          {
+            "id": "spotlight",
+            "type": "spotlight"
+          },
+          {
+            "id": "stories",
+            "type": "stories"
+          },
+          {
+            "id": "voices",
+            "type": "voices"
+          },
+          {
+            "id": "faq",
+            "type": "faq"
+          },
+          {
+            "id": "closing",
+            "type": "closing"
+          }
+        ]
+      }
+    ],
+    "migrations": [
+      {
+        "from": "1.1.0",
+        "to": "1.2.0",
+        "renameFields": []
+      }
+    ],
+    "changelog": [
+      "Ruta pública /tienda y textos de compra centrados en la tienda."
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "agopify/classic",
+    "namespace": "agopify",
+    "slug": "classic",
+    "displayName": "Clásica",
+    "version": "1.2.0",
+    "author": "Agopify",
+    "license": "UNLICENSED",
+    "description": "Tienda clara con tus colores. Sirve para cualquier rubro.",
+    "renderer": "classic@1",
+    "contracts": {
+      "engine": 1,
+      "editor": 1,
+      "storefront": 1,
+      "content": 1
+    },
+    "capabilities": {
+      "requires": [
+        "catalog",
+        "cart",
+        "checkout",
+        "seo"
+      ],
+      "supports": [
+        "variants",
+        "search",
+        "filters",
+        "coupons",
+        "services",
+        "digitalProducts",
+        "recommendations",
+        "whatsapp"
+      ],
+      "optional": []
+    },
+    "industries": "all",
+    "sections": [
+      "hero",
+      "featured",
+      "how",
+      "faq",
+      "closing",
+      "imageText",
+      "text",
+      "benefits",
+      "testimonials",
+      "whatsapp",
+      "gallery",
+      "cta",
+      "questions",
+      "announcement",
+      "product",
+      "footer",
+      "navigation",
+      "social"
+    ],
+    "settings": [
+      "logo",
+      "primary",
+      "accent",
+      "font",
+      "corners",
+      "favicon",
+      "background",
+      "surface",
+      "text",
+      "muted",
+      "border",
+      "container",
+      "spacing",
+      "typeScale"
+    ],
+    "tokens": {},
+    "assets": {
+      "cover": "/template-previews/classic.webp",
+      "styles": []
+    },
+    "presets": [
+      {
+        "id": "original",
+        "label": "Diseño original",
+        "sections": {
+          "hero": {
+            "title": "Descubre tu próximo favorito",
+            "text": "Explora la tienda y elige con toda la información.",
+            "cta": "Ver la tienda"
+          }
+        },
+        "layout": [
+          {
+            "id": "hero",
+            "type": "hero"
+          },
+          {
+            "id": "featured",
+            "type": "featured"
+          },
+          {
+            "id": "how",
+            "type": "how"
+          },
+          {
+            "id": "faq",
+            "type": "faq"
+          },
+          {
+            "id": "closing",
+            "type": "closing"
+          }
+        ]
+      }
+    ],
+    "migrations": [
+      {
+        "from": "1.1.0",
+        "to": "1.2.0",
+        "renameFields": []
+      }
+    ],
+    "changelog": [
+      "Ruta pública /tienda y textos de compra centrados en la tienda."
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "agopify/selecta",
+    "namespace": "agopify",
+    "slug": "selecta",
+    "displayName": "Selecta",
+    "version": "1.2.0",
+    "author": "Agopify",
+    "license": "UNLICENSED",
+    "description": "Una presentación editorial para belleza, con fichas detalladas y una compra clara.",
+    "renderer": "selecta@1",
+    "contracts": {
+      "engine": 1,
+      "editor": 1,
+      "storefront": 1,
+      "content": 1
+    },
+    "capabilities": {
+      "requires": [
+        "catalog",
+        "cart",
+        "checkout",
+        "seo"
+      ],
+      "supports": [
+        "variants",
+        "search",
+        "filters",
+        "coupons",
+        "services",
+        "digitalProducts",
+        "recommendations",
+        "whatsapp"
+      ],
+      "optional": []
+    },
+    "industries": [
+      "belleza"
+    ],
+    "sections": [
+      "hero",
+      "collection",
+      "banner",
+      "faq",
+      "imageText",
+      "text",
+      "benefits",
+      "testimonials",
+      "whatsapp",
+      "gallery",
+      "cta",
+      "announcement",
+      "footer",
+      "product",
+      "navigation",
+      "social"
+    ],
+    "settings": [
+      "logo",
+      "primary",
+      "font",
+      "favicon",
+      "background",
+      "surface",
+      "text",
+      "muted",
+      "border",
+      "container",
+      "spacing",
+      "typeScale",
+      "accent",
+      "corners"
+    ],
+    "tokens": {
+      "primary": "#4a1429",
+      "font": "editorial"
+    },
+    "assets": {
+      "cover": "/template-previews/selecta.webp",
+      "styles": [
+        "/selecta.css"
+      ]
+    },
+    "presets": [
+      {
+        "id": "original",
+        "label": "Diseño original",
+        "sections": {
+          "hero": {
+            "title": "Descubre tu próximo favorito",
+            "text": "Explora la tienda y elige con toda la información.",
+            "cta": "Ver la tienda"
+          }
+        },
+        "layout": [
+          {
+            "id": "hero",
+            "type": "hero"
+          },
+          {
+            "id": "collection",
+            "type": "collection"
+          },
+          {
+            "id": "banner",
+            "type": "banner"
+          },
+          {
+            "id": "faq",
+            "type": "faq"
+          }
+        ]
+      }
+    ],
+    "migrations": [
+      {
+        "from": "1.1.0",
+        "to": "1.2.0",
+        "renameFields": []
+      }
+    ],
+    "changelog": [
+      "Ruta pública /tienda y textos de compra centrados en la tienda."
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "agopify/rosaline",
+    "namespace": "agopify",
+    "slug": "rosaline",
+    "displayName": "Rosaline",
+    "version": "1.2.0",
+    "author": "Themesflat / Agopify",
+    "license": "LicenseRef-ThemeForest-Pending",
+    "description": "Bold Modern: fotografía inmersiva, tipografía monumental y composición editorial para belleza.",
+    "renderer": "rosaline@1",
+    "contracts": {
+      "engine": 1,
+      "editor": 1,
+      "storefront": 1,
+      "content": 1
+    },
+    "capabilities": {
+      "requires": [
+        "catalog",
+        "cart",
+        "checkout",
+        "seo"
+      ],
+      "supports": [
+        "variants",
+        "search",
+        "filters",
+        "coupons",
+        "services",
+        "digitalProducts",
+        "recommendations",
+        "whatsapp"
+      ],
+      "optional": []
+    },
+    "industries": "all",
+    "sections": [
+      "hero",
+      "facts",
+      "featured",
+      "categories",
+      "brands",
+      "trusted",
+      "ritual",
+      "compare",
+      "spotlight",
+      "closing",
+      "shop",
+      "imageText",
+      "text",
+      "benefits",
+      "testimonials",
+      "whatsapp",
+      "gallery",
+      "cta",
+      "questions",
+      "announcement",
+      "product",
+      "footer",
+      "navigation",
+      "social"
+    ],
+    "settings": [
+      "logo",
+      "primary",
+      "accent",
+      "background",
+      "surface",
+      "text",
+      "muted",
+      "border",
+      "corners",
+      "container",
+      "spacing",
+      "typeScale"
+    ],
+    "tokens": {
+      "primary": "#000000",
+      "accent": "#ffe3cb",
+      "background": "#ffffff",
+      "surface": "#f5f5f5",
+      "text": "#000000",
+      "muted": "#606060",
+      "border": "#e5e5e5",
+      "corners": "square",
+      "container": "wide",
+      "spacing": "airy",
+      "typeScale": "standard"
+    },
+    "assets": {
+      "cover": "/template-previews/rosaline.jpg",
+      "styles": [
+        "/rosaline.css"
+      ]
+    },
+    "presets": [
+      {
+        "id": "bold-modern",
+        "label": "Bold Modern",
+        "sections": {
+          "hero": {
+            "eyebrow": "DESCUBRE TU NUEVO RITUAL",
+            "title": "CUIDADO EN SERIO.\nTU PROPIO ESTILO.",
+            "text": "Explora nuestra selección y encuentra lo que va contigo.",
+            "cta": "Explorar la tienda"
+          },
+          "featured": {
+            "eyebrow": "ENCUENTRA TUS FAVORITOS",
+            "title": "Tu próxima elección\nempieza aquí."
+          },
+          "categories": {
+            "eyebrow": "ELIGE TU RITUAL",
+            "title": "Una selección\npara cada día.",
+            "cta": "Explorar más"
+          },
+          "ritual": {
+            "title": "Tu rutina,\npaso a paso."
+          },
+          "closing": {
+            "title": "Haz espacio para\ntus nuevos favoritos.",
+            "cta": "Ver la tienda"
+          },
+          "shop": {
+            "title": "Descubre la selección"
+          }
+        },
+        "layout": [
+          {
+            "id": "hero",
+            "type": "hero"
+          },
+          {
+            "id": "facts",
+            "type": "facts",
+            "hidden": true
+          },
+          {
+            "id": "featured",
+            "type": "featured"
+          },
+          {
+            "id": "categories",
+            "type": "categories"
+          },
+          {
+            "id": "brands",
+            "type": "brands",
+            "hidden": true
+          },
+          {
+            "id": "trusted",
+            "type": "trusted",
+            "hidden": true
+          },
+          {
+            "id": "ritual",
+            "type": "ritual",
+            "hidden": true
+          },
+          {
+            "id": "compare",
+            "type": "compare",
+            "hidden": true
+          },
+          {
+            "id": "spotlight",
+            "type": "spotlight"
+          },
+          {
+            "id": "closing",
+            "type": "closing"
+          },
+          {
+            "id": "shop",
+            "type": "shop"
+          }
+        ]
+      }
+    ],
+    "migrations": [
+      {
+        "from": "1.1.0",
+        "to": "1.2.0",
+        "renameFields": []
+      }
+    ],
+    "changelog": [
+      "Ruta pública /tienda y textos de compra centrados en la tienda."
+    ]
   }
 ]

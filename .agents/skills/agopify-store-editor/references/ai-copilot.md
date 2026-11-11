@@ -9,7 +9,7 @@ The editor AI drafts **merchant-facing store copy/media**. It is **not** the Wha
 | `POST …/editor/ai/text` | Field-level: write / shorter / persuasive / friendly / fix |
 | `POST …/editor/ai/section` | Fill or refresh one section’s text fields |
 | `POST …/editor/ai/page` | Multi-section page pass (exclusions apply) |
-| `POST …/editor/ai/image` | Generate image for an image field (stricter rate limit) |
+| `POST …/editor/ai/image` | Generate image for an image field (stricter rate limit); verify current capabilities before proposing image-to-image edits |
 
 Implementation: `StorefrontAiService` + `store-ai-text.ts` / `store-ai-image.ts`. Console: `store-editor.page.ts` + `store-editor.ai.scss`.
 
@@ -62,6 +62,14 @@ Server validates against schema + caps (lengths, choice enums, max blocks/FAQ). 
 | Suggest missing blocks | propose `HOME_BLOCKS` ids + defaults; merchant confirms add |
 
 Natural-language chat is optional sugar: parse to one of the intents above. Do not open an unconstrained agent that edits the live DOM.
+
+## Image direction and editing
+
+Separate four jobs in the UI and API: **choose existing media**, **upload**, **generate from intent**, and **edit an existing image**. The last job requires a validated source asset, a supported image transformation path and an explicit preview. Do not describe text-to-image generation as editing. If image-to-image is not implemented, scope its contract and vertical slice before exposing the action.
+
+For every proposal, preserve source media until apply. Show candidate variants inside the target block in desktop and mobile view; inspect aspect ratio/focal crop if the schema permits. Store generated media through `MediaService` and validate tenant ownership, MIME/size, quotas and rate limits. Update alt text only with review. Never alter a product's factual visual attributes silently; generated lifestyle scenes must not imply nonexistent products or claims.
+
+Text and image proposals may be grouped for one block, but the patch must identify each affected field and medium separately. Applying a selected variant is one undoable draft change; publishing remains separate. A failed generation leaves content, history and saved draft intact.
 
 ## Quality bar for “next level” AI
 

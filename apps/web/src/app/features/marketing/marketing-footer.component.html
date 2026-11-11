@@ -1,0 +1,45 @@
+<footer class="footer">
+  <div class="mk-shell footer__inner">
+    <div class="footer__top">
+      <div class="footer__brand">
+        <a class="brand" href="#inicio"
+          >Agopify<span class="brand__dot" aria-hidden="true"></span
+        ></a>
+        <p>Ventas con IA en WhatsApp e Instagram y tienda online.</p>
+      </div>
+      <nav class="footer__col" aria-label="Plataforma">
+        <p class="footer__label">Plataforma</p>
+        <a href="#plataforma">Agente de ventas</a>
+        <a href="#tienda">Tienda online</a>
+        <a href="#producto">Canales y pagos</a>
+        <a href="#planes">Planes</a>
+      </nav>
+      <nav class="footer__col" aria-label="Producto">
+        <p class="footer__label">Producto</p>
+        <a href="#demo">Cómo vende</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#ecosistema">Pedidos y atención</a>
+        <a href="#preguntas">Preguntas</a>
+      </nav>
+      <nav class="footer__col" aria-label="Cuenta">
+        <p class="footer__label">Cuenta</p>
+        <a href="/auth/register">Empezar gratis</a>
+        <a href="/auth/login">Iniciar sesión</a>
+      </nav>
+      <nav class="footer__col" aria-label="Legal">
+        <p class="footer__label">Legal</p>
+        <a [routerLink]="links.terms">Términos</a>
+        <a [routerLink]="links.privacy">Privacidad</a>
+        <a [routerLink]="links.cookies">Cookies</a>
+        <a [routerLink]="links.center">Centro legal</a>
+        <a [routerLink]="links.billing">Condiciones de planes</a>
+      </nav>
+    </div>
+    <div class="footer__bottom">
+      <p>© 2026 Agopify · Powered by <a href="https://marrso.com/">MARRSO</a></p>
+      <a [href]="legal.complaintsBookUrl" target="_blank" rel="noopener noreferrer"
+        >Libro de Reclamaciones <ds-icon name="book" [size]="1"
+      /></a>
+    </div>
+  </div>
+</footer>

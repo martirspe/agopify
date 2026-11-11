@@ -33,7 +33,7 @@
         },
         {
           "id": "cta",
-          "label": "Botón al catálogo",
+          "label": "Botón a la tienda",
           "kind": "text",
           "maxLength": 30
         },
@@ -137,7 +137,7 @@
     },
     {
       "id": "categories",
-      "label": "Categorías del catálogo",
+      "label": "Categorías de la tienda",
       "role": "builtin",
       "canHide": true,
       "faq": false,
@@ -156,7 +156,7 @@
       "role": "builtin",
       "canHide": true,
       "faq": false,
-      "description": "Destaca un producto disponible de tu selección, priorizando calzado. El precio y el enlace vienen del catálogo.",
+      "description": "Destaca un producto disponible de tu selección, priorizando calzado. El precio y el enlace vienen de la tienda.",
       "fields": [
         {
           "id": "eyebrow",
@@ -347,7 +347,7 @@
         },
         {
           "id": "cta",
-          "label": "Botón al catálogo",
+          "label": "Botón a la tienda",
           "kind": "text",
           "maxLength": 30
         }
@@ -411,7 +411,7 @@
       "defaults": {
         "eyebrow": "Novedad",
         "title": "Descubre tu próximo favorito",
-        "text": "Explora el catálogo y encuentra una opción para ti.",
+        "text": "Explora la tienda y encuentra una opción para ti.",
         "cta": "Ver productos",
         "image": "",
         "layout": "start"
@@ -553,7 +553,7 @@
         "item1Title": "Información a la mano",
         "item1Text": "Revisa las características y el precio antes de elegir.",
         "item2Title": "Productos elegidos",
-        "item2Text": "Explora el catálogo y compara las opciones disponibles.",
+        "item2Text": "Explora la tienda y compara las opciones disponibles.",
         "item3Title": "Compra sin cuenta",
         "item3Text": "Haz tu pedido sin crear una cuenta."
       }
@@ -782,7 +782,7 @@
       "defaults": {
         "eyebrow": "",
         "title": "Encuentra tu próximo favorito",
-        "text": "Explora el catálogo y elige lo que va contigo.",
+        "text": "Explora la tienda y elige lo que va contigo.",
         "cta": "Ver productos",
         "tone": "brand"
       }
@@ -849,11 +849,11 @@
     },
     {
       "id": "navigation",
-      "label": "Navegación",
+      "label": "Menú principal",
       "role": "fixed",
       "canHide": false,
       "faq": false,
-      "description": "Hasta tres enlaces de cabecera hacia las páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
+      "description": "Organiza hasta ocho enlaces de cabecera hacia páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
       "fields": [
         {
           "id": "label1",
@@ -872,8 +872,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -882,6 +882,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -902,8 +918,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -912,6 +928,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -932,8 +964,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -942,6 +974,252 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label4",
+          "label": "Enlace 4",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination4",
+          "label": "Destino 4",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label5",
+          "label": "Enlace 5",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination5",
+          "label": "Destino 5",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label6",
+          "label": "Enlace 6",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination6",
+          "label": "Destino 6",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label7",
+          "label": "Enlace 7",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination7",
+          "label": "Destino 7",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label8",
+          "label": "Enlace 8",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination8",
+          "label": "Destino 8",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         }
@@ -1118,7 +1396,7 @@
         },
         {
           "id": "cta",
-          "label": "Botón hacia el catálogo",
+          "label": "Botón hacia la tienda",
           "kind": "text",
           "maxLength": 30
         }
@@ -1182,7 +1460,7 @@
       "defaults": {
         "eyebrow": "Novedad",
         "title": "Descubre tu próximo favorito",
-        "text": "Explora el catálogo y encuentra una opción para ti.",
+        "text": "Explora la tienda y encuentra una opción para ti.",
         "cta": "Ver productos",
         "image": "",
         "layout": "start"
@@ -1324,7 +1602,7 @@
         "item1Title": "Información a la mano",
         "item1Text": "Revisa las características y el precio antes de elegir.",
         "item2Title": "Productos elegidos",
-        "item2Text": "Explora el catálogo y compara las opciones disponibles.",
+        "item2Text": "Explora la tienda y compara las opciones disponibles.",
         "item3Title": "Compra sin cuenta",
         "item3Text": "Haz tu pedido sin crear una cuenta."
       }
@@ -1553,7 +1831,7 @@
       "defaults": {
         "eyebrow": "",
         "title": "Encuentra tu próximo favorito",
-        "text": "Explora el catálogo y elige lo que va contigo.",
+        "text": "Explora la tienda y elige lo que va contigo.",
         "cta": "Ver productos",
         "tone": "brand"
       }
@@ -1666,11 +1944,11 @@
     },
     {
       "id": "navigation",
-      "label": "Navegación",
+      "label": "Menú principal",
       "role": "fixed",
       "canHide": false,
       "faq": false,
-      "description": "Hasta tres enlaces de cabecera hacia las páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
+      "description": "Organiza hasta ocho enlaces de cabecera hacia páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
       "fields": [
         {
           "id": "label1",
@@ -1689,8 +1967,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -1699,6 +1977,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -1719,8 +2013,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -1729,6 +2023,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -1749,8 +2059,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -1759,6 +2069,252 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label4",
+          "label": "Enlace 4",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination4",
+          "label": "Destino 4",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label5",
+          "label": "Enlace 5",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination5",
+          "label": "Destino 5",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label6",
+          "label": "Enlace 6",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination6",
+          "label": "Destino 6",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label7",
+          "label": "Enlace 7",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination7",
+          "label": "Destino 7",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label8",
+          "label": "Enlace 8",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination8",
+          "label": "Destino 8",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         }
@@ -2002,7 +2558,7 @@
       "defaults": {
         "eyebrow": "Novedad",
         "title": "Descubre tu próximo favorito",
-        "text": "Explora el catálogo y encuentra una opción para ti.",
+        "text": "Explora la tienda y encuentra una opción para ti.",
         "cta": "Ver productos",
         "image": "",
         "layout": "end"
@@ -2144,7 +2700,7 @@
         "item1Title": "Información a la mano",
         "item1Text": "Revisa las características y el precio antes de elegir.",
         "item2Title": "Productos elegidos",
-        "item2Text": "Explora el catálogo y compara las opciones disponibles.",
+        "item2Text": "Explora la tienda y compara las opciones disponibles.",
         "item3Title": "Compra sin cuenta",
         "item3Text": "Haz tu pedido sin crear una cuenta."
       }
@@ -2373,7 +2929,7 @@
       "defaults": {
         "eyebrow": "",
         "title": "Encuentra tu próximo favorito",
-        "text": "Explora el catálogo y elige lo que va contigo.",
+        "text": "Explora la tienda y elige lo que va contigo.",
         "cta": "Ver productos",
         "tone": "brand"
       }
@@ -2440,11 +2996,11 @@
     },
     {
       "id": "navigation",
-      "label": "Navegación",
+      "label": "Menú principal",
       "role": "fixed",
       "canHide": false,
       "faq": false,
-      "description": "Hasta tres enlaces de cabecera hacia las páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
+      "description": "Organiza hasta ocho enlaces de cabecera hacia páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
       "fields": [
         {
           "id": "label1",
@@ -2463,8 +3019,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -2473,6 +3029,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -2493,8 +3065,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -2503,6 +3075,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -2523,8 +3111,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -2533,6 +3121,252 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label4",
+          "label": "Enlace 4",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination4",
+          "label": "Destino 4",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label5",
+          "label": "Enlace 5",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination5",
+          "label": "Destino 5",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label6",
+          "label": "Enlace 6",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination6",
+          "label": "Destino 6",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label7",
+          "label": "Enlace 7",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination7",
+          "label": "Destino 7",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label8",
+          "label": "Enlace 8",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination8",
+          "label": "Destino 8",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         }
@@ -2595,7 +3429,7 @@
         },
         {
           "id": "cta",
-          "label": "Botón al catálogo",
+          "label": "Botón a la tienda",
           "kind": "text",
           "maxLength": 30
         },
@@ -3258,7 +4092,7 @@
         },
         {
           "id": "cta",
-          "label": "Botón al catálogo",
+          "label": "Botón a la tienda",
           "kind": "text",
           "maxLength": 30
         },
@@ -3355,7 +4189,7 @@
       "defaults": {
         "eyebrow": "Novedad",
         "title": "Descubre tu próximo favorito",
-        "text": "Explora el catálogo y encuentra una opción para ti.",
+        "text": "Explora la tienda y encuentra una opción para ti.",
         "cta": "Ver productos",
         "image": "",
         "layout": "start"
@@ -3497,7 +4331,7 @@
         "item1Title": "Información a la mano",
         "item1Text": "Revisa las características y el precio antes de elegir.",
         "item2Title": "Productos elegidos",
-        "item2Text": "Explora el catálogo y compara las opciones disponibles.",
+        "item2Text": "Explora la tienda y compara las opciones disponibles.",
         "item3Title": "Compra sin cuenta",
         "item3Text": "Haz tu pedido sin crear una cuenta."
       }
@@ -3726,7 +4560,7 @@
       "defaults": {
         "eyebrow": "",
         "title": "Encuentra tu próximo favorito",
-        "text": "Explora el catálogo y elige lo que va contigo.",
+        "text": "Explora la tienda y elige lo que va contigo.",
         "cta": "Ver productos",
         "tone": "brand"
       }
@@ -3893,11 +4727,11 @@
     },
     {
       "id": "navigation",
-      "label": "Navegación",
+      "label": "Menú principal",
       "role": "fixed",
       "canHide": false,
       "faq": false,
-      "description": "Hasta tres enlaces de cabecera hacia las páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
+      "description": "Organiza hasta ocho enlaces de cabecera hacia páginas de tu tienda. Sin etiquetas personalizadas se conserva el menú original.",
       "fields": [
         {
           "id": "label1",
@@ -3916,8 +4750,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -3926,6 +4760,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -3946,8 +4796,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -3956,6 +4806,22 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         },
@@ -3976,8 +4842,8 @@
               "label": "Inicio"
             },
             {
-              "value": "/productos",
-              "label": "Catálogo"
+              "value": "/tienda",
+              "label": "Tienda"
             },
             {
               "value": "/carrito",
@@ -3986,6 +4852,252 @@
             {
               "value": "/legal",
               "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label4",
+          "label": "Enlace 4",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination4",
+          "label": "Destino 4",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label5",
+          "label": "Enlace 5",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination5",
+          "label": "Destino 5",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label6",
+          "label": "Enlace 6",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination6",
+          "label": "Destino 6",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label7",
+          "label": "Enlace 7",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination7",
+          "label": "Destino 7",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
+            }
+          ]
+        },
+        {
+          "id": "label8",
+          "label": "Enlace 8",
+          "kind": "text",
+          "maxLength": 30
+        },
+        {
+          "id": "destination8",
+          "label": "Destino 8",
+          "kind": "choice",
+          "maxLength": 0,
+          "options": [
+            {
+              "value": "/",
+              "label": "Inicio"
+            },
+            {
+              "value": "/tienda",
+              "label": "Tienda"
+            },
+            {
+              "value": "/carrito",
+              "label": "Carrito"
+            },
+            {
+              "value": "/legal",
+              "label": "Información de compra"
+            },
+            {
+              "value": "/envios-y-entregas",
+              "label": "Envíos y entregas"
+            },
+            {
+              "value": "/cambios-y-devoluciones",
+              "label": "Cambios y devoluciones"
+            },
+            {
+              "value": "/terminos-y-condiciones",
+              "label": "Términos y condiciones"
+            },
+            {
+              "value": "/politica-de-privacidad",
+              "label": "Privacidad"
             }
           ]
         }

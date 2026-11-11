@@ -61,7 +61,7 @@ export function parseCatalogFilters(raw?: string): PublicCatalogSelection[] {
 
 function invalidFilters(): BadRequestException {
   return new BadRequestException(
-    'Revisa los filtros del catálogo e inténtalo de nuevo.',
+    'Revisa los filtros de la tienda e inténtalo de nuevo.',
   );
 }
 

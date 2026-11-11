@@ -55,7 +55,7 @@ export class SelectaShell {
   readonly store = this.state.store;
   readonly navigation = computed(() => {
     const store = this.store();
-    return store ? themeNavigation(store.templateContent)?.map(link => ({ ...link, to: link.to === '/productos' ? '/tienda' : link.to })) ?? null : null;
+    return store ? themeNavigation(store.templateContent) : null;
   });
   readonly copy = computed(() => {
     const store = this.store();
@@ -109,7 +109,7 @@ export class SelectaShell {
       ? `Hola, necesito ayuda para finalizar mi compra en ${store.displayName}.`
       : product
         ? `Hola, me interesa ${product.name} (${this.state.formatMoney(product.priceCents)}). ${productReference(product.handle)}`
-        : `Hola, quisiera consultar el catálogo de ${store.displayName}.`;
+        : `Hola, quisiera consultar la tienda de ${store.displayName}.`;
     return whatsappUrl(store.whatsappPhone, text);
   });
 

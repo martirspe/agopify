@@ -152,7 +152,7 @@ const isolated = process.env.RUN_ISOLATED_COMMERCE_TESTS === '1';
     const view = (await request('GET', '/store/editor')).json<StoreEditorView>();
     const staged = await request('POST', '/store/themes/draft', { template: 'stride', version: '1.1.0', preset: 'original', savedAt: view.savedAt });
     expect(staged.statusCode).toBe(201);
-    const content = { ...staged.json().content, theme: { primary: '#234567', font: 'editorial', corners: 'round', container: 'compact' }, sections: { ...staged.json().content.sections, hero: { title: 'Mi comercio' }, navigation: { label1: 'Mis productos', destination1: '/productos' } } };
+    const content = { ...staged.json().content, theme: { primary: '#234567', font: 'editorial', corners: 'round', container: 'compact' }, sections: { ...staged.json().content.sections, hero: { title: 'Mi comercio' }, navigation: { label1: 'Mis productos', destination1: '/tienda' } } };
     const saved = await request('PUT', '/store/editor/draft', { savedAt: staged.json().savedAt, content });
     expect(saved.statusCode).toBe(200);
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } });

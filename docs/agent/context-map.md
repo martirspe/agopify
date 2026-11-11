@@ -37,12 +37,15 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- El brief comercial usa `#C8F542` como acento de campaña de la landing; el token global de marca sigue siendo `#CCFF00` según el sistema compartido.
+- La landing presenta la tienda online desde Crece (permiso `store` en `plan-catalog.ts`); las notas de facturación e integraciones en consola aún usan el texto anterior de acceso anticipado.
+
 - Consola chrome: page actions live in `ds-page-header` `[dsPageActions]` (right); dark capsule is only `ds-save-bar` when dirty. `ds-action-bar` defaults to dock.
 
 - Console `/app` uses a dark rail (`#0a0a0a`), light nav text, white rounded frame 16px, 13px page titles, Inter and flat bordered cards, with Agopify brand primary `#CCFF00`. Marketing and tenant store keep full Agopify identity. Identifiers, classes and product names must not copy competitor admin chrome.
 - AI Core architecture docs describe a greenfield multi-provider brain; the repository already ships that substrate as `sales-engine-v2` / mode alias `ai-core`. Evolve `agent-runtime` in place — do not add a parallel Nest app or duplicate commerce services. Multi-model beyond OpenAI remains incremental (`agent-runtime/models/`).
 - Constitution pause-on-human-reply: Inbox no longer pauses the sales agent when an operator sends a free-form message or template. `agentEnabled` flips only via «Pausar IA» / «Reactivar IA» (and optional pause-on-handoff). Engine turn failures mark the thread unattended for review without pausing the agent.
-- Selecta uses `/tienda` for its full catalog; `/productos` and `/catalogo` remain query-preserving redirects. Other renderers keep `/productos`, preserving existing sitemap and integration entry points.
+- All storefront renderers use `/tienda` as the public product-discovery route. The sitemap, editor menu and sales-agent links use that canonical path; the store server issues permanent redirects from previously shared URLs without duplicate page renderers. Technical catalog identifiers still describe inventory and search internals.
 - WhatsApp supports Embedded Signup v4 and customer-owned apps with encrypted credentials and connection-scoped signed callbacks. Manual mode requires a registered Cloud API phone and confirmed app webhook; it does not bypass provider approvals or initiate coexistence. Legacy production connections remain readable until reconnection. Coexistence depends on Meta eligibility/configuration, not a merchant-selected label.
 - Billing overview currentPlan has no prepay array; only plans contains period prices. The console contract now reflects this and resolves current-plan renewal prices from the catalog.
 - The user's compact-sidebar refinement sets 30 px navigation rows for desktop fine pointers; mobile/coarse-pointer navigation retains the 44 px DS touch floor. The density value lives in `packages/design-tokens`, with a single Tailwind composition for expanded and collapsed navigation.

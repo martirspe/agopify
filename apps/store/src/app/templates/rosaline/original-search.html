@@ -35,7 +35,7 @@
             @for (category of categories(); track category) {
               <a
                 class="fw-normal link-underline"
-                routerLink="/productos"
+                routerLink="/tienda"
                 [queryParams]="{ categoria: category }"
                 >{{ category }}</a
               >
@@ -104,7 +104,7 @@
           </div>
         </div>
         <div class="box-btn_action text-center">
-          <a class="tf-btn type-2" routerLink="/productos"> See all Results </a>
+          <a class="tf-btn type-2" routerLink="/tienda"> See all Results </a>
         </div>
       </div>
     </div>

@@ -4,9 +4,9 @@
       <a routerLink="/">Inicio</a>
       <ds-icon name="chevronRight" [size]="0.85" />
       @if (p.categories[0]; as category) {
-        <a routerLink="/productos" [queryParams]="{ categoria: category }">{{ category }}</a>
+        <a routerLink="/tienda" [queryParams]="{ categoria: category }">{{ category }}</a>
       } @else {
-        <a routerLink="/productos">Productos</a>
+        <a routerLink="/tienda">Productos</a>
       }
       <ds-icon name="chevronRight" [size]="0.85" />
       <span aria-current="page">{{ p.name }}</span>

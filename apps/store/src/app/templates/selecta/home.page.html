@@ -104,7 +104,7 @@
         <div class="catalog-empty">
           <app-icon name="search" />
           @if (failed()) {
-            <h3>No pudimos cargar el catálogo.</h3>
+            <h3>No pudimos cargar la tienda.</h3>
             <p>Revisa tu conexión y vuelve a cargar la página.</p>
           } @else if (!products().length) {
             <h3>Muy pronto, nuevos favoritos.</h3>
@@ -171,7 +171,7 @@
         <h2>Encuentra tu próximo favorito</h2>
         <p>Explora la selección, conoce cada detalle y elige lo que va contigo.</p>
       </div>
-      <a class="button" routerLink="/tienda">Ver catálogo <app-icon name="arrow" /></a>
+      <a class="button" routerLink="/tienda">Ver la tienda <app-icon name="arrow" /></a>
     </div>
   </section>
   }

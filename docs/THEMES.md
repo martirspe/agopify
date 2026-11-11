@@ -178,7 +178,7 @@ El merchant puede preparar un release válido del mismo ID o Clásica y publicar
 
 ## 10. Componentes, templates, sections y blocks
 
-Las rutas comerciales son del core: inicio, `/productos`, `/producto/:handle`, `/carrito`, `/checkout`, `/pedido/:id`, legal y recibos. El theme selecciona la presentación; no redefine endpoints ni rutas de pago. No hay constructor de páginas/blog arbitrarios en v1.
+Las rutas comerciales son del core: inicio, `/tienda`, `/producto/:handle`, `/carrito`, `/checkout`, `/pedido/:id`, legal y recibos. El theme selecciona la presentación; no redefine endpoints ni rutas de pago. No hay constructor de páginas/blog arbitrarios en v1.
 
 `StoreEditorSection`: `id`, `label`, `role`, `canHide`, `faq`, `fields` y `page?`. Roles:
 
@@ -209,7 +209,7 @@ Crear componente/section nueva es trabajo de plataforma: definir contrato y camp
 
 Sombras, pesos tipográficos, escalas de headings, states de botones/inputs/cards/links y comportamientos responsive se gobiernan por design system/renderer. No son todos sliders del merchant. Agregar uno requiere schema acotado, control y consumo real en cada renderer que lo declare. Se mantienen decisiones visuales y CSS legado deliberados; esto no elimina cada literal de Selecta ni convierte todas sus decoraciones en tokens editables.
 
-Header admite tres entradas de navegación con destinos `/`, `/productos`, `/carrito`, `/legal`. Footer permite textos de cierre/nota y redes Instagram/Facebook/TikTok con HTTPS/host exacto, preserva enlaces legales y contacto del negocio. SEO, nombre, contacto y condiciones comerciales se editan en Tienda web; banners/fotos/textos/FAQ/composición en Editor. No se puede ocultar información legal obligatoria cambiando la plantilla.
+El menú principal admite hasta ocho enlaces internos editables, ordenables y eliminables desde el Editor. Los destinos permitidos son inicio, tienda, carrito, información de compra, envíos, cambios, términos y privacidad. Sin personalización se conserva el menú de la plantilla; los cambios siguen el borrador, la vista previa y la publicación. Footer permite textos de cierre/nota y redes Instagram/Facebook/TikTok con HTTPS/host exacto, preserva enlaces legales y contacto del negocio. SEO, nombre, contacto y condiciones comerciales se editan en Tienda web; banners/fotos/textos/FAQ/composición en Editor. No se puede ocultar información legal obligatoria cambiando la plantilla.
 
 Colores arbitrarios válidos no garantizan contraste entre texto/fondo elegidos por el merchant. Revisar pares al crear presets y antes de publicación de un diseño: el algoritmo de marca asegura su foreground, no todos los pares semánticos posibles.
 

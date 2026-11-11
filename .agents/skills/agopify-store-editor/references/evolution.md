@@ -1,6 +1,6 @@
-# Leveling up the editor (without a free page builder)
+# Evolución del editor AI-First
 
-Modern AI site tools win on **intent → structured result → live preview → human refine**. Agopify already has the skeleton (iframe preview, schemas, draft, text/section/page/image AI). “Next level” means deepening that loop, not replacing it with unbounded canvas editing.
+Usar para priorizar una solicitud amplia. Este mapa expresa una dirección de producto, no una lista de capacidades entregadas. Verificar cada capacidad en código y en la tienda real antes de considerarla disponible. El valor está en **intención → resultado estructurado → preview → refinamiento humano**.
 
 ## North-star experience
 
@@ -14,7 +14,7 @@ A merchant should feel:
 4. **I understand draft vs published** and can restore versions.
 5. **The template still looks like the chosen family** (Classic / Selecta / Stride / Rosaline…), not a generic AI layout.
 
-Competitors to learn *patterns* from (never copy naming/UI): Webflow AI (system-bound generation), Framer (editable result + review), Shopify theme editor (sections/blocks), Framer/Webflow CMS modeling (atomic fields). Reject: absolute free-form positioning, arbitrary code components for merchants, ZIP upload themes.
+La experiencia debe conservar la identidad de cada tema y la velocidad de una edición puntual. Rechazar posicionamiento libre, componentes de código arbitrario para comercios y temas ZIP.
 
 ## Leverage ranking (prefer higher when the ask is open-ended)
 
@@ -26,28 +26,30 @@ Competitors to learn *patterns* from (never copy naming/UI): Webflow AI (system-
 - Search in structure library; compact `ds-choice-card` density already in DSM.
 - Honest save/publish/schedule/version labels (§38).
 
-### L2 — Canvas editing quality
+### L2 — Edición contextual completa de cada bloque
 
-- Stronger in-canvas affordances for text/image (still schema keys).
+- Acciones de texto, imagen, estructura y ajustes visibles según capacidad real del schema; edición directa o salto preciso al Inspector.
+- Vista antes/después en el bloque, deshacer y persistencia al recargar para cada tipo de cambio.
 - Device preview fidelity; avoid double scroll traps on mobile console.
 - Highlight + “edit in inspector” for complex fields (FAQ, choice).
 - Section recipes: one-click add of validated block combos (e.g. benefits + CTA) within `MAX_BLOCKS`.
 
-### L3 — AI copilot depth
+### L3 — Copilot de texto e imagen con calidad de producción
 
 - Intent chips tied to real actions (fill empty home, tone passes, section refresh).
 - Multi-field patch preview / partial apply.
 - Industry-aware first-run generator that only fills empty fields.
-- Image generation with alt/text siblings updated together when schema allows.
+- Variantes de texto específicas del bloque, comparación y aceptación granular cuando el cambio sea amplio.
+- Generación de imágenes y, cuando exista soporte real, edición de asset de referencia; comparación en desktop/móvil, media pipeline, alt y recorte.
 - Guardrails evals for hallucinations (prices, fake reviews).
 
-### L4 — Composition intelligence (still bounded)
+### L4 — Composición inteligente dentro del contrato
 
 - Suggest reorder/hide based on missing catalog/hero/CTA — as **layout patches**, merchant confirms.
 - Per-template capability awareness (don’t suggest Selecta-only blocks on Classic).
 - Safe mode / recovery composition already in themes: editor must explain and recover, not corrupt drafts.
 
-### L5 — Multi-surface coherence
+### L5 — Coherencia entre páginas y comercio
 
 - Fixed sections on product/announcement/footer stay editable with `openPage`.
 - Shared blocks keep `--store-*` styling; no one-off editor-only CSS that buyers never see.
@@ -68,14 +70,6 @@ Competitors to learn *patterns* from (never copy naming/UI): Webflow AI (system-
 4. **Measure before claiming** — performance/a11y/SEO statements need evidence (`verification.md`).
 5. **Ship vertical slices** — one intent or one schema family end-to-end beats a half-built “AI chat”.
 
-## Suggested phased roadmap (adapt to the user’s ask)
+## Priorización para una petición abierta
 
-```
-Phase A  L1+L2  Selection, inspector sync, empty/preview resilience     ✅
-Phase B  L3     Intent AI + patch preview + empty-store generator      ✅
-Shell      Chat rail + drawers (AI-first chrome over A/B)                 ✅
-Phase C  L4     Layout suggestions within HOME_BLOCKS + template caps
-Phase D  L5     Cross-page fixed sections + settings-aware FAQ/CTA
-```
-
-When the user says “siguiente nivel” without detail: propose **Phase C** (bounded layout suggestions) unless a concrete canvas/AI gap remains — confirm in one short plan, then implement.
+Inspeccionar primero el recorrido real y elegir el fallo de mayor impacto. Orden sugerido: (1) un bloque que no pueda editarse con claridad; (2) propuesta de texto o imagen que no se pueda revisar bien; (3) pérdida o confusión de borrador; (4) composición sugerida sin control; (5) coherencia entre páginas. Entregar un corte vertical completo con criterios de aceptación de [experience.md](experience.md) y [roles-and-quality.md](roles-and-quality.md). No declarar fases “listas” por tener UI o endpoints parciales.

@@ -282,6 +282,22 @@ app.get('/robots.txt', (req: Request, res: Response) => {
   res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /carrito\nDisallow: /checkout\nDisallow: /pedido/\n\nSitemap: ${origin(req)}/sitemap.xml\n`);
 });
 
+// Canonical redirects keep previously shared buyer links working without a second page renderer.
+app.get(['/productos', '/catalogo'], (req: Request, res: Response) => {
+  const query = new URL(req.originalUrl, 'http://store.local').search;
+  res.redirect(301, `/tienda${query}`);
+});
+
+app.get('/productos/:handle', (req: Request, res: Response) => {
+  const handle = req.params['handle'];
+  if (typeof handle !== 'string') {
+    res.status(404).end();
+    return;
+  }
+  const query = new URL(req.originalUrl, 'http://store.local').search;
+  res.redirect(301, `/producto/${encodeURIComponent(handle)}${query}`);
+});
+
 app.get('/sitemap.xml', async (req: Request, res: Response) => {
   const store = res.locals['store'] as ResolvedStore;
   try {
@@ -296,7 +312,7 @@ app.get('/sitemap.xml', async (req: Request, res: Response) => {
     const base = origin(req);
     const urls = [
       `<url><loc>${base}/</loc></url>`,
-      `<url><loc>${base}/productos</loc></url>`,
+      `<url><loc>${base}/tienda</loc></url>`,
       ...['legal', ...LEGAL_SLUGS].map((slug) => `<url><loc>${base}/${slug}</loc></url>`),
       ...entries.map(
         (entry) =>

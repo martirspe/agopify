@@ -4,10 +4,9 @@ import { MARKETING_PLANS } from './marketing-content';
 
 /** Public marketing origin documented in docs/DEPLOY.md; auth redirects to the console. */
 export const MARKETING_ORIGIN = 'https://agopify.com';
-export const MARKETING_TITLE =
-  'Agopify | Agentes de ventas con IA y comercio conectado';
+export const MARKETING_TITLE = 'Agopify | Ventas con IA y tienda online';
 export const MARKETING_DESCRIPTION =
-  'Plataforma de comercio con IA: vendedor inteligente en WhatsApp e Instagram, catálogo real, cobros en el chat y tienda web en camino. Prueba 7 días sin tarjeta.';
+  'Vende por WhatsApp e Instagram con IA y crea tu tienda online desde el plan Crece. Gestiona tu catálogo y tus pedidos en Agopify. Prueba 7 días sin tarjeta.';
 
 /** Runs in the Angular injection context and also during prerendering. */
 export function installMarketingSeo(): () => void {
@@ -25,17 +24,17 @@ export function installMarketingSeo(): () => void {
     { property: 'og:title', content: MARKETING_TITLE },
     { property: 'og:description', content: MARKETING_DESCRIPTION },
     { property: 'og:url', content: `${MARKETING_ORIGIN}/` },
-    { property: 'og:image', content: `${MARKETING_ORIGIN}/marketing/social-card.png` },
+    { property: 'og:image', content: `${MARKETING_ORIGIN}/marketing/agopify-social.png` },
     { property: 'og:image:width', content: '1200' },
     { property: 'og:image:height', content: '630' },
     {
       property: 'og:image:alt',
-      content: 'Agopify. IA que vende. Comercio que conecta. WhatsApp e Instagram.',
+      content: 'Agopify. Del primer hola al pago. Ventas con IA y tienda online.',
     },
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: MARKETING_TITLE },
     { name: 'twitter:description', content: MARKETING_DESCRIPTION },
-    { name: 'twitter:image', content: `${MARKETING_ORIGIN}/marketing/social-card.png` },
+    { name: 'twitter:image', content: `${MARKETING_ORIGIN}/marketing/agopify-social.png` },
   ]);
   const canonical =
     document.querySelector<HTMLLinkElement>('link[data-marketing-canonical]') ??

@@ -13,7 +13,7 @@ import { SeoService } from '../../core/seo.service';
       <h1>No encontramos esta página</h1>
       <p>Es posible que el producto ya no esté disponible o que el enlace haya cambiado.</p>
       <div class="not-found__actions">
-        <a class="store-btn store-btn--primary" routerLink="/productos">Ver productos</a>
+        <a class="store-btn store-btn--primary" routerLink="/tienda">Ver productos</a>
         <a class="store-btn store-btn--secondary" routerLink="/">Ir al inicio</a>
       </div>
     </section>

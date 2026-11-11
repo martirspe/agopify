@@ -32,7 +32,7 @@
       }
     </a>
     @if (!inCheckout()) {
-      <nav class="header-nav" aria-label="Principal">
+      <nav class="header-nav" aria-label="Principal" storeSection="navigation">
         @if (navigation(); as links) { @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> } }
         @else { <a routerLink="/">Inicio</a><a routerLink="/tienda">Tienda</a> }
       </nav>
@@ -72,12 +72,9 @@
     } @else {
       <a class="complaints-book" routerLink="/legal"><app-icon name="book" /><span>Libro de Reclamaciones</span></a>
     }
-    <small>© {{ year }} {{ s.displayName }}</small>
+    <small>© 2026 Agopify · Powered by <a href="https://marrso.com/">MARRSO</a></small>
     @if (copy()?.footerNote; as note) {
       <small storeEditText="footer.note" editKind="multiline" [editValue]="note"></small>
-    }
-    @if (s.showPlatformBadge) {
-      <small>Tienda creada con Agopify</small>
     }
   </footer>
   @if (!inCheckout() && !footerInView() && whatsapp(); as href) {

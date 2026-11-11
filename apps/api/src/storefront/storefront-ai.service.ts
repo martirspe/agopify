@@ -385,6 +385,7 @@ export class StorefrontAiService {
     const { industry, categories } = await this.business(tenantId, storefront);
     const prompt = buildImagePrompt({
       business: { industry, categories },
+      template,
       section,
       texts,
       instruction: (input.instruction ?? '').trim(),

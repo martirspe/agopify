@@ -8,10 +8,18 @@ export type ImageAiSize = '1536x1024' | '1024x1536';
 
 export type ImageAiRequest = {
   business: Pick<TextAiBusiness, 'industry' | 'categories'>;
+  template: StoreTemplate;
   section: Pick<StoreEditorSection, 'label' | 'description'>;
   /** Texts of the section, so the scene matches its message. */
   texts: string[];
   instruction: string;
+};
+
+const ART_DIRECTION: Record<string, string> = {
+  classic: 'Clean, versatile editorial photography. Balanced framing, soft natural light, restrained neutral palette and clear negative space for the store copy.',
+  selecta: 'Refined boutique editorial photography. Tactile materials, diffused light, delicate tonal layers and generous breathing room; sophisticated without looking like a stock photo.',
+  stride: 'Energetic contemporary editorial photography. Directional light, confident geometry, subtle motion cues and crisp contrast; keep the composition clear for overlaid copy.',
+  rosaline: 'Bold modern editorial photography. Sculptural shapes, rich but controlled color, expressive shadows and a deliberate focal point; avoid clutter and leave space for copy.',
 };
 
 const RULES = [
@@ -40,6 +48,7 @@ export function buildImagePrompt(request: ImageAiRequest): string {
     : request.business.industry;
   const context = [
     'Editorial lifestyle photograph for the online store of a small business in Peru.',
+    `Art direction: ${ART_DIRECTION[request.template] ?? ART_DIRECTION['classic']}`,
     industry ? `Business type (in Spanish): ${industry}.` : null,
     request.business.categories.length
       ? `It sells (in Spanish, only to set the mood, never shown): ${request.business.categories.join(', ')}.`

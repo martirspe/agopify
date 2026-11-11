@@ -34,7 +34,7 @@ export function strideCopy(store: StorefrontView | null) {
           'text1',
           'Encuentra prendas y calzado para combinar a tu manera.',
         ),
-        cta: text('editorial', 'cta1', 'Explorar catálogo'),
+        cta: text('editorial', 'cta1', 'Explorar la tienda'),
       },
       {
         n: 2,
@@ -43,7 +43,7 @@ export function strideCopy(store: StorefrontView | null) {
         text: text(
           'editorial',
           'text2',
-          'Descubre lo último del catálogo. Tu próximo look empieza con una buena elección.',
+          'Descubre lo último de la tienda. Tu próximo look empieza con una buena elección.',
         ),
         cta: text('editorial', 'cta2', 'Ver novedades'),
       },
@@ -95,9 +95,9 @@ export function strideCopy(store: StorefrontView | null) {
       text: text(
         'closing',
         'text',
-        'Tu estilo empieza con lo que eliges. Encuentra tus favoritos en el catálogo.',
+        'Tu estilo empieza con lo que eliges. Encuentra tus favoritos en la tienda.',
       ),
-      cta: text('closing', 'cta', 'Explorar catálogo'),
+      cta: text('closing', 'cta', 'Explorar la tienda'),
     },
   };
 }

@@ -45,22 +45,22 @@
           }
         </a>
 
-        <nav class="nav" aria-label="Principal">
+        <nav class="nav" aria-label="Principal" storeSection="navigation">
           @if (navigation(); as links) {
             @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> }
           } @else {
           <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
           @if (kindTabs().length) {
             @for (tab of kindTabs(); track tab.param) {
-              <a routerLink="/productos" [queryParams]="{ tipo: tab.param }">{{ tab.label }}</a>
+              <a routerLink="/tienda" [queryParams]="{ tipo: tab.param }">{{ tab.label }}</a>
             }
           } @else {
-            <a routerLink="/productos" routerLinkActive="is-active">{{ catalogNoun().label }}</a>
+            <a routerLink="/tienda" routerLinkActive="is-active">Tienda</a>
           }
           }
         </nav>
 
-        <form class="search" role="search" action="/productos" method="get" (submit)="search($event, query.value)">
+        <form class="search" role="search" action="/tienda" method="get" (submit)="search($event, query.value)">
           <label class="visually-hidden" for="store-search">Buscar {{ catalogNoun().param }}</label>
           <ds-icon name="search" [size]="1.05" />
           <input #query id="store-search" type="search" name="q" [placeholder]="'Buscar ' + catalogNoun().param" maxlength="80" />
@@ -117,10 +117,7 @@
           </a>
         }
         <div class="footer__legal">
-          <span>© {{ year }} {{ s.displayName }}</span>
-          @if (s.showPlatformBadge) {
-            <span class="footer__badge">Tienda creada con Agopify</span>
-          }
+          <span>© 2026 Agopify · Powered by <a class="footer__badge" href="https://marrso.com/">MARRSO</a></span>
         </div>
       </div>
     </footer>

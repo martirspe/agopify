@@ -4,7 +4,7 @@
   [class.catalog--stride]="store()?.template === 'stride'"
 >
   <div class="catalog__layout" [attr.aria-busy]="loading()">
-    <aside class="catalog__sidebar" aria-label="Filtros del catálogo">
+    <aside class="catalog__sidebar" aria-label="Filtros de la tienda">
       <div class="catalog__filter-heading">
         <h2>Filtrar</h2>
         @if (chips().length) {
@@ -36,7 +36,7 @@
             >Tienda</span
           >
         </nav>
-        <p class="store-eyebrow">Catálogo completo</p>
+        <p class="store-eyebrow">Toda la tienda</p>
         <h1>{{ heading() }}</h1>
       </header>
       <form
@@ -45,7 +45,7 @@
         (submit)="$event.preventDefault(); searchCatalog(searchInput.value)"
       >
         <label
-          ><span>Buscar en el catálogo</span
+          ><span>Buscar en la tienda</span
           ><input
             #searchInput
             type="search"
@@ -113,7 +113,7 @@
         <div
           class="catalog__views"
           role="group"
-          aria-label="Vista del catálogo"
+          aria-label="Vista de la tienda"
         >
           <button
             type="button"
@@ -176,7 +176,7 @@
           <div
             class="store-grid catalog__grid"
             [class.catalog__grid--list]="listView()"
-            aria-label="Cargando catálogo"
+            aria-label="Cargando tienda"
           >
             @for (item of skeletons; track item) {
               <div class="catalog__skeleton" aria-hidden="true">
@@ -188,7 +188,7 @@
         } @else if (!list() || navigationError()) {
           <div class="store-empty" role="alert">
             <ds-icon name="alert" [size]="2" />
-            <h2>No pudimos cargar el catálogo</h2>
+            <h2>No pudimos cargar la tienda</h2>
             <p>Inténtalo de nuevo para seguir explorando.</p>
             <button
               class="store-btn store-btn--primary"
@@ -237,7 +237,7 @@
               @if (result.total) {
                 <a
                   class="store-btn store-btn--secondary"
-                  routerLink="/productos"
+                  routerLink="/tienda"
                   [queryParams]="{ pagina: null }"
                   queryParamsHandling="merge"
                   >Ver resultados</a
@@ -248,7 +248,7 @@
                   type="button"
                   (click)="clearFilters()"
                 >
-                  Explorar todo el catálogo
+                  Explorar toda la tienda
                 </button>
               } @else {
                 <a class="store-btn store-btn--secondary" routerLink="/"
@@ -262,7 +262,7 @@
               @if (result.page > 1) {
                 <a
                   class="store-btn store-btn--secondary"
-                  routerLink="/productos"
+                  routerLink="/tienda"
                   [queryParams]="{
                     pagina: result.page - 1 > 1 ? result.page - 1 : null,
                   }"
@@ -275,7 +275,7 @@
               @if (result.page < totalPages()) {
                 <a
                   class="store-btn store-btn--secondary"
-                  routerLink="/productos"
+                  routerLink="/tienda"
                   [queryParams]="{ pagina: result.page + 1 }"
                   queryParamsHandling="merge"
                   rel="next"

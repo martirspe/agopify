@@ -6,5 +6,9 @@
   "agopify/selecta@1.0.0": "c62d6cd5f13c33dc59c94105fcf3c227198f320068a5f9814b6650bfd4b62efe",
   "agopify/selecta@1.1.0": "08b9d45123d8d6f68910742d711612a3f714496776d5d70785c2e28c6720e1db",
   "agopify/rosaline@1.0.0": "03049765b32cf486075375b18bcc369197c2dfc53e12124f8b7575f1507e2787",
-  "agopify/rosaline@1.1.0": "96661725043bac6aaabc3b0ee738861aba2259a9c7e0acbd4ffe2815f5a5e072"
+  "agopify/rosaline@1.1.0": "96661725043bac6aaabc3b0ee738861aba2259a9c7e0acbd4ffe2815f5a5e072",
+  "agopify/stride@1.2.0": "c48d70e279ded116b48f6f6172e26e4383333f066490b958adee14be78792cc8",
+  "agopify/classic@1.2.0": "93bb52fdffc09e5d62bce3438673611c40aa5b97266c382c6bae77575b8ba807",
+  "agopify/selecta@1.2.0": "f88e3e86f77dab8f93c9861b17a3ae2f5effb49e7e2c805a0da06c75c96a23ca",
+  "agopify/rosaline@1.2.0": "f36b6bf739a228d210a57fc639b2ac715d1b75d29c03459ec7c7fbdab05424b0"
 }

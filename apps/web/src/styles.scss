@@ -71,6 +71,56 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html {
+  --page-scrollbar-track: var(--ds-color-bg);
+  --page-scrollbar-thumb-hover: var(--ds-color-text-secondary);
+  --page-scrollbar-thumb: color-mix(in srgb, var(--page-scrollbar-thumb-hover) 80%, var(--page-scrollbar-track));
+  scrollbar-width: thin;
+  scrollbar-color: var(--page-scrollbar-thumb) var(--page-scrollbar-track);
+}
+
+html:has(app-marketing-home) {
+  --page-scrollbar-track: var(--ds-color-marketing-bg);
+  --page-scrollbar-thumb-hover: var(--ds-color-marketing-muted);
+  --page-scrollbar-thumb: color-mix(in srgb, var(--page-scrollbar-thumb-hover) 65%, var(--page-scrollbar-track));
+}
+
+@supports selector(::-webkit-scrollbar) {
+  @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+    html {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    html::-webkit-scrollbar {
+      width: var(--ds-space-2);
+      height: var(--ds-space-2);
+      background-color: var(--page-scrollbar-track);
+    }
+
+    html::-webkit-scrollbar-button {
+      display: none;
+    }
+
+    html::-webkit-scrollbar-thumb {
+      background-color: var(--page-scrollbar-thumb);
+      border: var(--ds-border-width) solid var(--page-scrollbar-track);
+      border-radius: var(--ds-radius-pill);
+    }
+
+    html::-webkit-scrollbar-thumb:hover {
+      background-color: var(--page-scrollbar-thumb-hover);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  html {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
 /* consola: html/body do not scroll while the console shell is mounted
  (shell is position:fixed; equivalent owns vertical overflow). */
 html:has(app-console-shell),

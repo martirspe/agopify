@@ -1,13 +1,17 @@
 import type { StoreTemplateContent } from '@agopify/contracts';
 
-const DESTINATIONS = ['/', '/productos', '/carrito', '/legal'];
+const DESTINATIONS = [
+  '/', '/tienda', '/carrito', '/legal', '/envios-y-entregas',
+  '/cambios-y-devoluciones', '/terminos-y-condiciones', '/politica-de-privacidad',
+];
+const MAX_MENU_LINKS = 8;
 /** Undefined means original navigation. Explicit labels create a bounded custom menu. */
 export function themeNavigation(content: StoreTemplateContent): { label: string; to: string }[] | null {
   const fields = content.sections['navigation'];
-  if (!fields || ![1, 2, 3].some(n => fields[`label${n}`] !== undefined)) return null;
-  return [1, 2, 3].flatMap(n => {
+  if (!fields || !Array.from({ length: MAX_MENU_LINKS }, (_, i) => i + 1).some(n => fields[`label${n}`] !== undefined)) return null;
+  return Array.from({ length: MAX_MENU_LINKS }, (_, i) => i + 1).flatMap(n => {
     const label = fields[`label${n}`]?.trim();
-    const to = fields[`destination${n}`] || '/productos';
+    const to = fields[`destination${n}`] || '/tienda';
     return label && DESTINATIONS.includes(to) ? [{ label, to }] : [];
   });
 }

@@ -92,6 +92,6 @@ export class StoreShellLayout {
     event.preventDefault();
     if (this.editor.active()) return;
     const q = query.trim();
-    void this.router.navigate(['/productos'], { queryParams: q ? { q } : {} });
+    void this.router.navigate(['/tienda'], { queryParams: q ? { q } : {} });
   }
 }

@@ -70,14 +70,14 @@ export class HomePage {
     return {
       eyebrow: text('hero', 'eyebrow', store?.displayName ?? ''),
       title: text('hero', 'title', 'Encuentra tu próximo favorito'),
-      text: text('hero', 'text', store?.tagline || 'Descubre el catálogo, compara tus opciones y elige lo que va contigo.'),
-      cta: text('hero', 'cta', 'Explorar catálogo'),
+      text: text('hero', 'text', store?.tagline || 'Descubre la tienda, compara tus opciones y elige lo que va contigo.'),
+      cta: text('hero', 'cta', 'Explorar la tienda'),
       featuredTitle: text('featured', 'title', 'Una selección para ti'),
       howTitle: text('how', 'title', 'Comprar aquí es fácil'),
       faqTitle: text('faq', 'title', 'Resuelve tus dudas antes de comprar'),
       closingTitle: text('closing', 'title', 'Tu próxima compra empieza aquí'),
       closingText: text('closing', 'text', 'Encuentra lo que buscas y elige con toda la información a la mano.'),
-      closingCta: text('closing', 'cta', 'Ver catálogo'),
+      closingCta: text('closing', 'cta', 'Ver la tienda'),
       steps: STEPS.map((step, i) => ({
         icon: step.icon,
         title: text('how', `step${i + 1}Title`, online && i === 1 ? 'Finaliza tu compra' : step.title),

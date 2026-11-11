@@ -21,7 +21,7 @@ export const ROSALINE_ROUTES: Routes = [
           import("./home.page").then((m) => m.RosalineHomePage),
       },
       {
-        path: "productos",
+        path: "tienda",
         resolve: { list: catalogResolver },
         runGuardsAndResolvers: "always",
         loadComponent: () =>

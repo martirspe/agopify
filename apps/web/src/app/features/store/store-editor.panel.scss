@@ -8,6 +8,50 @@
   list-style: none;
 }
 
+.menu-editor {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+
+.menu-editor__list {
+  display: grid;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-editor__item {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-color-divider);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+}
+
+.menu-editor__item-head,
+.menu-editor__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.menu-editor__item-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-editor__empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-5);
+  border: 1px dashed var(--ds-color-divider);
+  border-radius: var(--ds-radius-md);
+}
+
 .section {
   border-bottom: 1px solid var(--ds-color-divider);
 

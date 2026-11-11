@@ -19,9 +19,18 @@ test('release defaults resolve below explicit merchant overrides and empty logo'
 test('custom navigation preserves original menu or explicit hide and bounds routes', () => {
   assert.equal(themeNavigation({ version: 1, sections: {} }), null);
   assert.deepEqual(themeNavigation({ version: 1, sections: { navigation: { label1: '' } } }), []);
-  const content = { version: 1, sections: { navigation: { label1: ' Catálogo ', destination1: '/productos', label2: 'Danger', destination2: 'javascript:alert(1)' }, social: { instagram: 'https://www.instagram.com/merchant', facebook: 'https://facebook.com.evil.example/a', tiktok: 'https://evil@tiktok.com/a' } } };
-  assert.deepEqual(themeNavigation(content), [{ label: 'Catálogo', to: '/productos' }]);
+  const content = { version: 1, sections: { navigation: { label1: ' Tienda ', destination1: '/tienda', label2: 'Danger', destination2: 'javascript:alert(1)' }, social: { instagram: 'https://www.instagram.com/merchant', facebook: 'https://facebook.com.evil.example/a', tiktok: 'https://evil@tiktok.com/a' } } };
+  assert.deepEqual(themeNavigation(content), [{ label: 'Tienda', to: '/tienda' }]);
   assert.deepEqual(themeSocialLinks(content), [{ label: 'Instagram', url: 'https://www.instagram.com/merchant' }]);
+  assert.deepEqual(themeNavigation({ version: 1, sections: { navigation: {
+    label1: 'Tienda', destination1: '/tienda',
+    label4: 'Envíos', destination4: '/envios-y-entregas',
+    label8: 'Privacidad', destination8: '/politica-de-privacidad',
+  } } }), [
+    { label: 'Tienda', to: '/tienda' },
+    { label: 'Envíos', to: '/envios-y-entregas' },
+    { label: 'Privacidad', to: '/politica-de-privacidad' },
+  ]);
 });
 
 test('white or black foreground has at least 4.5 contrast for representative brand colors', () => {
@@ -37,7 +46,7 @@ test('white or black foreground has at least 4.5 contrast for representative bra
 
 test('all original demos resolve released presentation, retain isolated data and existing URLs', () => {
   for (const template of ['classic', 'selecta', 'stride', 'rosaline']) {
-    assert.equal(templateDemoFromPath(`/_templates/${template}/productos`), template);
+    assert.equal(templateDemoFromPath(`/_templates/${template}/tienda`), template);
     const store = demoStore(template);
     assert.equal(store.themeRelease.renderer, template);
     assert.equal(store.tracking, null);

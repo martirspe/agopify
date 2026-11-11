@@ -54,15 +54,12 @@
         [editValue]="c.hero.text"
       ></p>
       } @if (c.hero.cta) {
-      <a class="stride-button stride-button--accent" routerLink="/productos"
+      <a class="stride-button stride-button--accent" routerLink="/tienda"
         ><span storeEditText="hero.cta" [editValue]="c.hero.cta"></span
         ><ds-icon name="arrowRight" [size]="1.1"
       /></a>
       }
     </div>
-    <span class="stride-hero__index" aria-hidden="true"
-      >01 / TU PRÓXIMO PASO</span
-    >
   </section>
   } @case ('featured') {
   <section
@@ -82,7 +79,7 @@
         <h2 storeEditText="featured.title" [editValue]="c.featured.title"></h2>
         }
       </div>
-      <a class="stride-text-link" routerLink="/productos"
+      <a class="stride-text-link" routerLink="/tienda"
         >Ver todo <ds-icon name="arrowRight" [size]="1"
       /></a>
     </div>
@@ -118,7 +115,7 @@
     <div class="store-empty">
       <ds-icon name="shoppingBag" [size]="2" />
       <h3>Estamos preparando nuestra selección</h3>
-      <p>Vuelve pronto para descubrir el catálogo.</p>
+      <p>Vuelve pronto para descubrir la tienda.</p>
       @if (whatsappHref(); as href) {
       <a class="stride-text-link" [href]="href" target="_blank" rel="noopener"
         >Consultar por WhatsApp <ds-icon name="arrowRight" [size]="1"
@@ -131,7 +128,7 @@
   <section
     class="stride-editorial stride-section"
     storeSection="editorial"
-    aria-label="Inspiración para vestir"
+    aria-label="Explora la tienda"
   >
     @for (card of c.editorial; track card.n) { @let photo = image('editorial',
     'image' + card.n, products()[card.n]?.imageUrl);
@@ -182,7 +179,7 @@
         }@if (card.cta) {
         <a
           class="stride-text-link"
-          routerLink="/productos"
+          routerLink="/tienda"
           [queryParams]="card.n === 2 ? { orden: 'newest' } : {}"
           ><span
             [storeEditText]="'editorial.cta' + card.n"
@@ -209,7 +206,7 @@
       @for (category of categories(); track category.name) {
       <a
         class="stride-category"
-        routerLink="/productos"
+        routerLink="/tienda"
         [queryParams]="{ categoria: category.name }"
         ><div>
           @if (category.image) {
@@ -292,10 +289,10 @@
       </button>
       }@else { <ds-icon name="shoppingBag" [size]="6" /> }<span
         class="stride-spotlight__available"
-        ><ds-icon name="check" [size]="1" />@if (scarcity(); as left) { {{ left
+        >@if (scarcity(); as left) { <ds-icon name="check" [size]="1" />{{ left
         === 1 ? 'Queda' : 'Quedan' }} {{ left }} {{ left === 1 ? 'unidad' :
-        'unidades' }} en total · Revisa tus opciones } @else { Disponible ·
-        Revisa tus opciones }</span
+        'unidades' }} en total · Revisa tus opciones } @else { Revisa las opciones
+        disponibles }</span
       >
     </div>
   </section>
@@ -304,8 +301,8 @@
     <div class="stride-heading">
       @if (c.stories.title) {
       <h2 storeEditText="stories.title" [editValue]="c.stories.title"></h2>
-      }<a class="stride-text-link" routerLink="/productos"
-        >Ver catálogo <ds-icon name="arrowRight" [size]="1"
+      }<a class="stride-text-link" routerLink="/tienda"
+        >Ver la tienda <ds-icon name="arrowRight" [size]="1"
       /></a>
     </div>
     <div class="stride-stories">
@@ -348,7 +345,7 @@
           }@if (card.cta) {
           <a
             class="stride-text-link"
-            routerLink="/productos"
+            routerLink="/tienda"
             [queryParams]="card.n === 2 ? { orden: 'newest' } : {}"
             ><span
               [storeEditText]="'stories.cta' + card.n"
@@ -421,7 +418,7 @@
       [editValue]="c.closing.text"
     ></p>
     }@if (c.closing.cta) {
-    <a class="stride-button" routerLink="/productos"
+    <a class="stride-button" routerLink="/tienda"
       ><span storeEditText="closing.cta" [editValue]="c.closing.cta"></span
       ><ds-icon name="arrowRight" [size]="1.1"
     /></a>
@@ -473,7 +470,7 @@
         [editValue]="b.text"
       ></p>
       }@if (b.cta) {
-      <a class="stride-button" routerLink="/productos"
+      <a class="stride-button" routerLink="/tienda"
         ><span [storeEditText]="item.id + '.cta'" [editValue]="b.cta"></span
         ><ds-icon name="arrowRight" [size]="1"
       /></a>

@@ -3,6 +3,7 @@ import { buildImagePrompt, imageSize } from './store-ai-image';
 describe('store AI images', () => {
   const request = {
     business: { industry: 'belleza', categories: ['Cuidado facial'] },
+    template: 'selecta',
     section: { label: 'Portada', description: undefined },
     texts: ['Tu rutina, tu momento'],
     instruction: 'Tonos verdes',
@@ -35,5 +36,14 @@ describe('store AI images', () => {
     expect(imageSize('selecta', 'hero')).toBe('1024x1536');
     expect(imageSize('classic', 'hero')).toBe('1536x1024');
     expect(imageSize('selecta', 'banner')).toBe('1536x1024');
+  });
+
+  it('gives each template a distinct art direction while retaining commercial safeguards', () => {
+    const selecta = buildImagePrompt(request);
+    const stride = buildImagePrompt({ ...request, template: 'stride' });
+    expect(selecta).toContain('Refined boutique editorial photography');
+    expect(stride).toContain('Energetic contemporary editorial photography');
+    expect(selecta).not.toBe(stride);
+    expect(stride).toContain('Do not show any specific product for sale');
   });
 });

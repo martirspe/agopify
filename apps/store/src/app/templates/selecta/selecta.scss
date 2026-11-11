@@ -206,6 +206,8 @@ body.tpl-selecta {
 
     .header-nav {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       align-items: center;
       gap: 30px;
       margin-inline-start: auto;
@@ -253,6 +255,8 @@ body.tpl-selecta {
 
       .header-nav {
         grid-area: nav;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
         width: 100%;
         margin-inline-start: 0;
         gap: var(--ds-space-4);

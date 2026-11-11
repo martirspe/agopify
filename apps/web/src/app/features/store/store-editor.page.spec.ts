@@ -30,7 +30,7 @@ const editorView: StoreEditorView = {
   defaultLayout: [{ id: 'hero', type: 'hero' }, { id: 'catalog', type: 'catalog' }],
   sections: [
     { id: 'hero', label: 'Portada', role: 'builtin', canHide: true, faq: false, fields: [{ id: 'title', label: 'Título principal', kind: 'text', maxLength: 100 }] },
-    { id: 'catalog', label: 'Catálogo', role: 'builtin', canHide: false, faq: false, fields: [] },
+    { id: 'catalog', label: 'Tienda', role: 'builtin', canHide: false, faq: false, fields: [] },
     { id: 'footer', label: 'Pie de página', role: 'fixed', canHide: false, faq: false, fields: [] },
     { id: 'product', label: 'Producto', role: 'fixed', page: 'product', canHide: false, faq: false, fields: [] },
     { id: 'text', label: 'Texto', description: 'Historia de tu marca', role: 'block', canHide: true, faq: false, fields: [{ id: 'title', label: 'Título', kind: 'text', maxLength: 100 }] },
@@ -38,7 +38,7 @@ const editorView: StoreEditorView = {
   theme: { options: [], defaults: { primary: '#CCFF00', accent: '#0B0D12', font: 'modern', corners: 'soft', logo: '', favicon: '', background: '#FFFFFF', surface: '#FFFFFF', text: '#0B0D12', muted: '#5B6472', border: '#E6E8EE', container: 'standard', spacing: 'standard', typeScale: 'standard' } },
 };
 async function setup(render = false) {
-  const api = { editor: vi.fn<() => Promise<StoreEditorView>>().mockRejectedValue(new Error('Offline')), publishDraft: vi.fn<() => Promise<StoreEditorState>>(), saveDraft: vi.fn<(content: StoreTemplateContent, savedAt?: string) => Promise<StoreEditorState>>().mockRejectedValue(new Error('Offline')) };
+  const api = { editor: vi.fn<() => Promise<StoreEditorView>>().mockRejectedValue(new Error('Offline')), publishDraft: vi.fn<() => Promise<StoreEditorState>>(), saveDraft: vi.fn<(content: StoreTemplateContent, savedAt?: string) => Promise<StoreEditorState>>().mockRejectedValue(new Error('Offline')), suggestImage: vi.fn<() => Promise<{ url: string }>>(), suggestSection: vi.fn<() => Promise<{ type: string; texts: Record<string, string>; target?: string }>>() };
   if (render) api.editor.mockResolvedValue(editorView);
   TestBed.configureTestingModule({ imports: [StoreEditorPage], providers: [
     { provide: StoreApiService, useValue: api }, { provide: CatalogApiService, useValue: {} },
@@ -73,7 +73,7 @@ describe('store editor action recovery', () => {
   });
   it('finds sections without accents and preserves the selected draft when searching', async () => {
     const { page } = await setup(); page.view.set(editorView);
-    page.selectSection('hero'); page.sectionQuery.set('catalogo');
+    page.selectSection('hero'); page.sectionQuery.set('tienda');
     expect(page.filteredBodySections().map(s => s.id)).toEqual(['catalog']);
     expect(page.selectedSection()).toBe('hero'); expect(page.content()).toEqual(state.content);
     page.sectionQuery.set('titulo'); expect(page.filteredBodySections().map(s => s.id)).toEqual(['hero']);
@@ -142,6 +142,87 @@ describe('store editor action recovery', () => {
     expect(page.panelTab()).toBe('sections');
     expect(page.inspectorOpen()).toBe(true);
     expect(fixture.nativeElement.querySelector('[data-inspector-field="hero.title"].is-focused')).toBeTruthy();
+  });
+  it('reviews an AI image on the real preview before changing the draft', async () => {
+    const { page, api } = await setup();
+    page.view.set({ ...editorView, aiText: true, sections: [
+      { ...editorView.sections[0], fields: [{ id: 'image', label: 'Imagen principal', kind: 'image', maxLength: 500 }] },
+      ...editorView.sections.slice(1),
+    ] });
+    page.content.set({ version: 1, sections: { hero: { image: 'https://store.example.test/original.webp' } } });
+    page.aiField.set('hero.image');
+    api.suggestImage.mockResolvedValue({ url: 'https://store.example.test/proposal.webp' });
+    await page.createImage('hero', 'image');
+    expect(page.imageProposal()?.url).toBe('https://store.example.test/proposal.webp');
+    expect(page.content().sections['hero']['image']).toBe('https://store.example.test/original.webp');
+    expect(page.canUndo()).toBe(false);
+    expect(page.saveState()).toBe('saved');
+    page.discardImageProposal();
+    expect(page.imageProposal()).toBeNull();
+    expect(page.content().sections['hero']['image']).toBe('https://store.example.test/original.webp');
+    await page.createImage('hero', 'image');
+    page.applyImageProposal();
+    expect(page.content().sections['hero']['image']).toBe('https://store.example.test/proposal.webp');
+    expect(page.canUndo()).toBe(true);
+    page.undo();
+    expect(page.content().sections['hero']['image']).toBe('https://store.example.test/original.webp');
+  });
+  it('does not apply an AI image if the source changed while it was being generated', async () => {
+    const { page, api } = await setup();
+    page.view.set({ ...editorView, aiText: true, sections: [
+      { ...editorView.sections[0], fields: [{ id: 'image', label: 'Imagen principal', kind: 'image', maxLength: 500 }] },
+      ...editorView.sections.slice(1),
+    ] });
+    page.aiField.set('hero.image');
+    let resolve!: (value: { url: string }) => void;
+    api.suggestImage.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    const generating = page.createImage('hero', 'image');
+    page.content.set({ version: 1, sections: { hero: { image: 'https://store.example.test/new.webp' } } });
+    resolve({ url: 'https://store.example.test/proposal.webp' });
+    await generating;
+    expect(page.imageProposal()).toBeNull();
+    expect(page.content().sections['hero']['image']).toBe('https://store.example.test/new.webp');
+  });
+  it('keeps a template default image as the original after the preview reports the proposal', async () => {
+    const { page, api } = await setup();
+    page.view.set({ ...editorView, aiText: true, sections: [
+      { ...editorView.sections[0], fields: [{ id: 'image', label: 'Imagen principal', kind: 'image', maxLength: 500 }] },
+      ...editorView.sections.slice(1),
+    ] });
+    page.snapshot.set({ fields: { 'hero.image': 'https://store.example.test/default.webp' }, faq: [], sections: ['hero'] });
+    page.aiField.set('hero.image');
+    api.suggestImage.mockResolvedValue({ url: 'https://store.example.test/proposal.webp' });
+    await page.createImage('hero', 'image');
+    page.snapshot.set({ fields: { 'hero.image': 'https://store.example.test/proposal.webp' }, faq: [], sections: ['hero'] });
+    expect(page.value('hero', 'image')).toBe('https://store.example.test/default.webp');
+    page.applyImageProposal();
+    expect(page.content().sections['hero']['image']).toBe('https://store.example.test/proposal.webp');
+    page.undo();
+    expect(page.content().sections['hero']).toBeUndefined();
+  });
+  it('routes a chat instruction to the selected block and keeps its proposal pending', async () => {
+    const { page, api } = await setup();
+    page.view.set({ ...editorView, aiText: true });
+    page.selectSection('hero');
+    api.suggestSection.mockResolvedValue({ type: 'hero', target: 'hero', texts: { title: 'Nueva portada' } });
+    await page['runAssistantPrompt']('Haz este bloque más claro');
+    expect(api.suggestSection).toHaveBeenCalledWith('Haz este bloque más claro', 'hero');
+    expect(page.aiSectionDraft()?.target).toBe('hero');
+    expect(page.content().sections['hero']).toBeUndefined();
+    expect(page.assistantMessages().at(-1)?.text).toContain('Propiedades');
+  });
+  it('routes a chat instruction on an image field to an image proposal', async () => {
+    const { page, api } = await setup();
+    page.view.set({ ...editorView, aiText: true, sections: [
+      { ...editorView.sections[0], fields: [{ id: 'image', label: 'Imagen principal', kind: 'image', maxLength: 500 }] },
+      ...editorView.sections.slice(1),
+    ] });
+    page['applySelection']('hero', 'image', false);
+    api.suggestImage.mockResolvedValue({ url: 'https://store.example.test/proposal.webp' });
+    await page['runAssistantPrompt']('Luz suave y tonos cálidos');
+    expect(api.suggestImage).toHaveBeenCalledWith({ section: 'hero', field: 'image', instruction: 'Luz suave y tonos cálidos' });
+    expect(page.imageProposal()?.url).toBe('https://store.example.test/proposal.webp');
+    expect(page.content().sections['hero']).toBeUndefined();
   });
   it('keeps the preview dominant with the home floating composer and opens structure on demand', async () => {
     const { page, fixture } = await setup(true);

@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+- Marca: los pies de página muestran «© 2026 Agopify · Powered by MARRSO», con enlace a marrso.com.
+
+- Legal: el Libro de Reclamaciones de Agopify apunta a `https://agopify.reclamofacil.com/`.
+
+- Web comercial: nueva portada de Agopify con una venta interactiva, desde la consulta de stock hasta el pago o el traspaso al equipo. La tienda online se presenta desde el plan Crece, con un selector de plantillas reales y disponibilidad visible en la comparación de planes. Se actualizó la tarjeta para compartir con la marca Agopify.
+
+- Web: jerarquía tipográfica más clara en la landing, con preguntas frecuentes y precios más legibles. Las barras de desplazamiento de página son finas y se adaptan a las superficies claras y oscuras.
+
+- Desarrollo local: la API en modo watch compila en `dist-watch` para que `npm run build:api` no borre el archivo que está ejecutando Docker y deje la tienda sin respuesta.
+
+- Editor de tienda: imágenes generadas por IA se revisan sobre la vista real y se comparan con la imagen actual antes de aplicarlas al borrador; se pueden regenerar o descartar sin alterar el contenido. La generación adapta su dirección visual a la plantilla. Acciones contextuales de texto e imagen desde la sección seleccionada; las instrucciones del asistente se dirigen al bloque o campo de imagen activo. Las propuestas de texto muestran el valor actual y el propuesto antes de aplicar. Las secciones de biblioteca se pueden duplicar con su contenido y deshacer.
+
+- Tiendas: `/tienda` es la ruta pública canónica en todas las plantillas; enlaces, sitemap, menús y textos de compra usan «Tienda». Los enlaces antiguos redirigen permanentemente sin rutas duplicadas en las plantillas. Se publican versiones 1.2.0 de las cuatro plantillas sin alterar releases sellados.
+
+- Editor de tienda: menú principal editable con hasta ocho enlaces internos, orden, eliminación y restauración del menú de plantilla; los cambios pasan por vista previa, borrador y publicación.
+
+- Tiendas: el footer de todas las plantillas muestra «© 2026 [tienda] · Powered by Agopify» con enlace a agopify.com.
+- Tiendas: las páginas visibles al comprador usan «tienda» en lugar de «catálogo»; se mantienen rutas y nombres técnicos existentes.
+- Tienda / Impulso: portada editorial dividida entre mensaje e imagen en escritorio, composición móvil propia, jerarquía tipográfica reforzada, categorías visuales y cabecera adaptada al nombre de cada tienda.
+
 - Consola / Inicio: el asistente deja de simular respuestas de navegación: consulta un merchant coach autenticado y separado del agente de ventas, con límite de espera y respuesta recuperable si el proveedor de IA no está disponible.
 - Consola / Planes: el aviso global de plan vencido ahora usa el banner crítico compartido, con título, CTA y separación del borde superior del marco; los límites de uso conservan una advertencia menos severa.
 - Consola: en `app.agopify.com` las rutas canónicas ya no duplican el subdominio (`/products`, `/orders`, etc.).

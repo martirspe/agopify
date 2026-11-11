@@ -10,11 +10,11 @@ import type { PublicProductList } from "@agopify/contracts";
 
 test("only exact shipped demo namespaces are accepted", () => {
   assert.equal(
-    templateDemoFromPath("/_templates/selecta/productos"),
+    templateDemoFromPath("/_templates/selecta/tienda"),
     "selecta",
   );
   for (const path of [
-    "/productos",
+    "/tienda",
     "/_templates/selecta-other/",
     "/_templates/unknown/",
     "/_templates/%73electa/",

@@ -16,6 +16,34 @@ import type { StorePageAi } from '../../core/api/store-api.service';
 export const MAX_FAQ = 12;
 /** Same limit as the API (`MAX_LAYOUT_BLOCKS`). */
 export const MAX_BLOCKS = 8;
+export const MAX_MENU_LINKS = 8;
+export type MenuLink = { label: string; destination: string };
+
+/** `null` keeps the template menu; an empty array intentionally hides custom links. */
+export function menuOf(content: StoreTemplateContent): MenuLink[] | null {
+  const fields = content.sections['navigation'];
+  if (!fields || !Array.from({ length: MAX_MENU_LINKS }, (_, i) => `label${i + 1}`).some(key => fields[key] !== undefined)) return null;
+  return Array.from({ length: MAX_MENU_LINKS }, (_, i) => ({
+    label: fields[`label${i + 1}`] ?? '',
+    destination: fields[`destination${i + 1}`] || '/tienda',
+    configured: fields[`destination${i + 1}`] !== undefined || Boolean(fields[`label${i + 1}`]),
+  })).filter(link => link.configured).map(({ label, destination }) => ({ label, destination }));
+}
+
+export function withMenu(content: StoreTemplateContent, links: MenuLink[] | null): StoreTemplateContent {
+  const sections = { ...content.sections };
+  if (links === null) {
+    delete sections['navigation'];
+  } else {
+    const fields: Record<string, string> = { label1: '' };
+    links.slice(0, MAX_MENU_LINKS).forEach((link, index) => {
+      fields[`label${index + 1}`] = link.label.slice(0, 30);
+      fields[`destination${index + 1}`] = link.destination;
+    });
+    sections['navigation'] = fields;
+  }
+  return { ...content, sections };
+}
 const BLOCK_ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 /** Built-in product grids of each template (Classic `featured`, Selecta `collection`). */
 const PRODUCT_SECTIONS: readonly string[] = ['featured', 'collection'];
@@ -97,6 +125,25 @@ export function addBlock(
   return {
     ...withLayout(content, template, next),
     sections: { ...content.sections, [id]: { ...block.defaults } },
+  };
+}
+
+/** Copies an existing library block beside its source, preserving its editable fields. */
+export function duplicateBlock(
+  content: StoreTemplateContent,
+  template: StoreTemplate,
+  layout: StoreLayoutItem[],
+  sourceId: string,
+  newId: string,
+): StoreTemplateContent {
+  const sourceIndex = layout.findIndex((item) => item.id === sourceId);
+  if (sourceIndex < 0) return content;
+  const source = layout[sourceIndex];
+  const next = [...layout];
+  next.splice(sourceIndex + 1, 0, { id: newId, type: source.type });
+  return {
+    ...withLayout(content, template, next),
+    sections: { ...content.sections, [newId]: { ...content.sections[sourceId] } },
   };
 }
 

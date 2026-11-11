@@ -4,7 +4,12 @@
 }
 details {
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--ds-console-border, var(--ds-color-divider)) 70%, transparent);
+  border-bottom: 1px solid
+    color-mix(
+      in srgb,
+      var(--ds-console-border, var(--ds-color-divider)) 70%,
+      transparent
+    );
 }
 summary {
   display: flex;
@@ -15,10 +20,11 @@ summary {
   padding-block: 0.625rem;
   cursor: pointer;
   list-style: none;
-  font-family: var(--ds-font-console, var(--ds-font-ui));
-  font-size: var(--ds-console-type-sm, var(--ds-type-sm));
-  font-weight: 500;
-  line-height: 1.25rem;
+  font: var(
+    --ds-disclosure-title-font,
+    500 var(--ds-console-type-sm, var(--ds-type-sm)) / 1.25rem
+      var(--ds-font-console, var(--ds-font-ui))
+  );
   letter-spacing: -0.01em;
   color: var(--ds-console-text, var(--ds-color-text-primary));
 }
@@ -40,14 +46,21 @@ details[open] summary ds-icon {
 summary:focus-visible {
   outline: none;
   border-radius: var(--ds-radius-sm);
-  box-shadow: var(--ds-console-field-shadow-focus, 0 0 0 0.1875rem color-mix(in srgb, var(--ds-color-focus-ring) 22%, transparent));
+  box-shadow: var(
+    --ds-console-field-shadow-focus,
+    0 0 0 0.1875rem
+      color-mix(in srgb, var(--ds-color-focus-ring) 22%, transparent)
+  );
 }
 .ds-disclosure-body {
   padding-bottom: var(--ds-space-3);
   color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
-  font-size: var(--ds-console-type-sm, var(--ds-type-sm));
+  font-size: var(
+    --ds-disclosure-body-size,
+    var(--ds-console-type-sm, var(--ds-type-sm))
+  );
   font-weight: 400;
-  line-height: 1.35;
+  line-height: var(--ds-disclosure-body-leading, 1.35);
   overflow-wrap: anywhere;
 }
 .ds-disclosure-body > :first-child {

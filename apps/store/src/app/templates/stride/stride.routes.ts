@@ -23,7 +23,7 @@ export const STRIDE_ROUTES: Routes = [
           import('./home.page').then((m) => m.StrideHomePage),
       },
       {
-        path: 'productos',
+        path: 'tienda',
         resolve: { list: catalogResolver },
         runGuardsAndResolvers: 'always',
         loadComponent: () =>

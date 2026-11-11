@@ -18,7 +18,7 @@
             }
             <div class="hero__actions">
               @if (c.cta) {
-                <a class="store-btn store-btn--primary" routerLink="/productos">
+                <a class="store-btn store-btn--primary" routerLink="/tienda">
                   <span storeEditText="hero.cta" [editValue]="c.cta"></span> <ds-icon name="arrowRight" [size]="1.05" />
                 </a>
               }
@@ -44,7 +44,7 @@
         @if (s.categories.length) {
           <nav class="store-container categories" aria-label="Categorías">
             @for (category of s.categories; track category) {
-              <a class="store-chip" routerLink="/productos" [queryParams]="{ categoria: category }">{{ category }}</a>
+              <a class="store-chip" routerLink="/tienda" [queryParams]="{ categoria: category }">{{ category }}</a>
             }
           </nav>
         }
@@ -53,8 +53,8 @@
           <header class="section__header">
             <h2 id="featured-title" storeEditText="featured.title" [editValue]="c.featuredTitle"></h2>
             @if (featured().total > featured().items.length) {
-              <a routerLink="/productos" class="section__more">
-                Ver todo el catálogo <ds-icon name="chevronRight" [size]="1" />
+              <a routerLink="/tienda" class="section__more">
+                Ver toda la tienda <ds-icon name="chevronRight" [size]="1" />
               </a>
             }
           </header>
@@ -107,7 +107,7 @@
       @case ('closing') {
         <section class="store-container section closing" storeSection="closing">
           <div><h2 storeEditText="closing.title" [editValue]="c.closingTitle"></h2><p storeEditText="closing.text" editKind="multiline" [editValue]="c.closingText"></p></div>
-          @if (c.closingCta) { <a class="store-btn store-btn--primary" routerLink="/productos"><span storeEditText="closing.cta" [editValue]="c.closingCta"></span><ds-icon name="arrowRight" [size]="1.05" /></a> }
+          @if (c.closingCta) { <a class="store-btn store-btn--primary" routerLink="/tienda"><span storeEditText="closing.cta" [editValue]="c.closingCta"></span><ds-icon name="arrowRight" [size]="1.05" /></a> }
         </section>
       }
 
@@ -135,7 +135,7 @@
               <p class="block-text__body" [storeEditText]="item.id + '.text'" editKind="multiline" [editValue]="b.text"></p>
             }
             @if (b.cta) {
-              <a class="store-btn store-btn--primary" routerLink="/productos">
+              <a class="store-btn store-btn--primary" routerLink="/tienda">
                 <span [storeEditText]="item.id + '.cta'" [editValue]="b.cta"></span> <ds-icon name="arrowRight" [size]="1.05" />
               </a>
             }

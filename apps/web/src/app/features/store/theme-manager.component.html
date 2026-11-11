@@ -66,7 +66,7 @@
 
       @if (d.status.activeCompatibility.status === 'incompatible' || d.status.activeCompatibility.status === 'update_required') {
         <div class="theme-console__recovery tw:console-card" role="alert">
-          <div><ds-icon name="alert" /><span><strong>La versión publicada necesita atención.</strong> El catálogo se muestra temporalmente con el diseño de recuperación.</span></div>
+          <div><ds-icon name="alert" /><span><strong>La versión publicada necesita atención.</strong> La tienda se muestra temporalmente con el diseño de recuperación.</span></div>
           <ds-button variant="secondary" [disabled]="busy()" (click)="prepare('recover')">Preparar diseño de recuperación</ds-button>
         </div>
       }

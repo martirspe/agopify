@@ -36,14 +36,24 @@
   --ds-marketing-width: 76rem;
   --ds-marketing-section-space: clamp(3rem, 7vw, 6rem);
   --ds-marketing-type-hero: clamp(2.75rem, 5.6vw, 5rem);
-  --ds-marketing-type-heading: clamp(2rem, 3.8vw, 3.5rem);
+  --ds-marketing-type-heading: clamp(1.875rem, 3.65vw, 3.25rem);
+  --ds-marketing-type-subheading: clamp(1.25rem, 1.8vw, 1.5rem);
+  --ds-marketing-type-lead: clamp(1rem, 1.35vw, 1.125rem);
+  --ds-marketing-type-body: 1rem;
+  --ds-marketing-type-detail: 0.8125rem;
   --ds-marketing-type-brand: 1.5rem;
-  --ds-marketing-type-price: 2.5rem;
+  --ds-marketing-type-price: clamp(2rem, 3.2vw, 2.5rem);
   --ds-marketing-leading-display: 1.04;
+  --ds-marketing-leading-copy: 1.6;
+  --ds-marketing-leading-detail: 1.45;
   --ds-marketing-tracking-display: -0.045em;
   --ds-marketing-line: color-mix(in srgb, var(--ds-color-marketing-text) 13%, transparent);
   --ds-marketing-soft: color-mix(in srgb, var(--ds-color-marketing-text) 5%, transparent);
   --ds-marketing-panel: color-mix(in srgb, var(--ds-color-surface-elevated-marketing) 65%, var(--ds-color-ink));
+  /* Campaign surface. The global brand token remains shared by console and stores. */
+  --ds-marketing-campaign-accent: #c8f542;
+  --ds-marketing-paper: #f5f5ee;
+  --ds-marketing-type-campaign: clamp(2.75rem, 5.15vw, 4.5rem);
 
   /* Typography */
   --ds-font-display: 'Satoshi', 'Manrope', system-ui, sans-serif;
