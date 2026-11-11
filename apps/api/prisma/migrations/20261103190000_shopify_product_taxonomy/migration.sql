@@ -7,4 +7,10 @@ UPDATE "Product"
 SET "categoryId" = NULL
 WHERE "categoryId" IS NOT NULL;
 
+-- Break the self-referential tree before deleting its rows. The parent FK is
+-- RESTRICT, so deleting children/parents in one statement is not allowed.
+UPDATE "CatalogCategory"
+SET "parentId" = NULL
+WHERE "parentId" IS NOT NULL;
+
 DELETE FROM "CatalogCategory";

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Deploy / catálogo: la migración de la taxonomía desacopla primero las categorías hijas antes de reemplazar el árbol, evitando que la FK autorreferente bloquee el arranque de producción.
+
 - Marca: los pies de página muestran «© 2026 Agopify · Powered by MARRSO», con enlace a marrso.com.
 
 - Legal: el Libro de Reclamaciones de Agopify apunta a `https://agopify.reclamofacil.com/`.

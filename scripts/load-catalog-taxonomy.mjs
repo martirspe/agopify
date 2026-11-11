@@ -98,6 +98,7 @@ async function main() {
       async (tx) => {
         // Free FK so we can replace the tree safely.
         await tx.product.updateMany({ data: { categoryId: null } });
+        await tx.catalogCategory.updateMany({ data: { parentId: null } });
         await tx.catalogCategory.deleteMany({});
 
         // Two-phase insert so FK parent order never breaks inside a batch.
