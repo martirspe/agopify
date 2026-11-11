@@ -13,7 +13,9 @@ coverage
 **/.env
 backups
 docker
-scripts
+scripts/*
+!scripts/
+!scripts/load-catalog-taxonomy.mjs
 docs
 infra
 .local
