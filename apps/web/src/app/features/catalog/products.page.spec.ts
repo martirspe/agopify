@@ -214,7 +214,7 @@ describe('catalog management', () => {
     const bar = fixture.nativeElement.querySelector('.publish-frame__save.ds-save-bar--capsule') as HTMLElement | null;
     expect(bar).toBeTruthy();
     expect(bar?.classList.contains('ds-save-bar--top')).toBe(true);
-    expect(bar?.textContent).toContain('Cambios no guardados');
+    expect(bar?.textContent).toContain('Cambios sin guardar');
     expect(bar?.textContent).toContain('Descartar');
     expect(bar?.textContent).toContain('Guardar');
     page.discardEditorChanges();

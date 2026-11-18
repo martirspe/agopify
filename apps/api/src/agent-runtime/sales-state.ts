@@ -61,6 +61,8 @@ export type SalesState = {
   missingInformation: string[];
   pendingLines: PendingLine[];
   orderId?: string;
+  /** Simulated orders have no database row. Production always reads the actual order. */
+  previewOrder?: Pick<import('./order-follow-up').OrderFollowUp, 'id' | 'items' | 'totalLabel' | 'destination'>;
   /** SHA-256 of the last confirmed chat cart; pairs with Order.checkoutKey for idempotency. */
   orderDraftHash?: string;
   paymentStatus?: string;
@@ -218,7 +220,7 @@ export function observeBuyer(
       (Boolean(place) &&
         normalized.split(/\s+/).length <= 4 &&
         !/\b(busco|quiero|talla|precio|comprar)\b/.test(normalized));
-    if (place && placeCue) {
+    if (place && placeCue && !next.orderId) {
       remember(
         'destination',
         `${place.district}, ${place.province}, ${place.department}`,
@@ -327,10 +329,7 @@ export function observeBuyer(
     catalogLook
   ) {
     Object.assign(next, applyTopicChange(next));
-    // A new need leaves any prior unpaid chat order with the operator; this thread shops again.
-    next.orderId = undefined;
-    next.orderDraftHash = undefined;
-    next.paymentStatus = undefined;
+    // Product discovery and the persisted order have independent lifecycles.
     if (
       next.stage === 'HUMAN_HANDOFF' ||
       next.stage === 'PAYMENT_PENDING' ||
@@ -523,7 +522,7 @@ export function completeSalesTurn(
       next.paymentStatus ?? '',
     )
       ? 'WON'
-      : result.checkoutUrl
+      : result.checkoutUrl || next.paymentStatus === 'PENDING_PAYMENT'
         ? 'PAYMENT_PENDING'
         : 'CHECKOUT';
   }

@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+- Planes: la prueba gratuita de siete días corresponde solo a Inicia; el alta y las pruebas existentes adoptan sus límites. Vendedores IA usa encabezados sin numeración en Perfil y canales, como sus demás vistas.
+
+- Planes: la tienda web se comunica como función incluida desde Crece y la medición con Meta Pixel/GA4 también queda disponible desde Crece, incluida la prueba; Integraciones refleja esa disponibilidad.
+
+- Consola / Planes: condiciones, reglas de pago y orientación sobre Cobros agrupadas en una ayuda contextual; la comparación conserva precio total y pago único visibles.
+
+- Consola: ayuda de Dominio, Medición y Nuevo pedido bajo desplegables contextuales; instrucciones de Envíos y Cobros más breves.
+
+- Consola: guardado con textos breves y acciones Guardar/Descartar; Envíos, Vendedores IA, Cobros y Medición restauran la configuración guardada al descartar.
+
+- Consola / Pedidos: modal de creación con campos e interruptor compartidos, resumen compacto, importe alineado y cierre accesible; controles bloqueados mientras se crea el pedido.
+
+- Consola / Dominio: guardado con la cápsula global centrada de detalles de producto, visible al editar y con acción para descartar cambios.
+
+- Consola / Asistente: el menú del chat se cierra al pulsar fuera o Escape en todas sus vistas.
+
+- Consola / Asistente: el menú del chat ofrece iniciar una conversación nueva y abrir las anteriores; deja de anunciar opciones que aún no están disponibles.
+
+- Consola / Asistente: la caja de escritura en la vista completa queda centrada y con un ancho máximo acorde a la columna de conversación.
+
+- Consola / Vendedores IA: espaciado uniforme en las opciones de longitud de respuesta, con radios centrados y sin márgenes nativos que desplacen el contenido.
+
+- Consola / Vendedores IA: menú Gestionar con botón definido, alineación al extremo y acción destructiva diferenciada. Interruptores unificados con el componente compartido, conservando formularios, teclado y estados deshabilitados.
+
+- Consola / Vendedores IA: cabecera centrada en la identidad del vendedor, resumen de su configuración y canales, navegación descriptiva y perfil en un panel continuo. El saludo se previsualiza desde Perfil y la conexión de canales tiene un acceso más claro.
+
+- Consola / Vendedores IA: configuración organizada con navegación lateral y selector móvil, identidad y actividad, contexto del negocio, canales con estado y responsable, pendientes enlazados y vista previa junto a Personalidad. El guardado protege la salida y la prueba explica que usa la configuración guardada.
+
+- Vendedor IA: orienta al comprador desde el primer mensaje, muestra opciones cuando el cliente quiere mirar y presenta categorías por páginas cuando se las pide.
+
+- Vendedor IA: conserva los productos, el destino y el importe del pedido durante el pago, deriva los cambios al equipo y muestra recomendaciones más fáciles de comparar.
+
+- Consola / Planes: al entrar con una suscripción vencida, propietarios y administradores pueden reactivarla desde una pantalla que destaca el último plan, compara alternativas y muestra el total por período. El pago permite consultar su estado y la confirmación muestra la nueva vigencia.
+
+- Tiendas: el pie de cada plantilla identifica a la tienda y enlaza a Agopify.
+
 - Deploy / catálogo: la migración de la taxonomía desacopla primero las categorías hijas antes de reemplazar el árbol, evitando que la FK autorreferente bloquee el arranque de producción.
 
 - Marca: los pies de página muestran «© 2026 Agopify · Powered by MARRSO», con enlace a marrso.com.
@@ -25,7 +61,6 @@
 - Tienda / Impulso: portada editorial dividida entre mensaje e imagen en escritorio, composición móvil propia, jerarquía tipográfica reforzada, categorías visuales y cabecera adaptada al nombre de cada tienda.
 
 - Consola / Inicio: el asistente deja de simular respuestas de navegación: consulta un merchant coach autenticado y separado del agente de ventas, con límite de espera y respuesta recuperable si el proveedor de IA no está disponible.
-- Consola / Planes: el aviso global de plan vencido ahora usa el banner crítico compartido, con título, CTA y separación del borde superior del marco; los límites de uso conservan una advertencia menos severa.
 - Consola: en `app.agopify.com` las rutas canónicas ya no duplican el subdominio (`/products`, `/orders`, etc.).
 - Consola / Productos: galería multimedia con ícono de portada semántico y un destino de reordenamiento más claro y suave al arrastrar imágenes.
 - Consola / Productos: la ficha deja de mostrar el costo interno por artículo; los costos ya registrados se conservan al editar.

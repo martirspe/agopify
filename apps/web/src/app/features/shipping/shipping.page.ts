@@ -45,6 +45,14 @@ export class ShippingPage {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly options = signal<ShippingOption[]>([]);
+  private savedSettings: ShippingSettingsView | null = null;
+
+  discardChanges(): void {
+    if (this.saving() || !this.savedSettings) return;
+    this.apply(this.savedSettings);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+  }
 
   readonly form = this.fb.nonNullable.group({
     deliveryEnabled: [true],
@@ -165,6 +173,7 @@ export class ShippingPage {
   }
 
   private apply(view: ShippingSettingsView): void {
+    this.savedSettings = view;
     this.options.set(view.options);
     const origin = this.districts().find((d) => d.code === view.shippingOriginUbigeo);
     this.originDepartment.set(origin?.department ?? '');

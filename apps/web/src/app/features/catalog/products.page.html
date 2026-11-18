@@ -261,7 +261,7 @@
             [busy]="saving()"
             [disabled]="deleting() || uploading()"
             label="Guardar"
-            [pendingText]="isEditing() ? 'Cambios no guardados' : 'Producto no guardado'"
+            pendingText="Cambios sin guardar"
           >
             <ds-button
               type="button"

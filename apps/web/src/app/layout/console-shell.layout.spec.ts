@@ -2,8 +2,9 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Subject } from 'rxjs';
 import { AccountApiService } from '../core/api/account-api.service';
-import { BillingApiService } from '../core/api/billing-api.service';
+import { BillingApiService, type PlanStatus } from '../core/api/billing-api.service';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { IntegrationsStateService } from '../core/integrations/integrations-state.service';
@@ -27,15 +28,17 @@ const assistantStore = {
   clearLocal: vi.fn(),
 };
 
-async function setup() {
+async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true) {
+  const getUsage = vi.fn(async () => ({ planStatus }));
+  const planUsageUpdates = new Subject<{ planStatus: PlanStatus }>();
   TestBed.configureTestingModule({
     imports: [ConsoleShellLayout],
     providers: [
       provideRouter([{ path: '**', component: RouteContent }]),
       { provide: AccountApiService, useValue: { profile: signal({ fullName: 'Operador de prueba', email: 'qa@example.test', business: { name: 'Negocio de prueba' } }), load: async () => undefined } },
-      { provide: AuthApiService, useValue: { logout: vi.fn() } },
+      { provide: AuthApiService, useValue: { logout: vi.fn(), isManager: () => isManager } },
       { provide: CatalogApiService, useValue: { list: async () => [] } },
-      { provide: BillingApiService, useValue: { getUsage: async () => ({ planStatus: 'ACTIVE' }) } },
+      { provide: BillingApiService, useValue: { getUsage, planUsageUpdates } },
       { provide: IntegrationsStateService, useValue: { isActive: (key: string) => key === 'store', refresh: async () => undefined } },
       { provide: ConsoleAssistantApiService, useValue: assistantStore },
     ],
@@ -43,12 +46,64 @@ async function setup() {
   const fixture = TestBed.createComponent(ConsoleShellLayout);
   fixture.detectChanges();
   await fixture.whenStable();
-  return { fixture, router: TestBed.inject(Router) };
+  return { fixture, router: TestBed.inject(Router), planUsageUpdates };
 }
 
 afterEach(() => TestBed.resetTestingModule());
 
 describe('console navigation', () => {
+  it('offers only new and past conversations in the compact chat menu', async () => {
+    const { fixture } = await setup();
+    const trigger = fixture.nativeElement.querySelector('app-assistant-composer button[aria-label="Opciones del chat"]') as HTMLButtonElement;
+    expect(trigger).toBeTruthy();
+    trigger.click();
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelectorAll('app-assistant-composer .ac__plus-menu [role="menuitem"]') as NodeListOf<HTMLButtonElement>;
+    expect(actions).toHaveLength(2);
+    expect(actions[0]?.textContent).toContain('Nueva conversación');
+    expect(actions[1]?.textContent).toContain('Conversaciones anteriores');
+    expect(actions[0]?.disabled).toBe(false);
+    expect(actions[1]?.disabled).toBe(false);
+    actions[0]?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.assistant.open()).toBe(true);
+    expect(fixture.componentInstance.assistant.mode()).toBe('full');
+  });
+
+  it('closes the compact chat menu after an outside click or Escape', async () => {
+    const { fixture } = await setup();
+    const trigger = fixture.nativeElement.querySelector('app-assistant-composer button[aria-label="Opciones del chat"]') as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.assistant.plusOpen()).toBe(true);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.assistant.plusOpen()).toBe(false);
+    trigger.click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.assistant.plusOpen()).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('opens reactivation for a manager on entry and leaves subsequent navigation available', async () => {
+    const { fixture, router, planUsageUpdates } = await setup('EXPIRED');
+    await vi.waitFor(() => expect(router.url).toBe('/plans'));
+    expect(fixture.componentInstance.quotaWarning()).toBeNull();
+    planUsageUpdates.next({ planStatus: 'ACTIVE' });
+    expect(fixture.componentInstance.canReactivate()).toBe(false);
+    await router.navigateByUrl('/get-started');
+    expect(router.url).toBe('/get-started');
+  });
+
+  it('explains how an agent can request reactivation without redirecting', async () => {
+    const { fixture, router } = await setup('EXPIRED', false);
+    expect(router.url).toBe('/');
+    expect(fixture.componentInstance.quotaWarning()?.message).toContain('propietario');
+    expect(fixture.componentInstance.canReactivate()).toBe(false);
+  });
+
   it('keeps destinations named and reachable when collapsed, and expands again', async () => {
     const { fixture } = await setup();
     const nav = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;

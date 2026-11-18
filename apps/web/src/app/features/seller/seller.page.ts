@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  HostListener,
   computed,
   inject,
   signal,
@@ -12,13 +13,18 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith } from 'rxjs';
 import {
   DsButtonComponent,
+  DsCheckboxComponent,
+  DsLinkComponent,
   DsConfirmService,
   DsIconComponent,
   DsPageFrameComponent,
   DsPageHeaderComponent,
   DsSaveBarComponent,
   DsSelectComponent,
+  DsMenuComponent,
+  DsDisclosureComponent,
 } from '@agopify/ui';
+import { SellerIdentityComponent } from './seller-identity.component';
 import { SellerPlaygroundComponent } from './seller-playground.component';
 import {
   AgentsApiService,
@@ -58,12 +64,16 @@ const CUSTOM_PROMPT_MAX = 12000;
   selector: 'app-seller-page',
   standalone: true,
   imports: [DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent,
+    DsMenuComponent, DsDisclosureComponent,
     ReactiveFormsModule,
     RouterLink,
     DsButtonComponent,
+    DsCheckboxComponent,
+    DsLinkComponent,
     DsIconComponent,
     DsPageHeaderComponent,
     SellerPlaygroundComponent,
+    SellerIdentityComponent,
   ],
   templateUrl: './seller.page.html',
   styleUrl: './seller.page.scss',
@@ -98,6 +108,7 @@ export class SellerPage {
   readonly agentId = signal<string | null>(null);
   readonly channels = signal<ChannelDto[]>([]);
   readonly channelsBusy = signal(false);
+  readonly channelsFailed = signal(false);
   readonly newAgentOpen = signal(false);
   readonly newAgentName = signal('');
   /** Opt-in clone; default is a blank agent with schema defaults. */
@@ -174,6 +185,15 @@ export class SellerPage {
     () => this.agents().find((agent) => agent.id === this.agentId()) ?? null,
   );
 
+  readonly assignedChannelCount = computed(() => {
+    const agent = this.currentAgent();
+    if (!agent) return 0;
+    return this.channels().filter(channel => {
+      const owner = this.channelOwner(channel);
+      return owner ? owner.id === agent.id : agent.isPrimary;
+    }).length;
+  });
+
   readonly selectedTechniques = computed(
     () => new Set(this.formValues().salesTechniques),
   );
@@ -186,6 +206,22 @@ export class SellerPage {
   );
 
   readonly activePreset = computed(() => resolveSellerPreset(this.formValues()));
+  readonly pendingSetup = computed(() => {
+    const values = this.formValues();
+    if (values.promptMode === 'custom') {
+      return values.customPrompt.trim()
+        ? []
+        : [{ section: 'advanced' as SellerSectionId, label: 'Escribe las instrucciones personalizadas', done: false }];
+    }
+    const tasks: { section: SellerSectionId; label: string; done: boolean }[] = [
+      { section: 'profile', label: 'Describe tu negocio y a quién vende', done: values.companyName.trim().length >= 2 && values.companyDescription.trim().length >= 20 && values.audienceDescription.trim().length >= 12 },
+      { section: 'personality', label: 'Define su tono y mensaje de bienvenida', done: values.communicationStyle.trim().length >= 4 && values.initialMessage.trim().length >= 12 },
+      { section: 'rules', label: 'Configura reglas y derivación a un asesor', done: values.rulesText.trim().length >= 12 && values.handoffMessage.trim().length >= 8 },
+      { section: 'knowledge', label: 'Publica las políticas de tu negocio', done: this.publishedFaqCount() > 0 },
+      { section: 'sales', label: 'Añade un guion para acompañar la venta', done: this.activeJourneyCount() > 0 },
+    ];
+    return tasks.filter(task => !task.done);
+  });
 
   readonly customPromptLength = computed(
     () => this.formValues().customPrompt.length,
@@ -284,26 +320,28 @@ export class SellerPage {
         if (!this.loading() && requested && requested !== this.agentId()) {
           void this.loadAgent(requested);
         }
-        if (
-          !this.loading() &&
-          asSellerSection(params.get('section')) === 'advanced' &&
-          this.agentId()
-        ) {
-          void this.loadAnalytics();
-        }
       });
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      if (params.get('section') === 'advanced' && !this.loading() && this.agentId()) {
+        void this.loadAnalytics();
+      }
+    });
   }
 
   async init(): Promise<void> {
     this.loading.set(true);
     this.loadFailed.set(false);
+    this.channelsFailed.set(false);
     this.errorMessage.set(null);
     try {
       const [agents, faqs, journeys, channels, catalog] = await Promise.all([
         this.api.list(),
         this.knowledgeApi.listFaqs(),
         this.knowledgeApi.listJourneys(),
-        this.messagingApi.listChannels().catch(() => [] as ChannelDto[]),
+        this.messagingApi.listChannels().catch(() => {
+          this.channelsFailed.set(true);
+          return [] as ChannelDto[];
+        }),
         this.knowledgeApi.getPolicyCatalog().catch(() => null),
       ]);
       this.agents.set(agents);
@@ -373,19 +411,8 @@ export class SellerPage {
   }
 
   async selectAgent(id: string): Promise<void> {
+    if (this.saving() || this.agentBusy() || this.agentLoading()) return;
     if (id === this.agentId()) return;
-    if (
-      this.dirty() &&
-      !(await this.confirmDialog.confirm({
-        title: '¿Descartar los cambios?',
-        message: 'Tienes cambios sin guardar en este vendedor. Si cambias de vendedor, se perderán.',
-        confirmLabel: 'Descartar cambios',
-        cancelLabel: 'Seguir editando',
-        tone: 'danger',
-      }))
-    ) {
-      return;
-    }
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { agent: id },
@@ -396,6 +423,54 @@ export class SellerPage {
   sectionQuery(): Record<string, string> {
     const id = this.agentId();
     return id ? { agent: id } : {};
+  }
+
+  navigateSection(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const section = asSellerSection(value);
+    if (section) void this.router.navigate(['/seller', section], { queryParams: this.sectionQuery() });
+  }
+
+  canLeave(nextUrl?: string): boolean | Promise<boolean> {
+    if (!this.dirty()) return true;
+    if (nextUrl) {
+      const destination = this.router.parseUrl(nextUrl);
+      const segments = destination.root.children['primary']?.segments ?? [];
+      const sameAgent = !destination.queryParams['agent'] || destination.queryParams['agent'] === this.agentId();
+      if (segments.length === 2 && segments[0].path === 'seller' && asSellerSection(segments[1].path) && sameAgent) {
+        return true;
+      }
+    }
+    if (this.saving() || this.agentBusy()) return false;
+    return this.confirmDialog.confirm({
+      title: '¿Salir sin guardar?',
+      message: 'Hay cambios pendientes en este vendedor.',
+      confirmLabel: 'Descartar cambios',
+      cancelLabel: 'Seguir editando',
+      tone: 'danger',
+    });
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty() || this.saving()) event.preventDefault();
+  }
+
+  channelStatus(channel: ChannelDto): string {
+    return { CONNECTED: 'Conectado', DEGRADED: 'Requiere atención', DISCONNECTED: 'Desconectado', PENDING: 'Conexión pendiente' }[channel.healthStatus];
+  }
+
+  async retryChannels(): Promise<void> {
+    if (this.channelsBusy()) return;
+    this.channelsBusy.set(true);
+    try {
+      this.channels.set(await this.messagingApi.listChannels());
+      this.channelsFailed.set(false);
+    } catch {
+      this.channelsFailed.set(true);
+    } finally {
+      this.channelsBusy.set(false);
+    }
   }
 
   markDirty(): void {
@@ -420,6 +495,7 @@ export class SellerPage {
 
   async createAgent(): Promise<void> {
     if (this.agentBusy()) return;
+    if (!(await this.canLeave()) || this.agentBusy()) return;
     const name = this.newAgentName().trim();
     if (name.length < 2) {
       this.errorMessage.set('Ponle un nombre de al menos 2 letras al nuevo vendedor.');
@@ -589,7 +665,7 @@ export class SellerPage {
   }
 
   async openPlayground(): Promise<void> {
-    if (this.loading() || this.loadFailed() || this.agentLoading() || this.agentLoadFailed() || !this.agentId()) return;
+    if (this.loading() || this.loadFailed() || this.agentLoading() || this.agentLoadFailed() || this.saving() || this.agentBusy() || !this.agentId()) return;
     if (this.dirty()) {
       await this.save(true);
       if (this.dirty()) return;
@@ -858,6 +934,7 @@ export class SellerPage {
   }
 
   async save(quiet = false): Promise<void> {
+    if (this.saving() || this.agentLoading() || this.agentBusy()) return;
     const id = this.agentId();
     if (!id) return;
     if (this.form.invalid) {
@@ -920,10 +997,20 @@ export class SellerPage {
   }
 
   private applyAgent(agent: SalesAgentDto): void {
+    this.savedAgent = agent;
     this.agentId.set(agent.id);
     this.patchForm(agent);
     this.quality.set(agent.quality);
     this.dirty.set(false);
+  }
+
+  private savedAgent: SalesAgentDto | null = null;
+
+  discardChanges(): void {
+    if (this.saving() || !this.savedAgent) return;
+    this.applyAgent(this.savedAgent);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
   }
 
   private async refreshQuality(): Promise<void> {

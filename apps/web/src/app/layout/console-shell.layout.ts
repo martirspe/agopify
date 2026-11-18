@@ -14,12 +14,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { filter, map } from 'rxjs';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { AccountApiService } from '../core/api/account-api.service';
-import { BillingApiService, IntegrationKey } from '../core/api/billing-api.service';
+import { BillingApiService, IntegrationKey, PlanUsage } from '../core/api/billing-api.service';
 import {
   INTEGRATIONS,
   IntegrationsStateService,
@@ -124,8 +124,10 @@ export class ConsoleShellLayout {
     { id: 'vendedor', label: 'Vendedor IA' }, { id: 'conexiones', label: 'Conexiones' },
     { id: 'ajustes', label: 'Ajustes' },
   ] as const;
-  /** Hard limits / expired plan — content banner. Trial uses the rail notice. */
+  /** Usage limits and expiry guidance for members without billing permissions. */
   readonly quotaWarning = signal<QuotaWarning | null>(null);
+  readonly canReactivate = signal(false);
+  private receivedPlanOverview = false;
   /** Compact trial countdown pinned in the navigation rail. */
   readonly trialDaysLeft = signal<number | null>(null);
   readonly trialLabel = computed(() => {
@@ -133,6 +135,11 @@ export class ConsoleShellLayout {
     if (days === null) return null;
     if (days <= 1) return 'La prueba termina hoy';
     return `La prueba termina en ${days} días`;
+  });
+  readonly subscriptionNotice = computed(() => {
+    if (this.canReactivate()) return { label: 'Tu plan venció', action: 'Reactivar plan' };
+    const label = this.trialLabel();
+    return label ? { label, action: 'Suscribirse' } : null;
   });
 
   readonly userName = computed(() => {
@@ -241,6 +248,7 @@ export class ConsoleShellLayout {
     { initialValue: this.router.url },
   );
   readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/get-started');
+  readonly isPlans = computed(() => this.currentUrl().split(/[?#]/)[0] === '/plans');
   readonly context = computed(() => contextForUrl(this.currentUrl()));
   /**
  * settings: primary nav is forced condensed while the context subnav is open
@@ -248,7 +256,9 @@ export class ConsoleShellLayout {
  */
   readonly railCollapsed = computed(() => !!this.context() || this.navCollapsed());
   /** Floating chat on every console view except Inicio (hero composer owns that page). */
-  readonly showAssistantFloat = computed(() => !this.isHome() && !this.assistant.fullOpen());
+  readonly showAssistantFloat = computed(
+    () => !this.isHome() && !this.assistant.fullOpen() && !(this.isPlans() && this.canReactivate()),
+  );
   /**
    * Full-panel left inset: condensed rail, or rail + context sidebar when settings/store is open.
    * Matches Shopify Sidekick fullscreen (sidebar stays visible).
@@ -423,7 +433,7 @@ export class ConsoleShellLayout {
       {
         id: 'integrations',
         label: 'Integraciones',
-        hint: 'Canales, cobros, equipo y acceso anticipado a tienda',
+        hint: 'Canales, cobros, equipo y tienda web',
         path: '/integrations',
         icon: 'plug',
       },
@@ -467,7 +477,14 @@ export class ConsoleShellLayout {
       this.contextQuery.set('');
       previousContext = next;
     });
-    void this.loadQuotaWarning();
+    const entryUrl = this.router.currentNavigation()?.finalUrl?.toString() ?? this.currentUrl();
+    this.billing.planUsageUpdates.pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((usage) => {
+      this.receivedPlanOverview = true;
+      this.applyPlanUsage(usage);
+    });
+    void this.loadQuotaWarning(entryUrl);
     void this.integrations.refresh().catch(() => undefined);
     void this.account.load().catch(() => undefined);
   }
@@ -495,53 +512,67 @@ export class ConsoleShellLayout {
     }
   }
 
-  async loadQuotaWarning(): Promise<void> {
+  private async loadQuotaWarning(entryUrl: string): Promise<void> {
     try {
       const usage = await this.billing.getUsage();
-      const daysLeft = usage.planExpiresAt
-        ? Math.ceil((new Date(usage.planExpiresAt).getTime() - Date.now()) / 86_400_000)
-        : null;
-      this.trialDaysLeft.set(
-        usage.planStatus === 'TRIAL' && daysLeft !== null ? Math.max(0, daysLeft) : null,
-      );
-      if (usage.planStatus === 'EXPIRED') {
-        this.quotaWarning.set({
-          tone: 'critical',
-          title: 'Tu plan venció',
-          message: 'Tu vendedor IA no atiende chats nuevos. Renueva tu plan para reactivarlo.',
-        });
-      } else if (usage.conversationAtLimit) {
-        this.quotaWarning.set({
-          tone: 'warning',
-          title: null,
-          message: `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Tu vendedor IA sigue atendiendo a quienes ya te escribieron.`,
-        });
-      } else if (usage.aiAtLimit) {
-        this.quotaWarning.set({
-          tone: 'warning',
-          title: null,
-          message: 'Usaste las respuestas con IA de este mes: tu vendedor sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
-        });
-      } else if (usage.productAtLimit) {
-        this.quotaWarning.set({
-          tone: 'warning',
-          title: null,
-          message: `Llegaste al máximo de ${usage.productQuota} productos de tu plan.`,
-        });
-      } else if (
-        usage.conversationQuota &&
-        usage.conversationsUsed / usage.conversationQuota >= 0.85
+      if (this.destroyRef.destroyed || this.receivedPlanOverview) return;
+      this.applyPlanUsage(usage);
+      if (
+        this.canReactivate() &&
+        entryUrl === this.currentUrl() &&
+        !this.router.currentNavigation() &&
+        !['/plans', '/help', '/profile'].includes(entryUrl.split(/[?#]/)[0])
       ) {
-        this.quotaWarning.set({
-          tone: 'warning',
-          title: null,
-          message: `Usaste ${usage.conversationsUsed} de tus ${usage.conversationQuota} chats nuevos de este mes.`,
-        });
-      } else {
-        this.quotaWarning.set(null);
+        void this.router.navigateByUrl('/plans');
       }
     } catch {
-      this.trialDaysLeft.set(null);
+      // The plans screen can still consult billing when the entry request fails.
+    }
+  }
+
+  private applyPlanUsage(usage: PlanUsage): void {
+    const daysLeft = usage.planExpiresAt
+      ? Math.ceil((new Date(usage.planExpiresAt).getTime() - Date.now()) / 86_400_000)
+      : null;
+    this.trialDaysLeft.set(
+      usage.planStatus === 'TRIAL' && daysLeft !== null ? Math.max(0, daysLeft) : null,
+    );
+    const canReactivate = usage.planStatus === 'EXPIRED' && this.auth.isManager();
+    this.canReactivate.set(canReactivate);
+    if (usage.planStatus === 'EXPIRED') {
+      this.quotaWarning.set(canReactivate ? null : {
+        tone: 'critical',
+        title: 'Tu plan venció',
+        message: 'Tu vendedor IA no atiende chats nuevos. Pide al propietario o a un administrador que reactive el plan.',
+      });
+    } else if (usage.conversationAtLimit) {
+      this.quotaWarning.set({
+        tone: 'warning',
+        title: null,
+        message: `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Tu vendedor IA sigue atendiendo a quienes ya te escribieron.`,
+      });
+    } else if (usage.aiAtLimit) {
+      this.quotaWarning.set({
+        tone: 'warning',
+        title: null,
+        message: 'Usaste las respuestas con IA de este mes: tu vendedor sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
+      });
+    } else if (usage.productAtLimit) {
+      this.quotaWarning.set({
+        tone: 'warning',
+        title: null,
+        message: `Llegaste al máximo de ${usage.productQuota} productos de tu plan.`,
+      });
+    } else if (
+      usage.conversationQuota &&
+      usage.conversationsUsed / usage.conversationQuota >= 0.85
+    ) {
+      this.quotaWarning.set({
+        tone: 'warning',
+        title: null,
+        message: `Usaste ${usage.conversationsUsed} de tus ${usage.conversationQuota} chats nuevos de este mes.`,
+      });
+    } else {
       this.quotaWarning.set(null);
     }
   }

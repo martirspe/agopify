@@ -7,8 +7,8 @@
       [pending]="hasChanges()"
       [busy]="saving()"
       [disabled]="mutationBusy()"
-      label="Guardar cambios"
-      pendingText="Configuración sin guardar"
+      label="Guardar"
+      pendingText="Cambios sin guardar"
     >
       <ds-button type="button" variant="ghost" [disabled]="mutationBusy()" (click)="discardChanges()">Descartar</ds-button>
     </ds-save-bar>

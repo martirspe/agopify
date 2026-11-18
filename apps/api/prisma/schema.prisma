@@ -208,9 +208,9 @@ model Tenant {
   slug      String   @unique
   country   String   @default("PE")
   currency  String   @default("PEN")
-  /// New businesses start a 7-day trial of Crece.
-  planTier  PlanTier @default(GROW)
-  /// Trial period: Crece with the reduced trial limits until planExpiresAt. Cleared by the first paid plan.
+  /// New businesses start a 7-day trial of Inicia.
+  planTier  PlanTier @default(START)
+  /// Trial period: Inicia limits until planExpiresAt. Cleared by the first paid plan.
   planTrial Boolean  @default(true)
   /// End of the trial or paid period; after it the plan is expired. Null: no expiry (granted by the team).
   planExpiresAt DateTime? @default(dbgenerated("(now() + '7 days'::interval)"))

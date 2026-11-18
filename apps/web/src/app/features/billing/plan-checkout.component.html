@@ -10,6 +10,9 @@
         <p class="checkout__eyebrow">Pago seguro con Mercado Pago</p>
         <h2 id="plan-checkout-title">{{ session().title }}</h2>
         <strong class="checkout__amount">{{ money(session().amountCents) }}</strong>
+        @if (planMonths(); as months) {
+          <p class="checkout__period">Pago único por {{ months }} {{ months === 1 ? 'mes' : 'meses' }}</p>
+        }
       </div>
       <button
         type="button"

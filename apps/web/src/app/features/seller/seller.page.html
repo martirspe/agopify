@@ -6,75 +6,53 @@
       formId="seller-form"
       [pending]="dirty()"
       [busy]="saving()"
-      label="Guardar vendedor"
-      pendingText="Hay cambios sin guardar"
-    />
+      label="Guardar"
+      pendingText="Cambios sin guardar"
+    >
+      <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
+    </ds-save-bar>
   }
-  <ds-page-header icon="bot" [title]="activeSection().label">
+  <ds-page-header icon="bot" title="Vendedores IA">
     <div dsPageActions>
-      <ds-button type="button" variant="secondary" [disabled]="loading() || loadFailed() || agentLoading() || agentLoadFailed() || !agentId()" (click)="openPlayground()">
-        Probar vendedor
+      <ds-button type="button" variant="primary" [disabled]="loading() || loadFailed() || agentLoading() || agentLoadFailed() || saving() || agentBusy() || !agentId()" (click)="openPlayground()">
+        {{ dirty() ? 'Guardar y probar' : 'Probar vendedor' }}
       </ds-button>
-      @if (!loading() && !loadFailed() && !agentLoading() && !agentLoadFailed() && agentId()) {
-        <div class="seller__status" [class.seller__status--on]="currentAgent()?.isActive">
-          <span class="seller__status-dot" aria-hidden="true"></span>
-          {{ currentAgent()?.isActive ? 'Activo' : 'Pausado' }}
-        </div>
-      }
+
     </div>
   </ds-page-header>
   <div class="ds-page-frame__body seller tw:mx-auto tw:min-w-0">
 
-  @if (!loading() && agents().length) {
-    <div class="tw:console-card tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-      <label class="agent-bar__select">
-        <span>Vendedor</span>
-        <ds-select><select
-          [value]="agentId()"
-          [disabled]="agentLoading() || agentBusy()"
-          (change)="selectAgent($any($event.target).value); $any($event.target).value = agentId()"
-        >
-          @for (agent of agents(); track agent.id) {
-            <option [value]="agent.id">
-              {{ agent.name }}{{ agent.isPrimary ? ' · principal' : '' }}{{ agent.isActive ? '' : ' · pausado' }}
-            </option>
-          }
-        </select></ds-select>
-      </label>
-      <div class="tw:flex tw:flex-wrap tw:gap-2">
-        <ds-button type="button" variant="ghost" [disabled]="agentBusy()" (click)="toggleNewAgent()">
-          <ds-icon name="plus" [size]="1" />
-          Nuevo vendedor
-        </ds-button>
-        @if (currentAgent() && !currentAgent()!.isPrimary) {
-          <ds-button type="button" variant="ghost" [disabled]="agentBusy()" (click)="deleteAgent()">
-            <ds-icon name="trash" [size]="1" />
-            Eliminar
-          </ds-button>
-        }
-      </div>
-    </div>
-
-    <nav class="seller-tabs tw:flex tw:min-w-0 tw:gap-1 tw:overflow-x-auto tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:pb-2" aria-label="Secciones del vendedor">
-      @for (item of sections; track item.id) {
-        <a class="tw:console-nav-link tw:shrink-0 tw:whitespace-nowrap"
-          [routerLink]="['/seller', item.id]"
-          [queryParams]="sectionQuery()"
-          [class.is-active]="section() === item.id"
-          [attr.aria-current]="section() === item.id ? 'page' : null"
-        >
-          <ds-icon [name]="item.icon" [size]="1" />
-          {{ item.label }}
-        </a>
-      }
-    </nav>
+  @if (!loading() && !loadFailed() && currentAgent(); as agent) {
+    <app-seller-identity [agent]="agent" [busy]="agentLoading()" [publishedCount]="publishedFaqCount()" [channelCount]="assignedChannelCount()" [channelsFailed]="channelsFailed()">
+        <div class="seller-identity__actions">
+          <label class="agent-bar__select">
+            <span>Estás configurando</span>
+            <ds-select><select
+              [value]="agentId()"
+              [disabled]="agentLoading() || agentBusy() || saving()"
+              (change)="selectAgent($any($event.target).value); $any($event.target).value = agentId()"
+            >
+              @for (item of agents(); track item.id) {
+                <option [value]="item.id">{{ item.name }}{{ item.isPrimary ? ' · principal' : '' }}</option>
+              }
+            </select></ds-select>
+          </label>
+          <ds-menu label="Acciones del vendedor" menuId="seller-actions" variant="button" align="end" [disabled]="agentBusy() || saving() || agentLoading()">
+            <span dsMenuTrigger class="seller-menu-trigger">Gestionar <ds-icon name="chevronDown" [size]="1" /></span>
+            <button role="menuitem" type="button" [disabled]="agentBusy() || saving()" (click)="toggleNewAgent()"><ds-icon name="plus" [size]="1" />Crear vendedor</button>
+            @if (!agent.isPrimary) {
+              <button role="menuitem" type="button" data-danger [disabled]="agentBusy() || saving()" (click)="deleteAgent()"><ds-icon name="trash" [size]="1" />Eliminar vendedor</button>
+            }
+          </ds-menu>
+        </div>
+    </app-seller-identity>
   }
 
     @if (newAgentOpen()) {
       <form class="tw:console-card tw:grid tw:gap-4" (submit)="$event.preventDefault(); createAgent()">
         <label>
           Nombre del nuevo vendedor
-          <input
+          <input class="tw:console-field"
             [value]="newAgentName()"
             (input)="onNewAgentName($any($event.target).value)"
             maxlength="80"
@@ -82,17 +60,17 @@
             autocomplete="off"
           />
         </label>
-        @if (currentAgent()) { <label class="toggle">
+        @if (currentAgent()) { <ds-checkbox>
           <input
             type="checkbox"
             [checked]="newAgentCopy()"
             (change)="onNewAgentCopy($any($event.target).checked)"
           />
-          <span>
+          <span class="tw:grid tw:gap-1">
             <strong>Copiar la configuración de {{ currentAgent()?.name }}</strong>
             <small>Si no marcas, empieza sin copiar la configuración actual.</small>
           </span>
-        </label> }
+        </ds-checkbox> }
         <div class="inline-actions">
           <ds-button type="submit" [disabled]="agentBusy()">
             {{ agentBusy() ? 'Creando…' : 'Crear vendedor' }}
@@ -131,8 +109,53 @@
     </div>
   } @else {
     <div class="seller__layout" [class.is-loading]="agentLoading()">
-
-
+      <aside class="seller-navigation" aria-label="Configuración del vendedor">
+        <p class="seller-navigation__label tw:m-0 tw:text-caption tw:font-semibold tw:text-muted">Diseña su forma de vender</p>
+        <nav class="seller-navigation__links" aria-label="Secciones del vendedor">
+          @for (item of sections; track item.id) {
+            <a class="tw:console-nav-link" [routerLink]="['/seller', item.id]" [queryParams]="sectionQuery()"
+              [class.is-active]="section() === item.id" [attr.aria-current]="section() === item.id ? 'page' : null">
+              <span class="seller-navigation__icon tw:grid tw:shrink-0 tw:size-8 tw:place-items-center tw:rounded-sm tw:border tw:border-divider tw:bg-surface"><ds-icon [name]="item.icon" [size]="1" /></span>
+              <span class="seller-navigation__text tw:grid tw:gap-1"><strong class="tw:text-body tw:font-semibold">{{ item.label }}</strong><small class="tw:text-caption tw:font-normal tw:leading-snug tw:text-muted">{{ item.hint }}</small></span>
+            </a>
+          }
+        </nav>
+        <label class="seller-navigation__mobile">
+          Sección del vendedor
+          <ds-select><select [value]="section()" (change)="navigateSection($event)">
+            @for (item of sections; track item.id) { <option [value]="item.id">{{ item.label }}</option> }
+          </select></ds-select>
+        </label>
+        <div class="seller-progress">
+          <div class="seller-progress__heading"><strong>Configuración</strong><span>{{ qualityPercent() }} %</span></div>
+          <progress class="tw:setup-progress" aria-label="Avance de configuración del vendedor" [value]="qualityPercent()" max="100"></progress>
+          <p>{{ qualityLabel() }}</p>
+          <small>Avance de los bloques de configuración{{ dirty() ? ' · Sin guardar' : '' }}</small>
+          <ds-disclosure title="Pendientes de configuración">
+            <ul class="seller-tasks">
+              @for (task of pendingSetup(); track task.section) {
+                <li><a [routerLink]="['/seller', task.section]" [queryParams]="sectionQuery()">{{ task.label }}<ds-icon name="chevronRight" [size]="0.85" /></a></li>
+              } @empty {
+                <li>Completaste los pasos principales. Prueba una conversación para revisar las respuestas.</li>
+              }
+            </ul>
+          </ds-disclosure>
+        </div>
+        @if (section() === 'profile') {
+          <section class="seller-greeting tw:grid tw:gap-4 tw:rounded-lg tw:bg-canvas tw:p-4" aria-label="Vista previa del saludo">
+            <div class="seller-greeting__heading tw:flex tw:items-center tw:gap-2 tw:text-caption"><ds-icon name="message" [size]="1" /><strong>Su primera impresión</strong></div>
+            <p class="seller-greeting__bubble tw:m-0 tw:max-h-48 tw:overflow-y-auto tw:rounded-md tw:rounded-bl-none tw:border tw:border-divider tw:bg-surface tw:p-3 tw:text-body tw:leading-relaxed tw:wrap-anywhere">{{ previewGreeting() }}</p>
+            <div class="seller-greeting__footer tw:grid tw:gap-2 tw:text-caption tw:text-muted"><span>Vista previa · No se envía</span><a class="tw:inline-flex tw:min-h-touch tw:items-center tw:gap-1 tw:justify-self-start tw:text-foreground tw:underline-offset-4" [routerLink]="['/seller', 'personality']" [queryParams]="sectionQuery()">Editar saludo <ds-icon name="chevronRight" [size]="0.85" /></a></div>
+          </section>
+        }
+      </aside>
+      <div class="seller-content">
+        <header class="seller-section-heading">
+          <span class="seller-section-heading__icon" aria-hidden="true"><ds-icon [name]="activeSection().icon" [size]="1.25" /></span>
+          <div><h2>{{ activeSection().label }}</h2>
+          <p>{{ activeSection().hint }}</p></div>
+        </header>
+      <form id="seller-form" [formGroup]="form" (ngSubmit)="save()" [attr.inert]="agentLoading() || saving() ? '' : null">
       @if (section() === 'knowledge') {
         <div class="seller__form">
           <section class="tw:console-card tw:grid tw:gap-4">
@@ -180,7 +203,7 @@
               </label>
               <label class="fields__full">
                 Pregunta
-                <input
+                <input class="tw:console-field"
                   [value]="faqQuestion()"
                   (input)="onFaqQuestion($any($event.target).value)"
                   maxlength="300"
@@ -189,7 +212,7 @@
               </label>
               <label class="fields__full">
                 Respuesta
-                <textarea
+                <textarea class="tw:console-field"
                   rows="3"
                   maxlength="2000"
                   [value]="faqAnswer()"
@@ -204,13 +227,14 @@
               </div>
             </div>
 
+            <ds-disclosure title="Importar preguntas y respuestas">
             <div class="import-box">
               <h3>Importar varias a la vez</h3>
               <p>
                 Pega bloques o líneas <code>Q:</code> / <code>A:</code>. Quedan como
                 borradores del tema seleccionado arriba hasta que las apruebes.
               </p>
-              <textarea
+              <textarea class="tw:console-field"
                 rows="5"
                 [value]="importDraft()"
                 (input)="onImportDraft($any($event.target).value)"
@@ -225,6 +249,7 @@
                 Crear borradores
               </ds-button>
             </div>
+            </ds-disclosure>
 
             <div
               class="tw:flex tw:flex-wrap tw:gap-2"
@@ -303,62 +328,66 @@
           </section>
         </div>
       } @else {
-        <form
-          id="seller-form"
+        <div
           class="seller__form"
-          [formGroup]="form"
-          (ngSubmit)="save()"
+          [class.seller__form--profile]="section() === 'profile'"
           (input)="markDirty()"
           (change)="markDirty()"
         >
           @switch (section()) {
             @case ('profile') {
-              <section class="tw:console-card tw:grid tw:gap-4">
+              <section class="seller-profile-section tw:grid tw:gap-5">
                 <header class="block__head">
-                  <h2>Identidad</h2>
-                  <p>Cómo se presenta y a qué negocio representa.</p>
+                  <h2>Identidad y actividad</h2>
+                  <p>El nombre con el que se presenta y su atención automática.</p>
                 </header>
                 <div class="fields">
                   <label>
                     Nombre del vendedor
-                    <input formControlName="name" maxlength="80" autocomplete="off" [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? true : null" [attr.aria-describedby]="form.controls.name.touched && form.controls.name.invalid ? 'seller-name-error' : null" />
+                    <input class="tw:console-field" formControlName="name" maxlength="80" autocomplete="off" [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? true : null" [attr.aria-describedby]="form.controls.name.touched && form.controls.name.invalid ? 'seller-name-error' : null" />
                     @if (form.controls.name.touched && form.controls.name.invalid) { <small id="seller-name-error" class="tw:text-danger-text">Escribe un nombre de al menos 2 caracteres.</small> }
                   </label>
                   <label>
                     Nombre del negocio
-                    <input formControlName="companyName" maxlength="120" />
+                    <input class="tw:console-field" formControlName="companyName" maxlength="120" />
                   </label>
-                  <label class="fields__full">
+                  <ds-checkbox class="fields__full seller-activity tw:rounded-md tw:bg-canvas tw:p-4">
+                    <input type="checkbox" formControlName="isActive" />
+                    <span class="tw:grid tw:gap-1"><strong>Vendedor activo</strong><small>Los cambios de actividad se aplicarán al guardar.</small></span>
+                  </ds-checkbox>
+                </div>
+              </section>
+              <section class="seller-profile-section tw:grid tw:gap-5">
+                <header class="block__head">
+                  <h2>Contexto del negocio</h2>
+                  <p>La información que necesita para orientar sus recomendaciones.</p>
+                </header>
+                <div class="fields fields--context">
+                  <label>
                     Qué vende tu negocio
-                    <textarea
+                    <textarea class="tw:console-field"
                       formControlName="companyDescription"
-                      rows="3"
+                      rows="5"
                       maxlength="2000"
                       placeholder="Qué vendes, en qué te diferencias, garantías, reseñas o premios reales…"
                     ></textarea>
                   </label>
-                  <label class="fields__full">
+                  <label>
                     Cliente ideal
-                    <textarea
+                    <textarea class="tw:console-field"
                       formControlName="audienceDescription"
-                      rows="3"
+                      rows="5"
                       maxlength="1000"
                       placeholder="Ej. Mujeres de 25 a 40 en Lima que buscan ropa cómoda para el trabajo y valoran la calidad."
                     ></textarea>
                   </label>
-                  <label class="toggle fields__full">
-                    <input type="checkbox" formControlName="isActive" />
-                    <span>
-                      <strong>Vendedor activo</strong>
-                      <small>Si lo pausas, no responde chats nuevos automáticamente.</small>
-                    </span>
-                  </label>
+
                 </div>
               </section>
 
-              <section class="tw:console-card tw:grid tw:gap-4">
+              <section class="seller-profile-section tw:grid tw:gap-5">
                 <header class="block__head">
-                  <h2>Canales que atiende</h2>
+                  <h2>Canales de atención</h2>
                   <p>
                     @if (currentAgent()?.isPrimary) {
                       Tu vendedor principal atiende todos los canales que no tengan otro vendedor asignado.
@@ -367,12 +396,20 @@
                     }
                   </p>
                 </header>
-                @if (channels().length === 0) {
-                  <div class="empty-inline">
-                    <p class="empty-note">Aún no conectaste ningún canal.</p>
-                    <a class="link-btn" routerLink="/channels">Conectar WhatsApp</a>
+
+                @if (channelsFailed()) {
+                  <div class="empty-inline" role="status">
+                    <p>No pudimos consultar los canales.</p>
+                    <ds-button type="button" variant="secondary" [disabled]="channelsBusy()" (click)="retryChannels()">Reintentar</ds-button>
+                  </div>
+                } @else if (channels().length === 0) {
+                  <div class="seller-channels-empty">
+                    <div class="seller-channels-empty__icons" aria-hidden="true"><ds-icon name="whatsapp" [size]="1.5" /><ds-icon name="instagram" [size]="1.5" /></div>
+                    <div><strong>Acerca tu vendedor a tus clientes</strong><p>Conecta WhatsApp o Instagram para que atienda desde tus canales.</p></div>
+                    <a dsLink variant="secondary" routerLink="/channels">Conectar canal <ds-icon name="chevronRight" [size]="1" /></a>
                   </div>
                 } @else {
+                  <p class="empty-note">Las asignaciones se aplican al momento.</p>
                   <ul
                     class="channel-list"
                     (input)="$event.stopPropagation()"
@@ -380,15 +417,15 @@
                   >
                     @for (channel of channels(); track channel.id) {
                       <li>
-                        <label class="toggle">
+                        <ds-checkbox>
                           <input
                             type="checkbox"
                             [checked]="isChannelAssigned(channel)"
                             [disabled]="channelsBusy()"
                             (change)="toggleChannel(channel)"
                           />
-                          <span>
-                            <strong>{{ channelLabel(channel) }}</strong>
+                          <span class="tw:grid tw:gap-1">
+                            <strong>{{ channelLabel(channel) }}</strong><small class="channel-status" [class.channel-status--connected]="channel.healthStatus === 'CONNECTED'">{{ channelStatus(channel) }}</small>
                             <small>
                               @if (channelOwner(channel); as owner) {
                                 @if (owner.id === agentId()) {
@@ -401,7 +438,7 @@
                               }
                             </small>
                           </span>
-                        </label>
+                        </ds-checkbox>
                       </li>
                     }
                   </ul>
@@ -443,7 +480,7 @@
                 <div class="fields">
                   <label class="fields__full">
                     Estilo de comunicación
-                    <input formControlName="communicationStyle" maxlength="200" placeholder="Cercano, profesional, juvenil…" />
+                    <input class="tw:console-field" formControlName="communicationStyle" maxlength="200" placeholder="Cercano, profesional, juvenil…" />
                   </label>
                   <fieldset class="segmented fields__full">
                     <legend>Longitud de respuesta</legend>
@@ -460,13 +497,13 @@
                       Detallada
                     </label>
                   </fieldset>
-                  <label class="toggle">
+                  <ds-checkbox>
                     <input type="checkbox" formControlName="useEmojis" />
-                    <span>
+                    <span class="tw:grid tw:gap-1">
                       <strong>Usar emojis</strong>
                       <small>Con moderación, para sonar más cercano.</small>
                     </span>
-                  </label>
+                  </ds-checkbox>
                 </div>
               </section>
 
@@ -478,14 +515,22 @@
                 <div class="fields">
                   <label class="fields__full">
                     Saludo inicial
-                    <textarea formControlName="initialMessage" rows="3" maxlength="1000" placeholder="¡Hola! Soy… ¿Buscas algo para ti o para regalar?"></textarea>
+                    <textarea class="tw:console-field" formControlName="initialMessage" rows="3" maxlength="1000" placeholder="¡Hola! Soy… ¿Buscas algo para ti o para regalar?"></textarea>
                   </label>
                   <label class="fields__full">
                     Al enviar el link de pago
-                    <textarea formControlName="purchaseConfirmMessage" rows="3" maxlength="1000" placeholder="¡Excelente elección! Aquí tienes tu link de pago seguro:"></textarea>
+                    <textarea class="tw:console-field" formControlName="purchaseConfirmMessage" rows="3" maxlength="1000" placeholder="¡Excelente elección! Aquí tienes tu link de pago seguro:"></textarea>
                   </label>
                 </div>
               </section>
+        <section class="tw:console-card tw:grid tw:gap-4" aria-labelledby="seller-preview-title">
+          <div><h2 id="seller-preview-title" class="tw:m-0 tw:text-body tw:font-semibold">Vista previa del saludo</h2><p class="tw:mt-1 tw:mb-0 tw:text-caption tw:text-muted">Se actualiza con tus cambios. No envía mensajes.</p></div>
+          <div class="tw:grid tw:gap-3 tw:rounded-md tw:bg-canvas tw:p-3">
+            <div class="tw:justify-self-start tw:rounded-md tw:bg-surface tw:px-3 tw:py-2 tw:text-body">Hola</div>
+            <div class="tw:max-w-full tw:justify-self-end tw:rounded-md tw:bg-primary/20 tw:px-3 tw:py-2 tw:text-body tw:leading-relaxed tw:whitespace-pre-wrap tw:wrap-anywhere">{{ previewGreeting() }}</div>
+          </div>
+        </section>
+
             }
 
             @case ('sales') {
@@ -504,17 +549,17 @@
                     </legend>
                     <div class="technique-grid">
                       @for (technique of group.items; track technique.id) {
-                        <label class="toggle technique" [class.is-on]="selectedTechniques().has(technique.id)">
+                        <ds-checkbox class="technique" [class.is-on]="selectedTechniques().has(technique.id)">
                           <input
                             type="checkbox"
                             [checked]="selectedTechniques().has(technique.id)"
                             (change)="$event.stopPropagation(); toggleTechnique(technique.id)"
                           />
-                          <span>
+                          <span class="tw:grid tw:gap-1">
                             <strong>{{ technique.label }}</strong>
                             <small>{{ technique.description }}</small>
                           </span>
-                        </label>
+                        </ds-checkbox>
                       }
                     </div>
                   </fieldset>
@@ -530,7 +575,7 @@
                   <div class="fields">
                     <label>
                       Título
-                      <input
+                      <input class="tw:console-field"
                         [value]="journeyTitle()"
                         (input)="onJourneyTitle($any($event.target).value)"
                         maxlength="120"
@@ -548,7 +593,7 @@
                     </label>
                     <label class="fields__full">
                       Guion
-                      <textarea
+                      <textarea class="tw:console-field"
                         rows="3"
                         maxlength="2000"
                         [value]="journeyScript()"
@@ -602,7 +647,7 @@
                   <p>Qué debe hacer siempre y qué nunca.</p>
                 </header>
                 <label>
-                  <textarea
+                  <textarea class="tw:console-field"
                     aria-label="Reglas del negocio"
                     formControlName="rulesText"
                     rows="6"
@@ -618,27 +663,27 @@
                   <p>Se cumplen siempre, incluso con un prompt personalizado.</p>
                 </header>
                 <div class="fields">
-                  <label class="toggle fields__full">
+                  <ds-checkbox class="fields__full">
                     <input type="checkbox" formControlName="catalogOnlyFacts" />
-                    <span>
+                    <span class="tw:grid tw:gap-1">
                       <strong>Solo datos del catálogo</strong>
                       <small>No inventa productos, precios ni stock.</small>
                     </span>
-                  </label>
-                  <label class="toggle fields__full">
+                  </ds-checkbox>
+                  <ds-checkbox class="fields__full">
                     <input type="checkbox" formControlName="neverOfferDiscount" />
-                    <span>
+                    <span class="tw:grid tw:gap-1">
                       <strong>Sin descuentos inventados</strong>
                       <small>No ofrece promociones que no configuraste.</small>
                     </span>
-                  </label>
-                  <label class="toggle fields__full">
+                  </ds-checkbox>
+                  <ds-checkbox class="fields__full">
                     <input type="checkbox" formControlName="neverInventShipping" />
-                    <span>
+                    <span class="tw:grid tw:gap-1">
                       <strong>Sin envíos inventados</strong>
                       <small>Plazos y costos solo desde tus preguntas frecuentes o un asesor.</small>
                     </span>
-                  </label>
+                  </ds-checkbox>
                 </div>
               </section>
 
@@ -650,15 +695,15 @@
                 <div class="fields">
                   <label class="fields__full">
                     Mensaje al derivar
-                    <textarea formControlName="handoffMessage" rows="3" maxlength="1000" placeholder="Te conecto con una persona de nuestro equipo…"></textarea>
+                    <textarea class="tw:console-field" formControlName="handoffMessage" rows="3" maxlength="1000" placeholder="Te conecto con una persona de nuestro equipo…"></textarea>
                   </label>
-                  <label class="toggle fields__full">
+                  <ds-checkbox class="fields__full">
                     <input type="checkbox" formControlName="pauseOnHandoff" />
-                    <span>
+                    <span class="tw:grid tw:gap-1">
                       <strong>Pausar la IA al derivar</strong>
                       <small>Evita que tu vendedor y un asesor respondan a la vez en la misma conversación.</small>
                     </span>
-                  </label>
+                  </ds-checkbox>
                 </div>
               </section>
             }
@@ -745,13 +790,13 @@
                   <h2>Modo de instrucciones</h2>
                   <p>Elige cómo se construyen las instrucciones de este vendedor.</p>
                 </header>
-                <div class="mode-grid" role="radiogroup" aria-label="Modo de instrucciones">
+                <div class="mode-grid" role="group" aria-label="Modo de instrucciones">
                   <button
                     type="button"
                     class="preset"
-                    role="radio"
+
                     [class.is-active]="form.controls.promptMode.value === 'guided'"
-                    [attr.aria-checked]="form.controls.promptMode.value === 'guided'"
+                    [attr.aria-pressed]="form.controls.promptMode.value === 'guided'"
                     (click)="setPromptMode('guided')"
                   >
                     <strong>Guiado</strong>
@@ -760,9 +805,9 @@
                   <button
                     type="button"
                     class="preset"
-                    role="radio"
+
                     [class.is-active]="form.controls.promptMode.value === 'custom'"
-                    [attr.aria-checked]="form.controls.promptMode.value === 'custom'"
+                    [attr.aria-pressed]="form.controls.promptMode.value === 'custom'"
                     (click)="setPromptMode('custom')"
                   >
                     <strong>Prompt personalizado</strong>
@@ -776,6 +821,7 @@
                 </p>
               </section>
 
+              <ds-disclosure title="Editar instrucciones personalizadas">
               <section class="tw:console-card tw:grid tw:gap-4">
                 <header class="block__head block__head--row">
                   <div>
@@ -792,7 +838,7 @@
                 <label>
                   <textarea
                     aria-label="Prompt personalizado"
-                    class="prompt-editor"
+                    class="tw:console-field prompt-editor"
                     formControlName="customPrompt"
                     rows="18"
                     [attr.maxlength]="customPromptMax"
@@ -804,7 +850,9 @@
                   {{ customPromptLength() }} / {{ customPromptMax }} caracteres
                 </p>
               </section>
+              </ds-disclosure>
 
+              <ds-disclosure title="Consultar las instrucciones finales">
               <section class="tw:console-card tw:grid tw:gap-4">
                 <header class="block__head block__head--row">
                   <div>
@@ -829,37 +877,14 @@
                   <p class="empty-note">Genera la vista para ver las instrucciones finales.</p>
                 }
               </section>
+              </ds-disclosure>
             }
           }
 
-        </form>
+        </div>
       }
-      <aside class="seller__rail" aria-label="Configuración y vista previa">
-        <section class="tw:console-card tw:grid tw:gap-3" aria-labelledby="seller-quality-title">
-          <div class="tw:flex tw:items-center tw:justify-between tw:gap-3">
-            <h2 id="seller-quality-title" class="tw:m-0 tw:text-body tw:font-semibold">Configuración</h2>
-            <span class="tw:text-caption tw:text-muted tw:tabular-nums">{{ quality()?.score ?? 0 }}/{{ quality()?.max ?? 240 }}</span>
-          </div>
-          <progress class="tw:setup-progress" aria-label="Avance de configuración del vendedor" [value]="qualityPercent()" max="100"></progress>
-          <div><strong class="tw:text-body">{{ qualityLabel() }}</strong><p class="tw:mt-1 tw:mb-0 tw:text-caption tw:text-muted">{{ quality()?.completedFields ?? 0 }} de {{ quality()?.totalFields ?? 0 }} bloques completos{{ dirty() ? ' · Sin guardar' : '' }}</p></div>
-          <p class="tw:m-0 tw:text-caption tw:text-muted">Avance de los bloques de configuración de este vendedor.</p>
-          @if (quality()?.missingHints?.length) {
-            <div class="tw:grid tw:gap-2 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:pt-3">
-              <h3 class="tw:m-0 tw:text-caption tw:font-semibold">Pendiente</h3>
-              <ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-4 tw:text-caption tw:leading-relaxed tw:text-muted">
-                @for (hint of quality()!.missingHints; track hint) { <li>{{ hint }}</li> }
-              </ul>
-            </div>
-          }
-        </section>
-        <section class="tw:console-card tw:grid tw:gap-4" aria-labelledby="seller-preview-title">
-          <div><h2 id="seller-preview-title" class="tw:m-0 tw:text-body tw:font-semibold">Vista previa del saludo</h2><p class="tw:mt-1 tw:mb-0 tw:text-caption tw:text-muted">Se actualiza con tus cambios. No envía mensajes.</p></div>
-          <div class="tw:grid tw:gap-3 tw:rounded-md tw:bg-canvas tw:p-3">
-            <div class="tw:justify-self-start tw:rounded-md tw:bg-surface tw:px-3 tw:py-2 tw:text-body">Hola</div>
-            <div class="tw:max-w-full tw:justify-self-end tw:rounded-md tw:bg-primary/20 tw:px-3 tw:py-2 tw:text-body tw:leading-relaxed tw:whitespace-pre-wrap tw:wrap-anywhere">{{ previewGreeting() }}</div>
-          </div>
-        </section>
-      </aside>
+      </form>
+      </div>
     </div>
   }
 

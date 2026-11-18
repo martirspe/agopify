@@ -7,8 +7,8 @@
       [pending]="hasNameChanges()"
       [busy]="savingName()"
       [disabled]="busy() || loadError()"
-      label="Guardar datos personales"
-      pendingText="Datos personales sin guardar"
+      label="Guardar"
+      pendingText="Cambios sin guardar"
     >
       <ds-button type="button" variant="ghost" [disabled]="busy() || !hasNameChanges()" (click)="discardName()">Descartar</ds-button>
     </ds-save-bar>

@@ -57,7 +57,7 @@ export const MARKETING_QUESTIONS = [
   {
     question: '¿Cómo funciona la prueba gratis?',
     answer:
-      'Tienes 7 días del plan Crece y hasta 100 conversaciones nuevas. Empiezas sin tarjeta ni cobros automáticos. Al terminar, elige un plan para seguir vendiendo con Agopify.',
+      'Tienes 7 días del plan Inicia y hasta 50 conversaciones nuevas. Empiezas sin tarjeta ni cobros automáticos. Al terminar, elige un plan para seguir vendiendo con Agopify.',
   },
   {
     question: '¿Cómo recomienda productos el agente de ventas?',

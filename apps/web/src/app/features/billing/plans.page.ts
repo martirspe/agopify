@@ -1,9 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import {
@@ -13,6 +20,7 @@ import {
   DsEmptyStateComponent,
   DsFormSectionComponent,
   DsIconComponent,
+  DsModalDirective,
   DsPageHeaderComponent,
 } from '@agopify/ui';
 import {
@@ -39,7 +47,9 @@ type PlanOption = BillingOverview['currentPlan'] & { prepay?: PrepayPrice[] };
     DsEmptyStateComponent,
     DsFormSectionComponent,
     DsIconComponent,
+    DsModalDirective,
     DsPageHeaderComponent,
+    NgTemplateOutlet,
     PlanCheckoutComponent,
     RouterLink,
   ],
@@ -50,6 +60,9 @@ type PlanOption = BillingOverview['currentPlan'] & { prepay?: PrepayPrice[] };
 export class PlansPage {
   private readonly api = inject(BillingApiService);
   private readonly auth = inject(AuthApiService);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly paymentFeedback = viewChild<ElementRef<HTMLElement>>('paymentFeedback');
   readonly canManage = () => this.auth.isManager();
 
   readonly loading = signal(true);
@@ -60,12 +73,26 @@ export class PlansPage {
   readonly successMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(null);
   readonly overview = signal<BillingOverview | null>(null);
+  readonly expired = computed(() => this.overview()?.planStatus === 'EXPIRED');
+  readonly trialExpired = computed(() => this.expired() && this.overview()?.planTrial === true);
+  readonly planOptions = computed(() => {
+    const data = this.overview();
+    if (!data) return [];
+    if (!this.expired()) return data.plans;
+    const plans = data.plans.filter(plan => plan.priceCents !== null);
+    const previous = plans.find(plan => plan.id === data.currentPlan.id);
+    return previous ? [previous, ...plans.filter(plan => plan.id !== previous.id)] : plans;
+  });
+  readonly hasCustomPlan = computed(() => this.overview()?.plans.some(plan => plan.priceCents === null) ?? false);
+  readonly reactivated = signal(false);
+  readonly unsettledPaymentId = signal<string | null>(null);
   /** Simulated checkout (development without platform credentials) waiting for confirmation. */
   readonly pendingSimulation = signal<string | null>(null);
   /** Plan or chat pack being paid in place with Mercado Pago. */
   readonly activeCheckout = signal<{ checkout: PlanCheckout; purchase: PlanPurchase } | null>(null);
   /** Months paid at once: 1, 3, 6 or 12. */
   readonly months = signal(1);
+  readonly helpOpen = signal(false);
 
   constructor() {
     void this.load();
@@ -97,7 +124,8 @@ export class PlansPage {
   }
 
   purchaseBlocked(): boolean {
-    return this.loading() || this.saving() || !!this.overviewError() || !!this.activeCheckout() || !!this.pendingSimulation();
+    return this.loading() || this.saving() || !!this.overviewError() || !!this.activeCheckout() ||
+      !!this.pendingSimulation() || !!this.unsettledPaymentId();
   }
 
   /** Price of the plan for the chosen period; quoted plans have none. */
@@ -149,6 +177,7 @@ export class PlansPage {
   private async startCheckout(purchase: PlanPurchase, simulatedMessage: string, fallback: string): Promise<void> {
     if (!this.canManage() || this.purchaseBlocked()) return;
     this.saving.set(true);
+    this.reactivated.set(false);
     this.clearMessages();
     this.activeCheckout.set(null);
     try {
@@ -156,23 +185,48 @@ export class PlansPage {
       if (checkout.simulated) {
         this.pendingSimulation.set(checkout.paymentId);
         this.infoMessage.set(simulatedMessage);
+        this.focusPaymentFeedback();
         return;
       }
       this.pendingSimulation.set(null);
       this.activeCheckout.set({ checkout, purchase });
     } catch (error) {
       this.errorMessage.set(this.messageFrom(error, fallback));
+      this.focusPaymentFeedback();
     } finally {
       this.saving.set(false);
     }
   }
 
-  async onCheckoutCompleted(result: PlanPaymentResult): Promise<void> {
+  async onCheckoutCompleted(result: PlanPaymentResult & { paymentId: string }): Promise<void> {
     if (!this.activeCheckout()) return;
     this.activeCheckout.set(null);
     this.clearMessages();
-    this.showResult(result);
+    this.showCheckoutResult(result, result.paymentId);
     await this.load();
+    this.focusPaymentFeedback();
+  }
+
+  async checkPayment(): Promise<void> {
+    const paymentId = this.unsettledPaymentId();
+    if (!paymentId || this.saving() || !this.canManage()) return;
+    this.saving.set(true);
+    try {
+      const result = await this.api.paymentStatus(paymentId);
+      this.clearMessages();
+      this.showCheckoutResult(result, paymentId);
+      await this.load();
+    } catch {
+      this.errorMessage.set('No pudimos consultar el pago. Vuelve a consultar su estado en unos minutos.');
+    } finally {
+      this.saving.set(false);
+      this.focusPaymentFeedback();
+    }
+  }
+
+  private showCheckoutResult(result: PlanPaymentResult, paymentId: string): void {
+    this.unsettledPaymentId.set(result.status === 'pending' || result.status === 'review' ? paymentId : null);
+    this.showResult(result);
   }
 
   closeCheckout(): void {
@@ -192,6 +246,7 @@ export class PlansPage {
       this.errorMessage.set(this.messageFrom(error, 'No pudimos confirmar el pago de prueba.'));
     } finally {
       this.saving.set(false);
+      this.focusPaymentFeedback();
     }
   }
 
@@ -201,12 +256,13 @@ export class PlansPage {
   }
 
   buttonLabel(plan: PlanOption, data: BillingOverview): string {
-    if (this.saving()) return 'Procesando…';
     if (plan.id !== data.currentPlan.id) return `Elegir ${plan.name}`;
+    if (data.planStatus === 'EXPIRED' && data.planTrial) return `Activar ${plan.name}`;
+    if (data.planStatus === 'EXPIRED' && data.planTrial == null) return `Reactivar ${plan.name}`;
     return data.planStatus === 'TRIAL' ? `Pagar ${plan.name}` : `Renovar ${plan.name}`;
   }
 
-  /** Plan name with its state, e.g. "Crece (prueba gratis)". */
+  /** Plan name with its state, e.g. "Inicia (prueba gratis)". */
   currentPlanLabel(data: BillingOverview): string {
     if (data.planStatus === 'TRIAL') return `${data.currentPlan.name} (prueba gratis)`;
     if (data.planStatus === 'EXPIRED') return `${data.currentPlan.name} (vencido)`;
@@ -215,7 +271,7 @@ export class PlansPage {
 
   statusBadge(data: BillingOverview): string {
     if (data.planStatus === 'TRIAL') return 'En prueba';
-    if (data.planStatus === 'EXPIRED') return 'Plan vencido';
+    if (data.planStatus === 'EXPIRED') return data.planTrial ? 'Prueba terminada' : 'Plan vencido';
     return 'Plan actual';
   }
 
@@ -247,11 +303,12 @@ export class PlansPage {
   private showResult(result: PlanPaymentResult): void {
     switch (result.status) {
       case 'active':
+        if (this.expired()) this.reactivated.set(true);
         this.successMessage.set('¡Listo! Recibimos tu pago y ya está aplicado a tu cuenta.');
         break;
       case 'pending':
         this.infoMessage.set(
-          'Tu pago está en proceso. Activaremos tu plan apenas Mercado Pago lo confirme; no necesitas hacer nada más.',
+          'Tu pago está en proceso. Lo aplicaremos a tu cuenta cuando Mercado Pago lo confirme.',
         );
         break;
       case 'failed':
@@ -269,6 +326,11 @@ export class PlansPage {
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.infoMessage.set(null);
+  }
+
+  private focusPaymentFeedback(): void {
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(() => this.paymentFeedback()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private messageFrom(error: unknown, fallback: string): string {

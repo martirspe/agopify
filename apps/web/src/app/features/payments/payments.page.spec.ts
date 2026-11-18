@@ -21,6 +21,17 @@ beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventLi
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('Payment account connection', () => {
+  it('discards credential drafts without connecting or disconnecting the saved account', async () => {
+    const { page, fixture, api } = await setup({ ...account, connected: true, publicKey: credential });
+    page.form.patchValue({ publicKey: '', accessToken: credential, liveMode: true });
+    page.form.markAsDirty(); fixture.detectChanges();
+    const discard = Array.from(fixture.nativeElement.querySelectorAll('ds-save-bar button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.trim() === 'Descartar');
+    discard?.click(); fixture.detectChanges();
+    expect(page.form.getRawValue()).toEqual({ publicKey: credential, accessToken: '', webhookSecret: '', liveMode: false });
+    expect(page.form.pristine).toBe(true);
+    expect(api.connect).not.toHaveBeenCalled();
+    expect(api.disconnect).not.toHaveBeenCalled();
+  });
   it('validates credentials next to their fields without calling the API', async () => {
     const { page, fixture, api } = await setup(); await page.save(); fixture.detectChanges();
     expect(api.connect).not.toHaveBeenCalled();

@@ -28,6 +28,87 @@ describe('sales agent buyer replies', () => {
   let findAgent: jest.Mock;
   let aiEnabled: boolean;
 
+  it.each([
+    ['Cuidado facial', 65],
+    ['Café', 1],
+    [null, 12],
+  ])('opens a conversation before listing products (%s / %s)', async (category, total) => {
+    aiEnabled = true;
+    jest.spyOn(tools, 'catalogOverview').mockResolvedValue({
+      total,
+      categories: category ? [{ label: category, names: [category], count: total }] : [],
+      storeUrl: null,
+    });
+    const showProducts = jest.spyOn(tools, 'browseProducts').mockResolvedValue({
+      products: [product], remaining: 0,
+    });
+    const reply = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Hola, ¿qué productos tienes?', salesState: initialSalesState(),
+    });
+    expect(reply.replyText).toBe('¡Hola! ¿Buscas algo en particular o prefieres que te muestre algunas opciones?');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(showProducts).not.toHaveBeenCalled();
+
+    const { history: guideHistory } = buildAgentContext([{
+      authorType: 'SALES_AGENT', body: reply.replyText, metadata: { tools: reply.tools },
+    }]);
+    const sample = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Dale', history: guideHistory, salesState: reply.salesState,
+    });
+    expect(showProducts).toHaveBeenCalledTimes(1);
+    expect(sample.replyText).toContain(product.priceLabel);
+    expect(sample.replyText).not.toContain('¿Te lo preparo?');
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+  });
+
+  it('paginates categories only after an explicit request and leaves counts out', async () => {
+    const labels = ['Hogar', 'Cocina', 'Oficina', 'Iluminación', 'Jardín', 'Organización'];
+    jest.spyOn(tools, 'catalogOverview').mockResolvedValue({
+      total: 24, categories: labels.map((label) => ({ label, names: [label], count: 4 })),
+      storeUrl: 'https://catalog.test',
+    });
+    const first = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Muéstrame todas las categorías',
+    });
+    expect(first.replyText).toContain('Hogar');
+    expect(first.replyText).toContain('https://catalog.test');
+    expect(first.replyText).not.toMatch(/Organización|\(4\)/);
+    const { history: categoryHistory } = buildAgentContext([{
+      authorType: 'SALES_AGENT', body: first.replyText, metadata: { tools: first.tools },
+    }]);
+    const second = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Más categorías', history: categoryHistory,
+    });
+    expect(second.replyText).toContain('Organización');
+    expect(second.replyText).not.toContain('Hogar');
+  });
+
+  it('shows products directly for a named category and continues it on an affirmative', async () => {
+    jest.spyOn(tools, 'catalogOverview').mockResolvedValue({
+      total: 4, categories: [{ label: 'Iluminación', names: ['Iluminación'], count: 4 }], storeUrl: null,
+    });
+    const lamp = { ...product, id: 'lamp-1', name: 'Lámpara de mesa', categories: ['Iluminación'] };
+    const pendant = { ...lamp, id: 'lamp-2', name: 'Lámpara colgante' };
+    const browse = jest.spyOn(tools, 'browseProducts')
+      .mockResolvedValueOnce({ products: [lamp], remaining: 1 })
+      .mockResolvedValueOnce({ products: [pendant], remaining: 0 });
+    const first = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: '¿Tienes iluminación?', salesState: initialSalesState(),
+    });
+    expect(first.replyText).toContain(lamp.name);
+    const { history: browseHistory } = buildAgentContext([{
+      authorType: 'SALES_AGENT', body: first.replyText, metadata: { tools: first.tools },
+    }]);
+    const second = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Sí', history: browseHistory, salesState: first.salesState,
+    });
+    expect(browse).toHaveBeenLastCalledWith('tenant-1', expect.objectContaining({
+      categoryNames: ['Iluminación'], excludeIds: [lamp.id],
+    }));
+    expect(second.replyText).toContain(pendant.name);
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     aiEnabled = false;
     findAgent = jest.fn().mockResolvedValue(null);
@@ -79,7 +160,7 @@ describe('sales agent buyer replies', () => {
     aiEnabled = useAi;
     const earlier = JSON.parse(JSON.stringify(history));
     const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: 'Hola', history });
-    expect(reply.replyText).toBe('¡Hola de nuevo! ¿Qué estás buscando hoy?');
+    expect(reply.replyText).toBe('¡Hola de nuevo! ¿En qué te ayudo?');
     expect(reply.usedCatalog).toBe(false);
     expect(reply.images).toEqual([]);
     expect(reply.tools).toEqual([]);
@@ -95,7 +176,7 @@ describe('sales agent buyer replies', () => {
     expect(reply.replyText).toBe(initialMessage);
     findAgent.mockResolvedValue(null);
     const defaultReply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: 'Buenos días' });
-    expect(defaultReply.replyText).toContain('¿Qué estás buscando hoy?');
+    expect(defaultReply.replyText).toContain('¿En qué te puedo ayudar?');
     expect(defaultReply.replyText).not.toContain(discoverScript);
   });
 
@@ -190,6 +271,9 @@ describe('sales agent buyer replies', () => {
       checkoutUrl: 'https://pay.test/x',
     });
 
+    findAgent.mockResolvedValue({
+      purchaseConfirmMessage: '¡Gracias por tu compra! Estamos procesando tu pedido. Aquí tienes tu enlace de pago.',
+    });
     const confirmed = await runtime.generateReply({
       tenantId: 'tenant-1',
       inboundText: 'San Juan de Lurigancho (Lima, Lima)',
@@ -206,6 +290,9 @@ describe('sales agent buyer replies', () => {
     );
     expect(confirmed.checkoutUrl).toBe('https://pay.test/x');
     expect(confirmed.escalate).toBe(false);
+    expect(confirmed.replyText).toContain('Tu pedido está pendiente de pago.');
+    expect(confirmed.replyText).toContain('Completa el pago con el botón de abajo.');
+    expect(confirmed.replyText).not.toContain('procesando');
 
     const afterLink = {
       ...confirmed.salesState!,
@@ -219,6 +306,9 @@ describe('sales agent buyer replies', () => {
       orderRef: 'A-1',
       status: 'PENDING_PAYMENT',
       checkoutUrl: 'https://pay.test/x',
+      items: [{ title: product.name, quantity: 1 }],
+      totalLabel: 'S/ 93.00',
+      destination: { district: 'San Juan de Lurigancho', province: 'Lima', department: 'Lima' },
     });
     const again = await runtime.generateReply({
       tenantId: 'tenant-1',
@@ -233,6 +323,62 @@ describe('sales agent buyer replies', () => {
     expect(again.escalate).toBe(false);
     expect(again.checkoutUrl).toBe('https://pay.test/x');
     expect(again.replyText.toLowerCase()).not.toContain('varios distritos');
+  });
+
+  it.each([
+    ['Protector solar', 'La Molina', 'Lima', 'Lima'],
+    ['Zapatilla de trekking', 'Yanahuara', 'Arequipa', 'Es en Yanahuara, Arequipa'],
+  ])('keeps the registered %s when the buyer completes the address', async (title, district, province, message) => {
+    aiEnabled = true;
+    const state = initialSalesState();
+    state.stage = 'PAYMENT_PENDING';
+    state.orderId = 'order-1';
+    const existing = jest.spyOn(tools, 'existingOrder').mockResolvedValue({
+      id: 'order-1', status: 'PENDING_PAYMENT', orderRef: 'AG-1',
+      checkoutUrl: 'https://pay.test/x', totalLabel: 'S/ 108.00',
+      items: [{ title, quantity: 1 }],
+      destination: { district, province, department: province },
+    });
+    const reply = await runtime.generateReply({
+      tenantId: 'tenant-1', conversationId: 'conversation-1',
+      inboundText: message, salesState: state,
+    });
+
+    expect(existing).toHaveBeenCalledWith('tenant-1', 'conversation-1', 'order-1');
+    expect(reply.replyText).toContain(`1 × ${title}`);
+    expect(reply.replyText).toContain(`${district}, ${province}`);
+    expect(reply.replyText).toContain('S/ 108.00');
+    expect(reply.salesState).toMatchObject({ stage: 'PAYMENT_PENDING', orderId: 'order-1' });
+    expect(reply.checkoutUrl).toBeUndefined();
+    expect(tools.listAvailableProducts).not.toHaveBeenCalled();
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['PENDING_PAYMENT', 'Cámbialo a Miraflores', true, undefined, 'revisará'],
+    ['PENDING_PAYMENT', 'Ya pagué', true, undefined, 'aún no aparece acreditado'],
+    ['PENDING_PAYMENT', 'Pásame el enlace', false, 'https://pay.test/x', 'este enlace'],
+    ['PAID', 'Pásame el enlace', false, undefined, 'está confirmado'],
+  ] as const)('handles %s and %s against the registered order', async (status, message, escalate, checkoutUrl, expected) => {
+    const state = initialSalesState();
+    state.orderId = 'order-1';
+    state.stage = 'PAYMENT_PENDING';
+    jest.spyOn(tools, 'existingOrder').mockResolvedValue({
+      id: 'order-1', status, orderRef: 'AG-1',
+      checkoutUrl: status === 'PENDING_PAYMENT' ? 'https://pay.test/x' : undefined,
+      totalLabel: 'S/ 108.00',
+      items: [{ title: 'Cafetera', quantity: 1 }],
+      destination: { district: 'La Molina', province: 'Lima', department: 'Lima' },
+    });
+    const cancel = jest.spyOn(tools, 'cancelUnpaidChatOrder');
+    const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: message, salesState: state });
+    expect(reply.replyText).toContain(expected);
+    expect(reply.escalate).toBe(escalate);
+    expect(reply.checkoutUrl).toBe(checkoutUrl);
+    expect(reply.salesState?.orderId).toBe('order-1');
+    expect(cancel).not.toHaveBeenCalled();
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
   });
 
   it('starts checkout from "quiero comprarlo" without handing off', async () => {
@@ -256,6 +402,13 @@ describe('sales agent buyer replies', () => {
       imageUrl: 'https://example.com/deo.jpg',
     };
     jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([product, deodorant]);
+    jest.spyOn(tools, 'existingOrder').mockResolvedValue({
+      id: 'ord-old', status: 'PENDING_PAYMENT', orderRef: 'OLD-1',
+      checkoutUrl: 'https://pay.test/old', totalLabel: 'S/ 93.00',
+      items: [{ title: product.name, quantity: 1 }],
+      destination: { district: 'San Juan de Lurigancho', province: 'Lima', department: 'Lima' },
+    });
+    const cancel = jest.spyOn(tools, 'cancelUnpaidChatOrder');
     const state = initialSalesState();
     state.pendingLines = [{ productId: product.id, variantId: null, quantity: 1 }];
     state.selectedProduct = { productId: product.id };
@@ -286,6 +439,8 @@ describe('sales agent buyer replies', () => {
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
     expect(reply.escalate).toBe(false);
     expect(reply.orderId).toBeUndefined();
+    expect(reply.salesState?.orderId).toBe('ord-old');
+    expect(cancel).not.toHaveBeenCalled();
     expect(reply.replyText.toLowerCase()).not.toContain('pedido quedó registrado');
     expect(reply.replyText.toLowerCase()).toMatch(/desodorant|floral|preparo/);
   });

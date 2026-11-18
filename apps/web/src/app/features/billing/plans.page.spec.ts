@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthApiService } from '../../core/auth/auth-api.service';
-import { BillingApiService, type BillingOverview, type PlanDefinition, type PlanCheckout, type PlanPurchase } from '../../core/api/billing-api.service';
+import { BillingApiService, type BillingOverview, type PlanDefinition, type PlanCheckout, type PlanPaymentResult, type PlanPurchase } from '../../core/api/billing-api.service';
 import { PlansPage } from './plans.page';
 
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} })));
@@ -15,15 +15,33 @@ const overview: BillingOverview = {
   plans: [plan], chatPacks: [{ chats: 100, priceCents: 1000, aiReplies: 1000 }], chatPacksAvailable: true, includedInAllPlans: ['Catálogo'], notes: ['Sin renovación automática'], checkoutEnabled: true, checkoutSimulated: false, checkoutHint: 'Paga tu suscripción.',
 };
 const checkout: PlanCheckout = { paymentId: 'test-payment', title: 'Plan de prueba', amountCents: 10000, currency: 'PEN', simulated: false, publicKey: null, payerEmail: 'payer@example.test' };
-async function setup(data = overview) {
-  const api = { getPlans: vi.fn<() => Promise<BillingOverview>>().mockResolvedValue(data), createCheckout: vi.fn<(purchase: PlanPurchase) => Promise<PlanCheckout>>().mockResolvedValue(checkout), simulatePayment: vi.fn(async () => ({ status: 'active' as const })) };
-  TestBed.configureTestingModule({ imports: [PlansPage], providers: [provideRouter([]), { provide: BillingApiService, useValue: api }, { provide: AuthApiService, useValue: { isManager: () => true } }] });
+async function setup(data = overview, isManager = true) {
+  const api = {
+    getPlans: vi.fn<() => Promise<BillingOverview>>().mockResolvedValue(data),
+    createCheckout: vi.fn<(purchase: PlanPurchase) => Promise<PlanCheckout>>().mockResolvedValue(checkout),
+    simulatePayment: vi.fn(async () => ({ status: 'active' as const })),
+    paymentStatus: vi.fn<(id: string) => Promise<PlanPaymentResult>>(),
+  };
+  TestBed.configureTestingModule({ imports: [PlansPage], providers: [provideRouter([]), { provide: BillingApiService, useValue: api }, { provide: AuthApiService, useValue: { isManager: () => isManager } }] });
   const fixture = TestBed.createComponent(PlansPage); fixture.detectChanges(); await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
   return { page: fixture.componentInstance, fixture, api };
 }
 
 describe('Plan comparison and checkout recovery', () => {
+  it('keeps plan details accessible behind one contextual help action', async () => {
+    const { fixture, page } = await setup();
+    expect(fixture.nativeElement.textContent).not.toContain('Sin renovación automática');
+    const help = fixture.nativeElement.querySelector('ds-button[label="Ver condiciones y ayuda de los planes"] button') as HTMLButtonElement;
+    help.click(); fixture.detectChanges();
+    expect(page.helpOpen()).toBe(true);
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('Sin renovación automática');
+    expect(dialog.textContent).toContain('Cobros');
+    (dialog.querySelector('ds-button[label="Cerrar ayuda"] button') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(page.helpOpen()).toBe(false);
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
   it('renders the API current plan without prepay and resolves its price from the catalog', async () => {
     const data = { ...overview, currentPlan: { ...plan } };
     Reflect.deleteProperty(data.currentPlan, 'prepay');
@@ -49,7 +67,7 @@ describe('Plan comparison and checkout recovery', () => {
     page.closeCheckout(); expect(page.canSelect(plan, overview)).toBe(true);
   });
   it('keeps payment success separate from a failed overview refresh', async () => {
-    const { page, api } = await setup(); await page.selectPlan(plan); api.getPlans.mockRejectedValueOnce(new Error('Offline')); await page.onCheckoutCompleted({ status: 'active' });
+    const { page, api } = await setup(); await page.selectPlan(plan); api.getPlans.mockRejectedValueOnce(new Error('Offline')); await page.onCheckoutCompleted({ status: 'active', paymentId: checkout.paymentId });
     expect(page.successMessage()).toBeTruthy(); expect(page.overviewError()).toBeTruthy(); expect(page.overview()).toEqual(overview); expect(page.canSelect(plan, overview)).toBe(false);
     await page.load(); expect(page.overviewError()).toBeNull(); expect(page.successMessage()).toBeTruthy();
   });
@@ -62,6 +80,49 @@ describe('Plan comparison and checkout recovery', () => {
   it('preserves last usage on load failure and recovers without changing cents', async () => {
     const { page, api } = await setup(); api.getPlans.mockRejectedValueOnce(new Error('Offline')); await page.load();
     expect(page.overview()?.usage.conversationsUsed).toBe(20); expect(page.overviewError()).toBeTruthy(); await page.load(); expect(page.overviewError()).toBeNull(); expect(page.money(12345)).toContain('123.45');
+  });
+});
+
+describe('subscription reactivation', () => {
+  const expired: BillingOverview = { ...overview, planStatus: 'EXPIRED', planTrial: false };
+  const alternative: PlanDefinition = { ...plan, name: 'Inicia', id: 'START' };
+
+  it('places the last plan first and starts checkout for the selected period', async () => {
+    const { fixture, page, api } = await setup({ ...expired, plans: [alternative, plan] });
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent).toContain('Reactiva tu suscripción');
+    expect(element.querySelector('.plan-card h3')?.textContent).toContain(plan.name);
+    expect(element.querySelector('.plan-card button')?.textContent).toContain('Renovar');
+    expect(element.textContent).not.toContain('Chats extra');
+    page.setMonths(3);
+    await page.selectPlan(plan);
+    expect(api.createCheckout).toHaveBeenCalledWith({ planTier: 'GROW', months: 3 });
+  });
+
+  it('labels an expired trial as activation while keeping the purchase disabled for agents', async () => {
+    const { fixture, page, api } = await setup({ ...expired, planTrial: true }, false);
+    const button = fixture.nativeElement.querySelector('.plan-card button') as HTMLButtonElement;
+    expect(button.textContent).toContain('Activar');
+    expect(button.disabled).toBe(true);
+    await page.selectPlan(plan);
+    expect(api.createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('checks the latest attempt before allowing another purchase and confirms the new period', async () => {
+    const { fixture, page, api } = await setup(expired);
+    await page.selectPlan(plan);
+    await page.onCheckoutCompleted({ status: 'pending', paymentId: 'latest-attempt' });
+    await page.selectPlan(plan);
+    expect(api.createCheckout).toHaveBeenCalledTimes(1);
+    expect(page.canSelect(plan, expired)).toBe(false);
+    api.paymentStatus.mockResolvedValue({ status: 'active' });
+    api.getPlans.mockResolvedValue({ ...overview, currentPeriodEnd: '2026-12-31T12:00:00Z' });
+    await page.checkPayment();
+    fixture.detectChanges();
+    expect(api.paymentStatus).toHaveBeenCalledWith('latest-attempt');
+    expect(page.unsettledPaymentId()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Tu suscripción está activa');
+    expect(fixture.nativeElement.textContent).toContain('Pagado hasta el');
   });
 });
 

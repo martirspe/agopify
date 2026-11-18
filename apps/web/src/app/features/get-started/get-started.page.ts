@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { interval } from 'rxjs';
 import { DsButtonComponent } from '@agopify/ui';
@@ -26,7 +26,7 @@ import { StoreApiService } from '../../core/api/store-api.service';
 import { environment } from '../../../environments/environment';
 import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
 import { ConsoleDictationSession } from './console-dictation';
-import { AssistantComposer } from './assistant-composer';
+import { ASSISTANT_CHAT_MENU_ITEMS, AssistantComposer } from './assistant-composer';
 
 type ChecklistItemId =
   | 'product'
@@ -57,18 +57,6 @@ type AssistantSuggestion = {
   fillPrompt?: string;
 };
 
-type HomePlusItem = {
-  id: string;
-  label: string;
-  icon: DsIconName;
-  kind?: 'action' | 'toggle';
-  hint?: string;
-  submenu?: boolean;
-  trailingIcon?: DsIconName;
-  disabled?: boolean;
-  dividerBefore?: boolean;
-};
-
 const PLACEHOLDERS = [
   'Trabaja con tu asistente',
   'Ayúdame a empezar',
@@ -96,7 +84,6 @@ export class GetStartedPage implements OnInit {
   private readonly paymentsApi = inject(PaymentsApiService);
   private readonly shippingApi = inject(ShippingApiService);
   private readonly integrationsApi = inject(IntegrationsApiService);
-  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly assistant = inject(ConsoleAssistantLayoutService);
   private readonly homeDictation = new ConsoleDictationSession();
@@ -313,17 +300,7 @@ export class GetStartedPage implements OnInit {
     return [...nextHints, ...catalog.filter((item) => !nextHints.some((h) => h.id === item.id))].slice(0, 6);
   });
 
- /** asistente + menu : Archivos → … → Llamada de voz. */
-  readonly homePlusItems: HomePlusItem[] = [
-    { id: 'files', label: 'Archivos', icon: 'fileText', disabled: true },
-    { id: 'upload', label: 'Subir desde el dispositivo', icon: 'upload', disabled: true },
-    { id: 'destination', label: 'Destino', icon: 'target' },
-    { id: 'mention', label: 'Mención', icon: 'users', hint: '@', submenu: true },
-    { id: 'skills', label: 'Skills', icon: 'sparkles', hint: '/', submenu: true },
-    { id: 'generate-apps', label: 'Generar apps', icon: 'layers', kind: 'toggle' },
-    { id: 'apps', label: 'Apps', icon: 'layers', trailingIcon: 'store', submenu: true, disabled: true },
-    { id: 'voice', label: 'Llamada de voz', icon: 'radio', disabled: true, dividerBefore: true },
-  ];
+  readonly homePlusItems = ASSISTANT_CHAT_MENU_ITEMS;
 
   readonly completedCount = computed(
     () => this.items().filter((item) => item.done).length,
@@ -477,7 +454,7 @@ export class GetStartedPage implements OnInit {
 
   onHomePlus(id: string): void {
     this.homePlusOpen.set(false);
-    this.handlePlusAction(id);
+    this.assistant.onPlus(id);
   }
 
   applySuggestion(suggestion: AssistantSuggestion): void {
@@ -511,16 +488,6 @@ export class GetStartedPage implements OnInit {
     const next = text.trim();
     if (!next) return;
     this.assistant.openWith(next, 'dock');
-  }
-
-  private handlePlusAction(id: string): void {
-    const next = this.nextItem();
-    if (id === 'destination') {
-      if (next) this.openAssistantWith(next.title);
-      else void this.router.navigate(['/seller/profile'], { queryParams: { playground: '1' } });
-      return;
-    }
-    this.assistant.onPlus(id);
   }
 
 }

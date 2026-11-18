@@ -72,7 +72,7 @@
     } @else {
       <a class="complaints-book" routerLink="/legal"><app-icon name="book" /><span>Libro de Reclamaciones</span></a>
     }
-    <small>© 2026 Agopify · Powered by <a href="https://marrso.com/">MARRSO</a></small>
+    <small>© 2026 {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></small>
     @if (copy()?.footerNote; as note) {
       <small storeEditText="footer.note" editKind="multiline" [editValue]="note"></small>
     }

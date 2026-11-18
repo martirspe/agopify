@@ -6,8 +6,8 @@
       formId="discount-form"
       [pending]="editing() === 'new' || hasChanges()"
       [busy]="saving()"
-      [label]="editing() === 'new' ? 'Crear descuento' : 'Guardar cambios'"
-      [pendingText]="editing() === 'new' ? 'Descuento sin guardar' : 'Cambios sin guardar'"
+      label="Guardar"
+      pendingText="Cambios sin guardar"
     >
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="cancel()">Descartar</ds-button>
     </ds-save-bar>

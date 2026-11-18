@@ -277,7 +277,7 @@ const billing: LegalDoc = {
       id: 'prueba',
       title: 'Prueba gratis',
       blocks: [
-        p('Cada negocio nuevo empieza con 7 días del plan Crece, sin pedir tarjeta, con los límites de prueba que indica la página de planes. Al terminar la prueba no se cobra nada: eliges si quieres pagar un plan.'),
+        p('Cada negocio nuevo empieza con 7 días del plan Inicia, sin pedir tarjeta, con los límites de prueba que indica la página de planes. Al terminar la prueba no se cobra nada: eliges si quieres pagar un plan.'),
       ],
     },
     {
@@ -286,7 +286,7 @@ const billing: LegalDoc = {
       blocks: [
         ul(
           'Pagas 1, 3, 6 o 12 meses en un solo pago. Cada mes pagado suma 30 días.',
-          'Si pagas el mismo plan antes de que termine (también durante la prueba de Crece), los días nuevos se suman al final del periodo actual.',
+          'Si pagas Inicia durante su prueba o renuevas el mismo plan antes de que termine, los días nuevos se suman al final del periodo actual.',
           [strong('Si eliges otro plan, el nuevo empieza el día del pago y reemplaza al actual. '), 'Los días que te quedaban del plan anterior no se suman ni se devuelven, por eso te recomendamos cambiar de plan cerca del vencimiento.'],
           'No hay renovación automática: antes de que venza tu plan, debes pagar el siguiente periodo si quieres seguir.',
         ),

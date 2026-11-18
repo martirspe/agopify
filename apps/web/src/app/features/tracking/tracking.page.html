@@ -1,6 +1,11 @@
-<section class="store tw:grid tw:w-full tw:min-w-0 tw:gap-5">
+<ds-page-frame>
+  @if (canManage && !loading() && !loadFailed() && active() && settings() && (form.dirty || saving())) {
+    <ds-save-bar dsPageFrameSave formId="tracking-form" [pending]="form.dirty" [busy]="saving()" label="Guardar" pendingText="Cambios sin guardar">
+      <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
+    </ds-save-bar>
+  }
   <ds-page-header title="Píxel y Analytics" icon="chartColumn" />
-  <div class="tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
+  <div class="ds-page-frame__body store tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
 
   @if (errorMessage() && !loadFailed(); as error) {
     <div class="tw:feedback tw:feedback-danger" role="alert">
@@ -33,7 +38,7 @@
         <strong>{{ connected() ? 'Tu tienda envía eventos' : 'Aún no conectas ningún código' }}</strong>
         <span>
           @if (connected()) {
-            Se registran: vista de página, vista de producto, agregar al carrito, inicio de compra y compra pagada.
+            Medición activa con consentimiento de cookies.
           } @else {
             Pega el ID de tu píxel de Meta, el de Google Analytics o ambos.
           }
@@ -42,13 +47,7 @@
     </div>
 
     <div class="store__grid">
-      <form class="store__form" [formGroup]="form" (ngSubmit)="save()">
-        @if (canManage) {
-          <ds-action-bar label="Acciones de medición">
-            <span dsActionStatus class="tw:px-2">Cambios de medición</span>
-            <ds-button type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar' }}</ds-button>
-          </ds-action-bar>
-        }
+      <form id="tracking-form" class="store__form" [formGroup]="form" (ngSubmit)="save()">
         <section class="card">
           <h2>Tus códigos</h2>
           <label>
@@ -86,8 +85,7 @@
       </form>
 
       <aside class="store__rail">
-        <section class="card">
-          <h2>Dónde encontrarlos</h2>
+        <ds-disclosure title="Dónde encontrar los códigos">
           <ol class="steps">
             <li>
               <strong>Píxel de Meta:</strong> en el Administrador de eventos de Meta, abre tu conjunto de datos;
@@ -102,9 +100,12 @@
             Tu tienda muestra un aviso de cookies y actualiza su Política de cookies automáticamente.
             Nadie es medido hasta que acepta.
           </small>
-        </section>
+        </ds-disclosure>
+        <ds-disclosure title="Qué eventos se registran">
+          Vistas de página y producto, agregar al carrito, inicio de compra y compra pagada.
+        </ds-disclosure>
       </aside>
     </div>
   }
   </div>
-</section>
+</ds-page-frame>

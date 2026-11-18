@@ -47,6 +47,7 @@
             [showRecents]="true"
             (submitted)="onHomeComposerSubmitted($event)"
             (plusToggle)="toggleHomePlus($event)"
+            (plusDismissed)="homePlusOpen.set(false)"
             (plusAction)="onHomePlus($event)"
             (generateAppsToggle)="toggleGenerateApps()"
             (dictationStart)="startHomeDictation()"

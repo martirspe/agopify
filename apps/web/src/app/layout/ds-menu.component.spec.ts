@@ -1,10 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DsMenuComponent } from '@agopify/ui';
 
-@Component({ imports: [DsMenuComponent], template: `<ds-menu label="Cuenta" menuId="test-menu"><span dsMenuTrigger>Abrir cuenta</span><a role="menuitem" href="/perfil">Mi perfil</a><button role="menuitem" disabled>No disponible</button><button role="menuitem">Salir</button></ds-menu>` })
-class MenuHost {}
+@Component({ imports: [DsMenuComponent], template: `<ds-menu label="Cuenta" menuId="test-menu" [align]="align()" [disabled]="disabled()"><span dsMenuTrigger>Abrir cuenta</span><a role="menuitem" href="/perfil">Mi perfil</a><button role="menuitem" disabled>No disponible</button><button role="menuitem">Salir</button></ds-menu>` })
+class MenuHost { readonly align = signal<'start' | 'end'>('start'); readonly disabled = signal(false); }
 async function setup() {
   TestBed.configureTestingModule({ imports: [MenuHost] });
   const fixture = TestBed.createComponent(MenuHost); fixture.detectChanges(); await fixture.whenStable();
@@ -23,6 +23,20 @@ async function setup() {
 }
 afterEach(() => { TestBed.resetTestingModule(); vi.restoreAllMocks(); });
 describe('shared account menu', () => {
+  it('does not open while disabled and aligns an end menu to its trigger', async () => {
+    const { fixture, trigger, panel, key } = await setup();
+    fixture.componentInstance.disabled.set(true); fixture.detectChanges();
+    key(trigger, 'ArrowDown');
+    expect(trigger.disabled).toBe(true);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fixture.componentInstance.disabled.set(false);
+    fixture.componentInstance.align.set('end'); fixture.detectChanges();
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({ left: 400, right: 500, top: 50, bottom: 82, width: 100, height: 32 } as DOMRect);
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ width: 200, height: 80 } as DOMRect);
+    key(trigger, 'ArrowDown'); fixture.detectChanges();
+    expect(panel.style.left).toBe('300px');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
   it('opens by keyboard, skips disabled actions and wraps focus', async () => {
     const { fixture, trigger, items, key } = await setup();
     trigger.focus(); key(trigger, 'ArrowDown'); fixture.detectChanges();

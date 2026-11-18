@@ -43,6 +43,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.checkout__period {
+  margin: var(--ds-space-1) 0 0;
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-type-sm);
+}
+
 .checkout__close {
   display: inline-grid;
   place-items: center;

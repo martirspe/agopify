@@ -44,6 +44,9 @@ const PROXY_POST = /^(checkout|live-reservation|coupons\/preview|orders\/[a-z0-9
 const MP = 'https://*.mercadopago.com https://*.mercadopago.com.pe https://*.mercadolibre.com https://*.mlstatic.com';
 /** Cloudflare Turnstile script and challenge iframe on the checkout. */
 const TURNSTILE = 'https://challenges.cloudflare.com';
+/** Cloudflare Web Analytics beacon injected at the edge when analytics is enabled. */
+const CLOUDFLARE_INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
+const CLOUDFLARE_INSIGHTS_CONNECT = 'https://cloudflareinsights.com';
 const TURNSTILE_TOKEN_MAX = 2048;
 /** GA4 and Meta Pixel: loaded only for stores with analytics and after the buyer accepts cookies. */
 const ANALYTICS_SCRIPTS = 'https://www.googletagmanager.com https://connect.facebook.net';
@@ -52,11 +55,11 @@ const ANALYTICS_CONNECT =
 const contentSecurityPolicy = (frameAncestors: string) =>
   [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' https://sdk.mercadopago.com ${MP} ${TURNSTILE} ${ANALYTICS_SCRIPTS}`,
+    `script-src 'self' 'unsafe-inline' https://sdk.mercadopago.com ${MP} ${TURNSTILE} ${CLOUDFLARE_INSIGHTS_SCRIPT} ${ANALYTICS_SCRIPTS}`,
     `style-src 'self' 'unsafe-inline' https://*.mlstatic.com`,
     "img-src 'self' https: data:",
     "font-src 'self' https://fonts.gstatic.com https://*.mlstatic.com",
-    `connect-src 'self' https://api.mercadopago.com ${MP} ${ANALYTICS_CONNECT}`,
+    `connect-src 'self' https://api.mercadopago.com ${MP} ${CLOUDFLARE_INSIGHTS_CONNECT} ${ANALYTICS_CONNECT}`,
     `frame-src https://sdk.mercadopago.com ${MP} ${TURNSTILE}`,
     `frame-ancestors ${frameAncestors}`,
     "base-uri 'self'",

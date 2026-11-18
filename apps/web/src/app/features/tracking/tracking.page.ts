@@ -1,4 +1,4 @@
-import { DsActionBarComponent } from '@agopify/ui';
+import { DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -15,7 +15,8 @@ const GA4_ID = /^G-[A-Z0-9]{4,12}$/;
 @Component({
   selector: 'app-tracking-page',
   standalone: true,
-  imports: [DsActionBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, IntegrationGateComponent],
+  imports: [DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, IntegrationGateComponent],
+  host: { class: 'ds-page-frame-host' },
   templateUrl: './tracking.page.html',
   styleUrls: ['../store/store.page.scss', '../payments/payments.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -96,5 +97,13 @@ export class TrackingPage {
       metaPixelId: settings.metaPixelId ?? '',
       ga4MeasurementId: settings.ga4MeasurementId ?? '',
     });
+  }
+
+  discardChanges(): void {
+    const settings = this.settings();
+    if (this.saving() || !settings) return;
+    this.apply(settings);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
   }
 }

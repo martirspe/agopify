@@ -1,12 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
 import type {
   AssistantConversation,
   AssistantPanelMessage,
   AssistantPanelMode,
 } from '../features/get-started/home-assistant.panel';
-import type { AssistantComposerPlusItem } from '../features/get-started/assistant-composer';
+import { ASSISTANT_CHAT_MENU_ITEMS } from '../features/get-started/assistant-composer';
 import { ConsoleDictationSession } from '../features/get-started/console-dictation';
 
 /**
@@ -15,7 +14,6 @@ import { ConsoleDictationSession } from '../features/get-started/console-dictati
  */
 @Injectable({ providedIn: 'root' })
 export class ConsoleAssistantLayoutService {
-  private readonly router = inject(Router);
   private readonly assistantApi = inject(ConsoleAssistantApiService);
   private readonly dictation = new ConsoleDictationSession();
   private messageSeq = 0;
@@ -40,16 +38,7 @@ export class ConsoleAssistantLayoutService {
   readonly dockOpen = computed(() => this.open() && this.mode() === 'dock');
   readonly fullOpen = computed(() => this.open() && this.mode() === 'full');
 
-  readonly plusItems: AssistantComposerPlusItem[] = [
-    { id: 'files', label: 'Archivos', icon: 'fileText', disabled: true },
-    { id: 'upload', label: 'Subir desde el dispositivo', icon: 'upload', disabled: true },
-    { id: 'destination', label: 'Destino', icon: 'target' },
-    { id: 'mention', label: 'Mención', icon: 'users', hint: '@', submenu: true },
-    { id: 'skills', label: 'Skills', icon: 'sparkles', hint: '/', submenu: true },
-    { id: 'generate-apps', label: 'Generar apps', icon: 'layers', kind: 'toggle' },
-    { id: 'apps', label: 'Apps', icon: 'layers', trailingIcon: 'store', submenu: true, disabled: true },
-    { id: 'voice', label: 'Llamada de voz', icon: 'radio', disabled: true, dividerBefore: true },
-  ];
+  readonly plusItems = ASSISTANT_CHAT_MENU_ITEMS;
 
   /** @deprecated Prefer `dockOpen` — kept for existing call sites during migration. */
   setDockOpen(open: boolean): void {
@@ -141,23 +130,12 @@ export class ConsoleAssistantLayoutService {
   onPlus(id: string): void {
     this.plusOpen.set(false);
     switch (id) {
-      case 'destination':
-        void this.router.navigate(['/get-started']);
+      case 'new-chat':
+        this.resetChat();
+        this.openPanel('full');
         break;
-      case 'mention':
-        this.prompt.update((value) => (value.includes('@') ? value : `${value}@`.trimStart()));
-        this.composerActive.set(true);
-        break;
-      case 'skills':
-        this.prompt.update((value) => (value.includes('/') ? value : `${value}/`.trimStart()));
-        this.composerActive.set(true);
-        break;
-      case 'store':
-      case 'apps':
-        void this.router.navigate(['/store']);
-        break;
-      case 'channels':
-        void this.router.navigate(['/channels']);
+      case 'history':
+        this.openRecentConversations();
         break;
       default:
         break;

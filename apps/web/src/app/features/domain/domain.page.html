@@ -1,6 +1,20 @@
-<section class="store tw:grid tw:w-full tw:min-w-0 tw:gap-5">
+<ds-page-frame>
+  @if (canManage && active() && !loading() && !loadFailed() && view() && (form.dirty || saving())) {
+    <ds-save-bar
+      dsPageFrameSave
+      placement="top"
+      layout="capsule"
+      formId="domain-form"
+      [pending]="form.dirty"
+      [busy]="saving()"
+      label="Guardar"
+      pendingText="Cambios sin guardar"
+    >
+      <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
+    </ds-save-bar>
+  }
   <ds-page-header title="Dominio propio" icon="globe" />
-  <div class="tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
+  <div class="ds-page-frame__body store tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
 
   @if (errorMessage() && !loadFailed(); as error) {
     <div class="tw:feedback tw:feedback-danger" role="alert">
@@ -46,13 +60,7 @@
     </div>
 
     <div class="store__grid">
-      <form class="store__form" [formGroup]="form" (ngSubmit)="save()">
-        @if (canManage) {
-          <ds-action-bar label="Acciones de domain">
-            <span dsActionStatus class="tw:px-2">Cambios de dominio</span>
-            <ds-button type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : v.domain ? 'Cambiar dominio' : 'Guardar dominio' }}</ds-button>
-          </ds-action-bar>
-        }
+      <form id="domain-form" class="store__form" [formGroup]="form" (ngSubmit)="save()">
         <section class="card">
           <h2>Tu dominio</h2>
           <label>
@@ -81,8 +89,7 @@
       </form>
 
       <aside class="store__rail">
-        <section class="card">
-          <h2>Cómo conectarlo</h2>
+        <ds-disclosure title="Cómo conectar tu dominio">
           <ol class="steps">
             <li>Entra al panel de tu proveedor de dominio (donde lo compraste) y abre la sección DNS.</li>
             <li>
@@ -114,9 +121,9 @@
           } @else if (v.dnsOk === false) {
             <small>Todavía no vemos el registro CNAME. Revisa que el nombre y el valor estén bien escritos.</small>
           }
-        </section>
+        </ds-disclosure>
       </aside>
     </div>
   }
   </div>
-</section>
+</ds-page-frame>

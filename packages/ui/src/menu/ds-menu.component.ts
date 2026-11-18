@@ -20,6 +20,7 @@ import {
   host: {
     class: 'ds-menu-host',
     '[attr.data-tone]': 'tone()',
+    '[attr.data-variant]': 'variant()',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -28,6 +29,9 @@ export class DsMenuComponent {
   readonly menuId = input.required<string>();
   readonly tone = input<'surface' | 'navigation'>('surface');
   readonly mode = input<'menu' | 'panel'>('menu');
+  readonly variant = input<'plain' | 'button'>('plain');
+  readonly align = input<'start' | 'end'>('start');
+  readonly disabled = input(false);
   readonly open = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   constructor() {
@@ -52,6 +56,7 @@ export class DsMenuComponent {
   }
 
   private show(last = false) {
+    if (this.disabled()) return;
     const panel = this.panel();
     const trigger = this.trigger();
     const win = this.host.nativeElement.ownerDocument.defaultView;
@@ -62,7 +67,8 @@ export class DsMenuComponent {
     const gap = parseFloat(win.getComputedStyle(panel).paddingLeft) || 8;
     const rect = trigger.getBoundingClientRect();
     const bounds = panel.getBoundingClientRect();
-    panel.style.left = `${Math.max(gap, Math.min(rect.left, win.innerWidth - bounds.width - gap))}px`;
+    const left = this.align() === 'end' ? rect.right - bounds.width : rect.left;
+    panel.style.left = `${Math.max(gap, Math.min(left, win.innerWidth - bounds.width - gap))}px`;
     // Header/surface menus open below; bottom-rail navigation prefers above.
     const below = rect.bottom + gap;
     const above = rect.top - bounds.height - gap;

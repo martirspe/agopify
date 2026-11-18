@@ -6,8 +6,8 @@
       formId="settings-form"
       [pending]="hasChanges()"
       [busy]="saving()"
-      label="Guardar ajustes"
-      pendingText="Ajustes sin guardar"
+      label="Guardar"
+      pendingText="Cambios sin guardar"
     >
       <ds-button type="button" variant="ghost" [disabled]="saving() || !hasChanges()" (click)="discard()">Descartar</ds-button>
     </ds-save-bar>

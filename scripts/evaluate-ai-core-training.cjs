@@ -162,12 +162,14 @@ function loadDataset() {
   return raw;
 }
 
-function buildRuntime(catalog) {
+function buildRuntime(catalog, fixture) {
   const config = { get: (_key, fallback) => fallback };
   const tools = new SalesAgentToolsService(null, null, config);
   tools.listAvailableProducts = async () => catalog.filter((p) => p.isAvailable);
   tools.getProducts = async (_t, ids) =>
     catalog.filter((p) => ids.includes(p.id));
+  tools.existingOrder = async (_tenantId, _conversationId, orderId) =>
+    fixture.order && orderId === fixture.seedOrderId ? { id: orderId, ...fixture.order } : null;
   tools.catalogOverview = async () => ({
     total: catalog.filter((p) => p.isAvailable).length,
     categories: [],
@@ -326,7 +328,7 @@ async function main() {
     if (!catalog) {
       throw new Error(`Unknown catalog ${catalogKey} in ${fixture.id}`);
     }
-    const runtime = buildRuntime(catalog);
+    const runtime = buildRuntime(catalog, fixture);
     const { result, metrics } = fixture.turns?.length
       ? await runMultiTurn(
           runtime,

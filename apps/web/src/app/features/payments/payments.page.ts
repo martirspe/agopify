@@ -1,4 +1,4 @@
-import { DsActionBarComponent } from '@agopify/ui';
+import { DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -16,7 +16,8 @@ const CREDENTIAL = /^(APP_USR|TEST)-[A-Za-z0-9-]{20,200}$/;
 @Component({
   selector: 'app-payments-page',
   standalone: true,
-  imports: [DsActionBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent],
+  imports: [DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent],
+  host: { class: 'ds-page-frame-host' },
   templateUrl: './payments.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -91,6 +92,13 @@ export class PaymentsPage {
       this.saving.set(false);
       this.operation.set(null);
     }
+  }
+
+  discardChanges(): void {
+    const view = this.view();
+    if (this.saving() || !view) return;
+    this.apply(view);
+    this.clearMessages();
   }
 
   async disconnect(): Promise<void> {

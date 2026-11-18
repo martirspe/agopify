@@ -16,7 +16,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DsIconComponent } from '@agopify/ui';
 import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
-import { AssistantComposer, type AssistantComposerPlusItem } from './assistant-composer';
+import { ASSISTANT_CHAT_MENU_ITEMS, AssistantComposer, type AssistantComposerPlusItem } from './assistant-composer';
 import type {
   AssistantConversation,
   AssistantConversationGroup,
@@ -89,17 +89,7 @@ export class HomeAssistantPanel {
 
   readonly placeholder = 'Trabaja con tu asistente';
 
-  /** Composer + menu items. */
-  readonly plusItems: AssistantPanelPlusItem[] = [
-    { id: 'files', label: 'Archivos', icon: 'fileText', disabled: true },
-    { id: 'upload', label: 'Subir desde el dispositivo', icon: 'upload', disabled: true },
-    { id: 'destination', label: 'Destino', icon: 'target' },
-    { id: 'mention', label: 'Mención', icon: 'users', hint: '@', submenu: true },
-    { id: 'skills', label: 'Skills', icon: 'sparkles', hint: '/', submenu: true },
-    { id: 'generate-apps', label: 'Generar apps', icon: 'layers', kind: 'toggle' },
-    { id: 'apps', label: 'Apps', icon: 'layers', trailingIcon: 'store', submenu: true, disabled: true },
-    { id: 'voice', label: 'Llamada de voz', icon: 'radio', disabled: true, dividerBefore: true },
-  ];
+  readonly plusItems = ASSISTANT_CHAT_MENU_ITEMS;
 
   readonly conversationGroups = computed(() => groupConversations(this.conversations()));
 
@@ -297,6 +287,14 @@ export class HomeAssistantPanel {
 
   onComposerPlus(id: string): void {
     this.plusOpen.set(false);
+    if (id === 'new-chat') {
+      this.onNewChat();
+      return;
+    }
+    if (id === 'history') {
+      this.openHistory();
+      return;
+    }
     this.plusAction.emit(id);
   }
 

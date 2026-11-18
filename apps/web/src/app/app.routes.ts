@@ -95,6 +95,8 @@ export const routes: Routes = [
       { path: 'seller', pathMatch: 'full', redirectTo: 'seller/profile' },
       {
         path: 'seller/:section',
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        canDeactivate: [(component: import('./features/seller/seller.page').SellerPage, _route, _state, nextState) => component.canLeave(nextState.url)],
         loadComponent: () =>
           import('./features/seller/seller.page').then((m) => m.SellerPage),
       },

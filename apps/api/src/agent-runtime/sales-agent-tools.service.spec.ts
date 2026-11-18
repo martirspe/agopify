@@ -14,6 +14,34 @@ describe('moneyLabel', () => {
   });
 });
 
+describe('existing order checkout link', () => {
+  it.each([
+    ['PENDING_PAYMENT', 'PENDING', null, true],
+    ['PENDING_PAYMENT', 'PENDING', new Date(0), false],
+    ['PENDING_PAYMENT', 'FAILED', null, false],
+    ['PAID', 'SUCCEEDED', null, false],
+  ])('returns a link only for a payable order (%s / %s / %s)', async (status, paymentStatus, expiresAt, payable) => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 'order-1', code: 'ABC123', status, expiresAt,
+      totalCents: 10800, currency: 'PEN', delivery: null,
+      items: [{ title: 'Cafetera', quantity: 1 }],
+      payments: [{ status: paymentStatus, checkoutUrl: 'https://pay.test/checkout' }],
+    });
+    const service = new SalesAgentToolsService({ order: { findFirst } } as never, null as never, null as never);
+
+    const order = await service.existingOrder('tenant-1', 'chat-1', 'order-1');
+
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId: 'tenant-1', conversationId: 'chat-1', id: 'order-1' },
+      select: expect.objectContaining({
+        payments: expect.objectContaining({ where: { tenantId: 'tenant-1', flow: 'COMMERCE_CHECKOUT' } }),
+      }),
+    }));
+    expect(order?.checkoutUrl).toBe(payable ? 'https://pay.test/checkout' : undefined);
+    expect(order?.totalLabel).toBe('S/ 108.00');
+  });
+});
+
 describe('productFacts', () => {
   it('keeps the published details and drops empty or malformed ones', () => {
     expect(
@@ -292,13 +320,23 @@ describe('SalesAgentToolsService catalog browsing', () => {
 
   it('asks for the whole catalog only with browse words', () => {
     for (const text of [
-      'Quiero ver el catálogo',
       '¿Qué productos tienen?',
-      'recomiéndame algo',
       'ok q venden?',
+      'Hola, ¿qué productos tienes?',
     ]) {
       expect(tools.browseRequest(text, overview)).toEqual({ kind: 'catalog' });
     }
+  });
+
+  it.each(['Quiero ver el catálogo', 'Solo estoy mirando', 'Recomiéndame algo', 'Sí, muéstrame opciones'])(
+    'treats "%s" as an invitation to show products',
+    (text) => expect(tools.browseRequest(text, overview)).toEqual({ kind: 'sample' }),
+  );
+
+  it('distinguishes explicit categories and a gift with no recipient', () => {
+    expect(tools.browseRequest('Muéstrame todas las categorías', overview)).toEqual({ kind: 'categories' });
+    expect(tools.browseRequest('Busco algo para regalar', overview)).toEqual({ kind: 'gift' });
+    expect(tools.browseRequest('Busco algo para regalar a mi mamá', overview)).toBeNull();
   });
 
   it('browses a category named alone, in singular or plural', () => {

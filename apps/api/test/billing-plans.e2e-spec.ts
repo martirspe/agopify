@@ -80,19 +80,19 @@ describe('Plan billing (e2e)', () => {
     await app?.close();
   });
 
-  it('starts every business on a 7-day Crece trial with the trial limits', async () => {
+  it('starts every business on a 7-day Inicia trial with Inicia limits', async () => {
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: owner.tenantId } });
-    expect(tenant).toMatchObject({ planTier: 'GROW', planTrial: true });
+    expect(tenant).toMatchObject({ planTier: 'START', planTrial: true });
     const expected = Date.now() + 7 * DAY_MS;
     expect(Math.abs((tenant.planExpiresAt?.getTime() ?? 0) - expected)).toBeLessThan(60_000);
 
     const usage = await limits.getUsage(owner.tenantId);
     expect(usage).toMatchObject({
       planStatus: 'TRIAL',
-      conversationQuota: 100,
-      aiReplyQuota: 1_500,
-      productQuota: 100,
-      seatQuota: 2,
+      conversationQuota: 50,
+      aiReplyQuota: 750,
+      productQuota: 25,
+      seatQuota: 1,
     });
   });
 
@@ -137,8 +137,9 @@ describe('Plan billing (e2e)', () => {
     await expect(billing.simulatePayment(owner, checkout.paymentId)).resolves.toEqual({ status: 'active' });
     const first = await prisma.tenant.findUniqueOrThrow({ where: { id: owner.tenantId } });
     expect(first).toMatchObject({ planTier: 'GROW', planTrial: false });
-    // Paying Crece during its trial keeps the remaining trial days.
-    expect(first.planExpiresAt?.getTime()).toBe((trial.planExpiresAt?.getTime() ?? 0) + 30 * DAY_MS);
+    // Upgrading from the Inicia trial to Crece starts the paid period immediately.
+    expect(first.planExpiresAt?.getTime()).toBeGreaterThan(trial.planExpiresAt?.getTime() ?? 0);
+    expect(Math.abs((first.planExpiresAt?.getTime() ?? 0) - (Date.now() + 30 * DAY_MS))).toBeLessThan(60_000);
     expect(await limits.getUsage(owner.tenantId)).toMatchObject({
       planStatus: 'ACTIVE',
       conversationQuota: 400,
@@ -217,13 +218,20 @@ describe('Plan billing (e2e)', () => {
     await expect(limits.assertCanCreateProduct(owner.tenantId)).rejects.toThrow(ForbiddenException);
     await expect(limits.assertCanStartConversation(owner.tenantId)).rejects.toThrow(ForbiddenException);
     await expect(billing.createCheckout(owner, { chatPackSize: 100 })).rejects.toThrow(BadRequestException);
-    expect((await billing.getOverview(owner.tenantId)).planStatus).toBe('EXPIRED');
+    expect(await billing.getOverview(owner.tenantId)).toMatchObject({
+      planStatus: 'EXPIRED',
+      planTrial: false,
+    });
   });
 
   it('ends an expired trial with the first payment', async () => {
     await prisma.tenant.update({
       where: { id: otherOwner.tenantId },
       data: { planExpiresAt: new Date(Date.now() - 1000) },
+    });
+    expect(await billing.getOverview(otherOwner.tenantId)).toMatchObject({
+      planStatus: 'EXPIRED',
+      planTrial: true,
     });
     const checkout = await billing.createCheckout(otherOwner, { planTier: 'SCALE' });
     await billing.simulatePayment(otherOwner, checkout.paymentId);

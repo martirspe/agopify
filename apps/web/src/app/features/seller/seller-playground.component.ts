@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DsButtonComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
+import { DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
 import {
   AgentsApiService,
   AgentToolTrace,
@@ -20,7 +20,7 @@ import {
 @Component({
   selector: 'app-seller-playground',
   standalone: true,
-  imports: [DsButtonComponent, DsIconComponent, DsModalDirective],
+  imports: [DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective],
   templateUrl: './seller-playground.component.html',
   styleUrl: './seller-playground.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

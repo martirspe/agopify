@@ -6,9 +6,11 @@
       formId="shipping-form"
       [pending]="form.dirty"
       [busy]="saving()"
-      label="Guardar envíos"
-      pendingText="Envíos sin guardar"
-    />
+      label="Guardar"
+      pendingText="Cambios sin guardar"
+    >
+      <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
+    </ds-save-bar>
   }
   <ds-page-header title="Envíos" icon="truck" />
   <div class="ds-page-frame__body shipping tw:mx-auto tw:min-w-0">
@@ -44,26 +46,24 @@
       <div class="shipping__layout">
       <fieldset class="shipping__fields tw:console-card tw:shadow-none!" [disabled]="saving()">
       <legend class="tw:sr-only">Configuración de entrega</legend>
-      <ds-form-section class="shipping__section" variant="plain" title="Envío a domicilio" icon="truck" description="Agencias, origen y tarifas de entrega.">
+      <ds-form-section class="shipping__section" variant="plain" title="Envío a domicilio" icon="truck">
 
         <ds-checkbox>
           <input type="checkbox" formControlName="deliveryEnabled" />
           <span>Hago envíos a domicilio</span>
         </ds-checkbox>
         @if (form.controls.deliveryEnabled.value) {
-          <p class="hint">El cliente indica su distrito y el costo se calcula por la distancia desde tu distrito de despacho.</p>
           <label class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body tw:font-semibold">
             <span class="label-text">Envío gratis desde (S/) <span class="optional">Opcional</span></span>
             <input class="tw:console-field" formControlName="freeShippingFrom" type="number" min="1" step="1" inputmode="decimal" [attr.aria-invalid]="form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid" [attr.aria-describedby]="form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid ? 'free-shipping-help free-shipping-error' : 'free-shipping-help'" />
             @if (form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid) { <span class="field-error" id="free-shipping-error" role="alert">Ingresa un importe de al menos S/ 1 o deja el campo vacío.</span> }
-            <small id="free-shipping-help">Se calcula sobre el total después de descuentos. Déjalo vacío si no ofreces envío gratis.</small>
+            <small id="free-shipping-help">Vacío: sin envío gratis.</small>
           </label>
 
           <div class="carriers">
             <strong>Agencias por distancia</strong>
             <p class="hint">
-              Ofrece Olva o Shalom a cualquier distrito. La tarifa se calcula por la distancia desde tu
-              punto de despacho y el cliente la acepta como referencial.
+              Tarifas referenciales según la distancia.
             </p>
             <div class="row row--3">
               <label class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body tw:font-semibold">
@@ -119,7 +119,7 @@
         }
       </ds-form-section>
 
-      <ds-form-section class="shipping__section" variant="plain" title="Recojo en tienda" icon="store" description="Una alternativa sin costo de envío.">
+      <ds-form-section class="shipping__section" variant="plain" title="Recojo en tienda" icon="store">
         <ds-checkbox>
           <input type="checkbox" formControlName="pickupEnabled" />
           <span>Ofrezco recojo en tienda (gratis)</span>
@@ -136,7 +136,6 @@
       </fieldset>
       <aside class="shipping__summary tw:console-card tw:shadow-none!" aria-label="Opciones de entrega guardadas">
         <h2 class="tw:m-0 tw:text-section">Opciones guardadas</h2>
-        <p class="hint">Estas opciones reflejan tu configuración guardada.</p>
         <ul class="tw:m-0 tw:grid tw:list-none tw:gap-3 tw:p-0">
           @for (option of options(); track option.mode) {
             <li class="tw:grid tw:gap-1 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:pb-3">
@@ -149,7 +148,7 @@
         @if (form.dirty) { <p class="tw:m-0 tw:text-caption tw:text-warning-text">Guarda los cambios para actualizar estas opciones.</p> }
       </aside>
       </div>
-      <ds-form-section title="Preguntas frecuentes" description="Cómo se usan tus opciones de entrega.">
+      <ds-form-section title="Ayuda con los envíos">
         <ds-disclosure title="¿Las tarifas de las agencias son definitivas?" group="shipping-faq">
           Son referenciales y se calculan según la distancia desde el distrito de despacho. El comprador las revisa al elegir la entrega.
         </ds-disclosure>

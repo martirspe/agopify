@@ -59,20 +59,21 @@ describe('plan catalog', () => {
     }
   });
 
-  it('applies the trial limits during the Crece trial', () => {
-    const state = resolvePlanState({ planTier: 'GROW', planTrial: true, planExpiresAt: future }, now);
+  it('applies Inicia limits during its trial', () => {
+    const state = resolvePlanState({ planTier: 'START', planTrial: true, planExpiresAt: future }, now);
     expect(state).toMatchObject({
       status: 'TRIAL',
-      conversationQuota: 100,
-      aiReplyQuota: 100 * AI_REPLIES_PER_CHAT,
-      aiTextQuota: 100,
-      aiImageQuota: 10,
-      productQuota: 100,
-      couponQuota: 5,
-      seatQuota: 2,
-      platformBadge: false,
+      conversationQuota: 50,
+      aiReplyQuota: 50 * AI_REPLIES_PER_CHAT,
+      aiTextQuota: 0,
+      aiImageQuota: 0,
+      productQuota: 25,
+      couponQuota: 0,
+      seatQuota: 1,
+      platformBadge: true,
     });
-    expect(planAllows(state, 'custom_domain')).toBe(true);
+    expect(planAllows(state, 'store')).toBe(false);
+    expect(planAllows(state, 'custom_domain')).toBe(false);
     expect(planAllows(state, 'tracking')).toBe(false);
   });
 
@@ -98,14 +99,24 @@ describe('plan catalog', () => {
     expect(planAllows(state, 'custom_domain')).toBe(false);
   });
 
-  it('includes the web store from Crece up and in the trial, never once expired', () => {
+  it('includes the web store from paid Crece up, never in the Inicia trial or expired', () => {
     const at = (planTier: 'START' | 'GROW' | 'SCALE' | 'LEAD' | 'ENTERPRISE', planTrial = false, expires = future) =>
       planAllows(resolvePlanState({ planTier, planTrial, planExpiresAt: expires }, now), 'store');
     expect(at('START')).toBe(false);
-    expect(at('GROW', true)).toBe(true);
+    expect(at('START', true)).toBe(false);
     expect((['GROW', 'SCALE', 'LEAD', 'ENTERPRISE'] as const).every((tier) => at(tier))).toBe(true);
     expect(at('SCALE', false, past)).toBe(false);
     expect(firstPlanWith('store')?.id).toBe('GROW');
+  });
+
+  it('includes store measurement from paid Crece while excluding Inicia and expired plans', () => {
+    const allows = (planTier: 'START' | 'GROW' | 'SCALE', planTrial = false, expires = future) =>
+      planAllows(resolvePlanState({ planTier, planTrial, planExpiresAt: expires }, now), 'tracking');
+    expect(allows('START')).toBe(false);
+    expect(allows('START', true)).toBe(false);
+    expect(allows('GROW')).toBe(true);
+    expect(allows('SCALE')).toBe(true);
+    expect(allows('GROW', false, past)).toBe(false);
   });
 
   it('keeps a custom plan without expiry active and without fixed limits', () => {
@@ -117,7 +128,7 @@ describe('plan catalog', () => {
     expect(firstPlanWith('instagram')?.id).toBe('START');
     expect(firstPlanWith('custom_domain')?.id).toBe('GROW');
     expect(firstPlanWith('team')?.id).toBe('GROW');
-    expect(firstPlanWith('tracking')?.id).toBe('SCALE');
+    expect(firstPlanWith('tracking')?.id).toBe('GROW');
   });
 });
 

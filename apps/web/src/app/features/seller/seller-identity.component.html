@@ -1,0 +1,26 @@
+    <section class="seller-identity" aria-label="Resumen del vendedor" [attr.aria-busy]="busy()">
+      <div class="seller-identity__top">
+        <div class="seller-identity__main">
+          <div class="seller-identity__avatar" aria-hidden="true">
+            {{ agent().name.slice(0, 1).toUpperCase() }}
+            <span><ds-icon name="sparkles" [size]="0.85" /></span>
+          </div>
+          <div class="seller-identity__copy">
+            <div class="seller-identity__eyebrow">
+              <span>{{ agent().isPrimary ? 'Vendedor principal' : 'Vendedor de tu equipo' }}</span>
+              <span class="seller__status" [class.seller__status--on]="agent().isActive">
+                <span class="seller__status-dot" aria-hidden="true"></span>{{ agent().isActive ? 'Activo' : 'Pausado' }}
+              </span>
+            </div>
+            <h2>{{ agent().name }}</h2>
+            <p>Tu forma de vender, en cada conversación.</p>
+          </div>
+        </div>
+        <ng-content />
+      </div>
+      <dl class="seller-identity__facts">
+        <div><dt><ds-icon name="slidersHorizontal" [size]="1" />Instrucciones guardadas</dt><dd>{{ agent().promptMode === 'custom' ? 'Personalizadas' : 'Configuración guiada' }}</dd></div>
+        <div><dt><ds-icon name="bookOpen" [size]="1" />Conocimiento del negocio</dt><dd>{{ publishedCount() }} {{ publishedCount() === 1 ? 'respuesta publicada' : 'respuestas publicadas' }}</dd></div>
+        <div><dt><ds-icon name="message" [size]="1" />Canales de este vendedor</dt><dd>{{ channelsFailed() ? 'No disponible' : channelCount() === 0 ? 'Por conectar' : channelCount() + (channelCount() === 1 ? ' canal asignado' : ' canales asignados') }}</dd></div>
+      </dl>
+    </section>

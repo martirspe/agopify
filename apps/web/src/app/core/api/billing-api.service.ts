@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export type IntegrationKey = 'store' | 'custom_domain' | 'instagram' | 'tracking' | 'team' | 'tiktok_live';
@@ -80,6 +80,8 @@ export type PlanPurchase = { planTier: PlanDefinition['id']; months: number } | 
 export type BillingOverview = {
   currentPlan: Omit<PlanDefinition, 'prepay'>;
   planStatus: PlanStatus;
+  /** Whether the current period was a trial, even after expiry. */
+  planTrial?: boolean;
   currentPeriodEnd: string | null;
   trialDays: number;
   usage: PlanUsage;
@@ -125,11 +127,15 @@ export type PayPlanRequest = {
 @Injectable({ providedIn: 'root' })
 export class BillingApiService {
   private readonly http = inject(HttpClient);
+  private readonly plansLoaded = new Subject<PlanUsage>();
+  readonly planUsageUpdates = this.plansLoaded.asObservable();
 
-  getPlans(): Promise<BillingOverview> {
-    return firstValueFrom(
+  async getPlans(): Promise<BillingOverview> {
+    const overview = await firstValueFrom(
       this.http.get<BillingOverview>(`${environment.apiBaseUrl}/billing/plans`),
     );
+    this.plansLoaded.next(overview.usage);
+    return overview;
   }
 
   getUsage(): Promise<PlanUsage> {

@@ -707,6 +707,11 @@
   justify-content: center;
 }
 
+/* Match the readable conversation column in the expanded view. */
+.assistant-panel--full .assistant-panel__composer-wrap app-assistant-composer {
+  max-width: 36.8125rem;
+}
+
 /*
   Dock / full panel: rounded message box (not the 40px float pill).
   Shares polished tokens with editor-float-chat (border, shadow, avatar, icons).

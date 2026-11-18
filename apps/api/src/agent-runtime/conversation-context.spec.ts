@@ -252,6 +252,9 @@ describe('toWhatsAppText', () => {
     );
     expect(toWhatsAppText('[https://a.pe](https://a.pe)')).toBe('https://a.pe');
     expect(toWhatsAppText('## Opciones\nUno')).toBe('Opciones\nUno');
+    expect(toWhatsAppText('Opciones:&#x20;\n1\\. Modelo &nbsp;A')).toBe(
+      'Opciones:\n1. Modelo  A',
+    );
   });
 });
 

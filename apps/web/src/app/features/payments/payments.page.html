@@ -1,6 +1,11 @@
-<section class="tw:grid tw:w-full tw:min-w-0 tw:gap-5">
+<ds-page-frame>
+  @if (canManage() && !loading() && !loadFailed() && view() && (form.dirty || operation() === 'connect')) {
+    <ds-save-bar dsPageFrameSave formId="payment-form" [pending]="form.dirty" [busy]="operation() === 'connect'" [disabled]="saving() || !view()?.encryptionConfigured" label="Guardar y verificar" pendingText="Cambios sin guardar">
+      <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
+    </ds-save-bar>
+  }
   <ds-page-header title="Cobros" icon="wallet" />
-  <div class="tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
+  <div class="ds-page-frame__body tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
   @if (errorMessage() && !loadFailed(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ error }}</span></div> }
   @if (successMessage(); as success) { <div class="tw:feedback tw:feedback-success" role="status"><ds-icon name="check" /><span>{{ success }}</span></div> }
   @if (loading()) {
@@ -8,7 +13,7 @@
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar tus cobros" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else if (view(); as v) {
-    <ds-form-section title="Mercado Pago" description="Estado de la cuenta guardada." icon="wallet">
+    <ds-form-section title="Mercado Pago" icon="wallet">
       @if (v.connected) { <ds-button dsSectionActions variant="ghost" [disabled]="!canManage() || saving()" (click)="disconnect()">{{ operation() === 'disconnect' ? 'Desconectando…' : 'Desconectar' }}</ds-button> }
       <dl class="tw:m-0 tw:grid tw:gap-4 tw:text-sm tw:sm:grid-cols-3">
         <div><dt class="tw:text-caption tw:text-muted">Cuenta</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ v.connected ? 'Conectada' : 'Sin conectar' }}</dd></div>
@@ -27,12 +32,8 @@
     @if (!v.encryptionConfigured) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>No podemos guardar las credenciales de forma segura en este momento. Contacta a soporte antes de conectar tu cuenta.</span></div> }
     @if (!canManage()) { <div class="tw:feedback tw:feedback-info" role="status"><ds-icon name="info" /><span>Puedes consultar los cobros. El propietario o un administrador puede gestionar la cuenta.</span></div> }
     <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-5 tw:lg:grid-cols-3">
-      <form class="tw:grid tw:min-w-0 tw:gap-5 tw:lg:col-span-2" [formGroup]="form" (ngSubmit)="save()">
-        <ds-action-bar label="Acciones de cobros">
-          <span dsActionStatus role="status">{{ saving() ? (operation() === 'disconnect' ? 'Desconectando cuenta' : 'Verificando cuenta') : form.dirty ? 'Cambios sin verificar' : v.connected ? 'Cuenta guardada' : 'Nueva conexión' }}</span>
-          <ds-button type="submit" [disabled]="!canManage() || saving() || !v.encryptionConfigured">{{ operation() === 'connect' ? 'Verificando…' : v.connected ? 'Guardar y verificar' : 'Conectar cuenta' }}</ds-button>
-        </ds-action-bar>
-        <ds-form-section title="Conexión de la cuenta" description="Usa credenciales del mismo entorno. Los cambios se aplican al guardar y verificar.">
+      <form id="payment-form" class="tw:grid tw:min-w-0 tw:gap-5 tw:lg:col-span-2" [formGroup]="form" (ngSubmit)="save()">
+        <ds-form-section title="Conexión de la cuenta">
           <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-5 tw:border-0 tw:p-0" [disabled]="!canManage() || saving() || !v.encryptionConfigured">
             <legend class="tw:sr-only">Credenciales de Mercado Pago</legend>
             <div class="tw:grid tw:gap-2">
@@ -75,4 +76,4 @@
     </div>
   }
   </div>
-</section>
+</ds-page-frame>

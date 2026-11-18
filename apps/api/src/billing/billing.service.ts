@@ -106,6 +106,7 @@ export class BillingService {
     return {
       currentPlan: state.plan,
       planStatus: state.status,
+      planTrial: tenant.planTrial,
       currentPeriodEnd: tenant.planExpiresAt,
       trialDays: PLAN_TRIAL_DAYS,
       usage,
@@ -134,7 +135,7 @@ export class BillingService {
       checkoutHint:
         checkoutMode === 'unavailable'
           ? 'Por ahora no puedes pagar tu plan desde aquí. Escríbenos desde Ayuda y lo activamos por ti.'
-          : `Pagas por mes o por adelantado (3, 6 o 12 meses con descuento), sin contratos ni cobros automáticos. Cada mes pagado suma ${PLAN_PERIOD_DAYS} días. Si pagas el mismo plan antes de que termine (también durante la prueba de Crece), los días se suman. Si eliges otro plan, empieza el día del pago y reemplaza al actual.`,
+          : `Pagas por mes o por adelantado (3, 6 o 12 meses con descuento), sin contratos ni cobros automáticos. Cada mes pagado suma ${PLAN_PERIOD_DAYS} días. Si pagas Inicia durante su prueba o renuevas el mismo plan antes de que termine, los días se suman. Si eliges otro plan, empieza el día del pago y reemplaza al actual.`,
     };
   }
 
@@ -414,7 +415,7 @@ export class BillingService {
         return;
       }
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: payment.tenantId } });
-      // Same plan still running (including the Crece trial): the new days are added at the end.
+      // Same plan still running (including the Inicia trial): the new days are added at the end.
       const renewing =
         tenant.planTier === planTier && tenant.planExpiresAt && tenant.planExpiresAt > now;
       const start = renewing && tenant.planExpiresAt ? tenant.planExpiresAt : now;

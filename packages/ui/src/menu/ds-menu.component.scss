@@ -138,6 +138,35 @@ ds-menu.ds-menu-host[data-tone='navigation'][data-compact],
   outline: 2px solid var(--ds-color-focus-ring);
   outline-offset: 2px;
 }
+.ds-menu-host[data-variant='button'] .ds-menu-trigger {
+  justify-content: center;
+  min-height: var(--ds-console-control-height);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+  font: inherit;
+  font-size: var(--ds-type-sm);
+  line-height: 1;
+  box-sizing: border-box;
+}
+.ds-menu-host[data-variant='button'] .ds-menu-trigger:hover,
+.ds-menu-host[data-variant='button'] .ds-menu-trigger[aria-expanded='true'] {
+  background: var(--ds-color-bg);
+}
+.ds-menu-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ds-menu-panel > [role='menuitem'][data-danger] {
+  color: var(--ds-color-danger-text);
+}
+@media (hover: none), (pointer: coarse), (max-width: 40rem) {
+  .ds-menu-host[data-variant='button'] .ds-menu-trigger,
+  .ds-menu-host[data-variant='button'] .ds-menu-panel > [role='menuitem'] {
+    min-height: var(--ds-touch-target);
+  }
+}
 @media (min-width: 56.25rem) and (hover: hover) and (pointer: fine) {
   .ds-menu-host[data-tone='navigation'] .ds-menu-trigger {
     min-height: var(--ds-console-nav-row-height, 1.875rem);

@@ -47,6 +47,11 @@ Missing IDs never shift an ordinal onto another product.
 
 ## Runtime guards
 
+- F2. A general catalog enquiry opens with one question. An affirmative response to that offer opens a short product page. Category navigation is opt-in and paginated, and a gift enquiry without a recipient gets one focused question.
+- A8. A shared family phrase can narrow the previous options to a comparison, with current catalog prices and descriptions in their original order.
+- E8. After order creation, payment and delivery follow-ups use the registered order scoped to the tenant and conversation. Province-only confirmations preserve the quoted district. Conflicting delivery details, requested edits, and unverified payment claims go to an operator. Explicit browsing may continue without changing an unpaid order.
+- The payment CTA is issued with a deterministic pending-payment summary. The paid acknowledgement follows the authoritative order status.
+
 - After confirmation, `selectedProduct` / single context product wins over a fresh search.  
 - Deterministic empty-catalog fallback must not say “cuéntame qué producto buscas” when a selection exists.  
 - Prompt: if `salesState.selectedProduct` is set, continue checkout (quantity / district / confirm), never restart discovery.

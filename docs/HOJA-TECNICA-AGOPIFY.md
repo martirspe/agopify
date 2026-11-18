@@ -74,7 +74,7 @@ Angular utiliza componentes standalone, signals, detección `OnPush`, carga dife
 
 ### 4.1 Alta y configuración del negocio
 
-El registro público recibe nombre, correo, contraseña y nombre del negocio. Crea la cuenta, el tenant, la membresía de propietario y un vendedor inicial. El negocio comienza con catorce días de prueba de Crece. La configuración general admite nombre del negocio, código de país de dos caracteres y código de moneda de tres caracteres.
+El registro público recibe nombre, correo, contraseña y nombre del negocio. Crea la cuenta, el tenant, la membresía de propietario y un vendedor inicial. El negocio comienza con siete días de prueba de Inicia. La configuración general admite nombre del negocio, código de país de dos caracteres y código de moneda de tres caracteres.
 
 El registro y el inicio de sesión disponen de límites por IP. Cloudflare Turnstile valida las acciones protegidas cuando se configura su secreto. El correo de usuario es único.
 
@@ -502,7 +502,7 @@ El panel utiliza SSE autenticado, consulta eventos y stock cada dos segundos y e
 | `custom_domain` | Dominio propio | Crece | Tienda activa y dominio verificado |
 | `team` | Miembros e invitaciones | Crece | Cupo de usuarios |
 | `tiktok_live` | Panel LIVE | Crece | Tienda activa |
-| `tracking` | Meta Pixel y GA4 | Escala | Tienda activa |
+| `tracking` | Meta Pixel y GA4 | Crece | Tienda activa |
 
 La activación efectiva exige switch del tenant, inclusión en plan vigente y dependencias activas. Desactivar tienda pausa dominio, tracking y LIVE sin borrar sus switches ni configuración. Al reactivarla pueden recuperarse las funciones cuyo plan siga permitiéndolas.
 
@@ -531,10 +531,10 @@ Los precios del catálogo están expresados en soles por periodo mensual e inclu
 | Dominio propio | No | Sí | Sí | Sí | Sí |
 | Equipo | No | Sí | Sí | Sí | Sí |
 | TikTok LIVE | No | Sí | Sí | Sí | Sí |
-| Meta Pixel y GA4 | No | No | Sí | Sí | Sí |
+| Meta Pixel y GA4 | No | Sí | Sí | Sí | Sí |
 | Insignia de plataforma | Sí | No | No | No | No |
 
-La prueba de catorce días utiliza Crece con cien conversaciones nuevas, mil quinientas respuestas con IA, cien generaciones de texto, diez imágenes, cien productos, cinco cupones y dos usuarios. No incluye tracking.
+La prueba de siete días utiliza Inicia con cincuenta conversaciones nuevas, setecientas cincuenta respuestas con IA, veinticinco productos y un usuario. No incluye tienda web, medición ni herramientas de IA para la tienda.
 
 Una cuota nula en A medida significa ausencia de límite fijo en el catálogo de código; no publica un precio ni una capacidad de infraestructura ilimitada.
 

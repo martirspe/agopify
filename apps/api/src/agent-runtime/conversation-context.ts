@@ -5,7 +5,9 @@ export type ConversationTurn = {
   /** Catalog products the seller worked with in that turn. */
   productIds?: string[];
   /** Set when that turn browsed the catalog; `category` null means the whole catalog. */
-  browse?: { category: string | null };
+  browse?: { category: string | null; nextCategoryOffset?: number; hasMore?: true };
+  /** The question offered before opening a catalog listing. */
+  catalogQuestion?: 'guidance' | 'gift';
   /** Set when that turn asked for the delivery district before creating the order. */
   pendingDelivery?: { lines: PendingLine[] };
   /** That turn sent a payment link (shown as a button, so the URL is not in `text`). */
@@ -33,7 +35,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 /** What the catalog tool did in a stored agent turn. */
-function catalogSearch(meta: Record<string, unknown>): Pick<ConversationTurn, 'productIds' | 'browse'> {
+function catalogSearch(meta: Record<string, unknown>): Pick<ConversationTurn, 'productIds' | 'browse' | 'catalogQuestion'> {
   const tools = Array.isArray(meta.tools) ? meta.tools : [];
   for (const tool of tools) {
     const trace = asRecord(tool);
@@ -44,8 +46,19 @@ function catalogSearch(meta: Record<string, unknown>): Pick<ConversationTurn, 'p
       : [];
     return {
       ...(ids.length ? { productIds: ids } : {}),
+      ...(data.catalogQuestion === 'guidance' || data.catalogQuestion === 'gift'
+        ? { catalogQuestion: data.catalogQuestion }
+        : {}),
       ...(data.browse === true
-        ? { browse: { category: typeof data.browseCategory === 'string' ? data.browseCategory : null } }
+        ? {
+            browse: {
+              category: typeof data.browseCategory === 'string' ? data.browseCategory : null,
+              ...(data.hasMore === true ? { hasMore: true as const } : {}),
+              ...(typeof data.nextCategoryOffset === 'number' && Number.isSafeInteger(data.nextCategoryOffset) && data.nextCategoryOffset > 0
+                ? { nextCategoryOffset: data.nextCategoryOffset }
+                : {}),
+            },
+          }
         : {}),
     };
   }
@@ -143,7 +156,7 @@ export function awaitingDelivery(history: ConversationTurn[]): PendingLine[] {
 }
 
 /** The latest catalog browse of the chat, so "ver más" continues the same listing. */
-export function lastBrowse(history: ConversationTurn[]): { category: string | null } | null {
+export function lastBrowse(history: ConversationTurn[]): ConversationTurn['browse'] | null {
   for (let i = history.length - 1; i >= 0; i--) {
     const turn = history[i];
     if (turn.role === 'agent' && turn.browse) return turn.browse;
@@ -240,12 +253,15 @@ export function wantsPhoto(text: string): boolean {
  */
 export function toWhatsAppText(text: string): string {
   return text
+    .replace(/&(?:nbsp|#0*32|#x0*20|#0*160|#x0*a0);/gi, ' ')
+    .replace(/^(\s*\d+)\\\.\s+/gm, '$1. ')
     .replace(/!?\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_match, label: string, url: string) =>
       label.trim() === url ? url : `${label.trim()}: ${url}`,
     )
     .replace(/\*\*(.+?)\*\*/g, '*$1*')
     .replace(/__(.+?)__/g, '_$1_')
     .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[^\S\n]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

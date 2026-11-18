@@ -2,7 +2,7 @@
 
 ## Alcance real
 
-La integración usa el catálogo, inventario, conversaciones, vendedor IA, tienda, pedidos y pagos existentes. El negocio activa `tiktok_live` desde Integraciones, con Tienda web activa y un plan que la incluya (Crece, Escala, Lidera y prueba de Crece). La autorización de una cuenta TikTok y las ventas manuales son funciones distintas: se puede operar una campaña sin OAuth.
+La integración usa el catálogo, inventario, conversaciones, vendedor IA, tienda, pedidos y pagos existentes. El negocio activa `tiktok_live` desde Integraciones, con Tienda web activa y un plan que la incluya (Crece, Escala o Lidera). La autorización de una cuenta TikTok y las ventas manuales son funciones distintas: se puede operar una campaña sin OAuth.
 
 El operador transcribe comentarios, revisa sugerencias y confirma reservas. La consola no lee comentarios de TikTok, no envía respuestas y no inicia la transmisión. `delivered: false` identifica los registros internos. No hay scraping, automatización de TikTok ni APIs privadas.
 

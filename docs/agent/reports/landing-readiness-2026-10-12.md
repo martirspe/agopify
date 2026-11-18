@@ -17,7 +17,7 @@ Veredicto: GO con condiciones para la landing. Implementación y compilación de
 | Texto anterior | Cambio y motivo |
 | --- | --- |
 | Cuota fija de 1 000 respuestas gratis de WhatsApp | Tarifas de Meta según proveedor, sin publicar una cuota externa desactualizada. |
-| Elegir un plan con un enlace que siempre abre registro | Crear mi cuenta; todos los registros comienzan con la prueba de Crece. |
+| Elegir un plan con un enlace que siempre abre registro | Crear mi cuenta; todos los registros comienzan con la prueba de Inicia. |
 | Una persona nunca vuelve a contar como chat | Una conversación nueva por cliente y canal; los mensajes posteriores no vuelven a contar. |
 | Promesa absoluta de que la IA nunca inventa | Consulta del catálogo y prueba de respuestas antes de activarlo. |
 | Métodos de pago y cobros sin condiciones | Cuenta de Mercado Pago, métodos disponibles y tarifas del proveedor. |

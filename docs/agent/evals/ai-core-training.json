@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.03a-training",
+  "version": "2026.11.16b-training",
   "dataset": "ai-core-training",
   "description": "Automated AI Core conversation curriculum (gap matrix, multinicho). Run via npm run train:ai-core.",
   "forbiddenPhrases": [
@@ -7,6 +7,47 @@
     "encontré esto en el catálogo"
   ],
   "cases": [
+    {
+      "id": "F2-natural-opening-beauty",
+      "gap": "F2",
+      "vertical": "beauty",
+      "catalog": "beauty",
+      "text": "Hola, ¿qué productos tienen?",
+      "expected": {
+        "replyIncludes": ["te muestre algunas opciones"],
+        "replyExcludes": ["Perfume Floral", "productos disponibles"],
+        "productIds": [],
+        "hasCheckout": false,
+        "handoff": false
+      }
+    },
+    {
+      "id": "F2-browse-without-categories-grocery",
+      "gap": "F2",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "text": "Solo estoy mirando",
+      "expected": {
+        "replyIncludes": ["Café de Altura", "S/ 28.00"],
+        "replyExcludes": ["qué producto buscas", "te lo preparo"],
+        "hasCheckout": false,
+        "handoff": false
+      }
+    },
+    {
+      "id": "F2-missing-gift-detail-footwear",
+      "gap": "F2",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "text": "Busco algo para regalar",
+      "expected": {
+        "replyIncludes": ["para quién es el regalo"],
+        "replyExcludes": ["Zapatilla Runner"],
+        "productIds": [],
+        "hasCheckout": false,
+        "handoff": false
+      }
+    },
     {
       "id": "A1-ordinal-ultimo-footwear",
       "gap": "A1",
@@ -32,6 +73,34 @@
         "referenceId": "deo-set",
         "stage": "PRODUCT_SELECTED",
         "replyExcludes": ["cuéntame qué producto buscas"]
+      }
+    },
+    {
+      "id": "A8-compare-family-beauty",
+      "gap": "A8",
+      "vertical": "beauty",
+      "catalog": "beauty",
+      "text": "Perfume Floral",
+      "recommended": ["perfume-a", "perfume-b"],
+      "expected": {
+        "productIds": ["perfume-a", "perfume-b"],
+        "replyIncludes": ["Perfume Floral A", "S/ 89.00", "Perfume Floral B", "S/ 92.00"],
+        "hasCheckout": false,
+        "handoff": false
+      }
+    },
+    {
+      "id": "A8-compare-family-footwear",
+      "gap": "A8",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "text": "Zapatilla",
+      "recommended": ["shoe-a", "shoe-b"],
+      "expected": {
+        "productIds": ["shoe-a", "shoe-b"],
+        "replyIncludes": ["S/ 180.00", "S/ 150.00"],
+        "hasCheckout": false,
+        "handoff": false
       }
     },
     {
@@ -660,6 +729,50 @@
         "replyIncludes": ["Zapatilla"],
         "replyExcludes": ["distrito", "cuéntame qué producto buscas"],
         "handoff": false
+      }
+    },
+    {
+      "id": "E8-registered-district-beauty",
+      "gap": "E8",
+      "vertical": "beauty",
+      "catalog": "beauty",
+      "text": "Lima",
+      "seedStage": "PAYMENT_PENDING",
+      "seedOrderId": "ord-train-beauty",
+      "order": {
+        "status": "PENDING_PAYMENT",
+        "items": [{ "title": "Perfume Floral A", "quantity": 1 }],
+        "totalLabel": "S/ 108.00",
+        "destination": { "district": "La Molina", "province": "Lima", "department": "Lima" }
+      },
+      "expected": {
+        "replyIncludes": ["Perfume Floral A", "La Molina, Lima", "S/ 108.00", "pendiente de pago"],
+        "replyExcludes": ["gracias por tu compra"],
+        "stage": "PAYMENT_PENDING",
+        "allowedTools": ["get_order_status"],
+        "hasCheckout": false,
+        "handoff": false
+      }
+    },
+    {
+      "id": "E8-conflicting-district-footwear",
+      "gap": "E8",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "text": "El envío es a Cerro Colorado",
+      "seedStage": "PAYMENT_PENDING",
+      "seedOrderId": "ord-train-shoe",
+      "order": {
+        "status": "PENDING_PAYMENT",
+        "items": [{ "title": "Zapatilla Runner A", "quantity": 2 }],
+        "totalLabel": "S/ 368.00",
+        "destination": { "district": "Yanahuara", "province": "Arequipa", "department": "Arequipa" }
+      },
+      "expected": {
+        "replyIncludes": ["2 × Zapatilla Runner A", "Yanahuara, Arequipa", "S/ 368.00", "revisará"],
+        "allowedTools": ["get_order_status", "escalate"],
+        "hasCheckout": false,
+        "handoff": true
       }
     },
     {

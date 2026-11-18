@@ -29,8 +29,7 @@ export const INTEGRATIONS: IntegrationInfo[] = [
   {
     key: 'store',
     name: 'Tienda web',
-    summary:
-      'Acceso anticipado. Aún no forma parte oficial del plan ni del soporte dedicado. Tu vendedor IA sigue siendo el producto principal.',
+    summary: 'Publica tu catálogo y recibe pedidos desde una tienda web incluida desde el plan Crece.',
     path: '/store',
     navLabel: 'Tienda web',
     icon: 'store',
@@ -49,7 +48,7 @@ export const INTEGRATIONS: IntegrationInfo[] = [
   {
     key: 'custom_domain',
     name: 'Dominio propio',
-    summary: 'Acceso anticipado para la tienda web. Dirección propia (p. ej. www.tumarca.pe) cuando actives la tienda.',
+    summary: 'Usa tu propio dominio (p. ej. www.tumarca.pe) para la tienda cuando esté activa.',
     path: '/domain',
     navLabel: 'Dominio',
     icon: 'globe',
@@ -58,7 +57,7 @@ export const INTEGRATIONS: IntegrationInfo[] = [
   {
     key: 'tracking',
     name: 'Píxel y Analytics',
-    summary: 'Acceso anticipado. Píxel de Meta y Google Analytics para la tienda cuando esté activa.',
+    summary: 'Mide tu tienda con el píxel de Meta y Google Analytics desde el plan Crece.',
     path: '/tracking',
     navLabel: 'Analítica',
     icon: 'chartLine',

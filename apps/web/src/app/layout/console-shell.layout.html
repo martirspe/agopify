@@ -98,10 +98,11 @@
         }
       </div>
       @if (isHome()) {
-        <a routerLink="/plans" class="tw:inline-flex tw:min-h-touch tw:shrink-0 tw:items-center tw:gap-3 tw:rounded-full tw:bg-ink tw:px-4 tw:text-caption tw:font-semibold tw:text-surface! tw:shadow-sm"><span class="tw:size-2 tw:rounded-full tw:bg-primary" aria-hidden="true"></span>Tu plan<ds-icon name="chevronRight" [size]="0.85" /></a>
+        <a routerLink="/plans" class="tw:inline-flex tw:min-h-touch tw:shrink-0 tw:items-center tw:gap-3 tw:rounded-full tw:bg-ink tw:px-4 tw:text-caption tw:font-semibold tw:text-surface! tw:shadow-sm"><span class="tw:size-2 tw:rounded-full tw:bg-primary" aria-hidden="true"></span>{{ canReactivate() ? 'Reactivar plan' : 'Tu plan' }}<ds-icon name="chevronRight" [size]="0.85" /></a>
       }
     </header>
-    @if (quotaWarning(); as warning) {
+    @let warning = quotaWarning();
+    @if (warning && (!isPlans() || warning.tone !== 'critical')) {
       <ds-banner
         class="tw:mx-gutter tw:mt-3 tw:mb-1 tw:shrink-0"
         [tone]="warning.tone"
@@ -143,6 +144,7 @@
           [dockOpen]="assistant.open()"
           (submitted)="assistant.onComposerSubmitted($event)"
           (plusToggle)="assistant.togglePlus($event)"
+          (plusDismissed)="assistant.plusOpen.set(false)"
           (plusAction)="assistant.onPlus($event)"
           (generateAppsToggle)="assistant.toggleGenerateApps()"
           (dictationStart)="assistant.startDictation()"
@@ -326,15 +328,15 @@
         </div>
       </ds-menu>
     </div>
-    @if (compact && trialLabel()) {
+    @if (compact && subscriptionNotice()) {
       <!-- condensed: 16px centered — never full-bleed like expanded border-t. -->
       <hr class="tw:console-nav-divider" aria-hidden="true" />
     }
-    @if (trialLabel(); as label) {
+    @if (subscriptionNotice(); as notice) {
       @if (!compact) {
         <div class="tw:console-trial-notice" role="status">
-          <p class="tw:console-trial-notice__label">{{ label }}</p>
-          <a routerLink="/plans" class="tw:console-trial-notice__cta" (click)="closeNavigation()">Suscribirse</a>
+          <p class="tw:console-trial-notice__label">{{ notice.label }}</p>
+          <a routerLink="/plans" class="tw:console-trial-notice__cta" (click)="closeNavigation()">{{ notice.action }}</a>
         </div>
       } @else {
         <ul class="tw:m-0 tw:grid tw:list-none tw:justify-items-center tw:gap-0 tw:p-0" aria-label="Suscripción">
@@ -342,11 +344,11 @@
             <a
               routerLink="/plans"
               class="tw:console-rail-link"
-              [attr.aria-label]="label + '. Suscribirse'"
-              [consoleRailTooltip]="label"
+              [attr.aria-label]="notice.label + '. ' + notice.action"
+              [consoleRailTooltip]="notice.label"
               [consoleRailTooltipWhen]="true"
               (click)="closeNavigation()"
-            ><ds-icon name="creditCard" [size]="1" [strokeWidth]="1.75" /><span class="tw:console-nav-label" aria-hidden="true">Suscribirse</span></a>
+            ><ds-icon name="creditCard" [size]="1" [strokeWidth]="1.75" /><span class="tw:console-nav-label" aria-hidden="true">{{ notice.action }}</span></a>
           </li>
         </ul>
       }

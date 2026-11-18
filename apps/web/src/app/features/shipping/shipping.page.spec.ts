@@ -26,10 +26,25 @@ async function setup(fail = false) {
 }
 
 describe('shipping configuration feedback', () => {
+  it('discards rate and origin edits locally and restores the saved configuration', async () => {
+    const { page, fixture, api } = await setup();
+    page.form.controls.olva.at(0).setValue(99);
+    page.setOriginDepartment('Otro');
+    page.form.markAsDirty();
+    fixture.detectChanges();
+    const button = Array.from(fixture.nativeElement.querySelectorAll('ds-save-bar button') as NodeListOf<HTMLButtonElement>).find(item => item.textContent?.trim() === 'Descartar');
+    button?.click(); fixture.detectChanges();
+    expect(page.form.controls.olva.at(0).value).toBe(9);
+    expect(page.form.controls.shippingOriginUbigeo.value).toBe('150101');
+    expect(page.originDepartment()).toBe('Lima');
+    expect(page.form.pristine).toBe(true);
+    expect(api.update).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeNull();
+  });
   it('keeps saved options distinct from pending changes and preserves them after a failed save', async () => {
     const { fixture, page, api } = await setup();
     page.form.controls.olvaEnabled.setValue(false); page.form.markAsDirty(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Envíos sin guardar');
+    expect(fixture.nativeElement.textContent).toContain('Cambios sin guardar');
     const summary = fixture.nativeElement.querySelector('[aria-label="Opciones de entrega guardadas"]');
     expect(summary.textContent).toContain('Olva Courier');
     expect(summary.textContent).toContain('Guarda los cambios');

@@ -425,20 +425,25 @@
   }
 
   @if (createOpen()) {
-    <dialog dsModal (dsModalClose)="closeCreate()" class="tw:modal-frame" aria-label="Nuevo pedido">
-      <form class="modal__panel modal__panel--order" [formGroup]="createForm" (ngSubmit)="createOrder()">
-        <header>
-          <h2>Nuevo pedido</h2>
-          <p>Elige un producto y revisa el importe antes de crear el pedido.</p>
+    <dialog dsModal (dsModalClose)="closeCreate()" class="tw:modal-frame" aria-labelledby="order-create-title" aria-describedby="order-create-description">
+      <form class="order-create" [formGroup]="createForm" (ngSubmit)="createOrder()" [attr.aria-busy]="saving()">
+        <header class="order-create__header">
+          <div>
+            <h2 id="order-create-title">Nuevo pedido</h2>
+            <p id="order-create-description">Elige un producto y la cantidad.</p>
+          </div>
+          <ds-button type="button" variant="ghost" label="Cerrar nuevo pedido" [disabled]="saving()" (click)="closeCreate()"><ds-icon name="x" /></ds-button>
         </header>
 
         @if (errorMessage(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert">{{ error }}</div> }
         @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible. <a routerLink="/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
 
-        <div class="tw:grid tw:gap-5 tw:lg:grid-cols-2"><div class="tw:grid tw:content-start tw:gap-4">
-        <label>
-          Producto
-          <ds-select><select formControlName="productId">
+        <div class="order-create__body">
+        <fieldset class="order-create__fields" [disabled]="saving()">
+          <legend class="tw:sr-only">Datos del pedido</legend>
+        <label for="order-product">
+          <span>Producto</span>
+          <ds-select><select id="order-product" formControlName="productId">
             @for (product of products(); track product.id) {
               <option [value]="product.id">
                 {{ product.name }} —
@@ -448,37 +453,39 @@
           </select></ds-select>
         </label>
         <label>
-          Cantidad
-          <input type="number" min="1" step="1" formControlName="quantity" aria-label="Cantidad" [attr.aria-invalid]="createForm.controls.quantity.touched && createForm.controls.quantity.invalid" aria-describedby="order-quantity-error" />
+          <span>Cantidad</span>
+          <input class="tw:console-field" type="number" min="1" step="1" formControlName="quantity" aria-label="Cantidad" [attr.aria-invalid]="createForm.controls.quantity.touched && createForm.controls.quantity.invalid" [attr.aria-describedby]="createForm.controls.quantity.touched && createForm.controls.quantity.invalid ? 'order-quantity-error' : null" />
           @if (createForm.controls.quantity.touched && createForm.controls.quantity.invalid) { <span id="order-quantity-error" class="tw:text-caption tw:text-danger-text">Ingresa una cantidad entera mayor que cero.</span> }
         </label>
         <label>
-          <span>Nombre del cliente <small class="tw:text-caption tw:text-muted">Opcional</small></span>
-          <input formControlName="customerName" autocomplete="name" />
+          <span class="order-create__label">Nombre del cliente <small>Opcional</small></span>
+          <input class="tw:console-field" formControlName="customerName" autocomplete="name" />
         </label>
         <label>
-          <span>Teléfono <small class="tw:text-caption tw:text-muted">Opcional</small></span>
-          <input formControlName="customerPhone" type="tel" autocomplete="tel" />
+          <span class="order-create__label">Teléfono <small>Opcional</small></span>
+          <input class="tw:console-field" formControlName="customerPhone" type="tel" autocomplete="tel" />
         </label>
-        <label class="toggle">
+        <ds-checkbox>
           <input type="checkbox" formControlName="createPaymentLink" />
           <span>Crear enlace de pago ahora</span>
-        </label>
-        </div><aside class="tw:console-card tw:grid tw:content-start tw:gap-4" aria-label="Resumen del nuevo pedido">
+        </ds-checkbox>
+        </fieldset><aside class="order-create__summary" aria-label="Resumen del nuevo pedido">
           <h3 class="tw:m-0 tw:text-section">Resumen del pedido</h3>
           @if (createSummary(); as summary) {
             <strong class="tw:wrap-anywhere">{{ summary.name }}</strong>
             <p class="tw:m-0 tw:text-body tw:text-muted">{{ summary.quantity }} × {{ formatMoney(summary.unitCents, summary.currency) }}</p>
-            <div class="tw:grid tw:gap-1 tw:border-t tw:border-solid tw:border-border tw:pt-4"><span class="tw:text-caption tw:text-muted">Importe de los productos</span><strong class="tw:text-page">{{ formatMoney(summary.totalCents, summary.currency) }}</strong></div>
-            <p class="tw:m-0 tw:text-caption tw:text-muted">El importe se confirma al crear el pedido.</p>
+            <div class="order-create__total"><span>Importe de los productos</span><strong>{{ formatMoney(summary.totalCents, summary.currency) }}</strong></div>
           } @else { <p class="tw:m-0 tw:text-body tw:text-muted">Selecciona un producto y una cantidad válida para ver el importe.</p> }
-          <p class="tw:m-0 tw:text-caption tw:text-muted">{{ createForm.controls.createPaymentLink.value ? 'El enlace se genera al crear el pedido. El pago quedará pendiente hasta su confirmación.' : 'El pedido se guardará como borrador, sin enlace de pago.' }}</p>
+          <p class="tw:m-0 tw:text-caption tw:text-muted">{{ createForm.controls.createPaymentLink.value ? 'Se creará con enlace de pago.' : 'Se guardará como borrador.' }}</p>
+          <ds-disclosure title="Cómo funciona el cobro">
+            El importe se confirma al crear el pedido. Si generas un enlace, el pago quedará pendiente hasta su confirmación. Sin enlace, se guarda como borrador.
+          </ds-disclosure>
         </aside></div>
-        <footer class="modal__actions">
-          <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="closeCreate()">
+        <footer class="order-create__actions">
+          <ds-button type="button" variant="secondary" [block]="true" [disabled]="saving()" (click)="closeCreate()">
             Cancelar
           </ds-button>
-          <ds-button type="submit" [disabled]="saving() || products().length === 0">
+          <ds-button type="submit" [block]="true" [disabled]="saving() || products().length === 0">
             {{ saving() ? 'Creando…' : 'Crear pedido' }}
           </ds-button>
         </footer>

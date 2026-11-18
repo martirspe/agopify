@@ -6,11 +6,12 @@ import { KnowledgeApiService } from '../../core/api/knowledge-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
 import { SellerPage } from './seller.page';
 import { SellerPlaygroundComponent } from './seller-playground.component';
+import { DsConfirmService } from '@agopify/ui';
 
 const session = { id: 'test-session', tenantId: 'test-tenant', title: 'Prueba', createdAt: '', updatedAt: '', messages: [] };
 
 async function setupSeller() {
-  const api = { list: vi.fn(async () => []), update: vi.fn() };
+  const api = { list: vi.fn(async () => []), get: vi.fn(), update: vi.fn() };
   TestBed.configureTestingModule({ imports: [SellerPage], providers: [
     provideRouter([]),
     { provide: AgentsApiService, useValue: api },
@@ -39,6 +40,99 @@ beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addE
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('seller configuration feedback', () => {
+  it('discards configuration changes locally and restores the last loaded seller', async () => {
+    const { page, fixture, api } = await setupSeller();
+    const saved = {
+      ...page.form.getRawValue(), id: 'test-agent', tenantId: 'test-tenant',
+      isPrimary: true, channelIds: [], aiRuntimeMode: 'inherit', quality: page.quality(),
+    };
+    api.get.mockResolvedValue(saved);
+    await page.loadAgent(saved.id);
+    page.form.patchValue({ name: 'Otro nombre', isActive: false });
+    page.markDirty(); fixture.detectChanges();
+    const discard = Array.from(fixture.nativeElement.querySelectorAll('ds-save-bar button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.trim() === 'Descartar');
+    expect(discard).toBeDefined();
+    discard?.click(); fixture.detectChanges();
+    expect(page.form.controls.name.value).toBe(saved.name);
+    expect(page.form.controls.isActive.value).toBe(true);
+    expect(page.dirty()).toBe(false);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(api.update).not.toHaveBeenCalled();
+  });
+  it('changes the activity draft through the shared switch without changing the saved status', async () => {
+    const { fixture, page } = await setupSeller();
+    const label = fixture.nativeElement.querySelector('.seller-activity label') as HTMLLabelElement;
+    label.click();
+    fixture.detectChanges();
+    expect(page.form.controls.isActive.value).toBe(false);
+    expect(page.dirty()).toBe(true);
+    expect(page.currentAgent()?.isActive).toBe(true);
+    expect(fixture.nativeElement.querySelector('.seller-activity input').checked).toBe(false);
+  });
+
+  it('counts fallback channels only for the primary seller', async () => {
+    const { page } = await setupSeller();
+    page.agents.update(agents => [...agents, {
+      id: 'second-agent', name: 'Otro vendedor', isPrimary: false, isActive: true,
+      promptMode: 'guided', channelIds: ['assigned-channel'],
+    }]);
+    page.channels.set(['assigned-channel', 'fallback-channel'].map(id => ({
+      id, type: 'WHATSAPP', healthStatus: 'CONNECTED', connectionMode: null,
+      externalId: null, displayName: null, lastActiveAt: null, metadata: null,
+    })));
+    expect(page.assignedChannelCount()).toBe(1);
+    page.agentId.set('second-agent');
+    expect(page.assignedChannelCount()).toBe(1);
+    page.channels.set(page.channels().filter(channel => channel.id === 'fallback-channel'));
+    expect(page.assignedChannelCount()).toBe(0);
+  });
+
+  it('clears the channel error after a successful reload', async () => {
+    const { page } = await setupSeller();
+    const listChannels = vi.spyOn(TestBed.inject(MessagingApiService), 'listChannels');
+    listChannels.mockRejectedValueOnce(new Error('offline'));
+    await page.init();
+    expect(page.channelsFailed()).toBe(true);
+    listChannels.mockResolvedValueOnce([]);
+    await page.init();
+    expect(page.channelsFailed()).toBe(false);
+  });
+
+  it('preserves edits across sections and confirms before changing seller or leaving', async () => {
+    const { page } = await setupSeller();
+    page.markDirty();
+    const confirm = vi.spyOn(TestBed.inject(DsConfirmService), 'confirm').mockResolvedValue(false);
+    expect(await page.canLeave('/seller/knowledge?agent=test-agent')).toBe(true);
+    expect(await page.canLeave('/seller/personality')).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(page.dirty()).toBe(true);
+    expect(await page.canLeave('/seller/profile?agent=another-agent')).toBe(false);
+    expect(await page.canLeave('/get-started')).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets the user keep editing when leaving with unsaved changes', async () => {
+    const { page } = await setupSeller();
+    page.markDirty();
+    const confirm = vi.spyOn(TestBed.inject(DsConfirmService), 'confirm').mockResolvedValue(false);
+    expect(await page.canLeave()).toBe(false);
+    expect(confirm).toHaveBeenCalled();
+    expect(page.dirty()).toBe(true);
+    page.saving.set(true);
+    expect(await page.canLeave()).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the playground closed when saving its configuration fails', async () => {
+    const { page, api } = await setupSeller();
+    api.update.mockRejectedValueOnce(new Error('offline'));
+    page.markDirty();
+    await page.openPlayground();
+    expect(api.update).toHaveBeenCalledTimes(1);
+    expect(page.playgroundOpen()).toBe(false);
+    expect(page.dirty()).toBe(true);
+  });
+
   it('does not label a complete configuration as sales readiness', async () => {
     const { fixture, page } = await setupSeller();
     expect(page.qualityLabel()).toBe('Configuración completa');
@@ -52,7 +146,7 @@ describe('seller configuration feedback', () => {
     page.markDirty();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.seller__status').textContent.trim()).toBe('Activo');
-    expect(fixture.nativeElement.textContent).toContain('Se aplicarán al guardar.');
+    expect(fixture.nativeElement.textContent).toContain('Los cambios de actividad se aplicarán al guardar.');
     expect(page.currentAgent()?.isActive).toBe(true);
   });
 

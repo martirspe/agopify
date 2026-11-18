@@ -2,6 +2,52 @@
   padding-block-end: var(--ds-space-8);
 }
 
+.renewal-hero {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-gutter);
+  border-radius: var(--ds-console-card-radius);
+  background: radial-gradient(
+    ellipse at 100% 0%,
+    color-mix(in srgb, var(--ds-console-primary) 18%, var(--ds-color-ink)),
+    transparent 70%
+  ), var(--ds-color-ink);
+  color: var(--ds-color-marketing-text);
+  font-family: var(--ds-font-ui);
+}
+
+.renewal-hero h1 {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-marketing-type-heading);
+  line-height: var(--ds-marketing-leading-display);
+  letter-spacing: var(--ds-marketing-tracking-display);
+}
+
+.renewal-hero__status {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin: 0;
+  color: var(--ds-console-primary);
+  font-size: var(--ds-type-sm);
+  font-weight: 700;
+}
+
+.renewal-hero__copy {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--ds-color-marketing-muted);
+  font-size: var(--ds-type-sm);
+}
+
+.renewal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
 /* —— Current plan summary (Shopify settings/plan) —— */
 .plans-summary {
   display: grid;
@@ -172,6 +218,13 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--ds-space-4);
+}
+
+.plans-compare__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
 }
 
 .plans-compare__title {
@@ -363,9 +416,9 @@
   color: var(--ds-color-success-text, #2b6006);
 }
 
-.plan-card__badge--expired {
-  background: color-mix(in srgb, var(--ds-color-danger-bg, #fcebeb) 90%, #fff);
-  color: var(--ds-color-danger-text, #8e1f0b);
+.plan-card__badge--previous {
+  background: color-mix(in srgb, var(--ds-console-primary) 30%, var(--ds-color-surface));
+  color: var(--ds-color-ink);
 }
 
 .plan-card__price {
@@ -458,6 +511,71 @@ a.plan-card__cta {
   padding-block-start: 0;
 }
 
+.plans-compare--renewal {
+  container-type: inline-size;
+}
+
+.plans-compare--renewal .plan-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.plans-compare--renewal .plan-period__btn {
+  min-height: var(--ds-touch-target);
+}
+
+.plans-compare--renewal .plan-card {
+  padding: var(--ds-space-4);
+}
+
+.plans-compare--renewal .plan-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.plans-compare--renewal .plan-card__badge {
+  align-self: auto;
+}
+
+.plans-compare--renewal .plan-card--current {
+  background: color-mix(in srgb, var(--ds-console-primary) 8%, var(--ds-color-surface));
+  border: var(--ds-border-width) solid var(--ds-console-primary-hover);
+}
+
+.plans-compare--renewal .plan-card__total {
+  font-size: var(--ds-type-sm);
+}
+
+.plans-compare--renewal .plan-card__cta {
+  order: 1;
+  margin-top: auto;
+}
+
+@container (width < 29rem) {
+  .plans-compare--renewal .plan-period {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .plans-compare--renewal .plan-period__btn {
+    justify-content: center;
+  }
+}
+
+@container (min-width: 29rem) {
+  .plans-compare--renewal .plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 53rem) {
+  .plans-compare--renewal .plan-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* —— Chat packs —— */
 .plans-packs {
   display: grid;
@@ -529,4 +647,51 @@ a.plan-card__cta {
   color: var(--ds-color-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.4;
+}
+
+.plans-help {
+  display: grid;
+  width: min(100%, 70ch);
+  max-height: calc(100dvh - 2 * var(--ds-space-4));
+  overflow: auto;
+  padding: var(--ds-space-5);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-color-surface);
+}
+
+.plans-help__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+
+.plans-help__header h2,
+.plans-help__body h3,
+.plans-help__body p {
+  margin: 0;
+}
+
+.plans-help__body {
+  display: grid;
+  gap: var(--ds-space-5);
+  padding-block-start: var(--ds-space-4);
+  font-size: var(--ds-type-sm);
+}
+
+.plans-help__body section {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+
+.plans-help__body section + section {
+  padding-block-start: var(--ds-space-4);
+  border-top: var(--ds-border-width) solid var(--ds-color-divider);
+}
+
+.plans-help__body ul {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding-inline-start: var(--ds-space-5);
 }

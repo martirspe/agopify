@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   model,
   output,
@@ -25,6 +26,11 @@ export type AssistantComposerPlusItem = {
   dividerBefore?: boolean;
 };
 
+export const ASSISTANT_CHAT_MENU_ITEMS: AssistantComposerPlusItem[] = [
+  { id: 'new-chat', label: 'Nueva conversación', icon: 'pencil' },
+  { id: 'history', label: 'Conversaciones anteriores', icon: 'history' },
+];
+
 @Component({
   selector: 'app-assistant-composer',
   standalone: true,
@@ -36,6 +42,8 @@ export type AssistantComposerPlusItem = {
     class: 'ac-host',
     '[attr.data-variant]': 'variant()',
     '[class.is-docked]': 'docked()',
+    '(document:pointerdown)': 'onDocumentPointerDown($event)',
+    '(document:keydown.escape)': 'onDocumentEscape($event)',
   },
 })
 export class AssistantComposer {
@@ -65,6 +73,7 @@ export class AssistantComposer {
   readonly submitted = output<string>();
   readonly dockToggle = output<void>();
   readonly plusToggle = output<Event>();
+  readonly plusDismissed = output<void>();
   readonly plusAction = output<string>();
   readonly generateAppsToggle = output<void>();
   readonly dictationStart = output<void>();
@@ -77,6 +86,22 @@ export class AssistantComposer {
   readonly enter = output<KeyboardEvent>();
 
   private readonly inputRef = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  onDocumentPointerDown(event: PointerEvent): void {
+    if (!this.plusOpen()) return;
+    const target = event.target;
+    const plus = this.host.nativeElement.querySelector('.ac__plus');
+    if (target instanceof Node && plus?.contains(target)) return;
+    this.plusDismissed.emit();
+  }
+
+  onDocumentEscape(event: Event): void {
+    if (!this.plusOpen()) return;
+    event.preventDefault();
+    this.plusDismissed.emit();
+    this.host.nativeElement.querySelector<HTMLButtonElement>('.ac__plus > button')?.focus();
+  }
 
   readonly canSend = computed(
     () => this.value().trim().length > 0 && !this.busy() && !this.dictating() && !this.disabled(),

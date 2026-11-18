@@ -38,7 +38,6 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 ## Discrepancies
 
 - El brief comercial usa `#C8F542` como acento de campaña de la landing; el token global de marca sigue siendo `#CCFF00` según el sistema compartido.
-- La landing presenta la tienda online desde Crece (permiso `store` en `plan-catalog.ts`); las notas de facturación e integraciones en consola aún usan el texto anterior de acceso anticipado.
 
 - Consola chrome: page actions live in `ds-page-header` `[dsPageActions]` (right); dark capsule is only `ds-save-bar` when dirty. `ds-action-bar` defaults to dock.
 

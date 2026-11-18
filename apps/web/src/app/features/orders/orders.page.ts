@@ -1,4 +1,4 @@
-import { DsModalDirective, DsSelectComponent } from '@agopify/ui';
+import { DsCheckboxComponent, DsDisclosureComponent, DsModalDirective, DsSelectComponent } from '@agopify/ui';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,7 +42,7 @@ const KANBAN_COLUMNS: Array<{ id: OrderStatus; label: string }> = [
 @Component({
   selector: 'app-orders-page',
   standalone: true,
-  imports: [DsModalDirective, DsSelectComponent,
+  imports: [DsCheckboxComponent, DsDisclosureComponent, DsModalDirective, DsSelectComponent,
     DatePipe,
     ReactiveFormsModule,
     RouterLink,

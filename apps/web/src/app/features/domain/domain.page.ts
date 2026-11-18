@@ -1,4 +1,4 @@
-import { DsActionBarComponent } from '@agopify/ui';
+import { DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -19,7 +19,8 @@ const STATUS_LABELS: Record<CustomDomainView['status'], string> = {
 @Component({
   selector: 'app-domain-page',
   standalone: true,
-  imports: [DsActionBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, IntegrationGateComponent],
+  imports: [DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, IntegrationGateComponent],
+  host: { class: 'ds-page-frame-host' },
   templateUrl: './domain.page.html',
   styleUrls: ['../store/store.page.scss', '../payments/payments.page.scss', './domain.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,6 +63,12 @@ export class DomainPage {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  discardChanges(): void {
+    this.form.reset({ domain: this.view()?.domain ?? '' });
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
   }
 
   async save(): Promise<void> {

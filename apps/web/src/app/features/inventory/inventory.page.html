@@ -8,7 +8,7 @@
     >
       <span dsActionStatus role="status">{{ saving() ? 'Guardando cambios…' : pendingCount() === 1 ? '1 cambio pendiente' : pendingCount() + ' cambios pendientes' }}</span>
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discard()">Descartar</ds-button>
-      <ds-button type="button" [disabled]="saving() || hasInvalidQty()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar stock' }}</ds-button>
+      <ds-button type="button" [disabled]="saving() || hasInvalidQty()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar' }}</ds-button>
     </ds-action-bar>
   }
   <ds-page-header

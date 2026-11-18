@@ -1,31 +1,65 @@
 <section class="plans tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:gap-5">
-  <ds-page-header title="Planes" icon="creditCard">
-    @if (overview(); as data) {
-      <div dsPageActions>
-        <ds-button
-          variant="secondary"
-          [disabled]="loading() || saving() || !!activeCheckout()"
-          (click)="load()"
-        >
-          <ds-icon name="rotateCcw" [size]="0.875" />Actualizar uso
-        </ds-button>
-        @if (!activeCheckout() && !pendingSimulation() && canManage() && data.currentPlan.priceCents !== null) {
-          <ds-button [disabled]="!canSelect(data.currentPlan, data)" (click)="selectPlan(data.currentPlan)">
-            {{ buttonLabel(data.currentPlan, data) }}
+  @if (expired()) {
+    <header class="renewal-hero">
+      <p class="renewal-hero__status">
+        <ds-icon name="creditCard" [size]="1" />
+        {{ trialExpired() ? 'Prueba terminada' : 'Suscripción vencida' }}
+      </p>
+      <h1>Reactiva tu suscripción</h1>
+      <p class="renewal-hero__copy">
+        Tu vendedor IA dejó de atender chats nuevos y no puedes agregar productos.
+        Tus productos, pedidos y configuración se conservan.
+      </p>
+    </header>
+  } @else {
+    <ds-page-header title="Planes" icon="creditCard">
+      @if (overview(); as data) {
+        <div dsPageActions>
+          <ds-button
+            variant="secondary"
+            [disabled]="loading() || saving() || !!activeCheckout()"
+            (click)="load()"
+          >
+            <ds-icon name="rotateCcw" [size]="0.875" />Actualizar uso
           </ds-button>
-        }
-      </div>
-    }
-  </ds-page-header>
+          @if (!activeCheckout() && !pendingSimulation() && !unsettledPaymentId() && canManage() && data.currentPlan.priceCents !== null) {
+            <ds-button [disabled]="!canSelect(data.currentPlan, data)" (click)="selectPlan(data.currentPlan)">
+              {{ buttonLabel(data.currentPlan, data) }}
+            </ds-button>
+          }
+        </div>
+      }
+    </ds-page-header>
+  }
 
-  @if (errorMessage(); as error) {
-    <ds-banner tone="critical">{{ error }}</ds-banner>
-  }
-  @if (successMessage(); as success) {
-    <ds-banner tone="success">{{ success }}</ds-banner>
-  }
-  @if (infoMessage(); as info) {
-    <ds-banner tone="info">{{ info }}</ds-banner>
+  @if (errorMessage() || successMessage() || infoMessage() || unsettledPaymentId()) {
+    <div #paymentFeedback tabindex="-1" class="tw:grid tw:gap-3">
+      @if (errorMessage(); as error) {
+        <ds-banner tone="critical">{{ error }}</ds-banner>
+      }
+      @if (successMessage(); as success) {
+        @if (reactivated() && overview()?.planStatus === 'ACTIVE') {
+          <ds-banner tone="success" title="Tu suscripción está activa">
+            @if (overview(); as data) {
+              {{ data.currentPlan.name }}. {{ periodLabel(data) }}
+            }
+            <a dsBannerAction class="tw:console-action-secondary" routerLink="/get-started">Volver al inicio</a>
+          </ds-banner>
+        } @else {
+          <ds-banner tone="success">{{ success }}</ds-banner>
+        }
+      }
+      @if (infoMessage(); as info) {
+        <ds-banner tone="info">{{ info }}</ds-banner>
+      }
+      @if (unsettledPaymentId() && canManage()) {
+        <div class="tw:flex tw:justify-start">
+          <ds-button variant="secondary" [disabled]="saving() || loading()" (click)="checkPayment()">
+            Consultar estado del pago
+          </ds-button>
+        </div>
+      }
+    </div>
   }
   @if (overviewError(); as error) {
     <ds-banner tone="critical">
@@ -33,7 +67,6 @@
       <ds-button dsBannerAction variant="secondary" [disabled]="loading() || saving()" (click)="load()">Reintentar</ds-button>
     </ds-banner>
   }
-
   @if (pendingSimulation()) {
     <ds-form-section density="compact" title="Pago de prueba pendiente" description="Confirma el pago de prueba antes de iniciar otra compra.">
       <ds-button [disabled]="saving() || loading() || !!overviewError() || !canManage()" (click)="confirmSimulation()">
@@ -59,13 +92,15 @@
     @if (!canManage()) {
       <ds-banner tone="info">Puedes consultar el plan y el uso. El propietario o un administrador puede gestionar las compras.</ds-banner>
     }
-    @if (data.planStatus === 'EXPIRED') {
-      <ds-banner tone="critical">
-        Tu plan venció. El vendedor no atiende chats nuevos y no puedes agregar productos. Tus productos, pedidos y configuración se conservan. Renueva o elige un plan para reactivarlos.
+    @if (expired() && !data.checkoutEnabled && canManage()) {
+      <ds-banner tone="warning" title="El pago en línea no está disponible">
+        Podemos ayudarte a reactivar tu suscripción.
+        <a dsBannerAction class="tw:console-action-secondary" routerLink="/help">Pedir ayuda</a>
       </ds-banner>
     }
 
-    <section class="plans-summary tw:console-card" aria-labelledby="plans-summary-title">
+    <ng-template #planSummary>
+      <section class="plans-summary tw:console-card" aria-labelledby="plans-summary-title">
       <div class="plans-summary__head">
         <div class="plans-summary__identity">
           <p class="plans-summary__eyebrow">Información del plan</p>
@@ -91,7 +126,6 @@
         <div class="plans-usage__cell">
           <dt>Chats nuevos este mes</dt>
           <dd>{{ usageLabel(data, data.usage.conversationsUsed, data.usage.conversationQuota) }}</dd>
-          <small>Se reinicia el 1 de cada mes</small>
           @if (data.usage.conversationAtLimit) {
             <small class="plans-usage__limit">Límite alcanzado</small>
           }
@@ -99,7 +133,6 @@
         <div class="plans-usage__cell">
           <dt>Respuestas con IA este mes</dt>
           <dd>{{ usageLabel(data, data.usage.aiRepliesUsed, data.usage.aiReplyQuota) }}</dd>
-          <small>Al llegar al límite, el vendedor sigue con respuestas básicas</small>
           @if (data.usage.aiAtLimit) {
             <small class="plans-usage__limit">Límite alcanzado</small>
           }
@@ -114,7 +147,6 @@
         <div class="plans-usage__cell">
           <dt>Usuarios</dt>
           <dd>{{ usageLabel(data, data.usage.seatsUsed, data.usage.seatQuota) }}</dd>
-          <small>Incluye invitaciones pendientes</small>
           @if (data.usage.seatAtLimit) {
             <small class="plans-usage__limit">Límite alcanzado</small>
           }
@@ -130,9 +162,8 @@
         }
         @if (data.usage.aiTextQuota !== 0) {
           <div class="plans-usage__cell">
-            <dt>Textos con IA (tienda · acceso anticipado)</dt>
+            <dt>Textos con IA para la tienda</dt>
             <dd>{{ usageLabel(data, data.usage.aiTextsUsed, data.usage.aiTextQuota) }}</dd>
-            <small>No forman parte oficial del plan</small>
             @if (data.usage.aiTextAtLimit) {
               <small class="plans-usage__limit">Límite alcanzado</small>
             }
@@ -140,24 +171,31 @@
         }
         @if (data.usage.aiImageQuota !== 0) {
           <div class="plans-usage__cell">
-            <dt>Imágenes con IA (tienda · acceso anticipado)</dt>
+            <dt>Imágenes con IA para la tienda</dt>
             <dd>{{ usageLabel(data, data.usage.aiImagesUsed, data.usage.aiImageQuota) }}</dd>
-            <small>No forman parte oficial del plan</small>
             @if (data.usage.aiImageAtLimit) {
               <small class="plans-usage__limit">Límite alcanzado</small>
             }
           </div>
         }
       </dl>
-    </section>
+      </section>
+    </ng-template>
 
-    <section class="plans-compare" aria-labelledby="choose-plan-title">
+    @if (!expired()) {
+      <ng-container [ngTemplateOutlet]="planSummary" />
+    }
+
+    <section class="plans-compare" [class.plans-compare--renewal]="expired()" aria-labelledby="choose-plan-title">
       <div class="plans-compare__head">
         <div>
-          <h2 id="choose-plan-title" class="plans-compare__title">Compara y elige tu plan</h2>
-          <p class="plans-compare__lead">
-            Todos incluyen WhatsApp, Instagram, catálogo y cobros en el chat. Entre planes solo cambia la capacidad.
-          </p>
+          <div class="plans-compare__heading">
+            <h2 id="choose-plan-title" class="plans-compare__title">{{ expired() ? 'Elige tu plan' : 'Compara y elige tu plan' }}</h2>
+            <ds-button type="button" variant="ghost" label="Ver condiciones y ayuda de los planes" (click)="helpOpen.set(true)">
+              <ds-icon name="info" [size]="0.875" /> Condiciones y ayuda
+            </ds-button>
+          </div>
+          <p class="plans-compare__lead">Tienda web y medición desde Crece · Pago único por el período elegido · IGV incluido</p>
         </div>
         @if (periodOptions(data).length) {
           <div class="plan-period" role="group" aria-label="Período de pago">
@@ -179,11 +217,7 @@
         }
       </div>
 
-      @if (months() === 1 && maxDiscount(data) > 0) {
-        <p class="plans-compare__hint">Paga por adelantado y ahorra hasta {{ maxDiscount(data) }} %.</p>
-      }
-
-      @if (data.includedInAllPlans.length) {
+      @if (!expired() && data.includedInAllPlans.length) {
         <div class="plans-included">
           <p class="plans-included__title">Incluido en todos</p>
           <ul class="plans-included__list">
@@ -195,19 +229,27 @@
       }
 
       <ul class="plan-grid">
-        @for (plan of data.plans; track plan.id) {
+        @for (plan of planOptions(); track plan.id) {
+          @let isCurrent = plan.id === data.currentPlan.id;
           <li>
-            <article class="plan-card" [class.plan-card--current]="plan.id === data.currentPlan.id">
+            <article class="plan-card" [class.plan-card--current]="isCurrent">
               <header class="plan-card__header">
                 <h3 class="plan-card__name">{{ plan.name }}</h3>
-                <p class="plan-card__desc">{{ plan.description }}</p>
+                @if (expired()) {
+                  @if (isCurrent) {
+                    <span class="plan-card__badge plan-card__badge--previous">
+                      {{ trialExpired() ? 'Tu plan de prueba' : 'Tu último plan' }}
+                    </span>
+                  }
+                } @else {
+                  <p class="plan-card__desc">{{ plan.description }}</p>
+                }
               </header>
 
-              @if (plan.id === data.currentPlan.id) {
+              @if (isCurrent && !expired()) {
                 <span
                   class="plan-card__badge"
                   [class.plan-card__badge--trial]="data.planStatus === 'TRIAL'"
-                  [class.plan-card__badge--expired]="data.planStatus === 'EXPIRED'"
                 >{{ statusBadge(data) }}</span>
               }
 
@@ -215,7 +257,7 @@
                 @if (priceFor(plan); as price) {
                   <p class="plan-card__amount">
                     <span class="plan-card__money">{{ money(price.monthlyCents) }}</span>
-                    <span class="plan-card__interval">/mes equivalente</span>
+                    <span class="plan-card__interval">{{ price.months === 1 ? '/mes' : '/mes equivalente' }}</span>
                   </p>
                   <p class="plan-card__total">
                     Total a pagar: <strong>{{ money(price.totalCents) }}</strong>
@@ -236,7 +278,7 @@
                 }
               </div>
 
-              @if (plan.note) {
+              @if (plan.note && data.planStatus === 'TRIAL') {
                 <p class="plan-card__note">{{ plan.note }}</p>
               }
 
@@ -246,7 +288,7 @@
                 <ds-button
                   class="plan-card__cta"
                   [block]="true"
-                  [variant]="plan.id === data.currentPlan.id ? 'primary' : 'secondary'"
+                  [variant]="isCurrent ? 'primary' : 'secondary'"
                   [disabled]="!canSelect(plan, data)"
                   (click)="selectPlan(plan)"
                 >
@@ -261,11 +303,36 @@
               </ul>
             </article>
           </li>
+        } @empty {
+          <li><ds-empty-state title="No hay planes disponibles" body="Escríbenos desde Ayuda para reactivar tu cuenta." /></li>
         }
       </ul>
+
+      @if (expired()) {
+        <div class="renewal-links">
+          @if (hasCustomPlan()) {
+            <a class="tw:console-action-secondary" routerLink="/help">Consultar plan a medida</a>
+          }
+          <ds-button variant="secondary" [disabled]="loading() || saving() || !!activeCheckout()" (click)="load()">
+            Actualizar estado
+          </ds-button>
+          <a class="tw:console-action-secondary" routerLink="/get-started">Volver al inicio</a>
+        </div>
+      }
     </section>
 
-    @if (data.chatPacks.length) {
+    @if (expired()) {
+      @if (data.includedInAllPlans.length) {
+        <ds-disclosure title="Qué incluyen los planes">
+          <ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-sm">
+            @for (item of data.includedInAllPlans; track item) { <li>{{ item }}</li> }
+          </ul>
+        </ds-disclosure>
+      }
+      <ds-disclosure title="Tu plan anterior y consumo">
+        <ng-container [ngTemplateOutlet]="planSummary" />
+      </ds-disclosure>
+    } @else if (data.chatPacks.length) {
       <section class="plans-packs tw:console-card" aria-labelledby="chat-packs-title">
         <div class="plans-packs__head">
           <h2 id="chat-packs-title" class="plans-packs__title">Chats extra</h2>
@@ -294,22 +361,38 @@
       </section>
     }
 
-    <p class="plans-hint">{{ data.checkoutHint }}</p>
-    <ds-disclosure title="Condiciones del plan">
-      <ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-sm">
-        @for (note of data.notes; track note) { <li>{{ note }}</li> }
-      </ul>
-    </ds-disclosure>
-    <ds-disclosure title="¿El precio mensual se cobra cada mes?">
-      <p class="tw:m-0 tw:text-sm tw:text-muted">
-        El precio mensual mostrado es el equivalente del período elegido. Pagas de una vez el total indicado para ese período; no hay cobros automáticos.
-      </p>
-    </ds-disclosure>
-    <ds-disclosure title="¿Esta cuenta recibe los pagos de mis clientes?">
-      <p class="tw:m-0 tw:text-sm tw:text-muted">
-        Esta sección corresponde a tu suscripción a Agopify. Configura los pagos de los pedidos de tus clientes desde Cobros.
-      </p>
-    </ds-disclosure>
+    @if (helpOpen()) {
+      <dialog dsModal class="tw:modal-frame" aria-labelledby="plans-help-title" (dsModalClose)="helpOpen.set(false)">
+        <section class="plans-help">
+          <header class="plans-help__header">
+            <h2 id="plans-help-title">Condiciones y ayuda</h2>
+            <ds-button type="button" variant="ghost" label="Cerrar ayuda" (click)="helpOpen.set(false)"><ds-icon name="x" /></ds-button>
+          </header>
+          <div class="plans-help__body">
+            <section>
+              <h3>Pago de tu plan</h3>
+              @if (data.checkoutHint) { <p>{{ data.checkoutHint }}</p> }
+              @else { <p>Pagas de una vez el total del período elegido, con IGV incluido. No hay cobros automáticos.</p> }
+            </section>
+            <section>
+              <h3>Condiciones del plan</h3>
+              <ul>
+                @for (note of data.notes; track note) { <li>{{ note }}</li> }
+              </ul>
+            </section>
+            <section>
+              <h3>Cómo se cuenta el uso</h3>
+              <p>Los chats nuevos se reinician el primer día de cada mes. Al llegar al límite de respuestas con IA, el vendedor sigue con respuestas básicas del catálogo. Los usuarios incluyen las invitaciones pendientes.</p>
+              <p>Los textos e imágenes con IA para la tienda tienen límites de uso propios según el plan.</p>
+            </section>
+            <section>
+              <h3>Pagos de tus clientes</h3>
+              <p>Esta sección gestiona tu suscripción a Agopify. Los pagos de los pedidos se configuran en <a routerLink="/payments" (click)="helpOpen.set(false)">Cobros</a>.</p>
+            </section>
+          </div>
+        </section>
+      </dialog>
+    }
   } @else if (!loading()) {
     <ds-empty-state title="No pudimos cargar tus planes" body="Reintenta para consultar la suscripción y las opciones disponibles.">
       <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>

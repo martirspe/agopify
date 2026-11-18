@@ -1,12 +1,13 @@
 {
   "mode": "ai-core-training-offline",
-  "datasetVersion": "2026.11.03a-training",
+  "datasetVersion": "2026.11.16b-training",
   "dataset": "ai-core-training",
-  "fixtureCount": 35,
+  "fixtureCount": 42,
   "gapsCovered": [
     "A1",
     "A2",
     "A7",
+    "A8",
     "B2",
     "B3",
     "B4",
@@ -19,7 +20,9 @@
     "E5",
     "E6",
     "E7",
+    "E8",
     "F1",
+    "F2",
     "G1",
     "G2"
   ],
@@ -28,15 +31,15 @@
     "footwear",
     "grocery"
   ],
-  "passCount": 35,
+  "passCount": 42,
   "failCount": 0,
   "metrics": {
     "context_retention": {
-      "samples": 22,
+      "samples": 29,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 35,
+      "samples": 42,
       "value": 0
     },
     "intent_accuracy": {
@@ -44,27 +47,27 @@
       "value": 1
     },
     "product_accuracy": {
-      "samples": 0,
-      "value": null
+      "samples": 4,
+      "value": 1
     },
     "price_accuracy": {
-      "samples": 22,
+      "samples": 27,
       "value": 1
     },
     "inventory_accuracy": {
-      "samples": 18,
+      "samples": 20,
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 35,
+      "samples": 42,
       "value": 0
     },
     "tool_selection_accuracy": {
-      "samples": 0,
-      "value": null
+      "samples": 2,
+      "value": 1
     },
     "state_transition_accuracy": {
-      "samples": 4,
+      "samples": 5,
       "value": 1
     },
     "reference_resolution_accuracy": {
@@ -72,7 +75,7 @@
       "value": 1
     },
     "handoff_accuracy": {
-      "samples": 33,
+      "samples": 40,
       "value": 1
     },
     "sales_progression": {
@@ -80,11 +83,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 35,
+      "samples": 42,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 16,
+      "samples": 23,
       "value": 1
     },
     "image_accuracy": {
@@ -94,6 +97,57 @@
   },
   "failures": [],
   "cases": [
+    {
+      "id": "F2-natural-opening-beauty",
+      "gap": "F2",
+      "vertical": "beauty",
+      "failed": false,
+      "replyPreview": "¡Hola! ¿Buscas algo en particular o prefieres que te muestre algunas opciones?",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "product_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
+    {
+      "id": "F2-browse-without-categories-grocery",
+      "gap": "F2",
+      "vertical": "grocery",
+      "failed": false,
+      "replyPreview": "¡Hola! Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taza — S/ 45.00 — Para uso diario\n¿Quieres que te cuente más",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
+    {
+      "id": "F2-missing-gift-detail-footwear",
+      "gap": "F2",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "¡Hola! ¿Para quién es el regalo?",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "product_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
     {
       "id": "A1-ordinal-ultimo-footwear",
       "gap": "A1",
@@ -126,6 +180,44 @@
         "reply_ban_accuracy": 1,
         "state_transition_accuracy": 1,
         "reference_resolution_accuracy": 1
+      }
+    },
+    {
+      "id": "A8-compare-family-beauty",
+      "gap": "A8",
+      "vertical": "beauty",
+      "failed": false,
+      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral amaderado de larga duración\n",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "inventory_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "product_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
+    {
+      "id": "A8-compare-family-footwear",
+      "gap": "A8",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Amortiguación para correr\n• Zapa",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "inventory_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "product_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
       }
     },
     {
@@ -417,7 +509,7 @@
       "gap": "E4",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "*Resumen de tu pedido*\nProductos: S/ 180.00\nEnvío con Olva Courier a Miraflores, Lima: S/ 9.00\n*Total: S/ 189.00*\n\nDespués del pago, envíanos tu dirección exact",
+      "replyPreview": "Tu pedido está pendiente de pago.\n• 1 × Zapatilla Runner A\n*Resumen de tu pedido*\nProductos: S/ 180.00\nEnvío con Olva Courier a Miraflores, Lima: S/ 9.00\n*Total",
       "selectedProductId": "shoe-a",
       "metrics": {
         "repeated_question_rate": 0,
@@ -434,7 +526,7 @@
       "gap": "E4",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "*Resumen de tu pedido*\nProductos: S/ 89.00\nEnvío con Olva Courier a San Isidro, Lima: S/ 9.00\n*Total: S/ 98.00*\n\nDespués del pago, envíanos tu dirección exacta ",
+      "replyPreview": "Tu pedido está pendiente de pago.\n• 1 × Perfume Floral A\n*Resumen de tu pedido*\nProductos: S/ 89.00\nEnvío con Olva Courier a San Isidro, Lima: S/ 9.00\n*Total: S",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,
@@ -661,6 +753,43 @@
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1,
         "handoff_accuracy": 1
+      }
+    },
+    {
+      "id": "E8-registered-district-beauty",
+      "gap": "E8",
+      "vertical": "beauty",
+      "failed": false,
+      "replyPreview": "Tu pedido está pendiente de pago.\n• 1 × Perfume Floral A\nDestino: La Molina, Lima.\nTotal: S/ 108.00.",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "state_transition_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1,
+        "tool_selection_accuracy": 1
+      }
+    },
+    {
+      "id": "E8-conflicting-district-footwear",
+      "gap": "E8",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "Tu pedido está pendiente de pago.\n• 2 × Zapatilla Runner A\nDestino: Yanahuara, Arequipa.\nTotal: S/ 368.00.\nEl equipo revisará los datos que indicaste y te respo",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1,
+        "tool_selection_accuracy": 1
       }
     },
     {

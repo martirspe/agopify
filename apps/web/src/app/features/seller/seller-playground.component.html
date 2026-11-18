@@ -1,19 +1,19 @@
-<dialog dsModal (dsModalClose)="close()" class="tw:modal-frame" aria-labelledby="playground-title" (click)="$event.target === $event.currentTarget && close()">
+<dialog dsModal (dsModalClose)="close()" class="tw:console-scope tw:modal-frame" aria-labelledby="playground-title" (click)="$event.target === $event.currentTarget && close()">
   <div class="playground__panel">
     <header class="playground__head">
       <div>
         <p class="playground__eyebrow">Conversación de prueba</p>
         <h2 id="playground-title">Probar a {{ agentName() }}</h2>
         <p>
-          Misma respuesta que en WhatsApp o Instagram. No llega al cliente ni crea
-          pedidos reales; tampoco cuenta en tus métricas.
+          Conversa con la configuración guardada de tu vendedor.
+          Esta prueba está aislada de tus clientes, pedidos y métricas.
         </p>
       </div>
       <div class="playground__head-actions">
         <ds-button type="button" variant="ghost" [disabled]="sending() || !session()" (click)="reset()">
           Reiniciar
         </ds-button>
-        <button type="button" class="icon-btn" (click)="close()">Cerrar</button>
+        <ds-button type="button" variant="secondary" (click)="close()" label="Cerrar conversación de prueba">Cerrar</ds-button>
       </div>
     </header>
 
@@ -78,7 +78,7 @@
       </div>
 
       <aside class="playground__explain" aria-label="Por qué respondió">
-        <h3>Por qué respondió</h3>
+        <ds-disclosure title="Qué consultó el vendedor">
         <p class="playground__explain-lead">Precio y stock salen solo de tu catálogo</p>
         @if (lastTools().length === 0) {
           <p class="playground__explain-empty">Envía un mensaje para ver qué consultó tu vendedor.</p>
@@ -92,6 +92,7 @@
             }
           </ul>
         }
+        </ds-disclosure>
       </aside>
     </div>
 
@@ -99,6 +100,7 @@
       <label class="tw:sr-only" for="playground-input">Mensaje de prueba</label>
       <input
         id="playground-input"
+        class="tw:console-field"
         type="text"
         autofocus
         [value]="draft()"

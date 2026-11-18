@@ -4,6 +4,7 @@ import {
   DestroyRef,
   Injector,
   afterNextRender,
+  computed,
   inject,
   input,
   linkedSignal,
@@ -61,12 +62,16 @@ export class PlanCheckoutComponent {
 
   readonly checkout = input.required<PlanCheckout>();
   readonly purchase = input.required<PlanPurchase>();
-  /** Final result (active or under review); the page shows it and reloads the plan. */
-  readonly completed = output<PlanPaymentResult>();
+  /** The session may change after a decline, so report the attempt that produced the result. */
+  readonly completed = output<PlanPaymentResult & { paymentId: string }>();
   readonly closed = output<void>();
 
   readonly brickId = BRICK_ID;
   readonly billingPolicy = LEGAL_LINKS.billing;
+  readonly planMonths = computed(() => {
+    const purchase = this.purchase();
+    return 'months' in purchase ? purchase.months : null;
+  });
   /** Starts with the checkout input and is replaced after a declined attempt. */
   readonly session = linkedSignal(() => this.checkout());
   readonly method = signal<PayMethod>('card');
@@ -107,7 +112,7 @@ export class PlanCheckoutComponent {
   }
 
   selectMethod(method: PayMethod): void {
-    if (this.method() === method || this.busy()) return;
+    if (this.method() === method || this.busy() || this.processing()) return;
     this.method.set(method);
     this.errorMessage.set(null);
     if (method === 'card') this.mountBrickAfterRender();
@@ -120,7 +125,7 @@ export class PlanCheckoutComponent {
   }
 
   async payWithYape(): Promise<void> {
-    if (this.busy() || !this.mp) return;
+    if (this.busy() || this.processing() || !this.mp) return;
     if (this.yapeForm.invalid) {
       this.yapeForm.markAllAsTouched();
       this.errorMessage.set('Escribe tu celular de Yape (9 dígitos) y el código de aprobación (6 dígitos).');
@@ -162,6 +167,7 @@ export class PlanCheckoutComponent {
   }
 
   private async onCardSubmit(data: CardFormData, extra?: { paymentTypeId?: string }): Promise<void> {
+    if (this.busy() || this.processing()) return;
     const identification = data.payer?.identification;
     const type = ['DNI', 'CE', 'RUC'].includes(identification?.type ?? '')
       ? (identification?.type as PayPlanRequest['identificationType'])
@@ -185,6 +191,10 @@ export class PlanCheckoutComponent {
     try {
       await this.handle(await this.api.payPlan(this.session().paymentId, body));
     } catch (error) {
+      if (!(error instanceof HttpErrorResponse) || error.status === 0 || error.status >= 500) {
+        await this.handle({ status: 'pending' });
+        return;
+      }
       this.errorMessage.set(this.messageFrom(error, 'No pudimos procesar el pago. Inténtalo de nuevo.'));
       await this.renew();
     }
@@ -196,7 +206,7 @@ export class PlanCheckoutComponent {
       case 'review':
         this.stopPolling();
         this.unmountBrick();
-        this.completed.emit(result);
+        this.complete(result);
         return;
       case 'pending':
         this.processing.set(true);
@@ -204,6 +214,7 @@ export class PlanCheckoutComponent {
         this.schedulePoll();
         return;
       case 'failed':
+        this.stopPolling();
         this.processing.set(false);
         this.errorMessage.set(
           REJECTION_MESSAGES[result.detail ?? ''] ??
@@ -229,7 +240,7 @@ export class PlanCheckoutComponent {
   private schedulePoll(): void {
     if (this.pollTimer || this.destroyed) return;
     if (this.polls >= POLL_LIMIT) {
-      this.completed.emit({ status: 'pending' });
+      this.complete({ status: 'pending' });
       return;
     }
     this.pollTimer = setTimeout(async () => {
@@ -243,6 +254,10 @@ export class PlanCheckoutComponent {
         this.schedulePoll();
       }
     }, POLL_MS);
+  }
+
+  private complete(result: PlanPaymentResult): void {
+    this.completed.emit({ ...result, paymentId: this.session().paymentId });
   }
 
   private stopPolling(): void {

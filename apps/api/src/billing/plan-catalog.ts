@@ -2,8 +2,7 @@ import { PlanTier } from '@prisma/client';
 
 /**
  * Optional features turned on from Integraciones; each plan lists the ones it includes. The sales
- * agent is the sold product. Store/domain/tracking may stay entitled for early access but are not
- * commercial promises in plan highlights until the storefront is officially released.
+ * agent is the sold product. The web store and its measurement tools are included from Crece.
  */
 export type IntegrationKey = 'store' | 'custom_domain' | 'instagram' | 'tracking' | 'team' | 'tiktok_live';
 
@@ -65,7 +64,7 @@ export const PLAN_PERIOD_DAYS = 30;
 export const PLAN_TRIAL_DAYS = 7;
 export const PLAN_CURRENCY = 'PEN';
 /** Plan new businesses try; the database default of `Tenant.planTier` uses the same value. */
-export const TRIAL_PLAN: PlanTier = 'GROW';
+export const TRIAL_PLAN: PlanTier = 'START';
 
 /**
  * AI replies included per new chat. A sales chat uses 6 to 10 replies; 15 covers long chats and
@@ -101,20 +100,18 @@ export const CHAT_PACKS: ChatPackDefinition[] = [
 ];
 
 /**
- * Trial limits: Crece as it is, with lower caps only where each use has a cost (chats and AI).
- * 100 chats of about 8 agent replies stay inside the 1 000 service messages Meta gives each
- * WhatsApp number per month, so the trial costs the business nothing.
+ * The Inicia trial uses the same limits and integrations as paid Inicia.
  */
 export const TRIAL_LIMITS: PlanLimits = {
-  conversationQuota: 100,
-  aiReplyQuota: 100 * AI_REPLIES_PER_CHAT,
-  aiTextQuota: 100,
-  aiImageQuota: 10,
-  productQuota: 100,
-  couponQuota: 5,
-  seatQuota: 2,
-  platformBadge: false,
-  integrations: ['store', 'instagram', 'custom_domain', 'team', 'tiktok_live'],
+  conversationQuota: 50,
+  aiReplyQuota: 50 * AI_REPLIES_PER_CHAT,
+  aiTextQuota: 0,
+  aiImageQuota: 0,
+  productQuota: 25,
+  couponQuota: 0,
+  seatQuota: 1,
+  platformBadge: true,
+  integrations: ['instagram'],
 };
 
 /**
@@ -137,7 +134,6 @@ export const INCLUDED_IN_ALL_PLANS = [
 export const PLAN_NOTES = [
   'Un chat nuevo es una persona que te escribe por primera vez. Si esa persona vuelve a escribirte, no cuenta otra vez.',
   'Las respuestas con IA son las que tu vendedor escribe con inteligencia artificial. Si llegas al máximo del mes, sigue respondiendo con respuestas básicas de tu catálogo hasta el mes siguiente o hasta que sumes chats extra.',
-  'La tienda web aún no forma parte oficial del plan: si la ves en la consola es acceso anticipado, sin compromiso de funciones ni soporte dedicado.',
   'Meta cobra los mensajes de WhatsApp aparte, en tu cuenta de WhatsApp Business: cada número tiene 1 000 respuestas gratis al mes y luego paga unos S/ 0,10 por respuesta. Un chat de venta usa entre 6 y 10 respuestas.',
   'El dinero de tus ventas llega a tu cuenta de Mercado Pago. Agopify no cobra comisión por venta.',
   'Los precios incluyen IGV.',
@@ -159,7 +155,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     platformBadge: true,
     integrations: ['instagram'],
     description: 'Poco volumen. Ideal para probar el vendedor IA.',
-    note: null,
+    note: `${PLAN_TRIAL_DAYS} días gratis · sin tarjeta · 50 chats en la prueba`,
     highlights: [
       '50 chats / mes',
       '25 productos',
@@ -179,9 +175,9 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     couponQuota: 5,
     seatQuota: 2,
     platformBadge: false,
-    integrations: ['store', 'instagram', 'custom_domain', 'team', 'tiktok_live'],
+    integrations: ['store', 'instagram', 'custom_domain', 'tracking', 'team', 'tiktok_live'],
     description: 'El plan para vender todos los días.',
-    note: `${PLAN_TRIAL_DAYS} días gratis · sin tarjeta · 100 chats en la prueba`,
+    note: null,
     highlights: [
       '400 chats / mes',
       '100 productos',

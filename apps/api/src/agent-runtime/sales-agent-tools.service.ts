@@ -344,6 +344,10 @@ export type CatalogOverview = {
 export type BrowseRequest =
   | { kind: 'more' }
   | { kind: 'category'; category: CatalogOverview['categories'][number] }
+  | { kind: 'categories' }
+  | { kind: 'more-categories' }
+  | { kind: 'sample' }
+  | { kind: 'gift' }
   | { kind: 'catalog' };
 
 export type OrderLine = {
@@ -574,8 +578,38 @@ export class SalesAgentToolsService {
 
   async existingOrder(tenantId: string, conversationId: string | null | undefined, orderId: string) {
     if (!conversationId) return null;
-    const order = await this.prisma.order.findFirst({ where: { id: orderId, tenantId, conversationId }, include: { payments: { take: 1, orderBy: { createdAt: 'desc' } } } });
-    return order ? { id: order.id, status: order.status, orderRef: orderReference(order), checkoutUrl: order.payments[0]?.checkoutUrl } : null;
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, tenantId, conversationId },
+      select: {
+        id: true, code: true, status: true, totalCents: true, currency: true,
+        expiresAt: true, delivery: true,
+        items: { select: { title: true, quantity: true } },
+        payments: {
+          where: { tenantId, flow: 'COMMERCE_CHECKOUT' },
+          take: 1,
+          orderBy: { createdAt: 'desc' },
+          select: { status: true, checkoutUrl: true },
+        },
+      },
+    });
+    if (!order) return null;
+    const delivery = order.delivery && typeof order.delivery === 'object' && !Array.isArray(order.delivery)
+      ? order.delivery
+      : null;
+    const payment = order.payments[0];
+    const canPay = order.status === 'PENDING_PAYMENT' &&
+      (!order.expiresAt || order.expiresAt.getTime() > Date.now()) &&
+      payment?.status === 'PENDING';
+    return {
+      id: order.id, status: order.status, orderRef: orderReference(order),
+      checkoutUrl: canPay ? payment.checkoutUrl ?? undefined : undefined,
+      totalLabel: moneyLabel(order.currency, order.totalCents),
+      items: order.items,
+      destination: delivery && typeof delivery.district === 'string' &&
+        typeof delivery.province === 'string' && typeof delivery.department === 'string'
+        ? { district: delivery.district, province: delivery.province, department: delivery.department }
+        : null,
+    };
   }
 
   /**
@@ -679,20 +713,23 @@ export class SalesAgentToolsService {
     if (['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'].includes(order.status)) {
       return { ok: false, paid: true };
     }
+    if (order.status === 'CANCELLED') return { ok: true, orderId: order.id };
     if (!['DRAFT', 'PENDING_PAYMENT'].includes(order.status)) {
       return { ok: false };
     }
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} AND "tenantId" = ${params.tenantId} FOR UPDATE`;
       const fresh = await tx.order.findFirstOrThrow({
         where: { id: order.id, tenantId: params.tenantId },
         include: { items: true },
       });
-      if (fresh.status === 'CANCELLED') return;
-      if (!['DRAFT', 'PENDING_PAYMENT'].includes(fresh.status)) return;
-      await releaseOrder(tx, fresh, 'Cancelado por el comprador en el chat');
+      if (['DRAFT', 'PENDING_PAYMENT'].includes(fresh.status)) {
+        await releaseOrder(tx, fresh, 'Cancelado por el comprador en el chat');
+      } else if (fresh.status !== 'CANCELLED') {
+        return { ok: false, paid: true } as const;
+      }
+      return { ok: true, orderId: fresh.id } as const;
     });
-    return { ok: true, orderId: order.id };
   }
 
   /** Category counts of the whole available catalog, used to summarize it instead of listing it. */
@@ -710,10 +747,10 @@ export class SalesAgentToolsService {
           SELECT lower(translate(trim(category), 'áéíóúüñ', 'aeiouun')) AS key,
             min(trim(category)) AS label, array_agg(DISTINCT category) AS names, count(*)::int AS count
           FROM available CROSS JOIN LATERAL (SELECT DISTINCT unnest(categories) AS category) c
-          WHERE trim(category) <> '' GROUP BY key ORDER BY count DESC, label LIMIT 24
+          WHERE trim(category) <> '' GROUP BY key
         )
         SELECT (SELECT count(*)::int FROM available) AS total,
-          coalesce((SELECT jsonb_agg(to_jsonb(facets) - 'key') FROM facets), '[]'::jsonb) AS categories`),
+          coalesce((SELECT jsonb_agg(to_jsonb(facets) - 'key' ORDER BY facets.count DESC, facets.label) FROM facets), '[]'::jsonb) AS categories`),
       this.storeBase(tenantId),
     ]);
     return {
@@ -729,15 +766,31 @@ export class SalesAgentToolsService {
    * regular search, which ranks by those words.
    */
   browseRequest(text: string, overview: CatalogOverview): BrowseRequest | null {
-    const normalized = normalizeText(text).replace(/\bq\b/g, 'que');
-    const tokens = queryTokens(text).filter(
+    const normalized = normalizeText(text)
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .replace(/^(?:hola+|buenas(?: tardes| noches)?|buenos dias|buen dia)\s+/, '')
+      .replace(/\bq\b/g, 'que')
+      .replace(/\s+por favor$/, '');
+    const tokens = queryTokens(normalized).filter(
       (token) => !BROWSE_WORDS.has(token),
     );
+    if (/^(?:(?:que|cuales) categorias(?: (?:hay|tienes|tienen|manejan|ofrecen))?|(?:quiero ver|ver|muestrame|ensename|dime|lista) (?:todas )?(?:las )?categorias|todas las categorias|(?:que|cuales) (?:tipos|clases) de productos (?:hay|tienes|tienen))$/.test(normalized)) {
+      return { kind: 'categories' };
+    }
+    if (/^(?:(?:solo|solamente) estoy (?:mirando|viendo|curioseando)|estoy (?:mirando|curioseando)|(?:si |dale )?(?:muestrame|ensename|dame)(?: (?:algo|algunas opciones|algunos productos|opciones|productos|lo que tienes))?|quiero ver (?:el catalogo|algunas opciones|algunos productos|productos|opciones)|(?:el )?catalogo(?: completo)?|(?:recomiendame|sugiereme) algo)$/.test(normalized)) {
+      return { kind: 'sample' };
+    }
+    if (/^(?:(?:busco|quiero|necesito|recomiendame) (?:algo para regalar|un regalo)|es para regalar|para regalar|es un regalo)$/.test(normalized)) {
+      return { kind: 'gift' };
+    }
+    if (/^(?:(?:quiero ver|muestrame|ensename) )?mas categorias$/.test(normalized)) {
+      return { kind: 'more-categories' };
+    }
     if (
       /\b(ver mas|mas opciones|otr[oa]s|que mas (tienen|hay)|mas productos|siguientes)\b/.test(
         normalized,
-      ) &&
-      !tokens.length
+      ) && !tokens.length
     ) {
       return { kind: 'more' };
     }
