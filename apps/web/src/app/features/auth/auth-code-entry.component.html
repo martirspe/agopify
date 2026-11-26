@@ -1,0 +1,65 @@
+<form
+  class="auth-form"
+  [formGroup]="form"
+  (ngSubmit)="submit()"
+  [attr.aria-busy]="busy()"
+  novalidate
+>
+  <div class="auth-recipient" role="status">
+    <ds-icon name="mail" [size]="1.1" />
+    <p>
+      Busca tu código en<strong>{{ email() || 'el correo de tu cuenta' }}</strong>
+    </p>
+  </div>
+  <div class="auth-field">
+    <label for="auth-email-code">Código de verificación</label>
+    <span class="auth-input auth-input--code">
+      <input
+        id="auth-email-code"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        formControlName="code"
+        maxlength="6"
+        placeholder="000000"
+        [attr.aria-invalid]="form.controls.code.touched && form.controls.code.invalid"
+        aria-describedby="auth-code-help"
+      />
+    </span>
+    <p
+      id="auth-code-help"
+      [class]="
+        form.controls.code.touched && form.controls.code.invalid
+          ? 'auth-field__error'
+          : 'auth-field__hint'
+      "
+    >
+      {{
+        form.controls.code.touched && form.controls.code.invalid
+          ? 'Escribe los 6 dígitos del último código que recibiste.'
+          : 'Válido por 10 minutos. Puedes pegar los 6 dígitos completos.'
+      }}
+    </p>
+  </div>
+  <ds-button type="submit" [block]="true" [disabled]="busy()"
+    >{{ busy() ? 'Verificando código…' : actionLabel() }}
+    @if (!busy()) {
+      <ds-icon name="arrowRight" [size]="1" />
+    }
+  </ds-button>
+  <p class="auth-help">
+    ¿No encuentras el correo? Revisa la carpeta de spam o solicita un nuevo código.
+  </p>
+  <div class="auth-code-actions">
+    <ds-button
+      type="button"
+      variant="ghost"
+      [disabled]="busy() || resendIn() > 0"
+      (click)="resendCode.emit()"
+      >{{ resendIn() > 0 ? 'Reenviar en ' + resendIn() + ' s' : 'Reenviar código' }}</ds-button
+    >
+    <ds-button type="button" variant="ghost" [disabled]="busy()" (click)="changeEmail.emit()">{{
+      changeLabel()
+    }}</ds-button>
+  </div>
+</form>

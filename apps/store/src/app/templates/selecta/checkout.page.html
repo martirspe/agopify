@@ -126,7 +126,7 @@
 
           <label class="check-label terms-check">
             <input type="checkbox" formControlName="consent" [attr.aria-invalid]="form.controls.consent.touched && form.controls.consent.invalid" />
-            <span>Soy mayor de edad y acepto los <a routerLink="/terminos-y-condiciones" target="_blank">Términos y Condiciones</a> y la <a routerLink="/cambios-y-devoluciones" target="_blank">Política de Cambios y Devoluciones</a>. He leído la <a routerLink="/politica-de-privacidad" target="_blank">Política de Privacidad</a>.@if (carrierChosen()) { <span class="consent-shipping">También acepto la tarifa referencial de envío; cualquier diferencia requerirá mi aprobación antes del despacho.</span> }</span>
+            <span>Soy mayor de edad y acepto los <a routerLink="/terminos" target="_blank">Términos y Condiciones</a> y la <a routerLink="/cambios-y-devoluciones" target="_blank">Política de Cambios y Devoluciones</a>. He leído la <a routerLink="/privacidad" target="_blank">Política de Privacidad</a>.@if (carrierChosen()) { <span class="consent-shipping">También acepto la tarifa referencial de envío; cualquier diferencia requerirá mi aprobación antes del despacho.</span> }</span>
           </label>
           @if (invalid('consent')) { <small class="field-error" role="alert">Acepta los términos y revisa la política de privacidad para continuar.</small> }
           <store-recommendations [handles]="recommendationHandles()" context="checkout" [addToCart]="false" [disabled]="busy() || !!reservedOrder()" (selected)="selectRecommendation($event)" />

@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { DsIconComponent } from '@agopify/ui';
-import { LEGAL_LINKS, PLATFORM_LEGAL } from '../legal/legal-identity';
 
-/** Centered card layout shared by the sign-in and sign-up pages. */
+/** Shared responsive layout for business access, invitations and account recovery. */
 @Component({
   selector: 'app-auth-shell',
   standalone: true,
@@ -14,8 +13,7 @@ import { LEGAL_LINKS, PLATFORM_LEGAL } from '../legal/legal-identity';
 export class AuthShellComponent {
   readonly title = input.required<string>();
   readonly lead = input<string | null>(null);
+  readonly centered = input(false);
 
   protected readonly year = new Date().getFullYear();
-  protected readonly legal = PLATFORM_LEGAL;
-  protected readonly links = LEGAL_LINKS;
 }

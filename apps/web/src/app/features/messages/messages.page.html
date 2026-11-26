@@ -209,12 +209,22 @@
                 }}
               </p>
             </div>
-            <div class="template-box">
-              @if (!templates().length) { <p class="tw:col-span-full">No hay plantillas disponibles para enviar. <a routerLink="/channels">Revisar canal</a></p> }
+            @if (thread.channel.type === 'WHATSAPP') {
+            <p>Envía una plantilla aprobada a clientes que aceptaron recibir tus mensajes. La ventana para mensajes libres se abrirá cuando el cliente responda.</p>
+            <div class="template-box" [attr.aria-busy]="loadingTemplates()">
+              @if (loadingTemplates()) { <p class="tw:col-span-full" role="status">Consultando plantillas aprobadas…</p> }
+              @else if (templatesError()) {
+                <p class="tw:col-span-full" role="alert">{{ templatesError() }}</p>
+              } @else if (!templates().length) {
+                <p class="tw:col-span-full">Esta cuenta no tiene plantillas aprobadas. <a href="https://business.facebook.com/latest/whatsapp_manager/message_templates" target="_blank" rel="noopener noreferrer">Administrar plantillas en Meta</a></p>
+              }
+              <ds-button class="tw:col-span-full" type="button" variant="secondary" [disabled]="loadingTemplates() || sending()" (click)="loadTemplates()">Actualizar plantillas</ds-button>
+              @if (templates().length) {
               <label>
                 Plantilla
                 <ds-select><select
                   [value]="selectedTemplateId()"
+                  [disabled]="sending()"
                   (change)="onTemplateChange($any($event.target).value)"
                 >
                   @for (template of templates(); track template.id) {
@@ -226,12 +236,28 @@
               </label>
               <ds-button
                 type="button"
-                [disabled]="sending() || templates().length === 0"
+                [disabled]="sending() || !templateReady()"
                 (click)="sendTemplate()"
               >
                 {{ sending() ? 'Enviando…' : 'Enviar plantilla' }}
               </ds-button>
+              @if (selectedTemplate(); as template) {
+                <p class="tw:col-span-full">{{ template.body }}</p>
+                @if (template.unsupportedReason) {
+                  <p class="tw:col-span-full" role="status">{{ template.unsupportedReason }}</p>
+                } @else {
+                  @for (name of template.parameterNames; track name; let index = $index) {
+                    <label class="tw:col-span-full">Variable {{ name }}
+                      <input class="tw:console-field" [value]="templateVariables()[index]" [disabled]="sending()" (input)="onTemplateVariable(index, $any($event.target).value)" required />
+                    </label>
+                  }
+                }
+              }
+              }
             </div>
+            } @else {
+              <p>Las plantillas de WhatsApp no están disponibles en este canal.</p>
+            }
           </details>
         }
 

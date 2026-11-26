@@ -25,11 +25,11 @@ test('custom navigation preserves original menu or explicit hide and bounds rout
   assert.deepEqual(themeNavigation({ version: 1, sections: { navigation: {
     label1: 'Tienda', destination1: '/tienda',
     label4: 'Envíos', destination4: '/envios-y-entregas',
-    label8: 'Privacidad', destination8: '/politica-de-privacidad',
+    label8: 'Privacidad', destination8: '/privacidad',
   } } }), [
     { label: 'Tienda', to: '/tienda' },
     { label: 'Envíos', to: '/envios-y-entregas' },
-    { label: 'Privacidad', to: '/politica-de-privacidad' },
+    { label: 'Privacidad', to: '/privacidad' },
   ]);
 });
 

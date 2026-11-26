@@ -25,9 +25,9 @@ describe('template content', () => {
     }, theme: { favicon: 'https://own.test/media/icon.webp', background: '#102030', text: 'red', container: 'wide', spacing: 'airy', typeScale: 'huge', customCss: 'evil' } }, url => url.startsWith('https://own.test/media/'));
     expect(content.sections['navigation']).toEqual({ label1: 'Tienda', destination1: '/tienda' });
     expect(sanitizeContent({ sections: { navigation: {
-      label8: 'Privacidad', destination8: '/politica-de-privacidad',
+      label8: 'Privacidad', destination8: '/privacidad',
       label7: 'Peligro', destination7: 'javascript:alert(1)',
-    } } }).sections['navigation']).toEqual({ label7: 'Peligro', label8: 'Privacidad', destination8: '/politica-de-privacidad' });
+    } } }).sections['navigation']).toEqual({ label7: 'Peligro', label8: 'Privacidad', destination8: '/privacidad' });
     expect(content.sections['social']).toEqual({ instagram: 'https://www.instagram.com/shop' });
     expect(content.theme).toEqual({ favicon: 'https://own.test/media/icon.webp', background: '#102030', container: 'wide', spacing: 'airy' });
     expect(sanitizeContent({ sections: { social: { instagram: 'https://facebook.com/shop' } }, theme: { favicon: 'https://other.test/icon.svg' } }, () => false)).toEqual({ version: 1, sections: {} });

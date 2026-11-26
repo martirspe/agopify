@@ -2,7 +2,7 @@ import type { StoreTemplateContent } from '@agopify/contracts';
 
 const DESTINATIONS = [
   '/', '/tienda', '/carrito', '/legal', '/envios-y-entregas',
-  '/cambios-y-devoluciones', '/terminos-y-condiciones', '/politica-de-privacidad',
+  '/cambios-y-devoluciones', '/terminos', '/privacidad', '/cookies',
 ];
 const MAX_MENU_LINKS = 8;
 /** Undefined means original navigation. Explicit labels create a bounded custom menu. */

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- Auth: presentación y textos unificados en ingreso, registro, código, recuperación, verificación e invitaciones; pasos de alta, código más legible, confirmaciones con acciones claras y reenvío de recuperación con cuenta regresiva. Se conservan los formularios centrados, la aceptación legal breve y el crédito de MARRSO.
+
+- Auth: aceptación legal simplificada a «Acepto los términos y la privacidad» en el registro y las invitaciones, con sus enlaces.
+
+- Auth: formularios centrados en una sola columna, sin contenido lateral y con copyright y crédito Powered by MARRSO en el pie.
+
+- Auth: acceso principal y registro sin contraseña con código de correo, verificación antes de crear el negocio, reenvío con cuenta regresiva, límites por correo/intentos y sugerencias de corrección de email. Recuperación por enlace, Google con vinculación explícita, sesiones por dispositivo, refresh en cookie HttpOnly y revocación inmediata de los nuevos tokens de acceso. Requiere migraciones aditivas; configurar correo real y Google para habilitar esos proveedores. Desarrollo: la compilación excluye `dist-watch` para conservar la recarga del API.
+
+- WhatsApp / Mensajes: las plantillas se consultan en la cuenta real de la conversación y se revalida su aprobación al enviar fuera de las 24 horas. Se respetan idioma y variables, se muestran errores de Meta y se evitan registros de envío sin aceptación. La ventana para mensajes libres sigue cerrada hasta la respuesta del cliente; las plantillas con archivos o parámetros de encabezado/botones informan su limitación en el buzón.
+
+- Legal: los enlaces de términos, privacidad y cookies usan las rutas cortas `/terminos`, `/privacidad` y `/cookies`, con redirección desde las anteriores.
+
 - Planes: la prueba gratuita de siete días corresponde solo a Inicia; el alta y las pruebas existentes adoptan sus límites. Vendedores IA usa encabezados sin numeración en Perfil y canales, como sus demás vistas.
 
 - Planes: la tienda web se comunica como función incluida desde Crece y la medición con Meta Pixel/GA4 también queda disponible desde Crece, incluida la prueba; Integraciones refleja esa disponibilidad.

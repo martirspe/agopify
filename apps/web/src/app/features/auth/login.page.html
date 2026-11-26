@@ -1,82 +1,151 @@
-<app-auth-shell title="Inicia sesión" lead="Gestiona tus agentes, conversaciones y ventas.">
-  <form
-    class="auth-form"
-    [formGroup]="form"
-    (ngSubmit)="submit()"
-    [attr.aria-busy]="submitting()"
-    novalidate
-  >
-    <div class="auth-field">
-      <label for="login-email">Email</label>
-      <span class="auth-input">
-        <span class="auth-input__icon" aria-hidden="true">
-          <ds-icon name="mail" [size]="1.05" />
-        </span>
-        <input
-          id="login-email"
-          formControlName="email"
-          type="email"
-          autocomplete="email"
-          inputmode="email"
-          autocapitalize="none"
-          spellcheck="false"
-          placeholder="tu@negocio.com"
-          [attr.aria-invalid]="emailError() ? true : null"
-          [attr.aria-describedby]="emailError() ? 'login-email-error' : null"
-        />
-      </span>
-      @if (emailError(); as message) {
-        <p id="login-email-error" class="auth-field__error">{{ message }}</p>
+<app-auth-shell
+  [title]="phase() === 'code' ? 'Revisa tu correo' : 'Iniciar sesión'"
+  [lead]="
+    phase() === 'code'
+      ? 'Ingresa el código para acceder a tu negocio.'
+      : phase() === 'password'
+        ? 'Accede con el correo y la contraseña de tu cuenta.'
+        : 'Accede con un código por correo, sin recordar contraseñas.'
+  "
+>
+  @if (googleAvailable() && phase() !== 'code') {
+    <ds-button variant="secondary" [block]="true" [disabled]="submitting()" (click)="google()"
+      >Continuar con Google</ds-button
+    >
+    <p class="auth-divider">o continúa con tu correo</p>
+  }
+  @if (errorMessage(); as error) {
+    <p class="auth-alert" role="alert">
+      <ds-icon name="circleAlert" /><span>{{ error }}</span>
+    </p>
+  }
+  @if (phase() === 'code') {
+    <app-auth-code-entry
+      [email]="sentEmail()"
+      [resetKey]="codeVersion()"
+      [busy]="submitting()"
+      [resendIn]="cooldown.remaining()"
+      (verifyCode)="verifyCode($event)"
+      (resendCode)="requestCode()"
+      (changeEmail)="changePhase('email')"
+    />
+    <ds-button
+      variant="ghost"
+      [block]="true"
+      [disabled]="submitting()"
+      (click)="changePhase('password')"
+      >Usar mi contraseña</ds-button
+    >
+  } @else {
+    <form
+      class="auth-form"
+      [formGroup]="form"
+      (ngSubmit)="phase() === 'password' ? submit() : requestCode()"
+      [attr.aria-busy]="submitting()"
+      novalidate
+    >
+      <div class="auth-field">
+        <label for="login-email">Correo electrónico</label
+        ><span class="auth-input"
+          ><span class="auth-input__icon" aria-hidden="true"
+            ><ds-icon name="mail" [size]="1.05" /></span
+          ><input
+            id="login-email"
+            formControlName="email"
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="254"
+            placeholder="tu@negocio.com"
+            [attr.aria-invalid]="!!emailError()"
+            [attr.aria-describedby]="emailError() ? 'login-email-error' : null"
+        /></span>
+        @if (emailError(); as message) {
+          <p id="login-email-error" class="auth-field__error">{{ message }}</p>
+        }
+      </div>
+      @if (phase() === 'password') {
+        <div class="auth-field">
+          <div class="auth-field__label">
+            <label for="login-password">Contraseña</label
+            ><a routerLink="/auth/forgot-password" [queryParams]="{ redirect: redirectTarget() }"
+              >¿Olvidaste tu contraseña?</a
+            >
+          </div>
+          <span class="auth-input auth-input--password"
+            ><span class="auth-input__icon" aria-hidden="true"
+              ><ds-icon name="lockKeyhole" [size]="1.05" /></span
+            ><input
+              id="login-password"
+              formControlName="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="current-password"
+              maxlength="128"
+              [attr.aria-invalid]="!!passwordError()"
+              [attr.aria-describedby]="passwordError() ? 'login-password-error' : null" /><button
+              type="button"
+              class="auth-input__toggle"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <ds-icon [name]="showPassword() ? 'eyeOff' : 'eye'" [size]="1.05" /></button
+          ></span>
+          @if (passwordError(); as message) {
+            <p id="login-password-error" class="auth-field__error">{{ message }}</p>
+          }
+        </div>
       }
-    </div>
-
-    <div class="auth-field">
-      <label for="login-password">Contraseña</label>
-      <span class="auth-input auth-input--password">
-        <span class="auth-input__icon" aria-hidden="true">
-          <ds-icon name="lockKeyhole" [size]="1.05" />
-        </span>
-        <input
-          id="login-password"
-          formControlName="password"
-          [type]="showPassword() ? 'text' : 'password'"
-          autocomplete="current-password"
-          [attr.aria-invalid]="passwordError() ? true : null"
-          [attr.aria-describedby]="passwordError() ? 'login-password-error' : null"
-        />
-        <button
+      <ds-button
+        type="submit"
+        [block]="true"
+        [disabled]="
+          submitting() ||
+          (phase() === 'email' &&
+            sentEmail() === form.controls.email.value.trim().toLowerCase() &&
+            cooldown.remaining() > 0)
+        "
+        >{{
+          submitting()
+            ? phase() === 'password'
+              ? 'Entrando…'
+              : 'Enviando…'
+            : phase() === 'password'
+              ? 'Iniciar sesión'
+              : requestCooldown() > 0
+                ? 'Enviar en ' + requestCooldown() + ' s'
+                : 'Enviar código de acceso'
+        }}</ds-button
+      >
+      @if (phase() === 'email') {
+        <p class="auth-field__hint">El código es personal, de un solo uso y vence en 10 minutos.</p>
+        <ds-button
           type="button"
-          class="auth-input__toggle"
-          [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-          [attr.aria-pressed]="showPassword()"
-          (click)="showPassword.set(!showPassword())"
+          variant="ghost"
+          [block]="true"
+          [disabled]="submitting()"
+          (click)="changePhase('password')"
+          >Usar contraseña</ds-button
         >
-          <ds-icon [name]="showPassword() ? 'eyeOff' : 'eye'" [size]="1.05" />
-        </button>
-      </span>
-      @if (passwordError(); as message) {
-        <p id="login-password-error" class="auth-field__error">{{ message }}</p>
+      } @else {
+        <ds-button
+          type="button"
+          variant="ghost"
+          [block]="true"
+          [disabled]="submitting()"
+          (click)="changePhase('email')"
+          >Entrar sin contraseña</ds-button
+        >
       }
-    </div>
-
-    @if (turnstileSiteKey(); as siteKey) {
-      <ds-turnstile [siteKey]="siteKey" action="login" theme="light" />
-    }
-
-    @if (errorMessage(); as error) {
-      <p class="auth-alert" role="alert">
-        <ds-icon name="circleAlert" [size]="1.05" />
-        <span>{{ error }}</span>
-      </p>
-    }
-
-    <ds-button type="submit" [block]="true" [disabled]="submitting()">
-      {{ submitting() ? 'Entrando…' : 'Iniciar sesión' }}
-    </ds-button>
-  </form>
-
+    </form>
+  }
+  @if (turnstileSiteKey(); as siteKey) {
+    <ds-turnstile [siteKey]="siteKey" action="login" theme="light" />
+  }
   <p class="auth-switch" authFooter>
-    ¿Nuevo en Agopify?
-    <a routerLink="/auth/register">Crear cuenta</a>
+    ¿Aún no tienes cuenta?
+    <a routerLink="/auth/register" [queryParams]="{ redirect: redirectTarget() }">Crear cuenta</a>
   </p>
 </app-auth-shell>

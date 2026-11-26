@@ -1,20 +1,45 @@
 <app-auth-shell
-  [title]="preview() ? 'Únete a ' + preview()!.businessName : 'Invitación al equipo'"
-  [lead]="preview() ? 'Te invitaron como ' + roleLabels[preview()!.role] + '. Crea tu acceso para empezar.' : null"
+  [title]="
+    invalid()
+      ? 'Invitación no disponible'
+      : preview()
+        ? 'Únete a ' + preview()!.businessName
+        : 'Invitación al equipo'
+  "
+  [lead]="
+    preview()
+      ? 'Te invitaron como ' + roleLabels[preview()!.role] + '. Completa tus datos para unirte.'
+      : null
+  "
+  [centered]="invalid() || loadError()"
 >
   @if (loading()) {
-    <p class="auth-field__hint" aria-busy="true">Revisando tu invitación…</p>
+    <div class="auth-loading" aria-busy="true">
+      <p class="auth-help" role="status">Estamos comprobando tu invitación…</p>
+      <span class="auth-loading__field" aria-hidden="true"></span
+      ><span class="auth-loading__field" aria-hidden="true"></span
+      ><span class="auth-loading__field" aria-hidden="true"></span>
+    </div>
   } @else if (invalid()) {
-    <p class="auth-alert" role="alert">
-      <ds-icon name="circleAlert" [size]="1.05" />
-      <span>Esta invitación ya no es válida o ya fue usada. Pide a tu equipo que te envíe una nueva.</span>
-    </p>
+    <div class="auth-status" role="alert">
+      <span class="auth-status__icon auth-status__icon--error"
+        ><ds-icon name="circleAlert" [size]="1.5"
+      /></span>
+      <p>La invitación venció o ya fue utilizada. Pide a tu equipo que te envíe un nuevo enlace.</p>
+      <div class="auth-status__actions">
+        <a dsLink routerLink="/auth/login">Ir a iniciar sesión</a>
+      </div>
+    </div>
   } @else if (loadError()) {
-    <p class="auth-alert" role="alert">
-      <ds-icon name="circleAlert" [size]="1.05" />
-      <span>No pudimos revisar tu invitación. Revisa tu conexión.</span>
-    </p>
-    <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
+    <div class="auth-status" role="alert">
+      <span class="auth-status__icon auth-status__icon--error"
+        ><ds-icon name="circleAlert" [size]="1.5"
+      /></span>
+      <p>No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.</p>
+      <div class="auth-status__actions">
+        <ds-button type="button" [block]="true" (click)="load()">Volver a intentarlo</ds-button>
+      </div>
+    </div>
   } @else if (preview(); as invite) {
     <form
       class="auth-form"
@@ -24,13 +49,22 @@
       novalidate
     >
       <div class="auth-field">
-        <label for="invite-email">Email</label>
+        <label for="invite-email">Correo de la invitación</label>
         <span class="auth-input">
           <span class="auth-input__icon" aria-hidden="true">
             <ds-icon name="mail" [size]="1.05" />
           </span>
-          <input id="invite-email" type="email" [value]="invite.email" readonly />
+          <input
+            id="invite-email"
+            type="email"
+            [value]="invite.email"
+            readonly
+            aria-describedby="invite-email-help"
+          />
         </span>
+        <p id="invite-email-help" class="auth-field__hint">
+          Esta invitación está vinculada a este correo.
+        </p>
       </div>
 
       <div class="auth-field">
@@ -79,7 +113,9 @@
         @if (error('password'); as message) {
           <p id="invite-password-help" class="auth-field__error">{{ message }}</p>
         } @else {
-          <p id="invite-password-help" class="auth-field__hint">Mínimo 8 caracteres.</p>
+          <p id="invite-password-help" class="auth-field__hint">
+            Crea una contraseña de al menos 8 caracteres para tu cuenta.
+          </p>
         }
       </div>
 
@@ -92,9 +128,9 @@
             [attr.aria-describedby]="error('acceptTerms') ? 'invite-acceptTerms-error' : null"
           />
           <span>
-            Soy mayor de edad y acepto los
-            <a [href]="links.terms" target="_blank" rel="noopener">Términos y Condiciones</a>.
-            He leído la <a [href]="links.privacy" target="_blank" rel="noopener">Política de Privacidad</a>.
+            Acepto los
+            <a [href]="links.terms" target="_blank" rel="noopener">términos</a>
+            y la <a [href]="links.privacy" target="_blank" rel="noopener">privacidad</a>.
           </span>
         </label>
         @if (error('acceptTerms'); as message) {
@@ -115,6 +151,9 @@
 
       <ds-button type="submit" [block]="true" [disabled]="submitting()">
         {{ submitting() ? 'Creando tu acceso…' : 'Unirme al equipo' }}
+        @if (!submitting()) {
+          <ds-icon name="arrowRight" [size]="1" />
+        }
       </ds-button>
     </form>
   }

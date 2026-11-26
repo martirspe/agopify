@@ -7,6 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:auth": "ng test --watch=false --ts-config tsconfig.auth.spec.json --include=src/app/core/auth/**/*.spec.ts --include=src/app/features/auth/**/*.spec.ts --include=src/app/features/profile/**/*.spec.ts",
     "lint": "ng build --configuration development",
     "serve:ssr:web": "node dist/web/server/server.mjs"
   },

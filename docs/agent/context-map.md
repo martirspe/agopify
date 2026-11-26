@@ -37,6 +37,8 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- Business console routes live at the root (`/products`, `/orders`, `/profile`), despite older `/app/*` examples. Auth return paths now follow the executable route table. Browser sessions restore through an HttpOnly refresh cookie, with in-memory access tokens and passwordless email codes; existing API clients retain their bearer/refresh response contract.
+
 - El brief comercial usa `#C8F542` como acento de campaña de la landing; el token global de marca sigue siendo `#CCFF00` según el sistema compartido.
 
 - Consola chrome: page actions live in `ds-page-header` `[dsPageActions]` (right); dark capsule is only `ds-save-bar` when dirty. `ds-action-bar` defaults to dock.

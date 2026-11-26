@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChangePasswordDto, UpdateAccountDto } from './dto/account.dto';
+import { hashAuthToken } from '../auth/auth-actions.service';
 
 export type AccountProfile = {
   id: string;
@@ -14,6 +15,9 @@ export type AccountProfile = {
   business: { name: string };
   memberSince: Date;
   activeSessions: number;
+  emailVerifiedAt: Date | null;
+  googleLinked: boolean;
+  passwordLoginEnabled: boolean;
 };
 
 @Injectable()
@@ -30,7 +34,7 @@ export class AccountService {
         select: {
           role: true,
           tenant: { select: { name: true } },
-          user: { select: { id: true, email: true, fullName: true, createdAt: true } },
+          user: { select: { id: true, email: true, fullName: true, createdAt: true, emailVerifiedAt: true, googleSubject: true, passwordLoginEnabled: true } },
         },
       }),
       this.prisma.refreshToken.count({
@@ -48,6 +52,9 @@ export class AccountService {
       business: { name: membership.tenant.name },
       memberSince: membership.user.createdAt,
       activeSessions,
+      emailVerifiedAt: membership.user.emailVerifiedAt,
+      googleLinked: Boolean(membership.user.googleSubject),
+      passwordLoginEnabled: membership.user.passwordLoginEnabled,
     };
   }
 
@@ -73,12 +80,34 @@ export class AccountService {
       throw new BadRequestException('La nueva contraseña debe ser distinta de la actual.');
     }
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
-    await this.prisma.user.update({ where: { id: user.userId }, data: { passwordHash } });
-    const revokedSessions = await this.auth.revokeOtherSessions(user.userId, dto.refreshToken);
-    return { revokedSessions };
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.userId} FOR UPDATE`;
+      const current = await tx.user.findUnique({ where: { id: user.userId }, select: { passwordHash: true } });
+      if (!current || current.passwordHash !== account.passwordHash) throw new BadRequestException('Tu contraseña cambió. Vuelve a intentarlo.');
+      const currentToken = dto.refreshToken ? await tx.refreshToken.findFirst({ where: { userId: user.userId, tokenHash: hashAuthToken(dto.refreshToken), platform: false }, select: { sessionId: true } }) : null;
+      const keepSession = user.sessionId ?? currentToken?.sessionId;
+      await tx.user.update({ where: { id: user.userId }, data: { passwordHash, passwordLoginEnabled: true } });
+      const revoked = await tx.refreshToken.updateMany({ where: { userId: user.userId, platform: false, revokedAt: null, ...(keepSession ? { sessionId: { not: keepSession } } : {}) }, data: { revokedAt: new Date() } });
+      await tx.authAction.updateMany({ where: { userId: user.userId, purpose: { in: ['reset', 'google'] }, consumedAt: null }, data: { consumedAt: new Date() } });
+      return { revokedSessions: revoked.count };
+    });
   }
 
   async revokeOtherSessions(user: AuthUserPayload, refreshToken: string): Promise<{ revokedSessions: number }> {
-    return { revokedSessions: await this.auth.revokeOtherSessions(user.userId, refreshToken) };
+    return { revokedSessions: await this.auth.revokeOtherSessions(user.userId, refreshToken, user.sessionId) };
+  }
+
+  async sessions(user: AuthUserPayload, refreshToken?: string) {
+    const rows = await this.prisma.refreshToken.findMany({
+      where: { userId: user.userId, platform: false, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { sessionId: true, device: true, createdAt: true, expiresAt: true, tokenHash: true },
+      orderBy: { createdAt: 'desc' }, take: 100,
+    });
+    const currentHash = refreshToken ? hashAuthToken(refreshToken) : null;
+    return rows.map(({ tokenHash, ...row }) => ({ ...row, current: user.sessionId ? row.sessionId === user.sessionId : tokenHash === currentHash }));
+  }
+
+  async revokeSession(user: AuthUserPayload, sessionId: string) {
+    return { revokedSessions: await this.auth.revokeSession(user.userId, sessionId) };
   }
 }

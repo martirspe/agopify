@@ -19,6 +19,12 @@ const AWS_REGION = /^[a-z]{2}(-[a-z]+)+-\d$/;
 const TURNSTILE_KEY = /^[\w-]{20,128}$/;
 
 class EnvironmentVariables {
+  @IsOptional() @IsString() @Matches(/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/)
+  GOOGLE_CLIENT_ID?: string;
+  @IsOptional() @IsString() @MinLength(1)
+  GOOGLE_CLIENT_SECRET?: string;
+  @IsOptional() @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  GOOGLE_REDIRECT_URI?: string;
   /** `ai-core` ≈ durable path; `shadow` = durable process without customer send. */
   @IsOptional() @IsIn(['legacy', 'sales-engine-v2', 'ai-core', 'shadow'])
   SALES_ENGINE_MODE?: string;
@@ -106,6 +112,9 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   JWT_REFRESH_EXPIRES_IN?: string;
+
+  @IsOptional() @IsInt() @Min(1) @Max(90)
+  JWT_REFRESH_EXPIRES_DAYS?: number;
 
   @IsOptional()
   @IsString()
@@ -278,6 +287,14 @@ export function validateEnv(config: Record<string, unknown>) {
 
   if (errors.length > 0) {
     throw new Error(errors.map(error => `${error.property}: ${Object.values(error.constraints || {}).join(', ')}`).join('; '));
+  }
+  if (validated.GOOGLE_CLIENT_ID || validated.GOOGLE_CLIENT_SECRET || validated.GOOGLE_REDIRECT_URI) {
+    if (!validated.GOOGLE_CLIENT_ID || !validated.GOOGLE_CLIENT_SECRET || !validated.GOOGLE_REDIRECT_URI) throw new Error('Google sign-in requires GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI together');
+    const redirect = new URL(validated.GOOGLE_REDIRECT_URI);
+    if (redirect.pathname !== '/api/v1/auth/google/callback' || redirect.search || redirect.hash || redirect.username || redirect.password) throw new Error('GOOGLE_REDIRECT_URI must point to /api/v1/auth/google/callback without query or credentials');
+    if (validated.NODE_ENV === 'production' && (redirect.protocol !== 'https:' || !/^https:\/\/[^,]+$/.test(validated.CORS_ORIGIN ?? ''))) throw new Error('Google sign-in requires HTTPS and one CORS_ORIGIN in production');
+    if (validated.NODE_ENV === 'production' && redirect.origin !== validated.CORS_ORIGIN) throw new Error('GOOGLE_REDIRECT_URI must use the console origin so its session cookie reaches the console API proxy');
+    if (redirect.protocol !== 'https:' && redirect.hostname !== 'localhost') throw new Error('Google HTTP callback is only allowed on localhost');
   }
   if (validated.CHANNEL_CREDENTIALS_KEY && !parseCredentialsKey(validated.CHANNEL_CREDENTIALS_KEY)) {
     throw new Error('CHANNEL_CREDENTIALS_KEY must be 32 bytes as 64 hex characters or base64');

@@ -25,8 +25,6 @@ export const SELECTA_ROUTES: Routes = [
         resolve: { list: catalogResolver },
         runGuardsAndResolvers: 'always',
       },
-      { path: 'terminos', redirectTo: '/terminos-y-condiciones' },
-      { path: 'privacidad', redirectTo: '/politica-de-privacidad' },
       {
         path: 'producto/:handle',
         resolve: { productLoaded: selectaProductResolver },

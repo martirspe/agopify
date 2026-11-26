@@ -14,6 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { auditTime, tap } from 'rxjs';
 import { DsButtonComponent } from '@agopify/ui';
@@ -25,6 +26,7 @@ import {
   ConversationDetail,
   ConversationListItem,
   MessagingApiService,
+  MessageTemplate,
 } from '../../core/api/messaging-api.service';
 
 /** Distance from the bottom (px) under which a refreshed thread keeps following new messages. */
@@ -84,17 +86,18 @@ export class MessagesPage {
   readonly errorMessage = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly lastOrderId = signal<string | null>(null);
-  readonly templates = signal<
-    Array<{
-      id: string;
-      name: string;
-      language: string;
-      category: string;
-      body: string;
-      description: string;
-    }>
-  >([]);
+  readonly templates = signal<MessageTemplate[]>([]);
+  readonly loadingTemplates = signal(false);
+  readonly templatesError = signal<string | null>(null);
+  readonly templateVariables = signal<string[]>([]);
   readonly selectedTemplateId = signal('');
+  readonly selectedTemplate = computed(() => this.templates().find(item => item.id === this.selectedTemplateId()));
+  readonly templateReady = computed(() => {
+    const template = this.selectedTemplate();
+    return Boolean(template && !template.unsupportedReason && !this.loadingTemplates() &&
+      this.templateVariables().length === template.parameterNames.length &&
+      this.templateVariables().every(value => value.trim() && !/[\r\n\t]/.test(value)));
+  });
 
   readonly composer = this.fb.nonNullable.group({
     text: ['', [Validators.required, Validators.minLength(1)]],
@@ -124,7 +127,6 @@ export class MessagesPage {
       }
     });
     void this.loadProducts();
-    void this.loadTemplates();
 
     this.inboxStream
       .events()
@@ -176,12 +178,24 @@ export class MessagesPage {
   }
 
   async loadTemplates(): Promise<void> {
+    const thread = this.selected();
+    if (!thread || thread.channel.type !== 'WHATSAPP') return;
+    const request = this.threadRequest;
+    this.loadingTemplates.set(true);
+    this.templatesError.set(null);
+    this.templates.set([]);
+    this.selectedTemplateId.set('');
+    this.templateVariables.set([]);
     try {
-      const data = await this.api.listTemplates();
+      const data = await this.api.listTemplates(thread.id);
+      if (request !== this.threadRequest || this.destroyRef.destroyed) return;
       this.templates.set(data);
-      this.selectedTemplateId.set(data[0]?.id ?? '');
-    } catch {
-      this.templates.set([]);
+      this.onTemplateChange(data.find(item => !item.unsupportedReason)?.id ?? data[0]?.id ?? '');
+    } catch (error) {
+      if (request !== this.threadRequest || this.destroyRef.destroyed) return;
+      this.templatesError.set(this.apiError(error, 'No pudimos cargar las plantillas de WhatsApp.'));
+    } finally {
+      if (request === this.threadRequest) this.loadingTemplates.set(false);
     }
   }
 
@@ -227,10 +241,16 @@ export class MessagesPage {
     this.threadError.set(false);
     this.notice.set(null);
     this.errorMessage.set(null);
+    this.templates.set([]);
+    this.selectedTemplateId.set('');
+    this.templateVariables.set([]);
+    this.templatesError.set(null);
+    this.loadingTemplates.set(false);
     try {
       const thread = await this.api.getConversation(id);
       if (request !== this.threadRequest || this.destroyRef.destroyed) return;
       this.selected.set(thread);
+      void this.loadTemplates();
       this.syncFiltersToUrl(id);
       this.scrollToLatest();
     } catch {
@@ -398,26 +418,36 @@ export class MessagesPage {
 
   onTemplateChange(value: string): void {
     this.selectedTemplateId.set(value);
+    this.templateVariables.set(this.selectedTemplate()?.parameterNames.map(() => '') ?? []);
+  }
+
+  onTemplateVariable(index: number, value: string): void {
+    this.templateVariables.update(values => values.map((current, i) => i === index ? value : current));
+  }
+
+  private apiError(error: unknown, fallback: string): string {
+    return error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
+      ? error.error.message : fallback;
   }
 
   async sendTemplate(): Promise<void> {
     if (this.sending()) return;
     const thread = this.selected();
     const templateId = this.selectedTemplateId();
-    if (!thread || !templateId) return;
+    if (!thread || !templateId || !this.templateReady()) return;
     this.sending.set(true);
     this.errorMessage.set(null);
     try {
       const result = await this.api.sendTemplate(thread.id, {
         templateId,
-        variables: [thread.contactName || 'cliente'],
+        variables: this.templateVariables(),
       });
       if (this.openedConversationId() === thread.id) await this.openConversation(thread.id);
       await this.loadList();
       this.notice.set(result.notice);
-    } catch {
+    } catch (error) {
       this.errorMessage.set(
-        'No se pudo enviar la plantilla. Revisa el canal WhatsApp.',
+        this.apiError(error, 'No se pudo enviar la plantilla. Revisa el canal WhatsApp.'),
       );
     } finally {
       this.sending.set(false);

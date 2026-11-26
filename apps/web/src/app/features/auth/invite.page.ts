@@ -9,12 +9,12 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DsButtonComponent, DsIconComponent, DsTurnstileComponent } from '@agopify/ui';
+import { DsButtonComponent, DsIconComponent, DsTurnstileComponent, DsLinkComponent } from '@agopify/ui';
 import { messageFrom } from '../../core/api/api-error';
 import { AuthApiService, InvitePreview } from '../../core/auth/auth-api.service';
 import { authErrorMessage, CHALLENGE_PENDING } from './auth-errors';
 import { LEGAL_LINKS } from '../legal/legal-identity';
-import { type FieldMessages, TERMS_REQUIRED, fieldError, focusFirstInvalid } from './auth-form';
+import { type FieldMessages, TERMS_REQUIRED, fieldError, focusFirstInvalid, passwordBytesValidator } from './auth-form';
 import { AuthShellComponent } from './auth-shell.component';
 
 type InviteField = 'fullName' | 'password' | 'acceptTerms';
@@ -38,6 +38,7 @@ const ROLE_LABELS: Record<InvitePreview['role'], string> = {
     ReactiveFormsModule,
     RouterLink,
     DsButtonComponent,
+    DsLinkComponent,
     DsIconComponent,
     DsTurnstileComponent,
     AuthShellComponent,
@@ -66,7 +67,7 @@ export class InvitePage {
 
   readonly form = this.fb.nonNullable.group({
     fullName: ['', [Validators.required, Validators.minLength(2)]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+    password: ['', [Validators.required, Validators.minLength(8), passwordBytesValidator]],
     acceptTerms: [false, Validators.requiredTrue],
   });
   readonly links = LEGAL_LINKS;
@@ -103,6 +104,7 @@ export class InvitePage {
   }
 
   async submit(): Promise<void> {
+    if (this.submitting()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       focusFirstInvalid(this.host);
@@ -128,8 +130,8 @@ export class InvitePage {
       this.errorMessage.set(
         authErrorMessage(error) ?? messageFrom(error, 'No pudimos crear tu acceso. Inténtalo de nuevo.'),
       );
-      widget?.reset();
     } finally {
+      widget?.reset();
       this.submitting.set(false);
     }
   }

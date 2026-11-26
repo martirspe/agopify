@@ -20,6 +20,7 @@ import {
   SendMessageDto,
   SendTemplateDto,
   UpdateConversationDto,
+  ListTemplatesDto,
 } from './dto/conversations.dto';
 
 @ApiTags('conversations')
@@ -40,8 +41,8 @@ export class ConversationsController {
   }
 
   @Get('templates')
-  listTemplates() {
-    return this.conversationsService.listTemplates();
+  listTemplates(@CurrentUser() user: AuthUserPayload, @Query() query: ListTemplatesDto) {
+    return this.conversationsService.listTemplates(user.tenantId, query.conversationId);
   }
 
   @Get()

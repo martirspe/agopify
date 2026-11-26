@@ -19,12 +19,43 @@ El `ADMIN` de un negocio y el `ADMIN` de plataforma son roles distintos: el prim
 
 ## 1. Negocios: registro público
 
-La persona entra a `/auth/register` en la consola y completa nombre, correo, contraseña (mínimo 8 caracteres) y nombre del negocio.
+La persona entra a `/auth/register` y completa su nombre, correo y nombre del negocio, y acepta los términos. No necesita crear una contraseña.
 
-- En una sola operación se crean la cuenta, el negocio, su membresía como `OWNER` y un vendedor IA inicial; luego queda con la sesión iniciada.
+- Se envía un código de seis dígitos. La cuenta, el negocio, la membresía `OWNER` y el vendedor IA inicial se crean en una sola transacción únicamente después de verificar el correo; entonces se inicia la sesión.
 - El negocio empieza con 7 días de prueba del plan Inicia.
 - Protecciones: Cloudflare Turnstile (acción `register`) y límite de 5 intentos por minuto por IP. Un correo solo puede tener una cuenta.
-- API: `POST /api/v1/auth/register`. Inicio de sesión: `/auth/login` (`POST /api/v1/auth/login`).
+- API principal: `POST /api/v1/auth/register-code/request` y `/register-code/verify`. El endpoint anterior `/auth/register` conserva el contrato con contraseña para clientes existentes.
+
+### Acceso sin contraseña
+
+`/auth/login` muestra primero el acceso por código de correo. La opción **Prefiero usar mi contraseña** conserva el acceso tradicional. El código confirma también la titularidad del correo de una cuenta existente.
+
+- Código válido durante 10 minutos, de un solo uso y con un máximo de cinco intentos. Los intentos fallidos se confirman en la base incluso si el acceso se rechaza.
+- Reenvío después de 60 segundos y máximo de cinco solicitudes por correo por hora, además de los límites por IP y Turnstile. El reenvío invalida el código anterior.
+- El código se almacena mediante HMAC con una clave del servidor y queda vinculado a su propósito y desafío; no se guarda ni se devuelve en claro.
+- El mensaje de solicitud no revela si existe una cuenta. Los códigos de una acción no permiten completar otra.
+- API: `POST /api/v1/auth/login-code/request` y `/login-code/verify`.
+
+### Google, verificación y recuperación
+
+- Google usa autorización del lado del servidor, PKCE y un estado de un solo uso vinculado al navegador. Un correo ya registrado no se vincula automáticamente: el usuario inicia sesión y elige **Vincular mi cuenta de Google** desde Mi perfil, usando el mismo correo.
+- Las cuentas nuevas de Google también requieren nombre, negocio y aceptación de términos. Un acceso no crea negocios de forma implícita.
+- `/auth/verify-email` permite confirmar por código; los enlaces enviados al correo siguen funcionando. Las cuentas existentes conservan acceso mientras verifican su dirección.
+- `/auth/forgot-password` solicita el enlace de recuperación; `/auth/reset-password` define la nueva contraseña. El enlace vence a los 20 minutos, se usa una vez y revoca todas las sesiones al consumirse. La nueva contraseña no inicia sesión automáticamente.
+- Los enlaces llevan el token en el fragmento (`#token=…`), que no viaja al servidor en la URL. La pantalla lo retira del historial al leerlo. No se registran códigos, enlaces ni direcciones en logs de auth.
+
+### Configuración y despliegue
+
+`GET /api/v1/auth/config` publica solo los indicadores `google` y `email`. Un método sin configuración no simula accesos ni envíos.
+
+- Correo real: `EMAIL_MODE=live`, `EMAIL_FROM` y la configuración existente de Amazon SES o Resend. En `preview` no se envían correos ni se publican códigos de desarrollo. Validar el remitente y la entrega antes de habilitar el registro por correo en producción.
+- Google: configurar conjuntamente `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI` en el servidor. Registrar el callback exacto `/api/v1/auth/google/callback` en Google Cloud. En producción usa el origen HTTPS de la consola (su proxy de API), igual a `CORS_ORIGIN`, para que la cookie quede en el host correcto.
+- Aplicar las migraciones de auth y desplegar la API antes de la consola. Son aditivas y conservan usuarios y datos. El valor predeterminado de sesión en PostgreSQL permite convivir temporalmente con instancias antiguas de la API.
+- El refresh del navegador se guarda en una cookie de host, `HttpOnly`, `SameSite=Lax` y `Secure` en producción. Las mutaciones que usan esa cookie exigen el `Origin` exacto de la consola. El token de acceso vive en memoria. Los tokens antiguos de `localStorage` se migran al restaurar la sesión y después se eliminan.
+- La rotación se serializa entre pestañas mediante Web Locks. Reutilizar un refresh anterior revoca su familia. El cierre de sesión se comunica entre pestañas; un marcador local sin credenciales conserva la intención de cierre si falla la red.
+- Los nuevos tokens de acceso incluyen una sesión verificable en la base y dejan de funcionar al revocarla. Los tokens emitidos antes del cambio, sin ese identificador, mantienen como máximo sus 15 minutos originales.
+
+Verificación de auth: `npm run test:auth -w @agopify/web`; en la base aislada, suites `auth-codes.e2e-spec.ts` y `auth-lifecycle.e2e-spec.ts`. Nunca se envían correos reales durante estas pruebas.
 
 ## 2. Equipo de un negocio: invitaciones
 
@@ -51,8 +82,8 @@ API: `GET /api/v1/team`, `POST /api/v1/team/invites`, `DELETE /api/v1/team/invit
 Cualquier usuario del negocio (dueño, administrador o asesor) gestiona su propia cuenta en **Mi perfil** (`/app/profile`, desde su nombre al pie del menú):
 
 - Edita su nombre. El correo es de solo lectura.
-- Cambia su contraseña con la actual (mínimo 8 caracteres, 5 intentos por minuto). Ese dispositivo sigue conectado y se cierran las demás sesiones del negocio; los tokens de acceso ya emitidos vencen en 15 minutos.
-- Ve cuántas sesiones tiene abiertas y puede cerrar las de los demás dispositivos.
+- Cambia su contraseña con la actual (mínimo 8 caracteres y máximo 72 bytes UTF-8, 5 intentos por minuto). Ese dispositivo sigue conectado y se revocan las demás sesiones del negocio. Una cuenta sin contraseña puede crearla por recuperación de correo.
+- Ve las sesiones por navegador y tipo de dispositivo, identifica la actual y cierra una sesión concreta o todas las demás.
 - Al cerrar sesión se revoca el refresh token de ese dispositivo en la API.
 
 API: `GET|PATCH /api/v1/account/me`, `POST /api/v1/account/password`, `POST /api/v1/account/sessions/revoke-others`, `POST /api/v1/auth/logout`.

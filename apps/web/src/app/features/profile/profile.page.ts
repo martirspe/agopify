@@ -3,7 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DsButtonComponent, DsConfirmService, DsIconComponent, DsFormSectionComponent, DsDisclosureComponent, DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent, DsEmptyStateComponent } from '@agopify/ui';
-import { AccountApiService } from '../../core/api/account-api.service';
+import { AccountApiService, AccountSession } from '../../core/api/account-api.service';
+import { passwordBytesValidator } from '../auth/auth-form';
 import { messageFrom } from '../../core/api/api-error';
 import { AuthApiService, type MembershipRole } from '../../core/auth/auth-api.service';
 import { initialsOf, passwordStrength } from './profile-utils';
@@ -33,6 +34,11 @@ export class ProfilePage {
   private readonly confirmDialog = inject(DsConfirmService);
 
   readonly profile = this.account.profile;
+  readonly sessions = signal<AccountSession[]>([]);
+  readonly securityNotice = signal<Notice | null>(null);
+  readonly securityBusy = signal(false);
+  readonly googleAvailable = signal(false);
+  readonly emailAvailable = signal(false);
   readonly loading = signal(true);
   readonly loadError = signal(false);
   readonly savingName = signal(false);
@@ -55,7 +61,7 @@ export class ProfilePage {
 
   readonly passwordForm = this.fb.nonNullable.group({
     currentPassword: ['', [Validators.required, Validators.maxLength(128)]],
-    newPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
+    newPassword: ['', [Validators.required, Validators.minLength(8), passwordBytesValidator]],
     confirmPassword: ['', [Validators.required]],
   });
 
@@ -84,6 +90,7 @@ export class ProfilePage {
 
   constructor() {
     void this.load();
+    void this.auth.config().then((config) => { this.googleAvailable.set(config.google); this.emailAvailable.set(config.email); }).catch(() => undefined);
   }
 
   async load(): Promise<void> {
@@ -95,6 +102,7 @@ export class ProfilePage {
       const profile = await this.account.load();
       this.nameForm.reset({ fullName: profile.fullName ?? '' });
       this.sessionsStale.set(false);
+      try { this.sessions.set(await this.account.sessions()); } catch { this.sessionsStale.set(true); }
     } catch {
       this.loadError.set(true);
     } finally {
@@ -208,6 +216,7 @@ export class ProfilePage {
     const field = this.passwordForm.controls[control];
     if (control === 'confirmPassword' && this.mismatch()) return 'Las contraseñas no coinciden.';
     if (!field.touched || !field.invalid) return null;
+    if (field.hasError('passwordBytes')) return 'La nueva contraseña puede tener hasta 72 bytes.';
     if (field.hasError('maxlength')) return 'Usa un máximo de 128 caracteres.';
     if (field.hasError('minlength')) return 'Usa al menos 8 caracteres.';
     return control === 'currentPassword' ? 'Escribe tu contraseña actual.' : control === 'newPassword' ? 'Escribe la nueva contraseña.' : 'Repite la nueva contraseña.';
@@ -222,12 +231,39 @@ export class ProfilePage {
   async refreshSessions(): Promise<void> {
     if (this.refreshingSessions()) return;
     this.refreshingSessions.set(true);
-    try { await this.account.load(); this.sessionsStale.set(false); }
+    try { await this.account.load(); this.sessions.set(await this.account.sessions()); this.sessionsStale.set(false); }
     catch { this.sessionsStale.set(true); }
     finally { this.refreshingSessions.set(false); }
   }
 
   private sessionsLabel(count: number): string {
     return count === 1 ? '1 sesión' : `${count} sesiones`;
+  }
+
+  async verifyEmail(): Promise<void> {
+    if (this.securityBusy()) return;
+    this.securityBusy.set(true); this.securityNotice.set(null);
+    try { const result = await this.auth.resendVerification(); this.securityNotice.set({ tone: 'success', text: result.message }); }
+    catch (error) { this.securityNotice.set({ tone: 'danger', text: messageFrom(error, 'No pudimos enviar el enlace. Inténtalo más tarde.') }); }
+    finally { this.securityBusy.set(false); }
+  }
+
+  async linkGoogle(): Promise<void> {
+    if (this.securityBusy()) return;
+    this.securityBusy.set(true); this.securityNotice.set(null);
+    try { await this.auth.linkGoogle(); }
+    catch (error) { this.securityNotice.set({ tone: 'danger', text: messageFrom(error, 'No pudimos conectar con Google.') }); }
+    finally { this.securityBusy.set(false); }
+  }
+
+  sessionDate(value: string): string { return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
+
+  async revokeSession(session: AccountSession): Promise<void> {
+    if (this.busy() || this.securityBusy() || session.current) return;
+    if (!await this.confirmDialog.confirm({ title: '¿Cerrar esta sesión?', message: 'Este dispositivo tendrá que iniciar sesión de nuevo.', confirmLabel: 'Cerrar sesión', cancelLabel: 'Cancelar', tone: 'danger' })) return;
+    this.securityBusy.set(true);
+    try { await this.account.revokeSession(session.sessionId); await this.refreshSessions(); this.sessionNotice.set({ tone: 'success', text: 'Sesión cerrada.' }); }
+    catch (error) { this.sessionNotice.set({ tone: 'danger', text: messageFrom(error, 'No pudimos cerrar esa sesión.') }); }
+    finally { this.securityBusy.set(false); }
   }
 }

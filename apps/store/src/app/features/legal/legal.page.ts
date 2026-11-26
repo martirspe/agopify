@@ -28,7 +28,7 @@ export class LegalPage {
   readonly doc = computed(() => (this.slug ? this.docs().find((d) => d.slug === this.slug) ?? null : null));
   private readonly analytics = inject(AnalyticsService);
   readonly canChangeConsent = computed(
-    () => this.doc()?.slug === 'politica-de-cookies' && Boolean(this.analytics.tracking()) && !this.analytics.askConsent(),
+    () => this.doc()?.slug === 'cookies' && Boolean(this.analytics.tracking()) && !this.analytics.askConsent(),
   );
   readonly updated = computed(() => {
     const store = this.store();

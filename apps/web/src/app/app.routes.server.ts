@@ -1,6 +1,9 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
 
 export const serverRoutes: ServerRoute[] = [
+  { path: 'auth/reset-password', renderMode: RenderMode.Client },
+  { path: 'auth/verify-email', renderMode: RenderMode.Client },
+  { path: 'auth/google/callback', renderMode: RenderMode.Client },
   // The console needs the session stored in the browser; rendering it at build time would call the API.
   // app.agopify.com is the console host, so console pages live at the URL root.
   {

@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req, Res } from '@nestjs/common';
+import type { FastifyRequest, FastifyReply } from 'fastify';
+import { AuthBrowser } from '../auth/auth-browser';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
@@ -11,7 +13,7 @@ import { TeamService } from './team.service';
 @ApiBearerAuth()
 @Controller('team')
 export class TeamController {
-  constructor(private readonly team: TeamService) {}
+  constructor(private readonly team: TeamService, private readonly browser: AuthBrowser) {}
 
   @Get()
   overview(@CurrentUser() user: AuthUserPayload) {
@@ -52,7 +54,13 @@ export class TeamController {
   @RateLimit('team-invite-accept', 5)
   @Turnstile('register')
   @Post('invites/accept/:token')
-  acceptInvite(@Param() params: InviteTokenParamDto, @Body() dto: AcceptInviteDto) {
-    return this.team.acceptInvite(params.token, dto);
+  async acceptInvite(@Param() params: InviteTokenParamDto, @Body() dto: AcceptInviteDto, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    if (this.browser.isBrowser(req)) this.browser.assertOrigin(req);
+    const tokens = await this.team.acceptInvite(params.token, dto);
+    reply.header('Cache-Control', 'no-store');
+    if (!this.browser.isBrowser(req)) return tokens;
+    this.browser.setRefresh(reply, tokens.refreshToken, tokens.refreshExpiresAt);
+    const { refreshToken: _token, refreshExpiresAt: _expires, ...response } = tokens;
+    return response;
   }
 }

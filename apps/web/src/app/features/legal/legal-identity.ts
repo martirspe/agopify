@@ -17,9 +17,9 @@ export const PLATFORM_LEGAL = {
 export const LEGAL_UPDATED_AT = '2026-11-02';
 
 export const LEGAL_LINKS = {
-  terms: '/terminos-y-condiciones',
-  privacy: '/politica-de-privacidad',
-  cookies: '/politica-de-cookies',
+  terms: '/terminos',
+  privacy: '/privacidad',
+  cookies: '/cookies',
   billing: '/planes-pagos-y-reembolsos',
   dataProcessing: '/tratamiento-de-datos',
   acceptableUse: '/uso-aceptable',

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { PasswordByteLimit } from '../../auth/password-policy';
 
 export class UpdateAccountDto {
   @ApiProperty({ example: 'María Pérez' })
@@ -19,7 +20,8 @@ export class ChangePasswordDto {
   @ApiProperty({ minLength: 8 })
   @IsString()
   @MinLength(8, { message: 'La nueva contraseña debe tener al menos 8 caracteres.' })
-  @MaxLength(128, { message: 'La nueva contraseña puede tener hasta 128 caracteres.' })
+  @MaxLength(72, { message: 'La nueva contraseña puede tener hasta 72 caracteres.' })
+  @PasswordByteLimit()
   newPassword!: string;
 
   @ApiPropertyOptional({ description: 'Refresh token of this device; its session stays open.' })
@@ -32,6 +34,7 @@ export class ChangePasswordDto {
 export class RevokeSessionsDto {
   @ApiProperty({ description: 'Refresh token of this device; its session stays open.' })
   @IsString()
+  @IsOptional()
   @MaxLength(256)
-  refreshToken!: string;
+  refreshToken?: string;
 }

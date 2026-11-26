@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
 import { NEVER } from 'rxjs';
 import { InboxStreamService } from '../../core/api/inbox-stream.service';
-import { MessagingApiService, type ConversationDetail } from '../../core/api/messaging-api.service';
+import { MessagingApiService, type ConversationDetail, type MessageTemplate } from '../../core/api/messaging-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { MessagesPage } from './messages.page';
 
@@ -18,7 +19,8 @@ const thread = (id: string): ConversationDetail => ({
 async function setup(fail = false) {
   const api = {
     listConversations: vi.fn(async () => { if (fail) throw new Error('unavailable'); return []; }),
-    listTemplates: async () => [],
+    listTemplates: vi.fn<(id: string) => Promise<MessageTemplate[]>>(async () => []),
+    sendTemplate: vi.fn(async (_id: string, _payload: { templateId: string; variables: string[] }) => ({ notice: 'WhatsApp aceptó la plantilla.' })),
     getConversation: vi.fn(async (id: string) => thread(id)),
     updateConversation: vi.fn<() => Promise<void>>(async () => { throw new Error('unavailable'); }),
     sendMessage: vi.fn(async () => ({ notice: 'Respuesta enviada. IA pausada.' })),
@@ -39,6 +41,60 @@ beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addE
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('inbox recovery and selection', () => {
+  const template: MessageTemplate = { id: 'approved', name: 'follow_up', language: 'es_PE', category: 'MARKETING', body: 'Hola {{1}}, pedido {{2}}', description: 'follow_up (es_PE)', parameterNames: ['1', '2'], namedParameters: false, unsupportedReason: null };
+
+  it('loads the selected conversation account and requires every template variable', async () => {
+    const { page, api } = await setup();
+    api.listTemplates.mockResolvedValue([template]);
+    await page.openConversation('qa');
+    await page.loadTemplates();
+    expect(api.listTemplates).toHaveBeenLastCalledWith('qa');
+    await page.sendTemplate();
+    expect(api.sendTemplate).not.toHaveBeenCalled();
+    page.onTemplateVariable(0, 'Cliente');
+    page.onTemplateVariable(1, 'ABC');
+    await page.sendTemplate();
+    expect(api.sendTemplate).toHaveBeenCalledWith('qa', { templateId: 'approved', variables: ['Cliente', 'ABC'] });
+  });
+
+  it('sends zero-variable templates without appending the contact name', async () => {
+    const { page, api } = await setup();
+    api.listTemplates.mockResolvedValue([{ ...template, body: 'Hola', parameterNames: [] }]);
+    await page.openConversation('qa');
+    await page.loadTemplates();
+    await page.sendTemplate();
+    expect(api.sendTemplate).toHaveBeenCalledWith('qa', { templateId: 'approved', variables: [] });
+  });
+
+  it('shows Meta errors and allows retry instead of presenting a load failure as empty', async () => {
+    const { page, api, fixture } = await setup();
+    await page.openConversation('qa');
+    page.selected.update(value => value && ({ ...value, messagingWindow: { canSendFreeForm: false, closesAt: null, reason: 'Ventana cerrada' } }));
+    api.listTemplates.mockRejectedValue(new HttpErrorResponse({ status: 400, error: { message: 'Vuelve a conectar WhatsApp. (Meta 190)' } }));
+    await page.loadTemplates(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Meta 190');
+    expect(fixture.nativeElement.textContent).not.toContain('Esta cuenta no tiene plantillas aprobadas');
+    api.listTemplates.mockResolvedValue([{ ...template, parameterNames: [] }]);
+    await page.loadTemplates();
+    api.sendTemplate.mockRejectedValue(new HttpErrorResponse({ status: 400, error: { message: 'La plantilla fue pausada. (Meta 132015)' } }));
+    await page.sendTemplate();
+    expect(page.errorMessage()).toContain('132015');
+    expect(page.sending()).toBe(false);
+  });
+
+  it('discards template responses from a previously selected conversation', async () => {
+    const { page, api } = await setup();
+    await page.openConversation('first');
+    let resolveOld!: (value: MessageTemplate[]) => void;
+    api.listTemplates.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
+    const pending = page.loadTemplates();
+    api.listTemplates.mockResolvedValue([{ ...template, id: 'second-template' }]);
+    await page.openConversation('second');
+    await page.loadTemplates();
+    resolveOld([template]); await pending;
+    expect(page.selectedTemplateId()).toBe('second-template');
+  });
+
   it('clears search and both filters without closing the selected conversation', async () => {
     const { page, api } = await setup();
     await page.openConversation('qa');

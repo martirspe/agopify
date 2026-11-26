@@ -8,6 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { LEGAL_TERMS_VERSION } from './legal-terms';
 
@@ -19,22 +20,35 @@ export class AuthService {
     private readonly config: ConfigService,
   ) {}
 
-  async register(dto: RegisterDto) {
+  async register(
+    dto: RegisterDto,
+    identity?: { subject: string } | { emailCode: true },
+    transaction?: Prisma.TransactionClient,
+  ) {
     const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
+      where: { email: dto.email.trim().toLowerCase() },
     });
     if (existing) {
-      throw new ConflictException('Email already registered');
+      throw new ConflictException('Ya existe una cuenta con este correo.');
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const slug = this.buildSlug(dto.businessName);
 
-    const result = await this.prisma.$transaction(async (tx) => {
+    const createAccount = async (tx: Prisma.TransactionClient) => {
       const user = await tx.user.create({
         data: {
-          email: dto.email.toLowerCase(),
+          email: dto.email.trim().toLowerCase(),
           passwordHash,
+          ...(identity
+            ? {
+                ...('subject' in identity
+                  ? { googleSubject: identity.subject }
+                  : {}),
+                emailVerifiedAt: new Date(),
+                passwordLoginEnabled: false,
+              }
+            : {}),
           fullName: dto.fullName,
           termsVersion: LEGAL_TERMS_VERSION,
           termsAcceptedAt: new Date(),
@@ -72,41 +86,75 @@ export class AuthService {
       });
 
       return { user, tenant };
+    };
+    const result = await (
+      transaction
+        ? createAccount(transaction)
+        : this.prisma.$transaction(createAccount)
+    ).catch((error: unknown) => {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      )
+        throw new ConflictException('Ya existe una cuenta con este correo.');
+      throw error;
     });
 
-    return this.issueTokens({
-      userId: result.user.id,
-      email: result.user.email,
-      tenantId: result.tenant.id,
-      membershipRole: 'OWNER',
-    });
+    return this.issueTokens(
+      {
+        userId: result.user.id,
+        email: result.user.email,
+        tenantId: result.tenant.id,
+        membershipRole: 'OWNER',
+      },
+      transaction ?? this.prisma,
+    );
   }
 
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
+      where: { email: dto.email.trim().toLowerCase() },
       include: { memberships: { take: 1, orderBy: { createdAt: 'asc' } } },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const valid = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!valid) {
-      throw new UnauthorizedException('Invalid credentials');
+    // Always perform the expensive comparison, including unknown or passwordless accounts.
+    const valid = await bcrypt.compare(
+      dto.password,
+      user?.passwordHash ??
+        '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW',
+    );
+    if (!user || !valid || user.passwordLoginEnabled === false) {
+      throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
 
     const membership = user.memberships[0];
     if (!membership) {
-      throw new UnauthorizedException('No tenant membership found');
+      throw new UnauthorizedException(
+        'Tu cuenta no tiene acceso a un negocio.',
+      );
     }
 
-    return this.issueTokens({
-      userId: user.id,
-      email: user.email,
-      tenantId: membership.tenantId,
-      membershipRole: membership.role,
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+      const current = await tx.user.findUnique({
+        where: { id: user.id },
+        select: { passwordHash: true, passwordLoginEnabled: true },
+      });
+      if (
+        !current ||
+        current.passwordHash !== user.passwordHash ||
+        !current.passwordLoginEnabled
+      )
+        throw new UnauthorizedException('Vuelve a iniciar sesión.');
+      return this.issueTokens(
+        {
+          userId: user.id,
+          email: user.email,
+          tenantId: membership.tenantId,
+          membershipRole: membership.role,
+        },
+        tx,
+      );
     });
   }
 
@@ -121,45 +169,76 @@ export class AuthService {
       },
     });
 
-    if (
-      !stored ||
-      stored.platform ||
-      stored.revokedAt ||
-      stored.expiresAt < new Date()
-    ) {
-      throw new UnauthorizedException('Invalid refresh token');
+    if (!stored || stored.platform || stored.expiresAt < new Date()) {
+      throw new UnauthorizedException(
+        'La sesión venció. Vuelve a iniciar sesión.',
+      );
+    }
+    if (stored.revokedAt) {
+      await this.revokeSession(stored.userId, stored.sessionId);
+      throw new UnauthorizedException(
+        'La sesión ya fue renovada. Vuelve a iniciar sesión.',
+      );
     }
 
     const membership = stored.user.memberships[0];
     if (!membership) {
-      throw new UnauthorizedException('No tenant membership found');
+      throw new UnauthorizedException(
+        'Tu cuenta no tiene acceso a un negocio.',
+      );
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { revokedAt: new Date() },
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${stored.userId} FOR UPDATE`;
+      const claimed = await tx.refreshToken.updateMany({
+        where: {
+          id: stored.id,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { revokedAt: new Date() },
+      });
+      if (claimed.count !== 1) return null;
+      return this.issueTokens(
+        {
+          userId: stored.user.id,
+          email: stored.user.email,
+          tenantId: membership.tenantId,
+          membershipRole: membership.role,
+        },
+        tx,
+        {
+          sessionId: stored.sessionId,
+          device: stored.device,
+          expiresAt: stored.expiresAt,
+        },
+      );
     });
-
-    return this.issueTokens({
-      userId: stored.user.id,
-      email: stored.user.email,
-      tenantId: membership.tenantId,
-      membershipRole: membership.role,
-    });
+    if (!result) {
+      await this.revokeSession(stored.userId, stored.sessionId);
+      throw new UnauthorizedException('La sesión ya no está disponible.');
+    }
+    return result;
   }
 
-  async issueTokens(payload: {
-    userId: string;
-    email: string;
-    tenantId: string;
-    membershipRole: string;
-  }) {
+  async issueTokens(
+    payload: {
+      userId: string;
+      email: string;
+      tenantId: string;
+      membershipRole: string;
+    },
+    db: Prisma.TransactionClient = this.prisma,
+    session?: { sessionId: string; device: string; expiresAt: Date },
+  ) {
+    const sessionId = session?.sessionId ?? randomBytes(32).toString('hex');
     const accessToken = await this.jwt.signAsync(
       {
         sub: payload.userId,
         email: payload.email,
         tenantId: payload.tenantId,
         membershipRole: payload.membershipRole,
+        sid: sessionId,
       },
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
@@ -174,17 +253,20 @@ export class AuthService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + refreshDays);
 
-    await this.prisma.refreshToken.create({
+    await db.refreshToken.create({
       data: {
         userId: payload.userId,
         tokenHash: this.hashToken(refreshToken),
-        expiresAt,
+        expiresAt: session?.expiresAt ?? expiresAt,
+        sessionId,
+        device: session?.device ?? 'Navegador',
       },
     });
 
     return {
       accessToken,
       refreshToken,
+      refreshExpiresAt: session?.expiresAt ?? expiresAt,
       tokenType: 'Bearer',
       expiresIn: '15m',
       tenantId: payload.tenantId,
@@ -198,24 +280,66 @@ export class AuthService {
 
   /** Ends one business session; possession of the refresh token is the proof. */
   async revokeRefreshToken(refreshToken: string): Promise<void> {
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: this.hashToken(refreshToken) },
+    });
+    if (stored && !stored.platform)
+      await this.revokeSession(stored.userId, stored.sessionId);
+  }
+
+  async describeSession(refreshToken: string, device: string): Promise<void> {
     await this.prisma.refreshToken.updateMany({
-      where: { tokenHash: this.hashToken(refreshToken), platform: false, revokedAt: null },
-      data: { revokedAt: new Date() },
+      where: {
+        tokenHash: this.hashToken(refreshToken),
+        platform: false,
+        revokedAt: null,
+      },
+      data: { device },
+    });
+  }
+
+  async revokeSession(userId: string, sessionId: string): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      return (
+        await tx.refreshToken.updateMany({
+          where: { userId, sessionId, platform: false, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+      ).count;
     });
   }
 
   /** Ends every business session of the user except the one holding `keepRefreshToken`. */
-  async revokeOtherSessions(userId: string, keepRefreshToken?: string): Promise<number> {
-    const { count } = await this.prisma.refreshToken.updateMany({
-      where: {
-        userId,
-        platform: false,
-        revokedAt: null,
-        ...(keepRefreshToken ? { tokenHash: { not: this.hashToken(keepRefreshToken) } } : {}),
-      },
-      data: { revokedAt: new Date() },
+  async revokeOtherSessions(
+    userId: string,
+    keepRefreshToken?: string,
+    sessionId?: string,
+  ): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      const current = keepRefreshToken
+        ? await tx.refreshToken.findFirst({
+            where: {
+              userId,
+              tokenHash: this.hashToken(keepRefreshToken),
+              platform: false,
+            },
+            select: { sessionId: true },
+          })
+        : null;
+      const keepSession = sessionId ?? current?.sessionId;
+      const { count } = await tx.refreshToken.updateMany({
+        where: {
+          userId,
+          platform: false,
+          revokedAt: null,
+          ...(keepSession ? { sessionId: { not: keepSession } } : {}),
+        },
+        data: { revokedAt: new Date() },
+      });
+      return count;
     });
-    return count;
   }
 
   private hashToken(token: string): string {

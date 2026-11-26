@@ -2,6 +2,25 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ChannelCredentialsService } from './channel-credentials.service';
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'node:crypto';
+import type { MetaTemplate } from '../conversations/message-templates';
+
+function metaSendError(code: number | undefined, status: number): string {
+  const reasons: Record<number, string> = {
+    190: 'La autorización de Meta venció. Vuelve a conectar WhatsApp.',
+    10: 'Faltan permisos de Meta. Autoriza la administración y mensajería de WhatsApp al reconectar.',
+    200: 'Faltan permisos de Meta. Autoriza la administración y mensajería de WhatsApp al reconectar.',
+    132001: 'La plantilla no existe en esta cuenta o en el idioma seleccionado. Actualiza las plantillas.',
+    132000: 'Las variables no coinciden con las que exige la plantilla.',
+    132012: 'El formato de los parámetros no coincide con la plantilla aprobada.',
+    132015: 'Meta pausó esta plantilla. Elige otra plantilla aprobada.',
+    132016: 'Meta deshabilitó esta plantilla. Elige otra plantilla aprobada.',
+    131047: 'La ventana de 24 horas está cerrada. Envía una plantilla aprobada y espera la respuesta del cliente.',
+    131042: 'Revisa el método de pago de la cuenta de WhatsApp en Meta.',
+    131049: 'Meta limitó la entrega para proteger la experiencia del destinatario. No repitas el envío inmediatamente.',
+    130429: 'Se alcanzó el límite de envíos de WhatsApp. Inténtalo más tarde.',
+  };
+  return `${reasons[code ?? 0] ?? 'Meta rechazó la solicitud. Revisa el estado de tu cuenta de WhatsApp.'} (${code ? `Meta ${code}` : `HTTP ${status}`})`;
+}
 
 /** Meta keeps uploaded media for 30 days; ids are reused well inside that window. */
 const MEDIA_ID_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -199,6 +218,40 @@ export class MetaWhatsAppClient {
     }
   }
 
+  async listMessageTemplates(params: {
+    wabaId: string; accessToken: string; appSecretEnc?: string;
+  }): Promise<{ ok: boolean; templates?: MetaTemplate[]; error?: string }> {
+    if (isPlaceholderToken(params.accessToken)) return { ok: false, error: 'Conecta una cuenta de WhatsApp válida para consultar sus plantillas aprobadas.' };
+    const templates: MetaTemplate[] = [];
+    let after: string | undefined;
+    const cursors = new Set<string>();
+    try {
+      do {
+        const url = new URL(this.authenticatedUrl(`${params.wabaId}/message_templates`, params));
+        url.searchParams.set('fields', 'id,name,language,category,status,components,parameter_format');
+        url.searchParams.set('limit', '100');
+        if (after) url.searchParams.set('after', after);
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${this.token(params.accessToken)}` },
+          signal: AbortSignal.timeout(15_000),
+        });
+        const payload = await response.json() as {
+          data?: MetaTemplate[]; error?: { code?: number };
+          paging?: { next?: string; cursors?: { after?: string } };
+        };
+        if (!response.ok || !Array.isArray(payload.data)) return { ok: false, error: metaSendError(payload.error?.code, response.status) };
+        templates.push(...payload.data.filter(item => item.status === 'APPROVED'));
+        // Rebuild URLs ourselves; never follow a vendor-supplied URL with credentials.
+        after = payload.paging?.next ? payload.paging.cursors?.after : undefined;
+        if (after && cursors.has(after)) return { ok: false, error: 'No pudimos completar la consulta de plantillas. Inténtalo de nuevo.' };
+        if (after) cursors.add(after);
+      } while (after);
+      return { ok: true, templates };
+    } catch {
+      return { ok: false, error: 'No pudimos consultar las plantillas de WhatsApp. Inténtalo de nuevo.' };
+    }
+  }
+
   async sendTemplateMessage(params: {
     phoneNumberId: string;
     accessToken: string;
@@ -207,15 +260,17 @@ export class MetaWhatsAppClient {
     templateName: string;
     languageCode: string;
     bodyParameters?: string[];
+    bodyParameterNames?: string[];
   }): Promise<{ messageId?: string; ok: boolean; error?: string; dryRun?: boolean }> {
     const components =
       params.bodyParameters && params.bodyParameters.length
         ? [
             {
               type: 'body',
-              parameters: params.bodyParameters.map((text) => ({
+              parameters: params.bodyParameters.map((text, index) => ({
                 type: 'text',
                 text,
+                ...(params.bodyParameterNames ? { parameter_name: params.bodyParameterNames[index] } : {}),
               })),
             },
           ]
@@ -263,20 +318,23 @@ export class MetaWhatsAppClient {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(params.body),
+        signal: AbortSignal.timeout(20_000),
       });
 
       const payload = (await response.json()) as {
         messages?: Array<{ id: string }>;
-        error?: { message?: string };
+        error?: { code?: number };
       };
 
       if (!response.ok) {
-        const error = `Meta rechazó el envío (HTTP ${response.status}). Revisa la conexión de WhatsApp.`;
+        const error = metaSendError(payload.error?.code, response.status);
         this.logger.warn(`WhatsApp send failed: ${error}`);
         return { ok: false, error };
       }
 
-      return { ok: true, messageId: payload.messages?.[0]?.id };
+      const messageId = payload.messages?.[0]?.id;
+      if (!messageId) return { ok: false, error: 'WhatsApp no confirmó la aceptación del mensaje. Revisa la conversación antes de volver a enviarlo.' };
+      return { ok: true, messageId };
     } catch (error) {
       const message = 'No pudimos enviar el mensaje a WhatsApp.';
       this.logger.error(`WhatsApp send exception: ${message}`);

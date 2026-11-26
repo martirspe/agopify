@@ -11,7 +11,7 @@
           <option value="WHATSAPP">WhatsApp</option>
         </select>
       }
-      <small>Hasta 3 recordatorios en 7 días. Puedes cancelarlos en cualquier momento. <a routerLink="/politica-de-privacidad">Privacidad</a></small>
+      <small>Hasta 3 recordatorios en 7 días. Puedes cancelarlos en cualquier momento. <a routerLink="/privacidad">Privacidad</a></small>
     </div>
     @if (store()?.checkout?.turnstileSiteKey; as siteKey) {
       <ds-turnstile [siteKey]="siteKey" action="recovery" theme="light" />

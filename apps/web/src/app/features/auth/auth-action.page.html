@@ -1,0 +1,256 @@
+<app-auth-shell
+  [title]="viewTitle()"
+  [lead]="viewLead()"
+  [centered]="!!success() || invalidLink() || mode === 'google'"
+>
+  @if (success(); as message) {
+    <div class="auth-status" role="status">
+      <span class="auth-status__icon" [class.auth-status__icon--success]="mode !== 'forgot'"
+        ><ds-icon [name]="mode === 'forgot' ? 'mail' : 'shieldCheck'" [size]="1.5"
+      /></span>
+      @if (mode === 'forgot') {
+        <p>
+          Si hay una cuenta asociada a <strong>{{ submittedEmail() }}</strong
+          >, recibirás un enlace para cambiar la contraseña.
+        </p>
+        <p class="auth-help">
+          Revisa tu bandeja de entrada y la carpeta de spam. El enlace es de un solo uso.
+        </p>
+      } @else {
+        <p>{{ message }}</p>
+      }
+      <div class="auth-status__actions">
+        @if (mode === 'verify') {
+          <a dsLink routerLink="/profile"
+            >Continuar a Mi perfil<ds-icon name="arrowRight" [size]="1"
+          /></a>
+        } @else {
+          <a dsLink routerLink="/auth/login" [queryParams]="loginQuery"
+            >Iniciar sesión<ds-icon name="arrowRight" [size]="1"
+          /></a>
+        }
+        @if (mode === 'forgot') {
+          <ds-button
+            variant="secondary"
+            [block]="true"
+            [disabled]="busy() || cooldown.remaining() > 0"
+            (click)="resendReset()"
+            >{{
+              cooldown.remaining() > 0
+                ? 'Reenviar en ' + cooldown.remaining() + ' s'
+                : 'Reenviar enlace'
+            }}</ds-button
+          >
+        }
+      </div>
+    </div>
+  } @else if (invalidLink()) {
+    <div class="auth-status" role="alert">
+      <span class="auth-status__icon auth-status__icon--error"
+        ><ds-icon name="circleAlert" [size]="1.5"
+      /></span>
+      <p>
+        El enlace está incompleto, venció o ya fue utilizado. Puedes solicitar uno nuevo para
+        continuar.
+      </p>
+      <div class="auth-status__actions">
+        @if (mode === 'reset') {
+          <a dsLink routerLink="/auth/forgot-password" [queryParams]="loginQuery"
+            >Solicitar otro enlace</a
+          >
+        } @else {
+          <ds-button [block]="true" (click)="showVerificationCode()"
+            >Verificar con un código</ds-button
+          >
+        }
+        <a dsLink variant="ghost" routerLink="/auth/login" [queryParams]="loginQuery"
+          >Volver a iniciar sesión</a
+        >
+      </div>
+    </div>
+  } @else if (mode === 'google') {
+    <div class="auth-status" [attr.aria-busy]="busy()">
+      <span class="auth-status__icon"><ds-icon name="lockKeyhole" [size]="1.5" /></span>
+      @if (busy()) {
+        <p role="status">Comprobando tu sesión…</p>
+      }
+      @if (error(); as message) {
+        <p class="auth-alert" role="alert">{{ message }}</p>
+        <div class="auth-status__actions">
+          <a dsLink routerLink="/auth/login" [queryParams]="loginQuery">Volver a iniciar sesión</a>
+        </div>
+      }
+    </div>
+  } @else if (mode === 'verify' && !hasLink()) {
+    @if (error(); as message) {
+      <p class="auth-alert" role="alert">
+        <ds-icon name="circleAlert" /><span>{{ message }}</span>
+      </p>
+    }
+    @if (verificationChallenge()) {
+      <app-auth-code-entry
+        [resetKey]="verificationChallenge()"
+        [busy]="busy()"
+        [resendIn]="cooldown.remaining()"
+        actionLabel="Verificar mi correo"
+        changeLabel="Volver a Mi perfil"
+        (verifyCode)="verifyCode($event)"
+        (resendCode)="requestVerificationCode()"
+        (changeEmail)="goToProfile()"
+      />
+    } @else {
+      <div class="auth-form">
+        <div class="auth-recipient">
+          <ds-icon name="mail" [size]="1.1" />
+          <p>
+            Recibirás un código de 6 dígitos en el correo de tu cuenta. Si ya recibiste un enlace,
+            también puedes abrirlo desde tu bandeja.
+          </p>
+        </div>
+        <ds-button
+          [block]="true"
+          [disabled]="busy() || !ready()"
+          (click)="requestVerificationCode()"
+          >{{ busy() ? 'Enviando código…' : 'Enviar código de verificación' }}</ds-button
+        >
+        <ds-button variant="ghost" [block]="true" [disabled]="busy()" (click)="goToProfile()"
+          >Volver a Mi perfil</ds-button
+        >
+      </div>
+    }
+  } @else {
+    <form
+      class="auth-form"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      [attr.aria-busy]="busy()"
+      novalidate
+    >
+      @if (mode === 'forgot') {
+        <div class="auth-field">
+          <label for="recovery-email">Correo electrónico</label>
+          <span class="auth-input"
+            ><span class="auth-input__icon" aria-hidden="true"><ds-icon name="mail" /></span
+            ><input
+              id="recovery-email"
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="254"
+              placeholder="tu@negocio.com"
+              [attr.aria-invalid]="!!field('email')"
+              [attr.aria-describedby]="
+                field('email') ? 'recovery-email-error' : 'recovery-email-help'
+              "
+          /></span>
+          @if (field('email'); as message) {
+            <p id="recovery-email-error" class="auth-field__error">{{ message }}</p>
+          }
+          <p id="recovery-email-help" class="auth-field__hint">
+            Usa el correo con el que accedes a Agopify.
+          </p>
+        </div>
+      }
+      @if (mode === 'reset') {
+        <div class="auth-field">
+          <label for="reset-password">Nueva contraseña</label>
+          <span class="auth-input auth-input--password"
+            ><span class="auth-input__icon" aria-hidden="true"><ds-icon name="lockKeyhole" /></span
+            ><input
+              id="reset-password"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="new-password"
+              maxlength="72"
+              [attr.aria-invalid]="!!field('password')"
+              aria-describedby="reset-password-help" /><button
+              type="button"
+              class="auth-input__toggle"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <ds-icon [name]="showPassword() ? 'eyeOff' : 'eye'" /></button
+          ></span>
+          <p
+            id="reset-password-help"
+            [class]="field('password') ? 'auth-field__error' : 'auth-field__hint'"
+          >
+            {{
+              field('password') ||
+                'Usa al menos 8 caracteres. Una frase larga y única es una buena opción.'
+            }}
+          </p>
+          <p
+            class="auth-requirement"
+            [class.auth-requirement--met]="form.controls.password.value.length >= 8"
+          >
+            <ds-icon name="check" [size]="0.9" />8 caracteres o más
+          </p>
+        </div>
+        <div class="auth-field">
+          <label for="reset-confirm">Confirma la nueva contraseña</label>
+          <span class="auth-input"
+            ><span class="auth-input__icon" aria-hidden="true"><ds-icon name="lockKeyhole" /></span
+            ><input
+              id="reset-confirm"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="confirm"
+              autocomplete="new-password"
+              maxlength="72"
+              [attr.aria-invalid]="!!field('confirm')"
+              [attr.aria-describedby]="field('confirm') ? 'reset-confirm-error' : null"
+          /></span>
+          @if (field('confirm'); as message) {
+            <p id="reset-confirm-error" class="auth-field__error">{{ message }}</p>
+          }
+        </div>
+      }
+      @if (mode === 'verify') {
+        <div class="auth-recipient">
+          <ds-icon name="mail" [size]="1.1" />
+          <p>
+            Este enlace confirma el correo asociado a tu cuenta. Selecciona continuar para
+            verificarlo.
+          </p>
+        </div>
+      }
+      @if (siteKey(); as key) {
+        <ds-turnstile
+          [siteKey]="key"
+          [action]="mode === 'forgot' ? 'forgot_password' : 'reset_password'"
+          theme="light"
+        />
+      }
+      @if (error(); as message) {
+        <p class="auth-alert" role="alert">
+          <ds-icon name="circleAlert" /><span>{{ message }}</span>
+        </p>
+        @if (mode === 'reset') {
+          <a dsLink variant="ghost" routerLink="/auth/forgot-password" [queryParams]="loginQuery"
+            >Solicitar otro enlace</a
+          >
+        }
+        @if (mode === 'verify') {
+          <a dsLink variant="ghost" routerLink="/profile">Reenviar desde Mi perfil</a>
+        }
+      }
+      <ds-button type="submit" [block]="true" [disabled]="busy() || !ready()"
+        >{{ busy() ? 'Un momento…' : copy.action }}
+        @if (!busy()) {
+          <ds-icon name="arrowRight" [size]="1" />
+        }
+      </ds-button>
+    </form>
+  }
+  @if (!success() && !invalidLink() && mode !== 'google') {
+    <p class="auth-switch" authFooter>
+      <a routerLink="/auth/login" [queryParams]="loginQuery"
+        ><ds-icon name="arrowLeft" [size]="0.9" />Volver a iniciar sesión</a
+      >
+    </p>
+  }
+</app-auth-shell>

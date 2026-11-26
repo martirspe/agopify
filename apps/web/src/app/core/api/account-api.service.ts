@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthApiService, type MembershipRole } from '../auth/auth-api.service';
+import { type MembershipRole } from '../auth/auth-api.service';
 
 export type AccountProfile = {
   id: string;
@@ -12,12 +12,15 @@ export type AccountProfile = {
   business: { name: string };
   memberSince: string;
   activeSessions: number;
+  emailVerifiedAt: string | null;
+  googleLinked: boolean;
+  passwordLoginEnabled: boolean;
 };
+export type AccountSession = { sessionId: string; device: string; createdAt: string; expiresAt: string; current: boolean };
 
 @Injectable({ providedIn: 'root' })
 export class AccountApiService {
   private readonly http = inject(HttpClient);
-  private readonly auth = inject(AuthApiService);
   private readonly base = `${environment.apiBaseUrl}/account`;
 
   /** Last profile read or saved; the console shell and the profile page share it. */
@@ -39,7 +42,6 @@ export class AccountApiService {
       this.http.post<{ revokedSessions: number }>(`${this.base}/password`, {
         currentPassword,
         newPassword,
-        refreshToken: this.auth.getRefreshToken() ?? undefined,
       }),
     );
   }
@@ -47,10 +49,12 @@ export class AccountApiService {
   revokeOtherSessions(): Promise<{ revokedSessions: number }> {
     return firstValueFrom(
       this.http.post<{ revokedSessions: number }>(`${this.base}/sessions/revoke-others`, {
-        refreshToken: this.auth.getRefreshToken() ?? '',
       }),
     );
   }
+
+  sessions(): Promise<AccountSession[]> { return firstValueFrom(this.http.get<AccountSession[]>(`${this.base}/sessions`)); }
+  revokeSession(id: string): Promise<{ revokedSessions: number }> { return firstValueFrom(this.http.delete<{ revokedSessions: number }>(`${this.base}/sessions/${encodeURIComponent(id)}`)); }
 
   private remember(profile: AccountProfile): AccountProfile {
     this.profile.set(profile);

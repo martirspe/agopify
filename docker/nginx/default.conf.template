@@ -78,6 +78,8 @@ server {
     }
 
     location /api/v1/auth/ {
+        # OAuth callbacks contain one-use codes; never record them in access logs.
+        access_log off;
         limit_req zone=api_auth burst=5 nodelay;
         set $api_upstream api:3000;
         proxy_pass http://$api_upstream;

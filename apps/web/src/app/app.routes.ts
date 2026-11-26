@@ -3,10 +3,10 @@ import { authGuard } from './core/auth/auth.guard';
 import type { LegalSlug } from './features/legal/legal-content';
 
 const LEGAL_SLUGS: LegalSlug[] = [
-  'terminos-y-condiciones',
+  'terminos',
   'planes-pagos-y-reembolsos',
-  'politica-de-privacidad',
-  'politica-de-cookies',
+  'privacidad',
+  'cookies',
   'tratamiento-de-datos',
   'uso-aceptable',
 ];
@@ -18,6 +18,13 @@ const legalRoute = (path: string, slug?: LegalSlug): Route => ({
 });
 
 export const routes: Routes = [
+  ...([
+    ['auth/forgot-password', 'forgot'], ['auth/reset-password', 'reset'],
+    ['auth/verify-email', 'verify'], ['auth/google/callback', 'google'],
+  ] as const).map(([path, authMode]): Route => ({
+    path, data: { authMode },
+    loadComponent: () => import('./features/auth/auth-action.page').then((m) => m.AuthActionPage),
+  })),
   legalRoute('legal'),
   ...LEGAL_SLUGS.map((slug) => legalRoute(slug, slug)),
   {

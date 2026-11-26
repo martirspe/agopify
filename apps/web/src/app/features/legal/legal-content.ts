@@ -1,9 +1,9 @@
 import { LEGAL_LINKS, LEGAL_UPDATED_AT, PLATFORM_LEGAL } from './legal-identity';
 
 export type LegalSlug =
-  | 'terminos-y-condiciones'
-  | 'politica-de-privacidad'
-  | 'politica-de-cookies'
+  | 'terminos'
+  | 'privacidad'
+  | 'cookies'
   | 'planes-pagos-y-reembolsos'
   | 'tratamiento-de-datos'
   | 'uso-aceptable';
@@ -80,7 +80,7 @@ const processors: Inline[][] = [
 ];
 
 const terms: LegalDoc = {
-  slug: 'terminos-y-condiciones',
+  slug: 'terminos',
   title: 'Términos y Condiciones',
   description: `Condiciones de uso de ${brand} para negocios: vendedor IA, consola y tienda web.`,
   summary: [
@@ -341,7 +341,7 @@ const billing: LegalDoc = {
 };
 
 const privacy: LegalDoc = {
-  slug: 'politica-de-privacidad',
+  slug: 'privacidad',
   title: 'Política de Privacidad',
   description: `Cómo ${owner} trata los datos personales de quienes usan ${brand}.`,
   summary: [
@@ -483,7 +483,7 @@ const privacy: LegalDoc = {
 };
 
 const cookies: LegalDoc = {
-  slug: 'politica-de-cookies',
+  slug: 'cookies',
   title: 'Política de Cookies',
   description: `Qué guarda ${brand} en tu navegador.`,
   summary: [

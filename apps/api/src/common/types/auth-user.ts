@@ -3,4 +3,5 @@ export type AuthUserPayload = {
   email: string;
   tenantId: string;
   membershipRole: string;
+  sessionId?: string;
 };

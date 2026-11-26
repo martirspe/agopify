@@ -10,6 +10,8 @@ export type TurnstileAction =
   | 'register'
   | 'checkout'
   | 'recovery'
+  | 'forgot_password'
+  | 'reset_password'
   | 'platform-login';
 
 /**

@@ -7,11 +7,12 @@ import { AccountApiService, type AccountProfile } from '../../core/api/account-a
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { ProfilePage } from './profile.page';
 
-const account: AccountProfile = { id: 'test-account', email: 'account@example.test', fullName: 'Usuario de prueba', role: 'OWNER', business: { name: 'Negocio de prueba' }, memberSince: '2026-10-01T12:00:00Z', activeSessions: 3 };
+const account: AccountProfile = { id: 'test-account', email: 'account@example.test', fullName: 'Usuario de prueba', role: 'OWNER', business: { name: 'Negocio de prueba' }, memberSince: '2026-10-01T12:00:00Z', activeSessions: 3, emailVerifiedAt: null, googleLinked: false, passwordLoginEnabled: true };
 async function setup(manager = true) {
   const profile = signal<AccountProfile | null>(null);
   const api = {
     profile,
+    sessions: vi.fn().mockResolvedValue([]),
     load: vi.fn<() => Promise<AccountProfile>>().mockImplementation(async () => { profile.set(account); return account; }),
     update: vi.fn<(name: string) => Promise<AccountProfile>>().mockImplementation(async fullName => { const updated = { ...account, fullName }; profile.set(updated); return updated; }),
     changePassword: vi.fn<(current: string, next: string) => Promise<{ revokedSessions: number }>>().mockResolvedValue({ revokedSessions: 2 }),
@@ -19,7 +20,7 @@ async function setup(manager = true) {
   };
   const confirm = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   const logout = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('Offline'));
-  TestBed.configureTestingModule({ imports: [ProfilePage], providers: [provideRouter([]), { provide: AccountApiService, useValue: api }, { provide: AuthApiService, useValue: { isManager: () => manager, logout } }, { provide: DsConfirmService, useValue: { confirm } }] });
+  TestBed.configureTestingModule({ imports: [ProfilePage], providers: [provideRouter([]), { provide: AccountApiService, useValue: api }, { provide: AuthApiService, useValue: { isManager: () => manager, logout, config: async () => ({ google: false, email: false }) } }, { provide: DsConfirmService, useValue: { confirm } }] });
   const fixture = TestBed.createComponent(ProfilePage); fixture.detectChanges(); await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
   return { page: fixture.componentInstance, fixture, api, confirm, logout };

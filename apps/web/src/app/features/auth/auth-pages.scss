@@ -3,17 +3,161 @@
   gap: var(--ds-space-4);
 }
 
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+  font-size: 0.85rem;
+  text-align: center;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ds-color-border);
+}
+.auth-field__label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.auth-field__label a {
+  color: var(--ds-color-accent);
+  min-height: var(--ds-touch-target);
+  display: inline-flex;
+  align-items: center;
+}
+.auth-status {
+  display: grid;
+  gap: var(--ds-space-4);
+  color: var(--ds-color-text-secondary);
+  line-height: 1.5;
+  justify-items: center;
+  text-align: center;
+  font-size: var(--ds-type-sm);
+}
+.auth-status__icon {
+  display: grid;
+  place-items: center;
+  width: var(--ds-space-12);
+  height: var(--ds-space-12);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-bg);
+  color: var(--ds-color-text-primary);
+}
+.auth-status__icon--success {
+  background: color-mix(in srgb, var(--ds-color-success) 12%, var(--ds-color-surface));
+  color: var(--ds-color-success-text);
+}
+.auth-status__icon--error {
+  background: color-mix(in srgb, var(--ds-color-danger) 8%, var(--ds-color-surface));
+  color: var(--ds-color-danger-text);
+}
+.auth-status__actions {
+  display: grid;
+  gap: var(--ds-space-3);
+  width: 100%;
+}
+.auth-recipient {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  background: var(--ds-color-bg);
+  border: 1px solid var(--ds-color-divider);
+  border-radius: var(--ds-radius-md);
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-type-sm);
+  line-height: 1.5;
+}
+.auth-recipient p {
+  margin: 0;
+  min-width: 0;
+}
+.auth-recipient strong {
+  display: block;
+  color: var(--ds-color-text-primary);
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.auth-recipient ds-icon {
+  flex: none;
+  margin-top: var(--ds-space-1);
+}
+.auth-help {
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-type-caption);
+  line-height: 1.6;
+}
+.auth-loading {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+.auth-loading__field {
+  height: var(--ds-space-12);
+  background: var(--ds-color-bg);
+  border-radius: var(--ds-radius-md);
+}
+.auth-loading__field:last-child {
+  width: 65%;
+}
+.auth-requirement {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-type-caption);
+}
+.auth-requirement--met {
+  color: var(--ds-color-success-text);
+}
+.auth-status p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.auth-status > ds-icon {
+  color: var(--ds-color-accent);
+}
+.auth-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+.auth-inline-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--ds-color-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: var(--ds-touch-target);
+}
+.auth-inline-link:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--ds-radius-sm);
+}
+
 .auth-field {
   display: grid;
   gap: var(--ds-space-2);
-  font-size: 0.9rem;
+  font-size: var(--ds-type-sm);
   font-weight: 600;
 }
 
 .auth-field__hint,
 .auth-field__error {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--ds-type-caption);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -48,13 +192,14 @@
   background: var(--ds-color-surface);
   color: var(--ds-color-text-primary);
   font: inherit;
+  font-size: 1rem;
   font-weight: 500;
   transition:
     border-color var(--ds-motion-fast) var(--ds-ease-out),
     box-shadow var(--ds-motion-fast) var(--ds-ease-out);
 
   &::placeholder {
-    color: var(--ds-color-disabled);
+    color: var(--ds-color-text-secondary);
   }
 
   &:hover {
@@ -74,6 +219,22 @@
   &[aria-invalid='true']:focus {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-color-danger) 18%, transparent);
   }
+}
+.auth-input input[readonly] {
+  background: var(--ds-color-bg);
+  color: var(--ds-color-text-secondary);
+}
+.auth-input--code input {
+  padding-inline: var(--ds-space-4);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ds-type-page);
+  font-weight: 700;
+  letter-spacing: var(--ds-space-2);
+  text-align: center;
+  min-height: calc(var(--ds-space-12) + var(--ds-space-4));
+}
+.auth-code-actions {
+  align-items: center;
 }
 
 .auth-input--password input {
@@ -119,6 +280,7 @@
     height: 1.15rem;
     margin-top: 0.1rem;
     cursor: pointer;
+    accent-color: var(--ds-color-ink);
   }
 
   input[aria-invalid='true'] {
@@ -143,7 +305,7 @@
   border-radius: var(--ds-radius-md);
   background: color-mix(in srgb, var(--ds-color-danger) 7%, var(--ds-color-surface));
   color: var(--ds-color-text-primary);
-  font-size: 0.9rem;
+  font-size: var(--ds-type-sm);
   line-height: 1.45;
 
   ds-icon {
@@ -161,7 +323,7 @@
 .auth-switch {
   margin: 0;
   color: var(--ds-color-text-secondary);
-  font-size: 0.92rem;
+  font-size: var(--ds-type-sm);
   text-align: center;
 
   a {
@@ -182,4 +344,39 @@
       outline-offset: 2px;
     }
   }
+}
+.auth-progress {
+  display: flex;
+  gap: var(--ds-space-4);
+  padding: 0 0 var(--ds-space-4);
+  margin: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--ds-color-divider);
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-type-caption);
+}
+.auth-progress li {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.auth-progress span {
+  display: grid;
+  place-items: center;
+  width: var(--ds-space-6);
+  height: var(--ds-space-6);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-bg);
+  font-weight: 700;
+}
+.auth-progress [aria-current='step'] {
+  color: var(--ds-color-text-primary);
+  font-weight: 700;
+}
+.auth-progress [aria-current='step'] span {
+  background: var(--ds-color-primary);
+}
+:host {
+  display: block;
+  min-width: 0;
 }

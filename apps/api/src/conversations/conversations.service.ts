@@ -19,8 +19,7 @@ import { OrderEmailService } from '../checkout/order-email.service';
 import { InboxEventsService } from './inbox-events.service';
 import { SalesGatewayService } from './sales-gateway.service';
 import {
-  findMessageTemplate,
-  MESSAGE_TEMPLATES,
+  toMessageTemplate,
   renderTemplateBody,
 } from './message-templates';
 
@@ -217,8 +216,27 @@ export class ConversationsService {
     };
   }
 
-  listTemplates() {
-    return MESSAGE_TEMPLATES;
+  private templateConnection(channel: Channel) {
+    if (channel.type !== 'WHATSAPP') throw new BadRequestException('Las plantillas solo están disponibles para WhatsApp.');
+    if (!['CONNECTED', 'DEGRADED'].includes(channel.healthStatus)) throw new BadRequestException('Conecta el canal de WhatsApp antes de enviar una plantilla.');
+    const metadata = asWhatsAppMetadata(channel.metadata);
+    if (!metadata?.wabaId || !/^\d+$/.test(metadata.wabaId)) throw new BadRequestException('Vuelve a conectar WhatsApp para vincular la cuenta y consultar sus plantillas.');
+    return { ...metadata, wabaId: metadata.wabaId };
+  }
+
+  private async templatesForChannel(channel: Channel) {
+    const result = await this.metaWhatsApp.listMessageTemplates(this.templateConnection(channel));
+    if (!result.ok) throw new BadRequestException(result.error || 'No pudimos consultar las plantillas de WhatsApp.');
+    return (result.templates ?? []).filter(item => item.status === 'APPROVED').map(toMessageTemplate);
+  }
+
+  async listTemplates(tenantId: string, conversationId: string) {
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, tenantId }, include: { channel: true },
+    });
+    if (!conversation) throw new NotFoundException('Conversación no encontrada.');
+    if (conversation.channel.type !== 'WHATSAPP') return [];
+    return this.templatesForChannel(conversation.channel);
   }
 
   async sendOperatorTemplate(
@@ -228,48 +246,36 @@ export class ConversationsService {
     variables: string[] = [],
   ) {
     const conversation = await this.getById(tenantId, conversationId);
-    const template = findMessageTemplate(templateId);
-    if (conversation.channel.type === 'TIKTOK_LIVE') throw new BadRequestException('Las plantillas de Meta no se envían a TikTok LIVE. Usa su panel para revisar las sugerencias.');
+    const metadata = this.templateConnection(conversation.channel);
+    if (!conversation.contactPhone?.replace(/\D/g, '')) throw new BadRequestException('La conversación no tiene un teléfono de WhatsApp válido.');
+    // Recheck approval and ownership at send time; never trust the selector's cached assets.
+    const template = (await this.templatesForChannel(conversation.channel)).find(item => item.id === templateId);
     if (!template) {
-      throw new BadRequestException('Unknown message template');
+      throw new BadRequestException('La plantilla ya no está aprobada o no pertenece a esta cuenta de WhatsApp. Actualiza las plantillas.');
     }
-
-    const rendered = renderTemplateBody(
-      template,
-      variables.length
-        ? variables
-        : [conversation.contactName || 'cliente'],
-    );
-
-    const metadata = asWhatsAppMetadata(conversation.channel.metadata);
-    let externalId: string | undefined;
-    let dryRun = false;
-
-    if (
-      conversation.channel.type === 'WHATSAPP' &&
-      metadata &&
-      conversation.contactPhone
-    ) {
-      const send = await this.metaWhatsApp.sendTemplateMessage({
-        phoneNumberId: metadata.phoneNumberId,
-        accessToken: metadata.accessToken,
-        ...(metadata.appSecretEnc ? { appSecretEnc: metadata.appSecretEnc } : {}),
-        toPhone: conversation.contactPhone,
-        templateName: template.name,
-        languageCode: template.language,
-        bodyParameters: variables.length
-          ? variables
-          : [conversation.contactName || 'cliente'],
-      });
-      if (!send.ok) {
-        this.logger.warn(`Template outbound failed: ${send.error}`);
-        throw new BadRequestException(
-          send.error || 'No se pudo enviar la plantilla por Meta',
-        );
-      }
-      externalId = send.messageId;
-      dryRun = Boolean(send.dryRun);
+    if (template.unsupportedReason) throw new BadRequestException(template.unsupportedReason);
+    if (variables.length !== template.parameterNames.length || variables.some(value => !value.trim() || /[\r\n\t]/.test(value))) {
+      throw new BadRequestException('Completa todas las variables de la plantilla con texto sin saltos de línea ni tabulaciones.');
     }
+    const rendered = renderTemplateBody(template, variables);
+    const send = await this.metaWhatsApp.sendTemplateMessage({
+      phoneNumberId: metadata.phoneNumberId,
+      accessToken: metadata.accessToken,
+      ...(metadata.appSecretEnc ? { appSecretEnc: metadata.appSecretEnc } : {}),
+      toPhone: conversation.contactPhone,
+      templateName: template.name,
+      languageCode: template.language,
+      bodyParameters: variables,
+      ...(template.namedParameters ? { bodyParameterNames: template.parameterNames } : {}),
+    });
+    if (!send.ok) {
+      this.logger.warn(`Template outbound failed: ${send.error}`);
+      throw new BadRequestException(
+        send.error || 'No se pudo enviar la plantilla por Meta',
+      );
+    }
+    if (!send.messageId || send.dryRun) throw new BadRequestException('WhatsApp no confirmó la aceptación de la plantilla. Revisa el canal antes de reenviarla.');
+    const externalId = send.messageId;
 
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({
@@ -282,7 +288,7 @@ export class ConversationsService {
           metadata: {
             templateId: template.id,
             templateName: template.name,
-            dryRun,
+            templateLanguage: template.language,
           } as Prisma.InputJsonValue,
         },
       }),
@@ -296,12 +302,7 @@ export class ConversationsService {
     return {
       message,
       agentEnabled: conversation.agentEnabled,
-      dryRun,
-      notice: dryRun
-        ? 'Plantilla registrada en local (token placeholder · sin Graph API).'
-        : conversation.agentEnabled
-          ? 'Plantilla enviada. La IA sigue activa; usa «Pausar IA» si quieres atender solo tú.'
-          : 'Plantilla enviada. La IA sigue pausada en esta conversación.',
+      notice: 'WhatsApp aceptó la plantilla. Fuera de las 24 horas, espera la respuesta del cliente antes de enviar mensajes libres.',
     };
   }
 

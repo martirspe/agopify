@@ -190,9 +190,9 @@
         <label class="consent">
           <input type="checkbox" formControlName="acceptTerms" [attr.aria-invalid]="form.controls.acceptTerms.touched && form.controls.acceptTerms.invalid" />
           <span>
-            Soy mayor de edad y acepto los <a routerLink="/terminos-y-condiciones" target="_blank">Términos y Condiciones</a> y la
+            Soy mayor de edad y acepto los <a routerLink="/terminos" target="_blank">Términos y Condiciones</a> y la
             <a routerLink="/cambios-y-devoluciones" target="_blank">Política de Cambios y Devoluciones</a>. He leído la
-            <a routerLink="/politica-de-privacidad" target="_blank">Política de Privacidad</a>.
+            <a routerLink="/privacidad" target="_blank">Política de Privacidad</a>.
           </span>
         </label>
         @if (form.controls.acceptTerms.touched && form.controls.acceptTerms.invalid) {

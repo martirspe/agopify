@@ -25,10 +25,13 @@ function setup(passwordHash = '') {
         user: { id: 'user-1', email: 'ops@marca.com', fullName: 'María Pérez', createdAt: new Date(0) },
       }),
     },
-    refreshToken: { count: jest.fn().mockResolvedValue(2) },
+    refreshToken: { count: jest.fn().mockResolvedValue(2), findFirst: jest.fn().mockResolvedValue({ sessionId: 'current-session' }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    authAction: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
   };
+  const transactional = { ...prisma, $transaction: async <T>(callback: (tx: typeof prisma) => Promise<T>) => callback(prisma) };
   const auth = { revokeOtherSessions: jest.fn().mockResolvedValue(1) };
-  const service = new AccountService(prisma as unknown as PrismaService, auth as unknown as AuthService);
+  const service = new AccountService(transactional as unknown as PrismaService, auth as unknown as AuthService);
   return { prisma, auth, service };
 }
 
@@ -66,7 +69,8 @@ describe('AccountService', () => {
       refreshToken: 'this-device',
     });
     expect(prisma.user.update).toHaveBeenCalledTimes(1);
-    expect(auth.revokeOtherSessions).toHaveBeenCalledWith('user-1', 'this-device');
+    expect(auth.revokeOtherSessions).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'user-1', platform: false, revokedAt: null, sessionId: { not: 'current-session' } } }));
     expect(result).toEqual({ revokedSessions: 1 });
   });
 });

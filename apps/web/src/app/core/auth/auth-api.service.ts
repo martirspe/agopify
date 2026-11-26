@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject, signal } from '@angular/core';
+import { Injectable, Injector, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -6,7 +6,7 @@ import { ConsoleAssistantApiService } from '../api/console-assistant-api.service
 
 export type AuthTokensResponse = {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string;
   tenantId: string;
   user: { id: string; email: string; role: string };
 };
@@ -18,9 +18,16 @@ export type InvitePreview = {
   email: string;
   role: MembershipRole;
 };
+export type EmailCodeChallenge = {
+  challengeId: string;
+  expiresIn: number;
+  resendAfter: number;
+  message: string;
+};
 
 const ACCESS_KEY = 'agopify.accessToken';
 const REFRESH_KEY = 'agopify.refreshToken';
+const SIGNED_OUT_KEY = 'agopify.signedOut';
 const TURNSTILE_HEADER = 'X-Turnstile-Token';
 
 @Injectable({ providedIn: 'root' })
@@ -30,28 +37,46 @@ export class AuthApiService {
   readonly isAuthenticated = signal(false);
   private refreshInFlight: Promise<AuthTokensResponse> | null = null;
   private turnstileConfig: Promise<string | null> | null = null;
+  private accessToken: string | null = null;
+  private generation = 0;
+  private channel: BroadcastChannel | null = null;
+  private signedOutHere = false;
+  readonly options = { withCredentials: true, headers: { 'X-Requested-With': 'AgopifyConsole' } };
 
   constructor() {
-    this.syncFromStorage();
+    try {
+      if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+        this.channel = new BroadcastChannel('agopify.auth');
+        this.channel.onmessage = (event: MessageEvent<unknown>) => {
+          if (event.data === 'logout' || event.data === 'account-changed') {
+            this.clear();
+            if (event.data === 'logout') this.markSignedOut();
+            // Hard navigation also clears all tenant-owned in-memory feature state.
+            window.location.assign('/auth/login');
+          }
+        };
+      }
+    } catch {
+      /* Storage partitioning can disable cross-tab messaging. */
+    }
+    inject(DestroyRef).onDestroy(() => this.channel?.close());
   }
 
-  /** Re-read tokens from localStorage (needed after SSR / hard refresh). */
+  /** Access tokens only live in memory; legacy storage is read only for refresh migration. */
   syncFromStorage(): void {
     this.isAuthenticated.set(Boolean(this.getAccessToken()));
   }
 
   getAccessToken(): string | null {
-    if (typeof localStorage === 'undefined') {
-      return null;
-    }
-    return localStorage.getItem(ACCESS_KEY);
+    return this.accessToken;
   }
 
   getRefreshToken(): string | null {
-    if (typeof localStorage === 'undefined') {
+    try {
+      return typeof localStorage === 'undefined' ? null : localStorage.getItem(REFRESH_KEY);
+    } catch {
       return null;
     }
-    return localStorage.getItem(REFRESH_KEY);
   }
 
   /** Turnstile site key for login and sign-up; `null` when the API does not require a challenge. */
@@ -85,6 +110,7 @@ export class AuthApiService {
       ),
     );
     this.persist(response);
+    this.channel?.postMessage('account-changed');
     return response;
   }
 
@@ -103,6 +129,7 @@ export class AuthApiService {
       ),
     );
     this.persist(response);
+    this.channel?.postMessage('account-changed');
     return response;
   }
 
@@ -110,29 +137,35 @@ export class AuthApiService {
    * Rotate access+refresh tokens. Single-flight so parallel 401s share one refresh
    * (API revokes the previous refresh token on each successful refresh).
    */
-  async refreshSession(): Promise<AuthTokensResponse> {
+  async refreshSession(explicitSignIn = false): Promise<AuthTokensResponse> {
+    if (!explicitSignIn && this.signedOut()) throw new Error('Session ended');
     if (this.refreshInFlight) {
       return this.refreshInFlight;
     }
 
-    const refreshToken = this.getRefreshToken();
-    if (!refreshToken) {
-      throw new Error('No refresh token');
-    }
-
-    this.refreshInFlight = firstValueFrom(
-      this.http.post<AuthTokensResponse>(
-        `${environment.apiBaseUrl}/auth/refresh`,
-        { refreshToken },
-      ),
-    )
-      .then((response) => {
+    const generation = this.generation;
+    const rotate = () => {
+      if (generation !== this.generation) throw new Error('Session changed');
+      return firstValueFrom(
+        this.http.post<AuthTokensResponse>(
+          `${environment.apiBaseUrl}/auth/refresh`,
+          { refreshToken: this.getRefreshToken() ?? undefined },
+          this.options,
+        ),
+      ).then((response) => {
+        if (generation !== this.generation) throw new Error('Session changed');
         this.persist(response);
         return response;
-      })
-      .finally(() => {
-        this.refreshInFlight = null;
       });
+    };
+    // Cookies are shared across tabs: serialize rotations across the entire console origin.
+    this.refreshInFlight = (
+      typeof navigator !== 'undefined' && navigator.locks
+        ? navigator.locks.request('agopify.refresh', rotate)
+        : rotate()
+    ).finally(() => {
+      this.refreshInFlight = null;
+    });
 
     return this.refreshInFlight;
   }
@@ -159,6 +192,7 @@ export class AuthApiService {
       ),
     );
     this.persist(response);
+    this.channel?.postMessage('account-changed');
     return response;
   }
 
@@ -168,8 +202,12 @@ export class AuthApiService {
     const payload = token?.split('.')[1];
     if (!payload) return null;
     try {
-      const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { membershipRole?: string };
-      return json.membershipRole === 'OWNER' || json.membershipRole === 'ADMIN' || json.membershipRole === 'AGENT'
+      const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as {
+        membershipRole?: string;
+      };
+      return json.membershipRole === 'OWNER' ||
+        json.membershipRole === 'ADMIN' ||
+        json.membershipRole === 'AGENT'
         ? json.membershipRole
         : null;
     } catch {
@@ -188,34 +226,220 @@ export class AuthApiService {
    */
   logout(): Promise<void> {
     const refreshToken = this.getRefreshToken();
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(ACCESS_KEY);
-      localStorage.removeItem(REFRESH_KEY);
-    }
-    this.isAuthenticated.set(false);
+    this.clear();
+    this.markSignedOut();
+    this.channel?.postMessage('logout');
     try {
       this.injector.get(ConsoleAssistantApiService).clearLocal();
     } catch {
       /* store may be unavailable during teardown */
     }
-    if (!refreshToken) return Promise.resolve();
     return firstValueFrom(
       this.http
-        .post<void>(`${environment.apiBaseUrl}/auth/logout`, { refreshToken })
+        .post<void>(
+          `${environment.apiBaseUrl}/auth/logout`,
+          { refreshToken: refreshToken ?? undefined },
+          this.options,
+        )
         .pipe(timeout(3000)),
     ).catch(() => undefined);
   }
 
-  private challenge(token?: string): { headers?: Record<string, string> } {
-    return token ? { headers: { [TURNSTILE_HEADER]: token } } : {};
+  private challenge(token?: string) {
+    return {
+      ...this.options,
+      headers: { ...this.options.headers, ...(token ? { [TURNSTILE_HEADER]: token } : {}) },
+    };
   }
 
   private persist(response: AuthTokensResponse): void {
-    if (typeof localStorage === 'undefined') {
-      return;
+    this.accessToken = response.accessToken;
+    this.signedOutHere = false;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(ACCESS_KEY);
+        localStorage.removeItem(REFRESH_KEY);
+        localStorage.removeItem(SIGNED_OUT_KEY);
+      }
+    } catch {
+      /* Session cookies and in-memory access do not require browser storage. */
     }
-    localStorage.setItem(ACCESS_KEY, response.accessToken);
-    localStorage.setItem(REFRESH_KEY, response.refreshToken);
     this.isAuthenticated.set(true);
+  }
+
+  private clear(): void {
+    this.generation++;
+    this.accessToken = null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(ACCESS_KEY);
+        localStorage.removeItem(REFRESH_KEY);
+      }
+    } catch {
+      /* Storage can be disabled. */
+    }
+    this.isAuthenticated.set(false);
+  }
+
+  async ensureSession(): Promise<boolean> {
+    if (this.signedOut()) return false;
+    if (this.accessToken) return true;
+    try {
+      await this.refreshSession();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private signedOut(): boolean {
+    try {
+      return (
+        this.signedOutHere ||
+        (typeof localStorage !== 'undefined' && localStorage.getItem(SIGNED_OUT_KEY) === '1')
+      );
+    } catch {
+      return this.signedOutHere;
+    }
+  }
+
+  private markSignedOut(): void {
+    this.signedOutHere = true;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(SIGNED_OUT_KEY, '1');
+    } catch {
+      /* Keep the intent in memory when storage is disabled. */
+    }
+  }
+
+  config(): Promise<{ google: boolean; email: boolean }> {
+    return firstValueFrom(
+      this.http.get<{ google: boolean; email: boolean }>(`${environment.apiBaseUrl}/auth/config`),
+    );
+  }
+
+  requestLoginCode(email: string, token?: string): Promise<EmailCodeChallenge> {
+    return firstValueFrom(
+      this.http.post<EmailCodeChallenge>(
+        `${environment.apiBaseUrl}/auth/login-code/request`,
+        { email },
+        this.challenge(token),
+      ),
+    );
+  }
+
+  async verifyLoginCode(challengeId: string, code: string, token?: string): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.post<AuthTokensResponse>(
+        `${environment.apiBaseUrl}/auth/login-code/verify`,
+        { challengeId, code },
+        this.challenge(token),
+      ),
+    );
+    this.persist(response);
+    this.notifyAccountChange();
+  }
+
+  requestRegisterCode(
+    payload: { fullName: string; businessName: string; email: string; acceptTerms: boolean },
+    token?: string,
+  ): Promise<EmailCodeChallenge> {
+    return firstValueFrom(
+      this.http.post<EmailCodeChallenge>(
+        `${environment.apiBaseUrl}/auth/register-code/request`,
+        payload,
+        this.challenge(token),
+      ),
+    );
+  }
+
+  async verifyRegisterCode(challengeId: string, code: string, token?: string): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.post<AuthTokensResponse>(
+        `${environment.apiBaseUrl}/auth/register-code/verify`,
+        { challengeId, code },
+        this.challenge(token),
+      ),
+    );
+    this.persist(response);
+    this.notifyAccountChange();
+  }
+
+  requestVerificationCode(): Promise<EmailCodeChallenge> {
+    return firstValueFrom(
+      this.http.post<EmailCodeChallenge>(
+        `${environment.apiBaseUrl}/auth/verification/code/request`,
+        {},
+      ),
+    );
+  }
+  verifyVerificationCode(challengeId: string, code: string): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>(
+        `${environment.apiBaseUrl}/auth/verification/code/verify`,
+        { challengeId, code },
+      ),
+    );
+  }
+
+  requestReset(email: string, token?: string): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>(
+        `${environment.apiBaseUrl}/auth/forgot-password`,
+        { email },
+        this.challenge(token),
+      ),
+    );
+  }
+
+  resetPassword(token: string, password: string, challenge?: string): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>(
+        `${environment.apiBaseUrl}/auth/reset-password`,
+        { token, password },
+        this.challenge(challenge),
+      ),
+    );
+  }
+
+  verifyEmail(token: string): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>(`${environment.apiBaseUrl}/auth/verify-email`, { token }),
+    );
+  }
+
+  resendVerification(): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>(`${environment.apiBaseUrl}/auth/verification/resend`, {}),
+    );
+  }
+
+  async googleStart(
+    payload: { businessName?: string; fullName?: string; acceptTerms?: boolean } = {},
+    token?: string,
+  ): Promise<void> {
+    const { url } = await firstValueFrom(
+      this.http.post<{ url: string }>(
+        `${environment.apiBaseUrl}/auth/google/${payload.businessName ? 'register' : 'start'}`,
+        payload,
+        this.challenge(token),
+      ),
+    );
+    window.location.assign(url);
+  }
+
+  notifyAccountChange(): void {
+    this.channel?.postMessage('account-changed');
+  }
+
+  async linkGoogle(): Promise<void> {
+    const { url } = await firstValueFrom(
+      this.http.post<{ url: string }>(
+        `${environment.apiBaseUrl}/auth/google/link`,
+        {},
+        this.options,
+      ),
+    );
+    window.location.assign(url);
   }
 }

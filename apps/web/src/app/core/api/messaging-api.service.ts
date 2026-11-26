@@ -39,6 +39,18 @@ export type AgentToolTrace = {
   data?: Record<string, unknown>;
 };
 
+export type MessageTemplate = {
+  id: string;
+  name: string;
+  language: string;
+  category: string;
+  body: string;
+  description: string;
+  parameterNames: string[];
+  namedParameters: boolean;
+  unsupportedReason: string | null;
+};
+
 export type MessageMetadata = {
   tools?: AgentToolTrace[];
   usedCatalog?: boolean;
@@ -219,18 +231,11 @@ export class MessagingApiService {
     );
   }
 
-  listTemplates() {
+  listTemplates(conversationId: string) {
     return firstValueFrom(
-      this.http.get<
-        Array<{
-          id: string;
-          name: string;
-          language: string;
-          category: string;
-          body: string;
-          description: string;
-        }>
-      >(`${environment.apiBaseUrl}/conversations/templates`),
+      this.http.get<MessageTemplate[]>(`${environment.apiBaseUrl}/conversations/templates`, {
+        params: { conversationId },
+      }),
     );
   }
 

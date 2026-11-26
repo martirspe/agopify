@@ -1,0 +1,24 @@
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { ConfigService } from '@nestjs/config';
+import { AuthEmailService } from './auth-email.service';
+
+describe('Transactional account mail', () => {
+  afterEach(() => jest.restoreAllMocks());
+  it('does not expose recovery tokens when delivery is unconfigured', async () => {
+    const send = jest.spyOn(SESv2Client.prototype, 'send');
+    const service = new AuthEmailService(new ConfigService({ EMAIL_MODE: 'preview' }));
+    expect(service.available).toBe(false);
+    await expect(service.send('recipient@example.test', 'reset', 'synthetic-token')).rejects.toThrow('no está disponible');
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('sends both HTML and text using only the configured console origin and a fragment capability', async () => {
+    const send = jest.spyOn(SESv2Client.prototype, 'send').mockImplementation(async () => ({}));
+    const service = new AuthEmailService(new ConfigService({ EMAIL_MODE: 'live', EMAIL_FROM: 'Agopify <access@example.test>', CORS_ORIGIN: 'https://app.example.test', SES_REGION: 'us-east-1', SES_CONFIGURATION_SET: 'transactional' }));
+    await service.send('recipient@example.test', 'reset', 'a'.repeat(96));
+    const command = send.mock.calls[0][0] as SendEmailCommand;
+    expect(command.input.Content?.Simple?.Body?.Text?.Data).toContain('https://app.example.test/auth/reset-password#token=');
+    expect(command.input.Content?.Simple?.Body?.Html?.Data).toContain('20 minutos');
+    expect(command.input.ConfigurationSetName).toBe('transactional');
+    expect(command.input.FromEmailAddress).toBe('Agopify <access@example.test>');
+  });
+});

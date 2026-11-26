@@ -6,6 +6,11 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
+import { AuthBrowser } from './auth-browser';
+import { AuthEmailService } from './auth-email.service';
+import { AuthActionsService } from './auth-actions.service';
+import { GoogleAuthService } from './google-auth.service';
+import { EmailCodeService } from './email-code.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 
 @Module({
@@ -22,12 +27,17 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
   controllers: [AuthController],
   providers: [
     AuthService,
+    AuthBrowser,
+    AuthEmailService,
+    AuthActionsService,
+    GoogleAuthService,
+    EmailCodeService,
     JwtStrategy,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
     },
   ],
-  exports: [AuthService],
+  exports: [AuthService, AuthBrowser],
 })
 export class AuthModule {}

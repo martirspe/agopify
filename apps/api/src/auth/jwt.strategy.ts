@@ -11,6 +11,7 @@ type JwtPayload = {
   tenantId?: string;
   membershipRole?: string;
   scope?: string;
+  sid?: string;
 };
 
 @Injectable()
@@ -46,11 +47,19 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (!membership) {
       throw new UnauthorizedException('Authentication required');
     }
+    if (payload.sid) {
+      const active = await this.prisma.refreshToken.findFirst({
+        where: { userId: payload.sub, sessionId: payload.sid, platform: false, revokedAt: null, expiresAt: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (!active) throw new UnauthorizedException('La sesión terminó. Vuelve a iniciar sesión.');
+    }
     return {
       userId: payload.sub,
       email: membership.user.email,
       tenantId: payload.tenantId,
       membershipRole: membership.role,
+      ...(payload.sid ? { sessionId: payload.sid } : {}),
     };
   }
 }

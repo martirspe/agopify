@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Equals, IsEmail, IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { TERMS_REQUIRED } from '../../auth/dto/auth.dto';
+import { PasswordByteLimit } from '../../auth/password-policy';
 
 export const ASSIGNABLE_ROLES = ['ADMIN', 'AGENT'] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
@@ -38,7 +39,8 @@ export class AcceptInviteDto {
   @ApiProperty({ minLength: 8 })
   @IsString()
   @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres.' })
-  @MaxLength(128)
+  @MaxLength(72)
+  @PasswordByteLimit()
   password!: string;
 
   @ApiProperty({ description: 'Acceptance of the platform terms; must be true.', example: true })

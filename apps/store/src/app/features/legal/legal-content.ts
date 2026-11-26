@@ -87,7 +87,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
   );
 
   const terms: LegalDoc = {
-    slug: 'terminos-y-condiciones',
+    slug: 'terminos',
     title: 'Términos y Condiciones',
     description: `Condiciones de compra en la tienda online de ${brand}.`,
     summary: [
@@ -114,7 +114,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
         id: 'capacidad',
         title: 'Capacidad y datos',
         blocks: [
-          p('Para comprar debes ser mayor de 18 años y darnos datos verdaderos y completos. Usamos esos datos para atender tu pedido, como se explica en la ', link('Política de Privacidad', '/politica-de-privacidad'), '.'),
+          p('Para comprar debes ser mayor de 18 años y darnos datos verdaderos y completos. Usamos esos datos para atender tu pedido, como se explica en la ', link('Política de Privacidad', '/privacidad'), '.'),
         ],
       },
       {
@@ -219,7 +219,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
       {
         id: 'comunicaciones',
         title: 'Datos personales y comunicaciones',
-        blocks: [p('Tratamos tus datos según la ', link('Política de Privacidad', '/politica-de-privacidad'), '. No te enviaremos publicidad sin tu consentimiento previo.')],
+        blocks: [p('Tratamos tus datos según la ', link('Política de Privacidad', '/privacidad'), '. No te enviaremos publicidad sin tu consentimiento previo.')],
       },
       {
         id: 'cambios',
@@ -247,7 +247,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
   ];
 
   const privacy: LegalDoc = {
-    slug: 'politica-de-privacidad',
+    slug: 'privacidad',
     title: 'Política de Privacidad',
     description: `Cómo ${brand} trata tus datos personales.`,
     summary: [
@@ -361,7 +361,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
       {
         id: 'cookies',
         title: 'Cookies',
-        blocks: [p('Lee la ', link('Política de Cookies', '/politica-de-cookies'), ' para saber qué guardamos en tu navegador.')],
+        blocks: [p('Lee la ', link('Política de Cookies', '/cookies'), ' para saber qué guardamos en tu navegador.')],
       },
       {
         id: 'incidentes',
@@ -387,7 +387,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
       : []),
   ];
   const cookies: LegalDoc = {
-    slug: 'politica-de-cookies',
+    slug: 'cookies',
     title: 'Política de Cookies',
     description: `Qué guarda la tienda de ${brand} en tu navegador.`,
     summary: tracking

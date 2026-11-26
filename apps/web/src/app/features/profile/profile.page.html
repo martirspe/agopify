@@ -39,6 +39,7 @@
             @if (nameNotice(); as notice) { <div class="tw:feedback" [class.tw:feedback-danger]="notice.tone === 'danger'" [class.tw:feedback-success]="notice.tone === 'success'" [attr.role]="notice.tone === 'danger' ? 'alert' : 'status'"><ds-icon [name]="notice.tone === 'danger' ? 'alert' : 'check'" /><span>{{ notice.text }}</span></div> }
           </ds-form-section>
         </form>
+        @if (p.passwordLoginEnabled) {
         <form class="tw:grid tw:min-w-0 tw:gap-4" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
           <ds-form-section title="Cambiar contraseña" description="Este dispositivo seguirá conectado. Se cerrarán las demás sesiones." icon="lock">
             <input class="tw:sr-only" type="email" autocomplete="username" [value]="p.email" tabindex="-1" aria-hidden="true" readonly />
@@ -54,7 +55,7 @@
 <div class="tw:flex tw:min-w-0 tw:gap-2"><input id="profile-newPassword" class="tw:console-field tw:min-w-0 tw:flex-1" formControlName="newPassword" [type]="visible().next ? 'text' : 'password'" autocomplete="new-password" maxlength="128" [attr.aria-invalid]="!!passwordError('newPassword')" [attr.aria-describedby]="passwordError('newPassword') ? 'profile-newPassword-error profile-password-help' : 'profile-password-help'" />
 <ds-button type="button" variant="secondary" [disabled]="busy() || loadError()" [label]="visible().next ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'" (click)="toggle('next')"><ds-icon [name]="visible().next ? 'eyeOff' : 'eye'" /></ds-button></div>
 @if (passwordError('newPassword'); as error) { <p id="profile-newPassword-error" class="tw:m-0 tw:text-caption tw:text-danger-text">{{ error }}</p> }
-<p id="profile-password-help" class="tw:m-0 tw:text-caption tw:text-muted">Entre 8 y 128 caracteres. {{ strength().score ? 'Orientación de fortaleza: ' + strength().label + '.' : 'Combina letras, números y símbolos.' }}</p>
+<p id="profile-password-help" class="tw:m-0 tw:text-caption tw:text-muted">Al menos 8 caracteres y hasta 72 bytes. {{ strength().score ? 'Orientación de fortaleza: ' + strength().label + '.' : 'Usa una frase larga y única.' }}</p>
 </div>
 <div class="tw:grid tw:gap-2">
 <label for="profile-confirmPassword" class="tw:text-sm tw:font-semibold">Repite la nueva contraseña</label>
@@ -70,9 +71,24 @@
             </div>
           </ds-form-section>
         </form>
+        }
       </div>
       <aside class="tw:grid tw:min-w-0 tw:gap-4" aria-label="Sesiones y acceso al negocio">
+        <ds-form-section title="Seguridad de tu cuenta" description="Protege tu correo y elige cómo entrar." icon="shieldCheck">
+          <p class="tw:m-0 tw:text-sm">{{ p.emailVerifiedAt ? 'Correo confirmado' : 'Tu correo está pendiente de confirmación' }}</p>
+          @if (!p.emailVerifiedAt && emailAvailable()) { <ds-button variant="secondary" [block]="true" [disabled]="securityBusy()" (click)="verifyEmail()">Enviar enlace de verificación</ds-button> }
+          @if (!p.emailVerifiedAt) { <a routerLink="/auth/verify-email" class="tw:console-action-secondary">Verificar con un código</a> }
+          @if (p.googleLinked) { <p class="tw:m-0 tw:text-sm">Google está vinculado a tu cuenta.</p> }
+          @else if (googleAvailable()) { <ds-button variant="secondary" [block]="true" [disabled]="securityBusy()" (click)="linkGoogle()">Vincular mi cuenta de Google</ds-button><p class="tw:m-0 tw:text-caption tw:text-muted">Elige en Google el mismo correo que usas aquí.</p> }
+          @if (!p.passwordLoginEnabled && emailAvailable()) { <p class="tw:m-0 tw:text-sm">Tu acceso es con Google. Puedes <a routerLink="/auth/forgot-password">crear una contraseña por correo</a>.</p> }
+          @if (securityNotice(); as notice) { <div class="tw:feedback" [class.tw:feedback-danger]="notice.tone === 'danger'" [class.tw:feedback-success]="notice.tone === 'success'" [attr.role]="notice.tone === 'danger' ? 'alert' : 'status'">{{ notice.text }}</div> }
+        </ds-form-section>
         <ds-form-section title="Sesiones abiertas" description="Consulta las sesiones de tu cuenta." icon="monitor">
+          @for (session of sessions(); track session.sessionId) {
+            <div class="tw:grid tw:gap-2 tw:border-b tw:border-border tw:pb-3"><p class="tw:m-0 tw:text-sm tw:font-semibold">{{ session.device }}{{ session.current ? ' · Esta sesión' : '' }}</p><p class="tw:m-0 tw:text-caption tw:text-muted">Última renovación: {{ sessionDate(session.createdAt) }}</p>
+              @if (!session.current) { <ds-button variant="ghost" [disabled]="busy() || securityBusy()" (click)="revokeSession(session)">Cerrar esta sesión</ds-button> }
+            </div>
+          }
           <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-sm"><div><dt class="tw:text-caption tw:text-muted">Este dispositivo</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">Sesión activa</dd></div><div><dt class="tw:text-caption tw:text-muted">Otras sesiones</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ otherSessions() }}</dd></div></dl>
           @if (sessionsStale()) { <div class="tw:feedback tw:feedback-warning" role="status"><ds-icon name="alert" /><span>No pudimos actualizar el número de sesiones. Se muestra el último dato disponible.</span></div><ds-button variant="secondary" [disabled]="busy()" (click)="refreshSessions()">Actualizar sesiones</ds-button> }
           @if (sessionNotice(); as notice) { <div class="tw:feedback" [class.tw:feedback-danger]="notice.tone === 'danger'" [class.tw:feedback-success]="notice.tone === 'success'" [attr.role]="notice.tone === 'danger' ? 'alert' : 'status'"><ds-icon [name]="notice.tone === 'danger' ? 'alert' : 'check'" /><span>{{ notice.text }}</span></div> }

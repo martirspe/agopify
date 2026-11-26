@@ -1,148 +1,160 @@
-<app-auth-shell title="Crea tu cuenta" lead="Configura tu negocio y tu primer agente en minutos.">
-  <form
-    class="auth-form"
-    [formGroup]="form"
-    (ngSubmit)="submit()"
-    [attr.aria-busy]="submitting()"
-    novalidate
-  >
-    <div class="auth-field">
-      <label for="register-fullName">Nombre completo</label>
-      <span class="auth-input">
-        <span class="auth-input__icon" aria-hidden="true">
-          <ds-icon name="user" [size]="1.05" />
-        </span>
-        <input
-          id="register-fullName"
-          formControlName="fullName"
-          autocomplete="name"
-          [attr.aria-invalid]="error('fullName') ? true : null"
-          [attr.aria-describedby]="error('fullName') ? 'register-fullName-error' : null"
-        />
-      </span>
-      @if (error('fullName'); as message) {
-        <p id="register-fullName-error" class="auth-field__error">{{ message }}</p>
-      }
-    </div>
-
-    <div class="auth-field">
-      <label for="register-businessName">Nombre del negocio</label>
-      <span class="auth-input">
-        <span class="auth-input__icon" aria-hidden="true">
-          <ds-icon name="store" [size]="1.05" />
-        </span>
-        <input
-          id="register-businessName"
-          formControlName="businessName"
-          autocomplete="organization"
-          [attr.aria-invalid]="error('businessName') ? true : null"
-          [attr.aria-describedby]="error('businessName') ? 'register-businessName-error' : null"
-        />
-      </span>
-      @if (error('businessName'); as message) {
-        <p id="register-businessName-error" class="auth-field__error">{{ message }}</p>
-      }
-    </div>
-
-    <div class="auth-field">
-      <label for="register-email">Email</label>
-      <span class="auth-input">
-        <span class="auth-input__icon" aria-hidden="true">
-          <ds-icon name="mail" [size]="1.05" />
-        </span>
-        <input
-          id="register-email"
-          formControlName="email"
-          type="email"
-          autocomplete="email"
-          inputmode="email"
-          autocapitalize="none"
-          spellcheck="false"
-          placeholder="tu@negocio.com"
-          [attr.aria-invalid]="error('email') ? true : null"
-          [attr.aria-describedby]="error('email') ? 'register-email-error' : null"
-        />
-      </span>
-      @if (error('email'); as message) {
-        <p id="register-email-error" class="auth-field__error">{{ message }}</p>
-      }
-    </div>
-
-    <div class="auth-field">
-      <label for="register-password">Contraseña</label>
-      <span class="auth-input auth-input--password">
-        <span class="auth-input__icon" aria-hidden="true">
-          <ds-icon name="lockKeyhole" [size]="1.05" />
-        </span>
-        <input
-          id="register-password"
-          formControlName="password"
-          [type]="showPassword() ? 'text' : 'password'"
-          autocomplete="new-password"
-          [attr.aria-invalid]="error('password') ? true : null"
-          aria-describedby="register-password-help"
-        />
-        <button
-          type="button"
-          class="auth-input__toggle"
-          [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-          [attr.aria-pressed]="showPassword()"
-          (click)="showPassword.set(!showPassword())"
+<app-auth-shell
+  [title]="phase() === 'code' ? 'Verifica tu correo' : 'Crear cuenta'"
+  [lead]="
+    phase() === 'code'
+      ? 'Solo falta confirmar tu correo para empezar.'
+      : googleAvailable()
+        ? 'Elige Google o confirma tu correo. No necesitas una contraseña.'
+        : 'Confirma tu correo y empieza a configurar tu negocio.'
+  "
+>
+  <ol class="auth-progress" aria-label="Pasos para crear tu cuenta">
+    <li [attr.aria-current]="phase() === 'details' ? 'step' : null">
+      <span aria-hidden="true">1</span>Tus datos
+    </li>
+    <li [attr.aria-current]="phase() === 'code' ? 'step' : null">
+      <span aria-hidden="true">2</span>Verifica tu correo
+    </li>
+  </ol>
+  @if (errorMessage(); as message) {
+    <p class="auth-alert" role="alert">
+      <ds-icon name="circleAlert" /><span>{{ message }}</span>
+    </p>
+  }
+  @if (phase() === 'code') {
+    <app-auth-code-entry
+      [email]="sentEmail()"
+      [resetKey]="codeVersion()"
+      [busy]="submitting()"
+      [resendIn]="cooldown.remaining()"
+      actionLabel="Verificar y continuar"
+      (verifyCode)="verifyCode($event)"
+      (resendCode)="resendCode()"
+      (changeEmail)="editDetails()"
+    />
+  } @else {
+    <form
+      class="auth-form"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      [attr.aria-busy]="submitting()"
+      novalidate
+    >
+      <div class="auth-field">
+        <label for="register-fullName">Nombre completo</label
+        ><span class="auth-input"
+          ><span class="auth-input__icon" aria-hidden="true"
+            ><ds-icon name="user" [size]="1.05" /></span
+          ><input
+            id="register-fullName"
+            formControlName="fullName"
+            autocomplete="name"
+            maxlength="120"
+            [attr.aria-invalid]="!!error('fullName')"
+            [attr.aria-describedby]="error('fullName') ? 'register-name-error' : null"
+        /></span>
+        @if (error('fullName'); as message) {
+          <p id="register-name-error" class="auth-field__error">{{ message }}</p>
+        }
+      </div>
+      <div class="auth-field">
+        <label for="register-businessName">Nombre del negocio</label
+        ><span class="auth-input"
+          ><span class="auth-input__icon" aria-hidden="true"
+            ><ds-icon name="store" [size]="1.05" /></span
+          ><input
+            id="register-businessName"
+            formControlName="businessName"
+            autocomplete="organization"
+            maxlength="120"
+            [attr.aria-invalid]="!!error('businessName')"
+            [attr.aria-describedby]="error('businessName') ? 'register-business-error' : null"
+        /></span>
+        @if (error('businessName'); as message) {
+          <p id="register-business-error" class="auth-field__error">{{ message }}</p>
+        }
+      </div>
+      <div class="auth-field">
+        <label for="register-email">Correo electrónico</label
+        ><span class="auth-input"
+          ><span class="auth-input__icon" aria-hidden="true"
+            ><ds-icon name="mail" [size]="1.05" /></span
+          ><input
+            id="register-email"
+            formControlName="email"
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="254"
+            placeholder="tu@negocio.com"
+            [attr.aria-invalid]="!!error('email')"
+            [attr.aria-describedby]="
+              error('email')
+                ? 'register-email-error'
+                : emailSuggestion()
+                  ? 'register-email-suggestion'
+                  : null
+            "
+        /></span>
+        @if (error('email'); as message) {
+          <p id="register-email-error" class="auth-field__error">{{ message }}</p>
+        }
+        @if (emailSuggestion(); as suggestion) {
+          <p id="register-email-suggestion" class="auth-field__hint">
+            ¿Quisiste escribir
+            <button
+              type="button"
+              class="auth-inline-link"
+              (click)="applyEmailSuggestion(suggestion)"
+            >
+              {{ suggestion }}</button
+            >?
+          </p>
+        }
+      </div>
+      <div class="auth-field">
+        <label class="auth-consent"
+          ><input
+            type="checkbox"
+            formControlName="acceptTerms"
+            [attr.aria-invalid]="!!error('acceptTerms')"
+            [attr.aria-describedby]="error('acceptTerms') ? 'register-terms-error' : null"
+          /><span
+            >Acepto los <a [href]="links.terms" target="_blank" rel="noopener">términos</a> y la
+            <a [href]="links.privacy" target="_blank" rel="noopener">privacidad</a>.</span
+          ></label
         >
-          <ds-icon [name]="showPassword() ? 'eyeOff' : 'eye'" [size]="1.05" />
-        </button>
-      </span>
-      @if (error('password'); as message) {
-        <p id="register-password-help" class="auth-field__error">{{ message }}</p>
-      } @else {
-        <p id="register-password-help" class="auth-field__hint">Mínimo 8 caracteres.</p>
+        @if (error('acceptTerms'); as message) {
+          <p id="register-terms-error" class="auth-field__error">{{ message }}</p>
+        }
+      </div>
+      <ds-button type="submit" [block]="true" [disabled]="submitting() || requestCooldown() > 0">{{
+        submitting()
+          ? 'Enviando código…'
+          : requestCooldown() > 0
+            ? 'Enviar en ' + requestCooldown() + ' s'
+            : 'Crear mi cuenta'
+      }}</ds-button>
+      @if (googleAvailable()) {
+        <p class="auth-divider">o continúa con Google</p>
+        <ds-button
+          type="button"
+          variant="secondary"
+          [block]="true"
+          [disabled]="submitting()"
+          (click)="google()"
+          >Continuar con Google</ds-button
+        >
       }
-    </div>
-
-    <div class="auth-field">
-      <label class="auth-consent">
-        <input
-          type="checkbox"
-          formControlName="acceptTerms"
-          [attr.aria-invalid]="error('acceptTerms') ? true : null"
-          [attr.aria-describedby]="error('acceptTerms') ? 'register-acceptTerms-error' : null"
-        />
-        <span>
-          Soy mayor de edad y acepto los
-          <a [href]="links.terms" target="_blank" rel="noopener">Términos y Condiciones</a>,
-          la <a [href]="links.billing" target="_blank" rel="noopener">política de planes y reembolsos</a>
-          y el <a [href]="links.dataProcessing" target="_blank" rel="noopener">Acuerdo de Tratamiento de Datos</a>.
-          He leído la <a [href]="links.privacy" target="_blank" rel="noopener">Política de Privacidad</a>.
-        </span>
-      </label>
-      @if (error('acceptTerms'); as message) {
-        <p id="register-acceptTerms-error" class="auth-field__error">{{ message }}</p>
-      }
-    </div>
-
-    @if (turnstileSiteKey(); as siteKey) {
-      <ds-turnstile [siteKey]="siteKey" action="register" theme="light" />
-    }
-
-    @if (errorMessage(); as message) {
-      <p class="auth-alert" role="alert">
-        <ds-icon name="circleAlert" [size]="1.05" />
-        <span>
-          {{ message }}
-          @if (emailTaken()) {
-            <a routerLink="/auth/login">Inicia sesión</a>
-          }
-        </span>
-      </p>
-    }
-
-    <ds-button type="submit" [block]="true" [disabled]="submitting()">
-      {{ submitting() ? 'Creando tu cuenta…' : 'Crear cuenta' }}
-    </ds-button>
-  </form>
-
+    </form>
+  }
+  @if (turnstileSiteKey(); as siteKey) {
+    <ds-turnstile [siteKey]="siteKey" action="register" theme="light" />
+  }
   <p class="auth-switch" authFooter>
     ¿Ya tienes cuenta?
-    <a routerLink="/auth/login">Inicia sesión</a>
+    <a routerLink="/auth/login" [queryParams]="{ redirect: nextTarget() }">Iniciar sesión</a>
   </p>
 </app-auth-shell>

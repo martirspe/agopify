@@ -1,5 +1,7 @@
 import {
   IsBoolean,
+  IsArray,
+  ArrayMaxSize,
   IsEnum,
   IsOptional,
   IsString,
@@ -38,7 +40,7 @@ export class SendMessageDto {
 }
 
 export class SendTemplateDto {
-  @ApiProperty({ example: 'hello_reengagement' })
+  @ApiProperty({ example: '123456789012345' })
   @IsString()
   @MinLength(2)
   templateId!: string;
@@ -48,6 +50,15 @@ export class SendTemplateDto {
     description: 'Variables {{1}}, {{2}}…',
   })
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
   @IsString({ each: true })
   variables?: string[];
+}
+
+export class ListTemplatesDto {
+  @ApiProperty({ description: 'Conversation whose WhatsApp account owns the templates' })
+  @IsString()
+  @MinLength(1)
+  conversationId!: string;
 }
