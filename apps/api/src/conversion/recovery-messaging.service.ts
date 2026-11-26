@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { asWhatsAppMetadata } from '../channels/whatsapp-metadata';
 import type { RecoveryCartLine } from '@agopify/contracts';
+import { emailButton, emailLayout } from '../common/email-template';
 
 export class RecoveryTransportError extends Error {
   constructor(readonly outcome: 'retry' | 'failed' | 'uncertain') {
@@ -75,7 +76,9 @@ export class RecoveryMessagingService {
     ]
       .filter(Boolean)
       .join('\n\n');
-    const html = `<h1>${esc(name)}</h1><p>${esc(intro)}</p>${selection.map((item) => `<p>${esc(item)}</p>`).join('')}${proof ? `<p>${esc(proof)}</p>` : ''}${expiry ? `<p>${esc(expiry)}</p>` : ''}<p>Revisa los precios y la disponibilidad actuales antes de pagar.</p><p><a href="${esc(url)}">Retomar mi compra</a></p><p><a href="${esc(optOutUrl)}">Dejar de recibir recordatorios</a></p>`;
+    const html = emailLayout(name, 'Tu selección', intro,
+      `${selection.map((item) => `<p style="padding:12px 0;border-bottom:1px solid #e5e8ee">${esc(item)}</p>`).join('')}${proof ? `<p>${esc(proof)}</p>` : ''}${expiry ? `<p>${esc(expiry)}</p>` : ''}<p>Revisa los precios y la disponibilidad actuales antes de pagar.</p>${emailButton('Retomar mi compra', url)}<p style="font-size:13px;overflow-wrap:anywhere">Si el botón no funciona, abre este enlace: <a href="${esc(url)}">${esc(url)}</a></p>`,
+      `<a href="${esc(optOutUrl)}" style="color:#315fbe">Dejar de recibir recordatorios</a>`, intro);
     if (this.config.get<string>('EMAIL_PROVIDER') === 'resend') {
       await this.http(
         'https://api.resend.com/emails',

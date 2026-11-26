@@ -5,6 +5,7 @@ import type { Order, OrderItem, Storefront } from '@prisma/client';
 import { DigitalAccess, digitalAccessOf } from '../orders/digital-access';
 import { PrismaService } from '../prisma/prisma.service';
 import { publicSellerIdentity } from '../storefront/seller-identity';
+import { emailButton, emailLayout } from '../common/email-template';
 
 const CLAIM_TTL_MS = 60_000;
 
@@ -15,6 +16,8 @@ const soles = (cents: number) => `S/ ${(cents / 100).toFixed(2)}`;
 /** Plain-text part for the HTML built by this service (better deliverability, text-only clients). */
 export function htmlToText(html: string): string {
   return html
+    .replace(/<div style="display:none;max-height:0;overflow:hidden;opacity:0">[\s\S]*?<\/div>/i, '')
+    .replace(/<head>[\s\S]*?<\/head>/i, '')
     .replace(/<\/(p|h1|h2|div)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, '')
@@ -77,7 +80,7 @@ export class OrderEmailService {
   ) {
     this.transport = OrderEmailService.createTransport(config);
     this.consoleOrigin =
-      config.get<string>('CORS_ORIGIN')?.split(',')[0]?.trim() || 'http://localhost:4200';
+      config.get<string>('CORS_ORIGINS')?.split(',')[0]?.trim() || 'http://localhost:4200';
   }
 
   /**
@@ -105,14 +108,10 @@ export class OrderEmailService {
     if (!conversation) return;
     const channel = CHANNEL_LABELS[conversation.channel.type] ?? 'tu canal';
     const link = `${this.consoleOrigin}/app/messages?conversation=${encodeURIComponent(conversationId)}`;
-    const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#0b0d12">
-<p style="font-weight:700">${esc(conversation.tenant.name)}</p>
-<h1 style="font-size:20px">Un cliente quiere hablar con una persona</h1>
-<p>Un cliente pidió atención de tu equipo por ${channel}.</p>
-<p>${agentPaused ? 'Tu vendedor IA se pausó en esa conversación y no responderá hasta que lo reactives.' : 'Tu vendedor IA sigue respondiendo en esa conversación.'}</p>
-<p><a href="${esc(link)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0b0d12;color:#fff;text-decoration:none;font-weight:700">Responder ahora</a></p>
-<p style="font-size:12px;color:#667">Recibes este aviso porque eres parte del equipo de ${esc(conversation.tenant.name)} en Agopify.</p>
-</div>`;
+    const html = emailLayout('Agopify', esc(conversation.tenant.name), 'Un cliente quiere hablar con una persona',
+      `<p>Un cliente pidió atención de tu equipo por ${channel}.</p><p>${agentPaused ? 'Tu vendedor IA se pausó en esa conversación y no responderá hasta que lo reactives.' : 'Tu vendedor IA sigue respondiendo en esa conversación.'}</p>${emailButton('Abrir conversación', link)}<p style="font-size:13px;color:#586174">Si el botón no funciona, abre este enlace: <a href="${esc(link)}">${esc(link)}</a></p>`,
+      `Recibes este aviso porque eres parte del equipo de ${esc(conversation.tenant.name)} en Agopify.`,
+      'Un cliente pidió atención de tu equipo. Abre la conversación para responder.');
     const subject = `Un cliente quiere hablar con una persona · ${channel}`;
     await Promise.all(
       conversation.tenant.memberships.map(({ user }, index) =>
@@ -262,8 +261,7 @@ export class OrderEmailService {
       : '';
     const html = this.layout(
       store,
-      `<h1 style="font-size:22px">Gracias, ${esc(order.customerName)}. Tu pago está confirmado.</h1>
-<p>Pedido <strong>${esc(order.code)}</strong></p>
+      `<p>Hola, ${esc(order.customerName)}. Recibimos tu pago.</p><p>Pedido <strong>${esc(order.code)}</strong></p>
 ${order.items.map((i) => `<p>${esc(i.title)} · ${i.quantity} × ${soles(i.unitCents)}</p>`).join('')}
 <p>Subtotal: ${soles(order.subtotalCents)}</p>
 ${order.discountCents > 0 ? `<p>Descuento${order.couponCode ? ` (cupón ${esc(order.couponCode)})` : ''}: −${soles(order.discountCents)}</p>` : ''}
@@ -272,6 +270,7 @@ ${delivery ? `<p>Envío: ${order.shippingCents === 0 ? 'Gratis' : soles(order.sh
 ${delivery ? `<p><strong>${esc(delivery.label)}</strong>${place ? ` · ${esc(place)}` : ''}${delivery.eta ? ` · ${esc(delivery.eta)}` : ''}</p>` : ''}
 ${order.serviceNote ? `<p>Fecha preferida: ${esc(order.serviceNote)}. Te escribiremos para confirmar el horario.</p>` : ''}
 ${access.length ? `<h2 style="font-size:18px">Tus productos digitales</h2>${access.map((item) => `<p><strong>${esc(item.title)}</strong><br>${item.url ? `Acceso: <a href="${esc(item.url)}">${esc(item.url)}</a>` : 'Te enviaremos el acceso por este medio.'}${item.instructions ? `<br>${esc(item.instructions)}` : ''}</p>`).join('')}` : ''}`,
+      'Pago confirmado', 'Tu pedido está confirmado. Aquí tienes el resumen de tu compra.',
     );
     return {
       subject: `Compra confirmada · ${store.displayName} · ${order.code}`,
@@ -303,20 +302,18 @@ ${access.length ? `<h2 style="font-size:18px">Tus productos digitales</h2>${acce
       subject: `${title.replace(/\.$/, '')} · ${store.displayName} · ${order.code}`,
       html: this.layout(
         store,
-        `<h1 style="font-size:22px">${esc(order.customerName)}, ${title.charAt(0).toLowerCase()}${title.slice(1)}</h1>
-<p>Pedido <strong>${esc(order.code)}</strong></p>${body}`,
+        `<p>Hola, ${esc(order.customerName)}.</p><p>Pedido <strong>${esc(order.code)}</strong></p>${body}`,
+        title.replace(/\.$/, ''), `Actualización del pedido ${order.code}: ${title}`,
       ),
     };
   }
 
-  private layout(store: Storefront, content: string): string {
+  private layout(store: Storefront, content: string, title: string, preheader: string): string {
     const seller = publicSellerIdentity(store);
-    return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#0b0d12">
-<p style="font-weight:700">${esc(store.displayName)}</p>
-${content}
-<p>Si tienes dudas responde este correo${store.whatsappPhone ? ` o escríbenos al WhatsApp +${esc(store.whatsappPhone)}` : ''}.</p>
-<p style="font-size:11px;color:#667;border-top:1px solid #dde;padding-top:12px">${esc(seller.legalName)}${seller.ruc ? ` · RUC ${esc(seller.ruc)}` : ''}${seller.legalAddress ? ` · ${esc(seller.legalAddress)}` : ''}${store.complaintsBookUrl ? ` · Libro de Reclamaciones: ${esc(store.complaintsBookUrl)}` : ''}</p>
-</div>`;
+    return emailLayout(store.displayName, 'Tu compra', title,
+      `${content}<p style="margin-top:28px">${store.contactEmail ? 'Si tienes dudas, responde este correo' : 'Si tienes dudas, contacta a la tienda'}${store.whatsappPhone ? ` o escríbenos al WhatsApp +${esc(store.whatsappPhone)}` : ''}.</p>`,
+      `${esc(seller.legalName)}${seller.ruc ? ` · RUC ${esc(seller.ruc)}` : ''}${seller.legalAddress ? ` · ${esc(seller.legalAddress)}` : ''}${store.complaintsBookUrl ? ` · <a href="${esc(store.complaintsBookUrl)}" style="color:#315fbe">Libro de Reclamaciones</a>` : ''}`,
+      preheader);
   }
 
   /** Env validation guarantees the provider settings exist whenever `EMAIL_MODE=live`. */

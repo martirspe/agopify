@@ -38,7 +38,7 @@ describe('Business auth lifecycle (isolated database)', () => {
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
     prisma = app.get(PrismaService);
-    origin = app.get(ConfigService).get<string>('CORS_ORIGIN', 'http://localhost:4200').split(',')[0].trim();
+    origin = app.get(ConfigService).get<string>('CORS_ORIGINS', 'http://localhost:4200').split(',')[0].trim();
   });
   afterAll(async () => {
     if (prisma) {

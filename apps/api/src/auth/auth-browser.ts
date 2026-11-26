@@ -30,7 +30,7 @@ export class AuthBrowser {
 
   get consoleOrigin(): string {
     return this.config
-      .get<string>('CORS_ORIGIN', 'http://localhost:4200')
+      .get<string>('CORS_ORIGINS', 'http://localhost:4200')
       .split(',')[0]
       .trim();
   }

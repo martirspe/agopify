@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { emailButton, emailEscape, emailLayout } from '../common/email-template';
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -37,7 +38,7 @@ export class AuthEmailService {
         'El envío de correos no está disponible en este momento.',
       );
     const origin = this.config
-      .get<string>('CORS_ORIGIN', 'http://localhost:4200')
+      .get<string>('CORS_ORIGINS', 'http://localhost:4200')
       .split(',')[0]
       .trim();
     const title =
@@ -48,7 +49,9 @@ export class AuthEmailService {
         : 'Confirma este correo para proteger tu cuenta de Agopify. El enlace vence en 24 horas.';
     const url = `${origin}/auth/${purpose === 'reset' ? 'reset-password' : 'verify-email'}#token=${token}`;
     const text = `${title}\n\n${description}\n\n${url}\n\nAgopify`;
-    const html = `<h1>${title}</h1><p>${description}</p><p><a href="${escapeHtml(url)}">${title}</a></p><p>Agopify</p>`;
+    const html = emailLayout('Agopify', 'Seguridad de tu cuenta', title,
+      `<p style="margin:0 0 16px">${description}</p>${emailButton(title, url)}<p style="margin:0 0 8px;color:#586174;font-size:13px">Si el botón no funciona, copia este enlace en tu navegador:</p><p style="margin:0;overflow-wrap:anywhere;font-size:13px"><a href="${emailEscape(url)}" style="color:#315fbe">${emailEscape(url)}</a></p>`,
+      'Este correo se envió para proteger tu cuenta de Agopify. Nunca compartas el enlace.', description);
     await this.deliver(to, purpose, title, text, html);
   }
 
@@ -68,7 +71,9 @@ export class AuthEmailService {
       purpose,
       title,
       `${title}\n\n${code}\n\n${description}`,
-      `<h1>${title}</h1><p>Tu código es:</p><p style="font-family:monospace;font-size:32px;letter-spacing:6px">${escapeHtml(code)}</p><p>${description}</p>`,
+      emailLayout('Agopify', 'Seguridad de tu cuenta', title,
+        `<p style="margin:0 0 16px">Ingresa este código para continuar:</p><p style="margin:0 0 22px;padding:18px;background:#F7F8FA;border:1px solid #e5e8ee;border-radius:10px;font-family:monospace;font-size:30px;font-weight:700;letter-spacing:6px;text-align:center">${escapeHtml(code)}</p><p style="margin:0">${description}</p>`,
+        'Agopify nunca te pedirá este código por mensaje o llamada.', description),
     );
   }
 

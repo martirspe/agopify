@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Correos: diseño adaptable y coherente para acceso, pedidos, avisos al equipo y recuperación de carrito; jerarquía visual, vista previa, botones con enlace alternativo y pies claros para cada destinatario.
+
+- Entorno: alinea CORS, GA4, Meta Pixel/CAPI y TikTok Pixel con nombres canónicos MARRSO; actualizar solo los nombres de esas claves en el `.env` del VPS antes del siguiente despliegue, conservando sus valores.
+
 - Web pública: consentimiento configurable para analítica y publicidad, con carga diferida de Google Analytics 4, Meta Pixel y TikTok Pixel. Meta Conversions API comparte el `event_id` del píxel para deduplicar vistas y clics de registro/contacto, con token solo en el servidor y sin datos de cuenta; las preferencias se cambian desde la política de cookies y el pie.
 
 - Web pública: acceso flotante a WhatsApp de Agopify y botón «Volver arriba» en la portada y las páginas legales, con posición adaptable y navegación por teclado.

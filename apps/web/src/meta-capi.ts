@@ -73,8 +73,8 @@ export function registerMetaCapi(app: Express): void {
   app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
   app.post('/tracking/meta-capi', express.json({ limit: '2kb', strict: true }), async (req, res) => {
     const marketingHost = process.env['MARKETING_HOST']?.toLowerCase();
-    const pixelId = process.env['MARKETING_META_PIXEL_ID'];
-    const token = process.env['MARKETING_META_CAPI_ACCESS_TOKEN'];
+    const pixelId = process.env['META_PIXEL_ID'];
+    const token = process.env['META_CAPI_ACCESS_TOKEN'];
     if (!marketingHost || !authorizedOrigin(req, marketingHost)) {
       res.sendStatus(403); return;
     }
@@ -82,11 +82,11 @@ export function registerMetaCapi(app: Express): void {
     if (!/^\d{10,20}$/.test(pixelId)) { res.sendStatus(503); return; }
     const event = parseEvent(req.body);
     if (!event || !req.get('user-agent')) { res.sendStatus(400); return; }
-    const version = process.env['MARKETING_META_GRAPH_VERSION'] ?? 'v26.0';
+    const version = process.env['META_CAPI_GRAPH_VERSION'] ?? 'v26.0';
     if (!/^v\d{1,2}\.0$/.test(version)) { res.sendStatus(503); return; }
     const data = metaPayload(req, event, marketingHost);
     const { url, form } = graphRequest(pixelId, token, version, data,
-      process.env['MARKETING_META_CAPI_TEST_EVENT_CODE'], process.env['MARKETING_META_APP_SECRET']);
+      process.env['META_CAPI_TEST_EVENT_CODE'], process.env['META_CAPI_APP_SECRET']);
     try {
       const response = await fetch(url, {
         method: 'POST',

@@ -9,7 +9,7 @@ function service(env: Record<string, string> = {}) {
     new ConfigService({
       TURNSTILE_SITE_KEY: '0x4AAAAAAAexampleSiteKey',
       TURNSTILE_SECRET_KEY: SECRET,
-      CORS_ORIGIN: 'https://app.example.pe',
+      CORS_ORIGINS: 'https://app.example.pe',
       STOREFRONT_URL_TEMPLATE: 'https://{slug}.tiendas.example.pe',
       ...env,
     }),

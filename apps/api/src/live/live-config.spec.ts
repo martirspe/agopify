@@ -14,7 +14,7 @@ describe('TikTok OAuth configuration', () => {
     TIKTOK_REDIRECT_URI:
       'https://api.example.test/api/v1/integrations/tiktok-live/oauth/callback',
     PAYMENT_CREDENTIALS_KEY: '09'.repeat(32),
-    CORS_ORIGIN: 'https://console.example.test',
+    CORS_ORIGINS: 'https://console.example.test',
   };
   it('allows manual operation with no external credentials', () => {
     expect(() => validateEnv(base)).not.toThrow();
@@ -36,8 +36,8 @@ describe('TikTok OAuth configuration', () => {
     expect(() =>
       validateEnv({
         ...oauth,
-        CORS_ORIGIN: 'https://one.example.test,https://two.example.test',
+        CORS_ORIGINS: 'https://one.example.test,https://two.example.test',
       }),
-    ).toThrow(/CORS_ORIGIN/);
+    ).toThrow(/CORS_ORIGINS/);
   });
 });

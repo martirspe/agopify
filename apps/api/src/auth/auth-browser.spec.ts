@@ -4,7 +4,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import { AuthBrowser } from './auth-browser';
 
 describe('Browser refresh boundary', () => {
-  const browser = new AuthBrowser(new ConfigService({ NODE_ENV: 'production', CORS_ORIGIN: 'https://app.example.test' }));
+  const browser = new AuthBrowser(new ConfigService({ NODE_ENV: 'production', CORS_ORIGINS: 'https://app.example.test' }));
   const token = 'a'.repeat(96);
   const request = (origin?: string, marker = true) => ({ headers: { origin, cookie: `agopify_refresh=${token}`, ...(marker ? { 'x-requested-with': 'AgopifyConsole' } : {}) } }) as FastifyRequest;
   it('requires exact Origin even for same-site sibling domains and unmarked requests', () => {

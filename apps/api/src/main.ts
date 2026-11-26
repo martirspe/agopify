@@ -39,7 +39,7 @@ async function bootstrap() {
 
   const config = app.get(ConfigService);
   const port = config.get<number>('PORT', 3000);
-  const corsOrigin = config.get<string>('CORS_ORIGIN', 'http://localhost:4200');
+  const corsOrigin = config.get<string>('CORS_ORIGINS', 'http://localhost:4200');
 
   // The console only calls (and CORS only allows) http://localhost; loopback IP URLs move there.
   if (config.get<string>('NODE_ENV') === 'development') {

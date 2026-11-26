@@ -103,7 +103,7 @@ describe('OrderEmailService handoff alert', () => {
     EMAIL_MODE: 'live',
     EMAIL_FROM: 'avisos@example.pe',
     AWS_REGION: 'us-east-1',
-    CORS_ORIGIN: 'https://app.example.pe,https://www.example.pe',
+    CORS_ORIGINS: 'https://app.example.pe,https://www.example.pe',
   };
 
   it('emails each team member a link to the conversation, without buyer data', async () => {

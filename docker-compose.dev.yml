@@ -54,9 +54,10 @@ services:
     environment:
       <<: *node-env
       NODE_ENV: development
+      APP_ENV: development
       PORT: '3100'
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/agopify?schema=public
-      CORS_ORIGIN: http://localhost:4201
+      CORS_ORIGINS: http://localhost:4201
       PUBLIC_API_BASE_URL: http://localhost:3100/api/v1
       STOREFRONT_URL_TEMPLATE: http://{slug}.localhost:4300
       # Vacío = sin Redis (locks en Postgres). Con profile redis: REDIS_URL en apps/api/.env

@@ -88,7 +88,7 @@ export class PaymentsService {
     }
 
     const webOrigin =
-      this.config.get<string>('CORS_ORIGIN')?.split(',')[0]?.trim() ?? 'http://localhost:4200';
+      this.config.get<string>('CORS_ORIGINS')?.split(',')[0]?.trim() ?? 'http://localhost:4200';
     const payment =
       existing ??
       (await this.prisma.payment.create({

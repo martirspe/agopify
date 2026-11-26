@@ -68,7 +68,7 @@ export class CustomDomainService {
     this.urlTemplate = config.get<string>('STOREFRONT_URL_TEMPLATE') ?? DEFAULT_STOREFRONT_URL_TEMPLATE;
     this.baseDomain = storefrontBaseDomain(this.urlTemplate);
     this.consoleHosts = new Set(
-      (config.get<string>('CORS_ORIGIN') ?? '')
+      (config.get<string>('CORS_ORIGINS') ?? '')
         .split(',')
         .map((origin) => {
           try {

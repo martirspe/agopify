@@ -103,7 +103,7 @@ export class TikTokIntegrationController {
     reply.header('Cache-Control', 'no-store');
     reply.header('Referrer-Policy', 'no-referrer');
     return reply.redirect(
-      `${this.config.get<string>('CORS_ORIGIN', '').split(',')[0]}/app/tiktok-live`,
+      `${this.config.get<string>('CORS_ORIGINS', '').split(',')[0]}/app/tiktok-live`,
       303,
     );
   }

@@ -1254,7 +1254,7 @@ Se indican exclusivamente los nombres y funciones de configuración; los secreto
 
 | Grupo | Parámetros |
 | --- | --- |
-| Proceso y datos | `NODE_ENV`, `PORT`, `DATABASE_URL`, `CORS_ORIGIN` |
+| Proceso y datos | `NODE_ENV`, `PORT`, `DATABASE_URL`, `CORS_ORIGINS` |
 | Sesiones de negocio | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_DAYS` |
 | Meta | `META_VERIFY_TOKEN`, `META_APP_SECRET`, `INSTAGRAM_APP_SECRET` |
 | OpenAI | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_IMAGE_MODEL` |

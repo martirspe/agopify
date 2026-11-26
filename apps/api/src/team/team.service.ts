@@ -261,6 +261,6 @@ export class TeamService {
   }
 
   private consoleOrigin(): string {
-    return this.config.get<string>('CORS_ORIGIN')?.split(',')[0]?.trim() || 'http://localhost:4200';
+    return this.config.get<string>('CORS_ORIGINS')?.split(',')[0]?.trim() || 'http://localhost:4200';
   }
 }

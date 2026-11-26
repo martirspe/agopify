@@ -38,7 +38,7 @@ export class TurnstileService {
     this.siteKey = this.secret ? config.get<string>('TURNSTILE_SITE_KEY') || null : null;
     this.testKeys = Boolean(this.secret && TURNSTILE_TEST_SECRET.test(this.secret));
     this.consoleHosts = new Set(
-      (config.get<string>('CORS_ORIGIN') ?? 'http://localhost:4200')
+      (config.get<string>('CORS_ORIGINS') ?? 'http://localhost:4200')
         .split(',')
         .map((origin) => hostnameOf(origin.trim()))
         .filter((host): host is string => Boolean(host)),

@@ -24,6 +24,7 @@ Para habilitar el alta autónoma de WhatsApp por negocio, configura Embedded Sig
 ```bash
 cp .env.production.example .env
 nano .env
+bash scripts/ops.sh prod check
 ```
 
 Mínimo:
@@ -39,16 +40,20 @@ Contraseñas y secretos se generan solos en el primer deploy (incluye `CHANNEL_C
 
 ### Medición de la web pública y Meta CAPI (opcional)
 
-En `.env`, configura `MARKETING_GA4_ID`, `MARKETING_META_PIXEL_ID` y `MARKETING_TIKTOK_PIXEL_ID` con los identificadores de tus propias cuentas. Para Meta Conversions API, crea un token de acceso para **el mismo conjunto de datos** del píxel y guárdalo únicamente como `MARKETING_META_CAPI_ACCESS_TOKEN`; nunca va al navegador. `MARKETING_META_GRAPH_VERSION` fija la versión de Graph API. Si tu aplicación exige `appsecret_proof`, configura también `MARKETING_META_APP_SECRET`; el servidor calcula la firma HMAC.
+Estas variables se configuran en el `.env` privado del VPS (`/opt/agopify/.env`), que lee Compose de producción. El stack de desarrollo no las pasa al servicio web; evita contaminar las cuentas de medición con tráfico local.
+
+En `.env`, configura `GA4_MEASUREMENT_ID`, `META_PIXEL_ID` y `TIKTOK_PIXEL_ID` con los identificadores de tus propias cuentas. Para Meta Conversions API, crea un token de acceso para **el mismo conjunto de datos** del píxel y guárdalo únicamente como `META_CAPI_ACCESS_TOKEN`; nunca va al navegador. `META_CAPI_GRAPH_VERSION` fija la versión de Graph API para CAPI. Si tu aplicación exige `appsecret_proof`, configura también `META_CAPI_APP_SECRET`; el servidor calcula la firma HMAC. Este secreto pertenece a CAPI y puede diferir de `META_APP_SECRET` usado por los canales.
+
+Antes de actualizar una instalación existente, renombra en el `.env` del VPS, conservando cada valor: `CORS_ORIGIN` → `CORS_ORIGINS`, `MARKETING_GA4_ID` → `GA4_MEASUREMENT_ID`, `MARKETING_META_PIXEL_ID` → `META_PIXEL_ID`, `MARKETING_META_CAPI_ACCESS_TOKEN` → `META_CAPI_ACCESS_TOKEN`, `MARKETING_META_APP_SECRET` → `META_CAPI_APP_SECRET`, `MARKETING_META_GRAPH_VERSION` → `META_CAPI_GRAPH_VERSION`, `MARKETING_META_CAPI_TEST_EVENT_CODE` → `META_CAPI_TEST_EVENT_CODE` y `MARKETING_TIKTOK_PIXEL_ID` → `TIKTOK_PIXEL_ID`. Comprueba que no coexistan los nombres anterior y nuevo. Estos cambios no alteran credenciales ni identificadores.
 
 La web no carga píxeles ni envía eventos antes del consentimiento correspondiente. Pixel y CAPI comparten `event_id` para `PageView`, `Contact` y `SignupIntent`; el servidor admite solo rutas públicas, toma el consentimiento de la cookie y envía IP, agente de usuario y `_fbp`/`_fbc` cuando están disponibles. Nunca envía correo, teléfono, datos de cuenta, pagos ni conversaciones. El endpoint tiene límite de tamaño y frecuencia, y no incluye el token en la URL ni en registros.
 
-Para probar, configura temporalmente `MARKETING_META_CAPI_TEST_EVENT_CODE` con el código de **Test Events** de Meta, despliega y acepta «Publicidad» en `https://agopify.com`. Verifica en Meta Events Manager que aparezcan el evento de navegador y el de servidor con el mismo ID y que se dedupliquen. Prueba también «Solo necesarias» y revocar publicidad: no deben generar eventos nuevos. Retira el código de prueba y vuelve a desplegar antes de medir campañas reales.
+Para probar, configura temporalmente `META_CAPI_TEST_EVENT_CODE` con el código de **Test Events** de Meta, despliega y acepta «Publicidad» en `https://agopify.com`. Verifica en Meta Events Manager que aparezcan el evento de navegador y el de servidor con el mismo ID y que se dedupliquen. Prueba también «Solo necesarias» y revocar publicidad: no deben generar eventos nuevos. Retira el código de prueba y vuelve a desplegar antes de medir campañas reales.
 
 ## 3. Deploy
 
 ```bash
-bash scripts/deploy.sh
+bash scripts/ops.sh prod first
 ```
 
 Hace todo: secretos, validación (incluido el token de Cloudflare), backup, build, arranque, nginx del VPS, firewall 80/443 y un certificado HTTPS comodín (`agopify.com` + `*.agopify.com`) que se renueva solo.
@@ -56,11 +61,16 @@ Hace todo: secretos, validación (incluido el token de Cloudflare), backup, buil
 ## 4. Día a día
 
 ```bash
-bash scripts/deploy.sh --pull                       # actualizar
-npm run docker:logs:prod                            # logs
+bash scripts/ops.sh prod update                                # actualizar
+bash scripts/ops.sh prod status                                # estado y salud de Compose
+bash scripts/ops.sh prod logs                                  # logs
 bash scripts/backup.sh                              # backup (base, .env y fotos) → backups/
 bash scripts/restore-backup.sh backups/latest.tar.gz
 ```
+
+Ejecuta `bash scripts/ops.sh prod ...` únicamente desde `/opt/agopify` en el VPS Linux. `prod check` comprueba el host, Compose, sintaxis de scripts y nombres mínimos de configuración sin tocar servicios. `prod first` exige que aún no exista el volumen de Postgres; `prod update` exige que exista. Ambas acciones adquieren un bloqueo, llaman al flujo actual `scripts/deploy.sh`, que genera secretos iniciales si faltan, valida, respalda si aplica, construye imágenes, migra, arranca y configura nginx/TLS; después muestran el estado de Compose. `prod update` aún hace `git pull --ff-only` y build en el VPS: es el mecanismo transitorio, no una promoción de artefactos inmutables. `prod status` y `prod logs` son de solo lectura. El respaldo y la restauración permanecen como operaciones separadas; no se ejecuta seed implícito. No hay `prod rollback` porque la reversión de aplicación y datos no está ensayada como una sola acción. La salud pública se comprueba en `/api/v1/health`; la recuperación de datos sigue requiriendo la restauración deliberada descrita aquí. Este procedimiento no se verificó en el VPS durante la adopción local.
+
+Antes del corte en el VPS: comprobar allí que `.env` contiene los nombres requeridos por Compose y la API, que `APP_ENV` y `NODE_ENV` llegan como `production`, y que las claves de cifrado siguen siendo las de esa instalación; ejecutar `bash scripts/ops.sh prod check`; revisar el volumen `agopify_pgdata`, los backups y la salud actual. `.env.production` local no es leído por este flujo. Confirmar los consumidores externos de `scripts/deploy.sh` antes de retirar ese comando heredado.
 
 Operadores de Agopify (superadmin y admin de la plataforma). Es la única forma de dar ese rol: el registro público no puede. Usa el modo interactivo para que la contraseña no quede en el historial:
 

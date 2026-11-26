@@ -80,7 +80,7 @@ Configurar únicamente mediante los mecanismos de entorno existentes; ambos arch
 | `TIKTOK_CLIENT_SECRET` | Secret de esa aplicación; solo backend |
 | `TIKTOK_REDIRECT_URI` | HTTPS exacto registrado, terminado en `/api/v1/integrations/tiktok-live/oauth/callback` |
 | `PAYMENT_CREDENTIALS_KEY` | Clave de cifrado existente, 32 bytes; mantenerla estable |
-| `CORS_ORIGIN` | Un único origen HTTPS de la consola cuando OAuth está configurado |
+| `CORS_ORIGINS` | Un único origen HTTPS de la consola cuando OAuth está configurado |
 | `PUBLIC_API_BASE_URL` | Base pública del API, incluido `/api/v1`, para mostrar el webhook |
 | `JWT_ACCESS_SECRET` | Secreto existente para JWT y enlaces firmados; no cambiarlo durante reservas activas |
 | `STOREFRONT_URL_TEMPLATE` | Dominio público existente de tiendas; se respeta el dominio propio activo |

@@ -7,10 +7,23 @@ const BASE = {
   JWT_REFRESH_SECRET: 'b'.repeat(32),
 };
 
+describe('environment modes', () => {
+  it('accepts staging with the production runtime mode', () => {
+    expect(() => validateEnv({ ...BASE, APP_ENV: 'staging', NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it('rejects incompatible and invalid modes without exposing configuration values', () => {
+    expect(() => validateEnv({ ...BASE, APP_ENV: 'production', NODE_ENV: 'development' }))
+      .toThrow('APP_ENV and NODE_ENV specify incompatible modes');
+    expect(() => validateEnv({ ...BASE, APP_ENV: 'synthetic-invalid-mode' }))
+      .toThrow(/APP_ENV/);
+  });
+});
+
 describe('validateEnv AWS settings', () => {
   it('requires complete OAuth settings and a production callback on the console origin', () => {
     expect(() => validateEnv({ ...BASE, GOOGLE_CLIENT_ID: 'synthetic.apps.googleusercontent.com' })).toThrow(/requires/);
-    const google = { ...BASE, GOOGLE_CLIENT_ID: 'synthetic.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'synthetic', GOOGLE_REDIRECT_URI: 'https://app.example.test/api/v1/auth/google/callback', CORS_ORIGIN: 'https://app.example.test', NODE_ENV: 'production' };
+    const google = { ...BASE, GOOGLE_CLIENT_ID: 'synthetic.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'synthetic', GOOGLE_REDIRECT_URI: 'https://app.example.test/api/v1/auth/google/callback', CORS_ORIGINS: 'https://app.example.test', NODE_ENV: 'production' };
     expect(() => validateEnv(google)).not.toThrow();
     expect(() => validateEnv({ ...google, GOOGLE_REDIRECT_URI: 'https://api.example.test/api/v1/auth/google/callback' })).toThrow(/console origin/);
     expect(() => validateEnv({ ...google, GOOGLE_REDIRECT_URI: 'https://app.example.test/api/v1/auth/google/callback?redirect=elsewhere' })).toThrow(/without query/);

@@ -34,6 +34,8 @@ Todo el día a día corre en Docker. No hace falta instalar Node ni Postgres en 
 npm run dev
 ```
 
+Interfaz operativa equivalente: `bash scripts/ops.sh dev setup`, `bash scripts/ops.sh dev up`, `bash scripts/ops.sh dev down`, `bash scripts/ops.sh dev logs` y `bash scripts/ops.sh dev check` (requiere Bash y Node en el equipo de desarrollo).
+
 Eso:
 
 1. Crea o completa `apps/api/.env` desde `.env.example` (secretos locales aleatorios si faltan).
@@ -77,7 +79,12 @@ npm run test:docker    # unit + e2e en DB aislada agopify_test (stack core debe 
 
 ### Configuración local
 
-- Variables: `apps/api/.env` (plantilla: [`.env.example`](./.env.example)). Docker sobrescribe `PORT`, `DATABASE_URL`, `CORS_ORIGIN` y URLs públicas dentro del contenedor.
+La API valida su configuración en `apps/api/src/config/env.validation.ts` antes de abrir el puerto. Compose fija `APP_ENV=development` y `NODE_ENV=development`; CI usa `test` para ambos y Compose de producción usa `production` para ambos. En un futuro staging, usar `APP_ENV=staging` y `NODE_ENV=production`. Una combinación contradictoria detiene el arranque. Los archivos `.env` activos son privados: `apps/api/.env` en desarrollo y `.env` en el VPS; no se copian credenciales entre instalaciones. Los ejemplos versionados son `.env.example` y `.env.production.example`.
+
+Para validar la configuración de la API sin abrir el servidor: `npm run env:check -w @agopify/api` desde la raíz (lee `apps/api/.env`) o `npm run env:check` desde `apps/api`. En producción, Compose suministra las variables y la API valida antes de escuchar. `scripts/deploy.sh` conserva sus comprobaciones de host y Compose. El archivo `.env.production` no forma parte de los comandos documentados.
+
+- Variables: `apps/api/.env` (plantilla: [`.env.example`](./.env.example)). Docker sobrescribe `PORT`, `DATABASE_URL`, `CORS_ORIGINS` y URLs públicas dentro del contenedor.
+- El stack de desarrollo no pasa identificadores de medición al servicio web: GA4 y los píxeles de Meta/TikTok permanecen inactivos allí. El `.env` de la raíz lo usa Compose de producción; no sirve para activar medición en `npm run dev`.
 - `OPENAI_API_KEY` opcional: sin clave el vendedor usa respuestas deterministas; con clave, playground y canales usan el modelo.
 - Meta / Turnstile / Mercado Pago: solo si pruebas esas integraciones (ver comentarios en `.env.example`).
 
@@ -115,7 +122,9 @@ Guía completa: [`docs/DEPLOY.md`](./docs/DEPLOY.md).
 
 ```bash
 cp .env.production.example .env   # dominio, CERTBOT_EMAIL y CLOUDFLARE_API_TOKEN
-bash scripts/deploy.sh            # actualizar: bash scripts/deploy.sh --pull
+bash scripts/ops.sh prod check
+bash scripts/ops.sh prod first             # instalación nueva, solo en /opt/agopify
+bash scripts/ops.sh prod update            # instalación existente, solo en /opt/agopify
 ```
 
 Fotos S3/CloudFront y SES (opcional): Terraform en `infra/terraform/`, guía en [`docs/TERRAFORM.md`](./docs/TERRAFORM.md).

@@ -13,7 +13,7 @@ describe('Transactional account mail', () => {
   });
   it('sends both HTML and text using only the configured console origin and a fragment capability', async () => {
     const send = jest.spyOn(SESv2Client.prototype, 'send').mockImplementation(async () => ({}));
-    const service = new AuthEmailService(new ConfigService({ EMAIL_MODE: 'live', EMAIL_FROM: 'Agopify <access@example.test>', CORS_ORIGIN: 'https://app.example.test', SES_REGION: 'us-east-1', SES_CONFIGURATION_SET: 'transactional' }));
+    const service = new AuthEmailService(new ConfigService({ EMAIL_MODE: 'live', EMAIL_FROM: 'Agopify <access@example.test>', CORS_ORIGINS: 'https://app.example.test', SES_REGION: 'us-east-1', SES_CONFIGURATION_SET: 'transactional' }));
     await service.send('recipient@example.test', 'reset', 'a'.repeat(96));
     const command = send.mock.calls[0][0] as SendEmailCommand;
     expect(command.input.Content?.Simple?.Body?.Text?.Data).toContain('https://app.example.test/auth/reset-password#token=');

@@ -103,7 +103,7 @@ class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
-  CORS_ORIGIN?: string;
+  CORS_ORIGINS?: string;
 
   @IsOptional()
   @IsString()
@@ -173,8 +173,12 @@ class EnvironmentVariables {
   PUBLIC_API_BASE_URL?: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(['development', 'test', 'production'])
   NODE_ENV?: string;
+
+  @IsOptional()
+  @IsIn(['development', 'test', 'staging', 'production'])
+  APP_ENV?: string;
 
   /** 32 bytes (64 hex chars or base64) encrypting each tenant's payment credentials. */
   @IsOptional()
@@ -288,12 +292,18 @@ export function validateEnv(config: Record<string, unknown>) {
   if (errors.length > 0) {
     throw new Error(errors.map(error => `${error.property}: ${Object.values(error.constraints || {}).join(', ')}`).join('; '));
   }
+  if (validated.APP_ENV && validated.NODE_ENV) {
+    const expectedNodeEnv = validated.APP_ENV === 'staging' ? 'production' : validated.APP_ENV;
+    if (validated.NODE_ENV !== expectedNodeEnv) {
+      throw new Error('APP_ENV and NODE_ENV specify incompatible modes');
+    }
+  }
   if (validated.GOOGLE_CLIENT_ID || validated.GOOGLE_CLIENT_SECRET || validated.GOOGLE_REDIRECT_URI) {
     if (!validated.GOOGLE_CLIENT_ID || !validated.GOOGLE_CLIENT_SECRET || !validated.GOOGLE_REDIRECT_URI) throw new Error('Google sign-in requires GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI together');
     const redirect = new URL(validated.GOOGLE_REDIRECT_URI);
     if (redirect.pathname !== '/api/v1/auth/google/callback' || redirect.search || redirect.hash || redirect.username || redirect.password) throw new Error('GOOGLE_REDIRECT_URI must point to /api/v1/auth/google/callback without query or credentials');
-    if (validated.NODE_ENV === 'production' && (redirect.protocol !== 'https:' || !/^https:\/\/[^,]+$/.test(validated.CORS_ORIGIN ?? ''))) throw new Error('Google sign-in requires HTTPS and one CORS_ORIGIN in production');
-    if (validated.NODE_ENV === 'production' && redirect.origin !== validated.CORS_ORIGIN) throw new Error('GOOGLE_REDIRECT_URI must use the console origin so its session cookie reaches the console API proxy');
+    if (validated.NODE_ENV === 'production' && (redirect.protocol !== 'https:' || !/^https:\/\/[^,]+$/.test(validated.CORS_ORIGINS ?? ''))) throw new Error('Google sign-in requires HTTPS and exactly one origin in CORS_ORIGINS in production');
+    if (validated.NODE_ENV === 'production' && redirect.origin !== validated.CORS_ORIGINS) throw new Error('GOOGLE_REDIRECT_URI must use the console origin so its session cookie reaches the console API proxy');
     if (redirect.protocol !== 'https:' && redirect.hostname !== 'localhost') throw new Error('Google HTTP callback is only allowed on localhost');
   }
   if (validated.CHANNEL_CREDENTIALS_KEY && !parseCredentialsKey(validated.CHANNEL_CREDENTIALS_KEY)) {
@@ -308,7 +318,7 @@ export function validateEnv(config: Record<string, unknown>) {
   }
   if (validated.TIKTOK_CLIENT_KEY || validated.TIKTOK_CLIENT_SECRET || validated.TIKTOK_REDIRECT_URI) {
     if (!validated.TIKTOK_CLIENT_KEY || !validated.TIKTOK_CLIENT_SECRET || !validated.PAYMENT_CREDENTIALS_KEY) throw new Error('TikTok OAuth requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REDIRECT_URI and PAYMENT_CREDENTIALS_KEY together');
-    if (!validated.CORS_ORIGIN || !/^https:\/\/[^,]+$/.test(validated.CORS_ORIGIN)) throw new Error('TikTok OAuth requires a single HTTPS CORS_ORIGIN for the callback redirect');
+    if (!validated.CORS_ORIGINS || !/^https:\/\/[^,]+$/.test(validated.CORS_ORIGINS)) throw new Error('TikTok OAuth requires one HTTPS origin in CORS_ORIGINS for the callback redirect');
   }
   if (validated.NODE_ENV === 'production' && TURNSTILE_TEST_SECRET.test(validated.TURNSTILE_SECRET_KEY ?? '')) {
     throw new Error('TURNSTILE_SECRET_KEY is a Cloudflare test key, which accepts any visitor; use the widget secret');

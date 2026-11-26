@@ -51,10 +51,10 @@ app.get('/tracking-config', (req, res) => {
   const enabled = Boolean(marketingHost && host === marketingHost);
   res.set('Cache-Control', 'no-store');
   res.json({
-    ga4: enabled ? process.env['MARKETING_GA4_ID'] ?? '' : '',
-    meta: enabled ? process.env['MARKETING_META_PIXEL_ID'] ?? '' : '',
-    capi: enabled && Boolean(process.env['MARKETING_META_CAPI_ACCESS_TOKEN']),
-    tiktok: enabled ? process.env['MARKETING_TIKTOK_PIXEL_ID'] ?? '' : '',
+    ga4: enabled ? process.env['GA4_MEASUREMENT_ID'] ?? '' : '',
+    meta: enabled ? process.env['META_PIXEL_ID'] ?? '' : '',
+    capi: enabled && Boolean(process.env['META_CAPI_ACCESS_TOKEN']),
+    tiktok: enabled ? process.env['TIKTOK_PIXEL_ID'] ?? '' : '',
   });
 });
 
