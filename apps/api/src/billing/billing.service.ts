@@ -415,9 +415,10 @@ export class BillingService {
         return;
       }
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: payment.tenantId } });
+      const state = resolvePlanState(tenant, now);
       // Same plan still running (including the Inicia trial): the new days are added at the end.
       const renewing =
-        tenant.planTier === planTier && tenant.planExpiresAt && tenant.planExpiresAt > now;
+        state.plan.id === planTier && tenant.planExpiresAt && tenant.planExpiresAt > now;
       const start = renewing && tenant.planExpiresAt ? tenant.planExpiresAt : now;
       const days = (payment.planMonths ?? 1) * PLAN_PERIOD_DAYS;
       await tx.tenant.update({

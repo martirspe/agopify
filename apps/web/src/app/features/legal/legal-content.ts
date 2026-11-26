@@ -259,7 +259,7 @@ const billing: LegalDoc = {
   title: 'Planes, Pagos y Reembolsos',
   description: `Cómo funcionan la prueba gratis, los pagos por adelantado, los chats extra y los reembolsos de ${brand}.`,
   summary: [
-    ['Pruebas el plan Crece 7 días gratis, sin tarjeta.'],
+    ['Pruebas el plan Inicia 7 días gratis, sin tarjeta.'],
     ['Pagas por adelantado, por 1, 3, 6 o 12 meses. No hay cobros automáticos ni contratos de permanencia.'],
     ['Los precios están en soles e incluyen IGV.'],
     ['Si te cobramos de más, dos veces o por error, te devolvemos el íntegro. Una vez activado un plan, no hay reembolso por desistimiento.'],
@@ -402,13 +402,13 @@ const privacy: LegalDoc = {
           'Atender consultas, reclamos y solicitudes de derechos.',
           'Prevenir fraudes y abusos y proteger la seguridad de la plataforma.',
         ),
-        p('No usamos tus datos para publicidad ni para elaborar perfiles comerciales. Si en el futuro quisiéramos hacerlo, te pediremos un consentimiento separado, libre y revocable, que no condicionará el servicio.'),
+        p('Si lo autorizas en la web pública, medimos sus visitas con Google Analytics y la respuesta a campañas con Meta Pixel y TikTok Pixel. No enviamos a esos píxeles los datos de tu cuenta, tus pagos ni tus conversaciones. Puedes cambiar tu elección cuando quieras en la ', cookiesLink, '.'),
       ],
     },
     {
       id: 'base',
       title: 'Base legal y carácter obligatorio',
-      blocks: [p('Tratamos estos datos porque son necesarios para ejecutar el contrato que celebras con nosotros y para cumplir obligaciones legales, supuestos en los que la Ley N.° 29733 no exige consentimiento. Los datos que piden los formularios de registro y de pago son necesarios: sin ellos no podemos crear tu cuenta ni activar tu plan.')],
+      blocks: [p('Tratamos los datos de cuenta y pago porque son necesarios para ejecutar el contrato que celebras con nosotros y cumplir obligaciones legales. La analítica y la publicidad de la web pública se basan en tu consentimiento opcional. Los datos que piden los formularios de registro y de pago son necesarios: sin ellos no podemos crear tu cuenta ni activar tu plan.')],
     },
     {
       id: 'destinatarios',
@@ -421,6 +421,9 @@ const privacy: LegalDoc = {
             ...processors,
             ['Mercado Pago', 'Procesar el pago de tu plan y prevenir fraude', 'Datos de pago, correo y, en Yape, tu celular', 'Perú y otros países'],
             ['ReclamoFácil', 'Gestionar nuestro Libro de Reclamaciones', 'Los datos que ingreses en tu reclamo', 'Perú'],
+            ['Google Analytics', 'Medir visitas de la web pública, solo con permiso', 'Ruta visitada y datos técnicos del navegador', 'Estados Unidos y otros países'],
+            ['Meta Pixel y API de conversiones', 'Medir campañas en la web pública, solo con permiso', 'Ruta visitada, clics de registro o contacto, IP, navegador e identificadores propios del píxel', 'Estados Unidos y otros países'],
+            ['TikTok Pixel', 'Medir campañas en la web pública, solo con permiso', 'Ruta visitada, clics de registro o contacto y datos técnicos del navegador', 'Estados Unidos y otros países'],
             ['SUNAT y autoridades', 'Cumplir obligaciones tributarias y legales', 'Datos del comprobante o lo que la ley exija', 'Perú'],
           ],
         ),
@@ -487,9 +490,9 @@ const cookies: LegalDoc = {
   title: 'Política de Cookies',
   description: `Qué guarda ${brand} en tu navegador.`,
   summary: [
-    ['No usamos cookies de analítica ni de publicidad.'],
+    ['La analítica y la medición publicitaria se activan solo si las autorizas.'],
     ['Solo guardamos lo necesario para mantener tu sesión, proteger los formularios y procesar pagos.'],
-    ['Si incorporamos analítica o publicidad, te pediremos permiso antes.'],
+    ['Puedes aceptar, rechazar o cambiar cada categoría cuando quieras.'],
   ],
   sections: [
     {
@@ -508,6 +511,10 @@ const cookies: LegalDoc = {
             ['agopify.refreshToken', 'Propia, necesaria (localStorage)', 'Renovar tu sesión sin pedirte la contraseña otra vez', 'Hasta que cierres sesión o pasen 30 días sin usar la consola'],
             ['Cloudflare Turnstile', 'De terceros, necesaria', 'Verificar que no eres un bot en el registro, el inicio de sesión y las invitaciones', 'Según la política de Cloudflare'],
             ['Cookies de Mercado Pago', 'De terceros, necesarias', 'Procesar el pago de tu plan y prevenir fraude; se cargan solo al pagar', 'Según la política de Mercado Pago'],
+            ['agopify-site-consent-v1', 'Propia, necesaria', 'Guardar tus preferencias de cookies', '180 días'],
+            ['_ga, _ga_*', 'Google Analytics, opcional', 'Medir visitas de la web principal', 'Según la configuración de Google, hasta 2 años'],
+            ['_fbp, _fbc', 'Meta, opcional', 'Medir campañas en la web principal y asociar clics publicitarios', 'Según la configuración de Meta'],
+            ['_ttp, ttcsid_*', 'TikTok, opcional', 'Medir campañas en la web principal', 'Según la configuración de TikTok'],
           ],
         ),
         p('Cuando abres el editor o la vista previa de tu tienda, esta se carga con sus propias cookies necesarias, descritas en la política de cookies de cada tienda.'),
@@ -517,14 +524,14 @@ const cookies: LegalDoc = {
       id: 'sin-analitica',
       title: 'Analítica y publicidad',
       blocks: [
-        p(`Hoy ${brand} no usa herramientas de analítica, píxeles publicitarios ni cookies de seguimiento en su sitio ni en la consola. Si las incorporamos, te mostraremos un aviso para aceptarlas o rechazarlas con la misma facilidad antes de activarlas.`),
+        p(`${brand} puede usar Google Analytics 4 en la web pública para medir visitas, y Meta Pixel, su API de conversiones y TikTok Pixel para medir campañas. Pixel y API de Meta comparten un identificador de evento para evitar duplicados. Cada categoría requiere tu permiso previo. Si no la autorizas, esos proveedores no reciben eventos y puedes seguir usando el sitio.`),
         p('Si activas Google Analytics o el píxel de Meta en tu tienda, esas herramientas se cargan solo en tu tienda y solo después de que el comprador las acepta en el aviso de cookies de la tienda.'),
       ],
     },
     {
       id: 'gestion',
       title: 'Cómo gestionarlas',
-      blocks: [p('Puedes borrar o bloquear estos datos desde la configuración de tu navegador. Si bloqueas los necesarios, no podrás iniciar sesión, registrarte ni pagar tu plan.')],
+      blocks: [p('Puedes cambiar tu decisión con «Cambiar preferencias de cookies» en esta página o con el enlace del pie de la web. También puedes borrar o bloquear datos desde tu navegador. Si bloqueas los necesarios, algunas funciones como iniciar sesión o pagar pueden dejar de funcionar.')],
     },
   ],
 };

@@ -37,11 +37,12 @@ export class SeoService {
   set(input: SeoInput): void {
     const store = this.state.store();
     const storeName = store?.displayName ?? 'Tienda';
-    const fullTitle = input.title === storeName ? storeName : `${input.title} | ${storeName}`;
+    const fullTitle = input.title === storeName ? storeName : `${input.title} — ${storeName}`;
     const description =
       input.description?.trim() || store?.seoDescription || store?.tagline || storeName;
     const url = this.absolute(input.path);
     const image = input.image ?? store?.heroImageUrl ?? (store ? storeBrand(store).logo : null);
+    const imageUrl = image ? this.absolute(image) : null;
 
     this.title.setTitle(fullTitle);
     this.tag('name', 'description', description.slice(0, 160));
@@ -56,15 +57,19 @@ export class SeoService {
     this.tag('property', 'og:type', input.type === 'product' ? 'product' : 'website');
     this.tag('property', 'og:site_name', storeName);
     this.tag('property', 'og:locale', this.state.locale().replace('-', '_'));
-    this.tag('name', 'twitter:card', image ? 'summary_large_image' : 'summary');
-    if (image) {
-      this.tag('property', 'og:image', image);
+    this.tag('name', 'twitter:card', imageUrl ? 'summary_large_image' : 'summary');
+    this.tag('name', 'twitter:title', fullTitle);
+    this.tag('name', 'twitter:description', description.slice(0, 200));
+    if (imageUrl) {
+      this.tag('property', 'og:image', imageUrl);
+      this.tag('name', 'twitter:image', imageUrl);
     } else {
       this.meta.removeTag("property='og:image'");
+      this.meta.removeTag("name='twitter:image'");
     }
     this.canonical(url);
     this.jsonLd(input.jsonLd ?? null);
-    this.preconnect(image);
+    this.preconnect(imageUrl);
     this.favicon(store?.templateContent.theme?.favicon ?? store?.themeRelease?.tokens.favicon);
   }
 

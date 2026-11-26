@@ -37,6 +37,14 @@ CLOUDFLARE_API_TOKEN=...   # Cloudflare → Mi perfil → Tokens de API → "Edi
 
 Contraseñas y secretos se generan solos en el primer deploy (incluye `CHANNEL_CREDENTIALS_KEY` para cifrar WhatsApp). Meta, Mercado Pago, Turnstile, AWS y OpenAI son opcionales: el `.env.production.example` explica cada uno. Las fotos en S3/CloudFront y los correos con SES se crean con Terraform: [TERRAFORM.md](TERRAFORM.md).
 
+### Medición de la web pública y Meta CAPI (opcional)
+
+En `.env`, configura `MARKETING_GA4_ID`, `MARKETING_META_PIXEL_ID` y `MARKETING_TIKTOK_PIXEL_ID` con los identificadores de tus propias cuentas. Para Meta Conversions API, crea un token de acceso para **el mismo conjunto de datos** del píxel y guárdalo únicamente como `MARKETING_META_CAPI_ACCESS_TOKEN`; nunca va al navegador. `MARKETING_META_GRAPH_VERSION` fija la versión de Graph API. Si tu aplicación exige `appsecret_proof`, configura también `MARKETING_META_APP_SECRET`; el servidor calcula la firma HMAC.
+
+La web no carga píxeles ni envía eventos antes del consentimiento correspondiente. Pixel y CAPI comparten `event_id` para `PageView`, `Contact` y `SignupIntent`; el servidor admite solo rutas públicas, toma el consentimiento de la cookie y envía IP, agente de usuario y `_fbp`/`_fbc` cuando están disponibles. Nunca envía correo, teléfono, datos de cuenta, pagos ni conversaciones. El endpoint tiene límite de tamaño y frecuencia, y no incluye el token en la URL ni en registros.
+
+Para probar, configura temporalmente `MARKETING_META_CAPI_TEST_EVENT_CODE` con el código de **Test Events** de Meta, despliega y acepta «Publicidad» en `https://agopify.com`. Verifica en Meta Events Manager que aparezcan el evento de navegador y el de servidor con el mismo ID y que se dedupliquen. Prueba también «Solo necesarias» y revocar publicidad: no deben generar eventos nuevos. Retira el código de prueba y vuelve a desplegar antes de medir campañas reales.
+
 ## 3. Deploy
 
 ```bash

@@ -5,6 +5,7 @@ limit_req_zone $binary_remote_addr zone=api_auth:10m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=api_general:10m rate=300r/m;
 limit_req_zone $binary_remote_addr zone=api_webhook:10m rate=120r/m;
 limit_req_zone $binary_remote_addr zone=store_pages:10m rate=600r/m;
+limit_req_zone $binary_remote_addr zone=marketing_events:10m rate=30r/m;
 
 # Conserva el esquema original (https) enviado por el nginx del servidor.
 map $http_x_forwarded_proto $forwarded_proto {
@@ -114,7 +115,7 @@ server {
     client_max_body_size 1m;
 
     include /etc/nginx/snippets/security-headers.conf;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com https://connect.facebook.net https://analytics.tiktok.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com https://*.tiktok.com; frame-src https://challenges.cloudflare.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
 
     location ~ ^/(app|auth)(/|$) {
         return 301 https://${CONSOLE_HOST}$request_uri;
@@ -122,6 +123,14 @@ server {
 
     location /api/ {
         return 404;
+    }
+
+    location = /tracking/meta-capi {
+        limit_req zone=marketing_events burst=10 nodelay;
+        client_max_body_size 2k;
+        set $web_upstream web:4000;
+        proxy_pass http://$web_upstream;
+        include /etc/nginx/snippets/proxy-params.conf;
     }
 
     location / {

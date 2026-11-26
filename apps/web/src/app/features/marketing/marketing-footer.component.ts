@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DsIconComponent } from '@agopify/ui';
-import { LEGAL_LINKS, PLATFORM_LEGAL } from '../legal/legal-identity';
+import { ComplaintsBookComponent } from '../legal/complaints-book.component';
+import { LEGAL_LINKS } from '../legal/legal-identity';
+import { ConsentService } from '../../core/tracking/consent.service';
 
 @Component({
   selector: 'app-marketing-footer',
-  imports: [RouterLink, DsIconComponent],
+  imports: [RouterLink, ComplaintsBookComponent],
   templateUrl: './marketing-footer.component.html',
   styleUrl: './marketing-footer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketingFooterComponent {
-  readonly legal = PLATFORM_LEGAL;
   readonly links = LEGAL_LINKS;
+  readonly consent = inject(ConsentService);
 }

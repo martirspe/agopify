@@ -6,6 +6,7 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { join } from 'node:path';
+import { registerMetaCapi } from './meta-capi';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 const LOOPBACK_IP_HOST = /^(?:127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -13,6 +14,7 @@ const isStandaloneServer = isMainModule(import.meta.url) || Boolean(process.env[
 
 const app = express();
 const angularApp = new AngularNodeAppEngine();
+registerMetaCapi(app);
 
 /** Dev server only: SSR allows just the `localhost` host, so loopback IP URLs move there. */
 if (!isStandaloneServer) {
@@ -40,6 +42,20 @@ if (!isStandaloneServer) {
 
 app.get('/healthz', (_req, res) => {
   res.type('text/plain').send('ok');
+});
+
+/** Public IDs only; the marketing origin alone receives the platform's pixel configuration. */
+app.get('/tracking-config', (req, res) => {
+  const host = req.hostname.toLowerCase();
+  const marketingHost = process.env['MARKETING_HOST']?.toLowerCase();
+  const enabled = Boolean(marketingHost && host === marketingHost);
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    ga4: enabled ? process.env['MARKETING_GA4_ID'] ?? '' : '',
+    meta: enabled ? process.env['MARKETING_META_PIXEL_ID'] ?? '' : '',
+    capi: enabled && Boolean(process.env['MARKETING_META_CAPI_ACCESS_TOKEN']),
+    tiktok: enabled ? process.env['MARKETING_TIKTOK_PIXEL_ID'] ?? '' : '',
+  });
 });
 
 /**

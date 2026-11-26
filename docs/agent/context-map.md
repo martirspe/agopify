@@ -37,6 +37,8 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- Billing trials use Inicia (`START`) for seven days with Inicia limits; the constitution's Crece trial description is outdated. Existing unpaid trials resolve as Inicia without changing their expiry or paid plans.
+
 - Business console routes live at the root (`/products`, `/orders`, `/profile`), despite older `/app/*` examples. Auth return paths now follow the executable route table. Browser sessions restore through an HttpOnly refresh cookie, with in-memory access tokens and passwordless email codes; existing API clients retain their bearer/refresh response contract.
 
 - El brief comercial usa `#C8F542` como acento de campaña de la landing; el token global de marca sigue siendo `#CCFF00` según el sistema compartido.

@@ -1,0 +1,61 @@
+:host {
+  display: block;
+  width: 20rem;
+  max-width: 100%;
+}
+
+.complaints-book {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: var(--ds-space-3);
+  width: 100%;
+  min-height: var(--ds-touch-target);
+  padding: var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text-primary);
+  font-family: var(--ds-font-ui);
+  font-size: var(--ds-type-sm);
+  line-height: 1.3;
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--ds-color-accent);
+    background: var(--ds-color-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ds-color-focus-ring);
+    outline-offset: var(--ds-space-1);
+  }
+}
+
+.complaints-book__icon {
+  flex: none;
+}
+
+.complaints-book__copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.complaints-book__title {
+  font-weight: 600;
+}
+
+.complaints-book__company {
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-type-caption);
+}
+
+.complaints-book__external {
+  flex: none;
+  color: var(--ds-color-text-secondary);
+}

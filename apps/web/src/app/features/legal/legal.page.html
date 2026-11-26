@@ -7,7 +7,7 @@
   </div>
 </header>
 
-<main class="legal ds-page-shell">
+<main class="legal ds-page-shell" tabindex="-1">
   @if (doc; as d) {
     <nav class="crumbs print-hide" aria-label="Ruta">
       <a routerLink="/legal">Centro legal</a> <span aria-hidden="true">/</span> <span>{{ d.title }}</span>
@@ -29,6 +29,7 @@
           <button type="button" class="doc__print print-hide" (click)="print()">
             <ds-icon name="printer" [size]="1" /> Imprimir o guardar en PDF
           </button>
+          @if (d.slug === 'cookies') { <button type="button" class="doc__print print-hide" (click)="consent.open()">Cambiar preferencias de cookies</button> }
         </header>
 
         <div class="doc__summary">
@@ -110,7 +111,6 @@
 
 <footer class="legal-footer ds-page-shell print-hide">
   <p>© 2026 Agopify · Powered by <a href="https://marrso.com/">MARRSO</a></p>
-  <a [href]="legal.complaintsBookUrl" target="_blank" rel="noopener">
-    <ds-icon name="book" [size]="1" /> Libro de Reclamaciones
-  </a>
+  <app-complaints-book />
 </footer>
+<app-marketing-floating-actions />

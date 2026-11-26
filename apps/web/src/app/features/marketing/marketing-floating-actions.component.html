@@ -1,0 +1,22 @@
+<aside class="floating-actions" aria-label="Accesos rápidos">
+  <button
+    type="button"
+    class="floating-actions__top"
+    [class.floating-actions__top--visible]="showBackToTop()"
+    [attr.tabindex]="showBackToTop() ? null : -1"
+    [attr.aria-hidden]="showBackToTop() ? null : 'true'"
+    aria-label="Volver arriba"
+    title="Volver arriba"
+    (click)="goToTop()"
+  ><ds-icon name="arrowUp" [size]="1.125" /></button>
+  <a
+    class="floating-actions__whatsapp"
+    [href]="whatsappUrl"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Escribir a Agopify por WhatsApp (abre en una pestaña nueva)"
+  >
+    <span class="floating-actions__label" aria-hidden="true">Hablemos por WhatsApp</span>
+    <ds-icon name="whatsapp" [size]="1.75" />
+  </a>
+</aside>

@@ -4,9 +4,9 @@ import { MARKETING_PLANS } from './marketing-content';
 
 /** Public marketing origin documented in docs/DEPLOY.md; auth redirects to the console. */
 export const MARKETING_ORIGIN = 'https://agopify.com';
-export const MARKETING_TITLE = 'Agopify | Ventas con IA y tienda online';
+export const MARKETING_TITLE = 'Ventas con IA para WhatsApp e Instagram — Agopify';
 export const MARKETING_DESCRIPTION =
-  'Vende por WhatsApp e Instagram con IA y crea tu tienda online desde el plan Crece. Gestiona tu catálogo y tus pedidos en Agopify. Prueba 7 días sin tarjeta.';
+  'Prueba el plan Inicia 7 días gratis, sin tarjeta. Vende por WhatsApp e Instagram con IA y gestiona tu catálogo, mensajes y pedidos en Agopify.';
 
 /** Runs in the Angular injection context and also during prerendering. */
 export function installMarketingSeo(): () => void {

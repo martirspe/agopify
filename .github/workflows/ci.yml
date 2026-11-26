@@ -34,5 +34,6 @@ jobs:
       - run: npm run theme:test:store
       - run: npm run test -w @agopify/store -- --watch=false
       - run: npm run test -w @agopify/web -- --watch=false
+      - run: npm run test:meta-capi
       - run: npm run build:web
       - run: npm run build:store

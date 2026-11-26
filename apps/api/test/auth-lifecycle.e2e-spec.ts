@@ -54,6 +54,9 @@ describe('Business auth lifecycle (isolated database)', () => {
       expect(response.statusCode).toBe(201);
       const body = response.json<{ user: { id: string }; tenantId: string; refreshToken?: string }>();
       users.push(body.user.id); tenants.push(body.tenantId);
+      const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: body.tenantId } });
+      expect(tenant).toMatchObject({ planTier: 'START', planTrial: true });
+      expect(Math.abs((tenant.planExpiresAt?.getTime() ?? 0) - (Date.now() + 7 * 86_400_000))).toBeLessThan(60_000);
       expect(body.refreshToken).toBeUndefined();
       expect(response.headers['cache-control']).toBe('no-store');
       expect(String(response.headers['set-cookie'])).toContain('HttpOnly');

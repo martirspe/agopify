@@ -1,0 +1,14 @@
+<a
+  class="complaints-book"
+  [href]="legal.complaintsBookUrl"
+  target="_blank"
+  rel="noopener noreferrer"
+  [attr.aria-label]="'Libro de Reclamaciones — ' + legal.legalName + ' (se abre en una pestaña nueva)'"
+>
+  <ds-icon class="complaints-book__icon" name="bookOpen" [size]="2" />
+  <span class="complaints-book__copy">
+    <span class="complaints-book__title">Libro de Reclamaciones</span>
+    <span class="complaints-book__company">{{ legal.legalName }}</span>
+  </span>
+  <ds-icon class="complaints-book__external" name="externalLink" [size]="0.875" />
+</a>

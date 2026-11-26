@@ -4,6 +4,8 @@ Esta es la matriz de implementación de la consola. El código de `packages/desi
 
 ## Fundamentos
 
+La web pública usa acciones flotantes de contacto y retorno: WhatsApp fijo con color oficial y «Volver arriba» visible al superar la portada (o el primer tramo en páginas legales). El control usa safe areas, foco visible, movimiento reducido y los tokens `--ds-color-whatsapp` / `--ds-color-whatsapp-hover`.
+
 Acciones de detalle: `ds-menu` admite `variant="button"` (borde y altura de control), `align="end"` (borde derecho alineado al activador) y `disabled` nativo. Los valores predeterminados preservan los consumidores existentes. Las acciones destructivas usan `data-danger`; en esta variante las filas tienen objetivo táctil de 44 px en móvil. Vendedores IA adopta esta composición en Gestionar y usa `ds-checkbox` en todos los booleanos, sin dimensiones locales que deformen pista y pulgar.
 
 Vendedores IA compone el selector y estado del vendedor, navegación contextual vertical con selector móvil, pendientes enlazados y formularios con `console-field`. La vista previa del saludo vive en Personalidad. `ds-menu` agrupa acciones del vendedor y `ds-disclosure` organiza importación e instrucciones avanzadas. `ds-save-bar` apunta al mismo formulario en las seis secciones.

@@ -14,6 +14,7 @@ import { DsIconComponent, DsLinkComponent } from '@agopify/ui';
 import { MarketingDemoComponent } from './marketing-demo.component';
 import { MarketingFeaturesComponent } from './marketing-features.component';
 import { MarketingFooterComponent } from './marketing-footer.component';
+import { MarketingFloatingActionsComponent } from './marketing-floating-actions.component';
 import { MarketingPricingComponent } from './marketing-pricing.component';
 import { installMarketingSeo } from './marketing-seo';
 
@@ -25,6 +26,7 @@ import { installMarketingSeo } from './marketing-seo';
     MarketingDemoComponent,
     MarketingFeaturesComponent,
     MarketingFooterComponent,
+    MarketingFloatingActionsComponent,
     MarketingPricingComponent,
   ],
   templateUrl: './marketing-home.page.html',

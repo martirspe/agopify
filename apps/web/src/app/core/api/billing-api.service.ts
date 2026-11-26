@@ -40,7 +40,7 @@ export type ChatPack = {
   aiReplies: number;
 };
 
-/** TRIAL: Crece trial with reduced limits. EXPIRED: no new conversations or products until paying. */
+/** TRIAL: Inicia trial with Inicia limits. EXPIRED: no new conversations or products until paying. */
 export type PlanStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED';
 
 export type PlanUsage = {

@@ -11,6 +11,8 @@ import {
   PREPAY_OPTIONS,
   prepayTotalCents,
   resolvePlanState,
+  TRIAL_LIMITS,
+  TRIAL_PLAN,
 } from './plan-catalog';
 
 const now = new Date('2026-10-03T12:00:00Z');
@@ -76,6 +78,24 @@ describe('plan catalog', () => {
     expect(planAllows(state, 'custom_domain')).toBe(false);
     expect(planAllows(state, 'tracking')).toBe(false);
   });
+
+  it('keeps trial limits aligned with paid Inicia', () => {
+    expect(TRIAL_PLAN).toBe('START');
+    expect(getPlanDefinition(TRIAL_PLAN)).toMatchObject(TRIAL_LIMITS);
+  });
+
+  it.each(['START', 'GROW', 'SCALE', 'LEAD', 'ENTERPRISE'] as const)(
+    'resolves unpaid %s trials as Inicia, including after expiry',
+    (planTier) => {
+      const active = resolvePlanState({ planTier, planTrial: true, planExpiresAt: future }, now);
+      expect(active).toMatchObject({ plan: { id: 'START', name: 'Inicia' }, status: 'TRIAL', ...TRIAL_LIMITS });
+      const expired = resolvePlanState({ planTier, planTrial: true, planExpiresAt: past }, now);
+      expect(expired).toMatchObject({
+        plan: { id: 'START', name: 'Inicia' }, status: 'EXPIRED',
+        conversationQuota: 0, aiReplyQuota: 0, productQuota: 0, integrations: [], seatQuota: 1,
+      });
+    },
+  );
 
   it('applies the paid plan limits', () => {
     const state = resolvePlanState({ planTier: 'SCALE', planTrial: false, planExpiresAt: future }, now);

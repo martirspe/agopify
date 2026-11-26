@@ -1,11 +1,13 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { DsConfirmDialogComponent } from '@agopify/ui';
+import { CookieConsentComponent } from './core/tracking/cookie-consent.component';
+import { SiteTrackingService } from './core/tracking/site-tracking.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, DsConfirmDialogComponent],
-  template: `<router-outlet /><ds-confirm-dialog />`,
+  imports: [RouterOutlet, DsConfirmDialogComponent, CookieConsentComponent],
+  template: `<router-outlet /><ds-confirm-dialog /><app-cookie-consent />`,
   styles: `
     :host {
       display: block;
@@ -13,4 +15,6 @@ import { DsConfirmDialogComponent } from '@agopify/ui';
     }
   `,
 })
-export class App {}
+export class App {
+  constructor() { void inject(SiteTrackingService).init(); }
+}

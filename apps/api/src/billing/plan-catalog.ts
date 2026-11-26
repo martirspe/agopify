@@ -39,7 +39,7 @@ export type PlanDefinition = PlanLimits & {
   highlights: string[];
 };
 
-/** TRIAL: Crece with the trial limits. EXPIRED: trial or paid period ended without renewal. */
+/** TRIAL: Inicia with the trial limits. EXPIRED: trial or paid period ended without renewal. */
 export type PlanStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED';
 
 export type PlanState = PlanLimits & {
@@ -306,7 +306,7 @@ export function resolvePlanState(
   tenant: { planTier: PlanTier; planTrial: boolean; planExpiresAt: Date | null },
   now = new Date(),
 ): PlanState {
-  const plan = getPlanDefinition(tenant.planTier);
+  const plan = getPlanDefinition(tenant.planTrial ? TRIAL_PLAN : tenant.planTier);
   if (tenant.planExpiresAt && tenant.planExpiresAt <= now) {
     const base = tenant.planTrial ? TRIAL_LIMITS : plan;
     return {

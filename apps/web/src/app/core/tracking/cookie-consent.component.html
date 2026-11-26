@@ -1,0 +1,25 @@
+@if (tracking.configured() && (consent.pending() || consent.settingsOpen())) {
+  <section class="cookie-panel" role="dialog" aria-modal="false" aria-labelledby="cookie-title" aria-describedby="cookie-description">
+    <div class="cookie-panel__copy">
+      <h2 id="cookie-title">Cookies y medición</h2>
+      <p id="cookie-description">Usamos datos necesarios para que el sitio funcione. Con tu permiso, medimos visitas con Google Analytics y campañas con Meta y TikTok. <a routerLink="/cookies">Política de cookies</a></p>
+    </div>
+    @if (consent.settingsOpen()) {
+      <div class="cookie-panel__settings">
+        <p><strong>Necesarias</strong><span>Siempre activas. Mantienen el sitio y recuerdan tu elección.</span></p>
+        @if (tracking.analyticsAvailable()) { <label><span><strong>Analítica</strong><small>Google Analytics 4 mide visitas.</small></span><input type="checkbox" [checked]="analytics()" (change)="analytics.set($any($event.target).checked)" /></label> }
+        @if (tracking.advertisingAvailable()) { <label><span><strong>Publicidad</strong><small>Meta Pixel, su API de conversiones y TikTok Pixel miden campañas.</small></span><input type="checkbox" [checked]="advertising()" (change)="advertising.set($any($event.target).checked)" /></label> }
+      </div>
+    }
+    <div class="cookie-panel__actions">
+      <button type="button" (click)="choose(false, false)">Solo necesarias</button>
+      @if (consent.settingsOpen()) {
+        <button type="button" (click)="consent.settingsOpen.set(false)">Volver</button>
+        <button type="button" class="cookie-panel__primary" (click)="choose(analytics(), advertising())">Guardar preferencias</button>
+      } @else {
+        <button type="button" (click)="configure()">Configurar</button>
+        <button type="button" class="cookie-panel__primary" (click)="choose(tracking.analyticsAvailable(), tracking.advertisingAvailable())">Aceptar todas</button>
+      }
+    </div>
+  </section>
+}

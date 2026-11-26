@@ -176,6 +176,7 @@ export class CatalogPage {
             "."
           : null,
         path: "/tienda" + (query ? "?" + query : ""),
+        noindex: Boolean(this.q() || this.filtros() || this.desde() || this.hasta() || this.orden() || this.vista()),
       });
     });
   }

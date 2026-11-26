@@ -17,6 +17,13 @@ describe('Marketing commercial landing', () => {
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
     expect(host.querySelector('.hero a[href="/auth/register"]')).not.toBeNull();
+    expect(host.querySelector('.hero__trial')?.textContent).toContain('Prueba Inicia 7 días gratis');
+    const trialPlans = Array.from(host.querySelectorAll('#planes .plans__row')).filter(
+      (row) => row.querySelector('a')?.textContent?.includes('Probar gratis'),
+    );
+    expect(trialPlans).toHaveLength(1);
+    expect(trialPlans[0].querySelector('h3')?.textContent).toBe('Inicia');
+    expect(trialPlans[0].querySelector('a')?.getAttribute('href')).toBe('/auth/register');
     expect(host.querySelector('.hero #demo button')).not.toBeNull();
     for (const link of host.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
       expect(host.querySelector(link.hash), link.hash).not.toBeNull();

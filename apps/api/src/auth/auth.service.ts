@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { LEGAL_TERMS_VERSION } from './legal-terms';
+import { TRIAL_PLAN } from '../billing/plan-catalog';
 
 @Injectable()
 export class AuthService {
@@ -59,6 +60,8 @@ export class AuthService {
         data: {
           name: dto.businessName,
           slug: `${slug}-${user.id.slice(-6)}`,
+          planTier: TRIAL_PLAN,
+          planTrial: true,
         },
       });
 

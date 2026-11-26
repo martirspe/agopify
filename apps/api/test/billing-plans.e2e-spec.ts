@@ -105,6 +105,28 @@ describe('Plan billing (e2e)', () => {
     expect(tenant.planTrial).toBe(true);
   });
 
+  it.each(['START', 'GROW'] as const)('shows an unpaid %s trial as Inicia and preserves its remaining days on payment', async (planTier) => {
+    const planExpiresAt = new Date(Date.now() + 3 * DAY_MS);
+    const tenant = await prisma.tenant.create({
+      data: { name: 'Trial continuity', slug: `trial-${planTier.toLowerCase()}-${run}`, planTier, planTrial: true, planExpiresAt },
+    });
+    tenantIds.push(tenant.id);
+    const trialOwner = user(tenant.id, 'OWNER');
+    const overview = await billing.getOverview(tenant.id);
+    expect(overview).toMatchObject({
+      currentPlan: { id: 'START', name: 'Inicia' }, planStatus: 'TRIAL', currentPeriodEnd: planExpiresAt,
+      usage: { planTier: 'START', conversationQuota: 50, productQuota: 25, seatQuota: 1, integrations: ['instagram'] },
+    });
+    const checkout = await billing.createCheckout(trialOwner, { planTier: 'START' });
+    expect(checkout.amountCents).toBe(2_900);
+    await billing.simulatePayment(trialOwner, checkout.paymentId);
+    const paid = await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } });
+    expect(paid).toMatchObject({ planTier: 'START', planTrial: false });
+    expect(paid.planExpiresAt?.getTime()).toBe(planExpiresAt.getTime() + 30 * DAY_MS);
+    await billing.simulatePayment(trialOwner, checkout.paymentId);
+    expect((await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } })).planExpiresAt).toEqual(paid.planExpiresAt);
+  });
+
   it('activates the plan once, only for the paying tenant', async () => {
     const checkout = await billing.createCheckout(owner, { planTier: 'GROW' });
     expect(checkout).toMatchObject({

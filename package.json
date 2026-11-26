@@ -14,6 +14,7 @@
     "theme:seal": "node scripts/seal-theme-releases.mjs",
     "theme:test": "node --test packages/themes/test/*.test.js",
     "theme:test:store": "node --experimental-strip-types --test apps/store/test/theme-runtime.test.mjs",
+    "test:meta-capi": "node --experimental-strip-types --test apps/web/test/meta-capi.test.mjs",
     "dev": "node scripts/docker.mjs dev",
     "dev:store": "node scripts/docker.mjs dev",
     "dev:redis": "node scripts/docker.mjs dev --profile redis",

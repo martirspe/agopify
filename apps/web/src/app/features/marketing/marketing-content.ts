@@ -9,7 +9,7 @@ export const MARKETING_PLANS = [
     seats: '1',
     onlineStore: false,
     prioritySupport: false,
-    featured: false,
+    featured: true,
   },
   {
     name: 'Crece',
@@ -20,7 +20,7 @@ export const MARKETING_PLANS = [
     seats: '2',
     onlineStore: true,
     prioritySupport: false,
-    featured: true,
+    featured: false,
   },
   {
     name: 'Escala',

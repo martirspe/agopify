@@ -22,6 +22,14 @@
   margin: var(--ds-space-2) 0 0;
   max-width: 25ch;
 }
+
+.footer__brand {
+  min-width: 0;
+
+  app-complaints-book {
+    margin-top: var(--ds-space-5);
+  }
+}
 .footer__label {
   margin: 0 0 var(--ds-space-2);
   font-weight: 750;
@@ -43,6 +51,9 @@
   color: var(--ds-color-marketing-text);
   text-decoration: underline;
 }
+.footer__preferences { min-height: var(--ds-touch-target); padding: 0; border: 0; background: none; color: var(--ds-color-marketing-muted); font: inherit; font-size: var(--ds-type-sm); cursor: pointer; text-align: left; }
+.footer__preferences:hover { color: var(--ds-color-marketing-text); text-decoration: underline; }
+.footer__preferences:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .footer__bottom {
   display: flex;

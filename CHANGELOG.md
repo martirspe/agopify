@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Web pública: consentimiento configurable para analítica y publicidad, con carga diferida de Google Analytics 4, Meta Pixel y TikTok Pixel. Meta Conversions API comparte el `event_id` del píxel para deduplicar vistas y clics de registro/contacto, con token solo en el servidor y sin datos de cuenta; las preferencias se cambian desde la política de cookies y el pie.
+
+- Web pública: acceso flotante a WhatsApp de Agopify y botón «Volver arriba» en la portada y las páginas legales, con posición adaptable y navegación por teclado.
+
+- SEO: títulos públicos con « — », metadatos sociales y canonical específicos para páginas legales, datos de navegación estructurados, vista previa social completa de tiendas y exclusión de búsquedas, filtros y páginas de acceso del índice.
+
+- Web pública: el footer simplifica sus enlaces legales; las condiciones de planes siguen disponibles desde Términos y el Centro legal.
+
+- Web pública: Libro de Reclamaciones con icono de libro abierto de Lucide, razón social y acceso externo en una tarjeta adaptable debajo de la marca del footer, compartida con los pies de páginas legales.
+
+- Web pública: Inicia recibe el destacado y el botón «Probar gratis» de la comparación de planes. Portada, cierre y metadatos anuncian explícitamente sus siete días de prueba sin tarjeta.
+
+- Planes: el registro asigna Inicia explícitamente y las pruebas antiguas muestran el mismo plan y límites en la API y la consola, incluso al vencer. El pago de Inicia conserva los días restantes de prueba; los términos de planes anuncian Inicia de forma consistente.
+
 - Auth: presentación y textos unificados en ingreso, registro, código, recuperación, verificación e invitaciones; pasos de alta, código más legible, confirmaciones con acciones claras y reenvío de recuperación con cuenta regresiva. Se conservan los formularios centrados, la aceptación legal breve y el crédito de MARRSO.
 
 - Auth: aceptación legal simplificada a «Acepto los términos y la privacidad» en el registro y las invitaciones, con sus enlaces.
