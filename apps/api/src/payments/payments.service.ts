@@ -11,6 +11,7 @@ import { InboxEventsService } from '../conversations/inbox-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderNotificationsService } from '../orders/order-notifications.service';
 import { settlePaidOrder } from '../orders/settlement';
+import { MANUAL_REVIEW_STATE } from './dto/manual-payment.dto';
 import { MerchantAccountsService, MerchantCredentials } from './merchant-accounts.service';
 import { MercadoPagoPaymentProvider } from './mercadopago.provider';
 import { MockPaymentProvider } from './mock-payment.provider';
@@ -82,16 +83,17 @@ export class PaymentsService {
         `commerce:${provider.name}:${params.tenantId}:${params.orderId}:${params.amountCents}:${params.currency}`,
       )
       .digest('hex');
-    const existing = await this.prisma.payment.findUnique({ where: { idempotencyKey } });
-    if (existing?.checkoutUrl && existing.status === 'PENDING') {
-      return existing;
-    }
-
-    const webOrigin =
-      this.config.get<string>('CORS_ORIGINS')?.split(',')[0]?.trim() ?? 'http://localhost:4200';
-    const payment =
-      existing ??
-      (await this.prisma.payment.create({
+    const payment = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${params.orderId} AND "tenantId" = ${params.tenantId} FOR UPDATE`;
+      const fresh = await tx.order.findFirstOrThrow({ where: { id: params.orderId, tenantId: params.tenantId } });
+      if (fresh.paymentState === MANUAL_REVIEW_STATE || (fresh.publicToken && fresh.paymentKey)) {
+        throw new BadRequestException('Ya hay un pago en curso para este pedido.');
+      }
+      if (fresh.status !== 'DRAFT' && fresh.status !== 'PENDING_PAYMENT') {
+        throw new BadRequestException('Este pedido ya no admite pagos.');
+      }
+      const existing = await tx.payment.findUnique({ where: { idempotencyKey } });
+      return existing ?? tx.payment.create({
         data: {
           tenantId: params.tenantId,
           orderId: params.orderId,
@@ -102,8 +104,12 @@ export class PaymentsService {
           currency: params.currency,
           idempotencyKey,
         },
-      }));
+      });
+    });
+    if (payment.checkoutUrl && payment.status === 'PENDING') return payment;
 
+    const webOrigin =
+      this.config.get<string>('CORS_ORIGINS')?.split(',')[0]?.trim() ?? 'http://localhost:4200';
     const back = (state: 'success' | 'pending' | 'failure') => `${webOrigin}/payment/${state}`;
     const checkout = await provider.createCheckout(
       {
@@ -191,7 +197,7 @@ export class PaymentsService {
     if (event.externalId) orFilters.push({ externalId: event.externalId });
 
     const payment = await this.prisma.payment.findFirst({
-      where: { tenantId, flow: 'COMMERCE_CHECKOUT', OR: orFilters },
+      where: { tenantId, flow: 'COMMERCE_CHECKOUT', provider: event.provider, OR: orFilters },
     });
     if (!payment) {
       this.logger.warn('Payment notification for an unknown payment');

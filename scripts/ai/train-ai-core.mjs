@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = new Set(process.argv.slice(2));
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
@@ -54,7 +54,7 @@ if (args.has('--with-unit')) {
   );
 }
 
-run(process.execPath, [join(root, 'scripts/evaluate-ai-core-training.cjs')]);
+run(process.execPath, [join(root, 'scripts/ai/evaluate-ai-core-training.cjs')]);
 
 process.stdout.write(
   '\nAI Core training gate passed.\nReport: docs/agent/evals/ai-core-training-report.json\n',

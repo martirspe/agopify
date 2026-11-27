@@ -20,6 +20,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import type { ManualPaymentKind } from '@agopify/contracts';
+import { MANUAL_PAYMENT_KINDS } from '../../payments/dto/manual-payment.dto';
+
 const SHIPPING_MODES = ['OLVA', 'SHALOM', 'PICKUP'] as const;
 
 export class CheckoutItemDto {
@@ -207,6 +210,21 @@ export class OrderAccessDto {
   @IsString()
   @Matches(/^[A-Za-z0-9_-]{20,80}$/)
   token!: string;
+}
+
+export class ReportManualPaymentDto extends OrderAccessDto {
+  @ApiProperty({ enum: MANUAL_PAYMENT_KINDS })
+  @IsIn(MANUAL_PAYMENT_KINDS)
+  method!: ManualPaymentKind;
+
+  @ApiProperty()
+  @Matches(/^[a-zA-Z0-9-]{4,40}$/)
+  reference!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^[a-f0-9]{64}$/)
+  destinationId?: string;
 }
 
 export class PayOrderDto extends OrderAccessDto {

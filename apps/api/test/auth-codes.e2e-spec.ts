@@ -66,6 +66,17 @@ describe('Passwordless business access (isolated database)', () => {
     expect((await verify(response.json().challengeId, delivery.code, 'register-code')).statusCode).toBe(401);
   });
 
+  it('reports failed signup delivery and never creates an account or usable challenge', async () => {
+    const email = address('delivery-failure');
+    mail.sendCode.mockRejectedValueOnce(new Error('Delivery failed'));
+    const response = await app.inject({ method: 'POST', url: '/api/v1/auth/register-code/request', headers: headers(), payload: { email, fullName: 'Code Owner', businessName: 'Business', acceptTerms: true } });
+    expect(response.statusCode).toBe(503);
+    expect(response.json().challengeId).toBeUndefined();
+    expect(await prisma.user.findUnique({ where: { email } })).toBeNull();
+    const action = await prisma.authAction.findFirstOrThrow({ where: { context: { path: ['email'], equals: email } } });
+    expect(action.consumedAt).not.toBeNull();
+  });
+
   it('requires accepted terms before sending a signup code', async () => {
     const response = await app.inject({ method: 'POST', url: '/api/v1/auth/register-code/request', payload: { email: address('terms'), fullName: 'Code Owner', businessName: 'Business', acceptTerms: false } });
     expect(response.statusCode).toBe(400);

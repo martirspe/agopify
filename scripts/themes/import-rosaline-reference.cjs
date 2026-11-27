@@ -7,7 +7,7 @@ const root =
       process.argv[2] ||
         (() => {
           throw new Error(
-            "Usage: node scripts/import-rosaline-reference.cjs <source-directory>",
+            "Usage: node scripts/themes/import-rosaline-reference.cjs <source-directory>",
           );
         })(),
     )

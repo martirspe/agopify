@@ -63,6 +63,8 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
     ? { text: 'Libro de Reclamaciones', href: legal.complaintsBookUrl }
     : { text: 'Libro de Reclamaciones (por configurar)', missing: true };
   const online = store.checkout.mode === 'online';
+  const automated = Boolean(store.checkout.publicKey);
+  const manual = Boolean(store.checkout.manualPaymentKinds?.length);
   const options = store.shipping.options;
   const delivery = options.filter((o) => o.mode !== 'PICKUP');
   const pickup = options.find((o) => o.mode === 'PICKUP') ?? null;
@@ -96,7 +98,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
         : ['Compras a ', owner, ` (${brand}), con RUC `, ruc, '.'],
       ['Los precios están en soles e incluyen impuestos. El costo de envío se muestra antes de pagar.'],
       online
-        ? ['Pagas con tarjeta o Yape a través de Mercado Pago. No guardamos los datos de tu tarjeta.']
+        ? ['Eliges uno de los medios disponibles al finalizar la compra.']
         : ['Confirmas tu pedido por WhatsApp y coordinamos contigo el pago antes del despacho.'],
       ['Tu garantía legal está siempre protegida. Si algo sale mal, escríbenos o usa el ', book, '.'],
     ],
@@ -144,8 +146,9 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
                 'Agregas productos al carrito y eliges cómo recibirlos.',
                 'Completas tus datos, aplicas un cupón si tienes uno y aceptas estos términos.',
                 'Registramos tu pedido y reservamos los productos durante 15 minutos mientras pagas.',
-                'Pagas con tarjeta o Yape. Si el pago no se completa a tiempo, la reserva vence y el pedido se cancela sin costo.',
-                'Cuando Mercado Pago confirma el pago, el contrato queda perfeccionado y te enviamos la confirmación por correo.',
+                'Si el pago no se completa a tiempo, la reserva vence y el pedido se cancela.',
+                ...(manual ? ['Si informas un pago manual dentro del plazo, reservamos los productos por una hora adicional para verificar el abono. Si la reserva vence y ya pagaste, contacta con la tienda con tu número de pedido y número de operación.'] : []),
+                'Cuando se confirma el pago, el contrato queda perfeccionado y te enviamos la confirmación por correo.',
               ),
               p('Solo podemos anular un pedido pagado por falta de stock, sospecha razonable de fraude, falta de cobertura en tu dirección o un error material evidente. En esos casos te avisamos y te devolvemos el íntegro de lo pagado.'),
             ]
@@ -163,9 +166,13 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
         title: 'Medios de pago',
         blocks: online
           ? [
-              p('Los pagos se procesan a través de Mercado Pago, que recibe directamente los datos de tu tarjeta o tu código de Yape. Nosotros no vemos ni almacenamos el número de tu tarjeta, su código de seguridad ni tu código de aprobación de Yape.'),
-              p('Los pagos con tarjeta se realizan en una sola cuota desde la tienda; tu banco puede ofrecerte otras condiciones. Si un pago es rechazado, puedes intentarlo de nuevo con otro medio mientras la reserva esté vigente.'),
-              p('Si detectas un cobro duplicado o no reconocido, escríbenos y lo revisaremos junto con Mercado Pago para devolver lo que corresponda.'),
+              ...(automated ? [
+                p('Mercado Pago procesa los pagos con tarjeta y Yape y recibe directamente sus datos de pago. Las tarjetas se cobran en una sola cuota desde la tienda. Si un pago es rechazado, puedes intentar con otro medio mientras la reserva esté vigente.'),
+              ] : []),
+              ...(manual ? [
+                p('Para los pagos directos al comercio, sigue las instrucciones de tu pedido e informa el número de operación. La tienda verifica el abono antes de confirmar la compra.'),
+              ] : []),
+              p('Si detectas un cobro duplicado o no reconocido, escríbenos para revisarlo.'),
             ]
           : [p('Coordinamos contigo el medio de pago por WhatsApp antes del despacho. Nunca te pediremos claves, códigos de verificación ni datos completos de tu tarjeta por chat.')],
       },
@@ -236,7 +243,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
 
   const recipients: Inline[][] = [
     ['Proveedor de la plataforma de la tienda (Agopify)', 'Alojar la tienda, registrar pedidos y enviar correos por nuestra cuenta', 'Datos de contacto, entrega y pedido'],
-    ...(online
+    ...(automated
       ? [['Mercado Pago', 'Procesar el pago y prevenir fraude', 'Datos de pago, correo y, en Yape, tu celular'] as Inline[]]
       : []),
     ...(delivery.length ? [['Empresas de reparto', 'Entregar tu pedido', 'Nombre, celular y dirección'] as Inline[]] : []),
@@ -289,7 +296,8 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
               ['Pedido', 'Productos, montos, cupón usado y estado del pago', 'La tienda'],
               ['Recordatorios opcionales', 'Selección, correo o WhatsApp y autorización por canal', 'Tú, al guardar tu selección'],
               ['Sugerencias personalizadas opcionales', 'Productos vistos y agregados, con un identificador aleatorio de sesión', 'Tu navegación, solo si la autorizas'],
-              ...(online ? [['Pago', 'Estado y referencia de la operación (no el número de tarjeta)', 'Mercado Pago'] as Inline[]] : []),
+              ...(automated ? [['Pago con Mercado Pago', 'Estado y referencia de la operación', 'Mercado Pago'] as Inline[]] : []),
+              ...(manual ? [['Pago manual', 'Medio de pago y número de operación', 'Tú, al informar tu pago'] as Inline[]] : []),
               ...(whatsapp ? [['Conversaciones', 'Mensajes que nos envías por WhatsApp', 'Tú'] as Inline[]] : []),
               ['Técnicos y de seguridad', 'Tu dirección IP, que se usa transformada de forma irreversible y por unos minutos para limitar intentos abusivos', 'Tu navegador'],
             ],
@@ -343,7 +351,7 @@ export function legalDocs(store: StorefrontView): LegalDoc[] {
       {
         id: 'seguridad',
         title: 'Seguridad',
-        blocks: [p('La tienda funciona con conexión cifrada (HTTPS). Cada pedido se consulta con un enlace privado y único. Los pagos se procesan en los formularios seguros de Mercado Pago, y el acceso a la información de los pedidos está restringido al personal autorizado.')],
+        blocks: [p('La tienda funciona con conexión cifrada (HTTPS). Cada pedido se consulta con un enlace privado y único. El acceso a la información de los pedidos está restringido al personal autorizado.')],
       },
       {
         id: 'derechos',

@@ -1,8 +1,8 @@
-/* Run after build: node scripts/evaluate-sales-engine.cjs. No DB, network, secrets or real orders. */
+/* Run after build: node scripts/ai/evaluate-sales-engine.cjs. No DB, network, secrets or real orders. */
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { Logger } = require('@nestjs/common');
-const root = join(__dirname, '..');
+const root = join(__dirname, '../..');
 const { SalesAgentRuntimeService } = require(join(root, 'apps/api/dist/agent-runtime/sales-agent-runtime.service.js'));
 const { SalesAgentToolsService } = require(join(root, 'apps/api/dist/agent-runtime/sales-agent-tools.service.js'));
 const { initialSalesState, observeBuyer } = require(join(root, 'apps/api/dist/agent-runtime/sales-state.js'));

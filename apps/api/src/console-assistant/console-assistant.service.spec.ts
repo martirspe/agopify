@@ -19,6 +19,11 @@ describe('ConsoleAssistantService', () => {
     const preference = overrides?.preference ?? null;
     const conversations = overrides?.conversations ?? [];
     const prisma = {
+      tenant: { findUnique: jest.fn().mockResolvedValue({ name: 'Mi negocio' }) },
+      product: { count: jest.fn().mockResolvedValue(0) },
+      salesAgent: { findMany: jest.fn().mockResolvedValue([]) },
+      channel: { count: jest.fn().mockResolvedValue(0) },
+      playgroundSession: { count: jest.fn().mockResolvedValue(0) },
       consoleAssistantPreference: {
         findUnique: jest.fn().mockResolvedValue(preference),
         upsert: jest.fn().mockImplementation(({ create, update }) =>
@@ -55,6 +60,16 @@ describe('ConsoleAssistantService', () => {
     const service = new ConsoleAssistantService(prisma as never, models as never);
     return { service, prisma };
   }
+
+  it('builds a tenant-scoped readiness diagnosis and keeps actionable links server-owned', async () => {
+    const { service, prisma } = setup();
+    const readiness = await service.getReadiness(tenantId);
+    expect(readiness.completed).toBe(1);
+    expect(readiness.steps.map((step) => step.id)).toEqual(['business', 'catalog', 'seller', 'channel', 'test']);
+    expect(readiness.steps[1]?.action.link).toBe('/products');
+    expect(prisma.product.count).toHaveBeenCalledWith({ where: { tenantId, status: 'ACTIVE' } });
+    expect(prisma.channel.count).toHaveBeenCalledWith({ where: { tenantId, healthStatus: 'CONNECTED' } });
+  });
 
   it('returns default memory and empty history when nothing is stored', async () => {
     const { service } = setup();

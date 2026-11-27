@@ -17,9 +17,15 @@
       } @else if (o.status === 'CANCELLED') {
         <h1>Pedido cancelado</h1>
         <p>{{ o.cancelReason === 'Reserva vencida' ? 'El tiempo para pagar terminó y liberamos los productos.' : 'Este pedido fue cancelado.' }} Puedes volver a comprar cuando quieras.</p>
+        @if (o.paymentState === 'manual_expired' || o.paymentState === 'manual_cancelled') {
+          <p class="notice">Si ya pagaste, contacta con la tienda e indica el número de pedido y el número de operación.</p>
+        }
         @if (o.paymentState === 'paid_late') {
           <p class="notice">Recibimos un pago después de la cancelación. La tienda te contactará para coordinar la entrega o la devolución.</p>
         }
+      } @else if (manualReview()) {
+        <h1>Pago en revisión</h1>
+        <p>La tienda verificará el abono antes de confirmar tu pedido. Guarda este enlace para consultar el estado.</p>
       } @else if (processing()) {
         <h1>Estamos confirmando tu pago…</h1>
         <p aria-live="polite">No cierres esta página. Esto suele tardar unos segundos.</p>
@@ -52,9 +58,9 @@
                 <ds-icon name="lock" [size]="1.05" />
                 {{ busy() ? 'Procesando…' : 'Pagar ' + (o.totalCents | money) + ' (simulado)' }}
               </button>
-            } @else if (sdkError()) {
+            } @else if (checkout()?.publicKey && !manualInstructions() && sdkError()) {
               <p class="notice notice--danger" role="alert">No pudimos cargar el formulario de pago. Revisa tu conexión y recarga la página.</p>
-            } @else {
+            } @else if (checkout()?.publicKey && !manualInstructions()) {
               <div class="methods" role="tablist" aria-label="Elige cómo pagar">
                 <button type="button" role="tab" [attr.aria-selected]="method() === 'card'" [class.is-active]="method() === 'card'" (click)="selectMethod('card')">
                   <ds-icon name="creditCard" [size]="1.1" /> Tarjeta
@@ -87,7 +93,55 @@
               }
             }
 
+            @if (o.manualPaymentMethods?.length) {
+              <div class="methods" role="group" aria-label="Medios de pago con verificación manual">
+                @if (checkout()?.publicKey && manualInstructions()) {
+                  <button type="button" [disabled]="busy()" (click)="selectMethod('card')">Volver a Mercado Pago</button>
+                }
+                @for (option of o.manualPaymentMethods; track option.kind) {
+                  <button type="button" [disabled]="busy()" [attr.aria-pressed]="manualInstructions()?.kind === option.kind" [class.is-active]="manualInstructions()?.kind === option.kind" (click)="selectManualMethod(option.kind)">{{ manualLabels[option.kind] }}</button>
+                }
+              </div>
+            }
+            @if (manualInstructions(); as instructions) {
+              <form class="yape" (ngSubmit)="reportManualPayment(instructions.kind)">
+                @if ((instructions.bankAccounts?.length ?? 0) > 1) {
+                  <label class="field">
+                    <span>Cuenta para transferir</span>
+                    <select name="bankDestination" [ngModel]="selectedBankAccount()?.destinationId" (ngModelChange)="bankDestinationId.set($event)" [disabled]="busy()">
+                      @for (account of instructions.bankAccounts; track account.destinationId) {
+                        <option [value]="account.destinationId">{{ account.bank }} · {{ (account.account ?? account.cci ?? '').slice(-4) }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                <p>Paga <strong>{{ o.totalCents | money }}</strong> a <strong>{{ selectedBankAccount()?.holder ?? instructions.holder }}</strong>. Verifica el titular antes de enviar el dinero.</p>
+                @if (instructions.qrImage; as qr) {
+                  <img class="order__payment-qr" [src]="qr" [alt]="'Código QR de ' + manualLabels[instructions.kind]" width="200" height="200" />
+                  <a class="link-btn" [href]="qr" download="qr-de-pago">Guardar QR</a>
+                }
+                @if (selectedBankAccount(); as account) {
+                  <p>Banco: <strong>{{ account.bank }}</strong></p>
+                  @if (account.account) { <p>Cuenta: <strong>{{ account.account }}</strong></p> }
+                  @if (account.cci) { <p>CCI: <strong>{{ account.cci }}</strong></p> }
+                }
+                <p>Después de pagar, ingresa el número de operación. La tienda verificará el abono.</p>
+                <label class="field">
+                  <span>Número de operación</span>
+                  <input name="manualReference" [(ngModel)]="manualReference" required minlength="4" maxlength="40" autocomplete="off" [disabled]="busy()" />
+                </label>
+                <button type="submit" class="store-btn store-btn--primary store-btn--block" [disabled]="busy() || !manualReference.trim()">
+                  {{ busy() ? 'Enviando…' : 'Informar pago' }}
+                </button>
+              </form>
+            }
             <button type="button" class="link-btn" [disabled]="busy()" (click)="cancel()">Cancelar pedido</button>
+          </section>
+        } @else if (manualReview()) {
+          <section class="panel">
+            <p>Mantenemos tu reserva mientras la tienda verifica el abono.</p>
+            <p>Tiempo de revisión restante: <strong>{{ countdown() }}</strong></p>
+            <button type="button" class="store-btn store-btn--secondary" [disabled]="busy()" (click)="checkStatus()">Actualizar estado</button>
           </section>
         } @else if (processing()) {
           <section class="panel panel--center" aria-busy="true">

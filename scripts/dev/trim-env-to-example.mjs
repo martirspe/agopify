@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const [,, examplePath, targetPath] = process.argv;
 if (!examplePath || !targetPath || !existsSync(examplePath) || !existsSync(targetPath)) {
-  console.error('Usage: node scripts/trim-env-to-example.mjs <.env.example> <target.env>');
+  console.error('Usage: node scripts/dev/trim-env-to-example.mjs <.env.example> <target.env>');
   process.exit(1);
 }
 

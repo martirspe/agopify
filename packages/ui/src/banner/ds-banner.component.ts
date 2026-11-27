@@ -7,7 +7,7 @@ export type DsBannerTone = 'info' | 'success' | 'warning' | 'critical';
   selector: 'ds-banner',
   standalone: true,
   template: `
-    <div class="ds-banner" role="status" [attr.data-tone]="tone()">
+    <div class="ds-banner" [attr.role]="tone() === 'critical' ? 'alert' : 'status'" [attr.data-tone]="tone()">
       <div class="ds-banner__body">
         @if (title()) {
           <strong class="ds-banner__title">{{ title() }}</strong>

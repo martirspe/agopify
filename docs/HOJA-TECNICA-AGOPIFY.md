@@ -545,7 +545,7 @@ Una cuota nula en A medida significa ausencia de límite fijo en el catálogo de
 | Mensual | 1 | 0 % |
 | Trimestral | 3 | 5 % |
 | Semestral | 6 | 10 % |
-| Anual | 12 | 17 % |
+| Anual | 12 | 15 % |
 
 El total de prepago se redondea a soles enteros. La compra es un pago anticipado y no incorpora renovación automática.
 
@@ -692,7 +692,7 @@ El desarrollo principal es Docker con recarga de API, consola y tienda. Los puer
 | Pruebas de manifiestos | `npm run theme:test` |
 | Contrato de runtime de tienda | `npm run theme:test:store` |
 | Evaluación del vendedor | `npm run eval:sales -w @agopify/api` con API compilada |
-| Medición de recomendaciones | `scripts/benchmark-recommendations.mjs` |
+| Medición de recomendaciones | `scripts/ai/benchmark-recommendations.mjs` |
 
 CI genera Prisma, compila las tres aplicaciones, construye y valida el catálogo de temas y ejecuta pruebas de temas, runtime de tienda y consola. La suite API de base aislada pertenece al flujo Docker local.
 

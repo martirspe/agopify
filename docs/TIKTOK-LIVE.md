@@ -162,7 +162,7 @@ docker compose -f docker-compose.dev.yml exec -T api npx prisma validate
 
 - `recoveryCart`/`recoveryDelivery` no existen en tipos Prisma: regenerar el cliente dentro del contenedor y verificar `migrate status`. Una migración no regenera tipos; los volúmenes de node_modules del host y Docker son distintos.
 - `Cannot find module ioredis/bullmq`: sincronizar dependencias del lock existente mediante el servicio `deps` o `npm ci` en `/app`, regenerar Prisma y reiniciar API. No añadir otra dependencia para solucionar un volumen desactualizado.
-- Docker no aparece en PATH en Windows: `scripts/docker.mjs` localiza Docker Desktop en `%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe`; verificar `compose ps`, no asumir que el daemon está apagado por un fallo del sandbox.
+- Docker no aparece en PATH en Windows: `scripts/dev/docker.mjs` localiza Docker Desktop en `%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe`; verificar `compose ps`, no asumir que el daemon está apagado por un fallo del sandbox.
 - Conectar deshabilitado: la aplicación OAuth no está configurada; las campañas siguen disponibles en modo manual. HTTP no basta para la cookie OAuth Secure.
 - Reserva rechazada: revisar publicación/cobros de tienda, fecha y duración, estado de producto/variante, stock compartido y límite por alias.
 - Cambios del panel no llegan: revisar JWT, feature flag, conexión SSE y acceso HTTP al API; usar Actualizar. No asumir que las sugerencias antiguas acreditan stock actual.

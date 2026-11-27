@@ -15,7 +15,7 @@
 }
 .seller-navigation__links {
   display: grid;
-  gap: var(--ds-space-2);
+  gap: var(--ds-space-1);
 }
 .seller-navigation__mobile {
   display: none;
@@ -23,9 +23,9 @@
 .seller-navigation__links a {
   white-space: normal;
   min-height: var(--ds-touch-target);
-  padding: var(--ds-space-3);
-  align-items: start;
-  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  align-items: center;
+  gap: var(--ds-space-2);
 }
 .seller-navigation__links a.is-active {
   background: var(--ds-color-bg);
@@ -38,16 +38,6 @@
 .seller-section-heading {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-3);
-}
-.seller-section-heading__icon {
-  display: grid;
-  place-items: center;
-  width: var(--ds-space-10);
-  height: var(--ds-space-10);
-  border: var(--ds-border-width) solid var(--ds-color-divider);
-  border-radius: var(--ds-radius-md);
-  flex-shrink: 0;
 }
 .seller-section-heading h2 {
   margin: 0;
@@ -71,14 +61,6 @@
   justify-content: space-between;
   gap: var(--ds-space-2);
   font-size: var(--ds-type-sm);
-}
-.seller-progress p {
-  margin: 0;
-  font-size: var(--ds-type-sm);
-}
-.seller-progress small {
-  color: var(--ds-color-text-secondary);
-  font-size: var(--ds-type-caption);
 }
 .seller-tasks {
   display: grid;
@@ -553,9 +535,6 @@ textarea {
   .seller-progress {
     padding-top: var(--ds-space-3);
   }
-  .seller-progress > p, .seller-progress > small {
-    display: none;
-  }
   .seller__form > section {
     padding: var(--ds-space-4);
   }
@@ -597,20 +576,61 @@ input[aria-invalid='true'] {
   border: var(--ds-border-width) solid var(--ds-color-divider);
   border-radius: var(--ds-console-card-radius);
   background: var(--ds-color-surface);
+  overflow: hidden;
+}
+.seller__form--profile > .seller-profile-section {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  gap: var(--ds-space-8);
+  align-items: start;
+  padding: var(--ds-space-6);
+}
+.seller__form--profile > .seller-profile-section + .seller-profile-section {
+  border-top: var(--ds-border-width) solid var(--ds-color-divider);
+}
+.seller-personalization {
+  border-top: var(--ds-border-width) solid var(--ds-color-divider);
+  padding: var(--ds-space-5) var(--ds-space-8);
+}
+.seller-personalization__fields {
+  max-width: 42rem;
+}
+.seller__form--profile .block__head h3 {
+  margin: 0;
+  font-size: var(--ds-type-sm);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.seller__form--profile .block__head p {
+  margin-top: var(--ds-space-2);
+  font-size: var(--ds-type-caption);
+  line-height: 1.5;
+}
+.seller__form--profile .fields {
+  gap: var(--ds-space-5);
+}
+.seller__form--profile .fields--context {
+  grid-template-columns: 1fr;
+}
+@container (max-width: 48rem) {
+  .seller-personalization {
+    padding-inline: var(--ds-space-5);
+  }
+  .seller__form--profile > .seller-profile-section {
+    grid-template-columns: 1fr;
+    gap: var(--ds-space-4);
+    padding: var(--ds-space-5);
+  }
 }
 .seller-channels-empty {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   gap: var(--ds-space-4);
   align-items: center;
   padding: var(--ds-space-5);
-  border: var(--ds-border-width) dashed var(--ds-color-border);
+  background: var(--ds-color-bg);
   border-radius: var(--ds-radius-md);
-}
-.seller-channels-empty__icons {
-  display: flex;
-  gap: var(--ds-space-2);
-  color: var(--ds-color-text-secondary);
 }
 .seller-channels-empty strong {
   font-size: var(--ds-type-sm);
@@ -622,12 +642,10 @@ input[aria-invalid='true'] {
   line-height: 1.5;
 }
 .seller-channels-empty a {
-  grid-column: 2;
-  justify-self: start;
+  flex-shrink: 0;
 }
 @container (max-width: 48rem) {
-  .seller-navigation__label,
-  .seller-greeting {
+  .seller-navigation__label {
     display: none;
   }
 }
@@ -642,6 +660,9 @@ input[aria-invalid='true'] {
   align-items: end;
   flex-wrap: wrap;
 }
+.seller-identity__pending {
+  flex-basis: 100%;
+}
 
 @container (max-width: 32rem) {
   .seller-identity__actions {
@@ -652,10 +673,7 @@ input[aria-invalid='true'] {
   .fields--context {
     grid-template-columns: 1fr;
   }
-  .seller-channels-empty {
-    grid-template-columns: 1fr;
-  }
-  .seller-channels-empty a {
-    grid-column: 1;
-  }
+}
+.seller-toast {
+  --ds-toast-top-offset: var(--ds-page-header-height);
 }

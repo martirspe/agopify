@@ -137,7 +137,6 @@ export class ConsoleShellLayout {
     return `La prueba termina en ${days} días`;
   });
   readonly subscriptionNotice = computed(() => {
-    if (this.canReactivate()) return { label: 'Tu plan venció', action: 'Reactivar plan' };
     const label = this.trialLabel();
     return label ? { label, action: 'Suscribirse' } : null;
   });

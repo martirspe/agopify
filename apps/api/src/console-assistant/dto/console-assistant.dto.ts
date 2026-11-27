@@ -29,6 +29,41 @@ export class ConsoleAssistantReplyDto {
   @MinLength(1)
   @MaxLength(4000)
   prompt!: string;
+
+  @ApiPropertyOptional({ type: [Object], description: 'Últimos mensajes de esta conversación.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => AssistantTurnDto)
+  history?: AssistantTurnDto[];
+}
+
+export class AssistantTurnDto {
+  @ApiProperty({ enum: ['user', 'assistant'] })
+  @IsIn(['user', 'assistant'])
+  role!: 'user' | 'assistant';
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(2000)
+  text!: string;
+}
+
+export class PublicAssistantReplyDto {
+  @ApiProperty({ example: '¿Qué plan me conviene para vender por WhatsApp?' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  prompt!: string;
+
+  @ApiPropertyOptional({ type: [Object] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => AssistantTurnDto)
+  history?: AssistantTurnDto[];
 }
 
 export class ConsoleAssistantMessageDto {

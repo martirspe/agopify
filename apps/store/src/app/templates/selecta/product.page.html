@@ -169,9 +169,11 @@
           }
         }
         <div class="pdp-trust">
-          @if (online()) {
+          @if (store()?.checkout?.publicKey) {
             <span><img src="/brands/yape-logo.svg" alt="Yape" width="63" height="80" />Yape</span>
             <span><app-icon name="card" />Tarjetas</span>
+          } @else if (store()?.checkout?.manualPaymentKinds?.length) {
+            <span>Medios de pago al finalizar la compra</span>
           }
           @if (isDigital()) {
             <span><app-icon name="check" />Acceso digital tras el pago</span>

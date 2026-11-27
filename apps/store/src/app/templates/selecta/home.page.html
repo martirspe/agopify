@@ -31,7 +31,11 @@
   <div class="trust-strip">
     <span><app-icon name="shield" />{{ online() ? 'Compra sin crear cuenta' : 'Pide sin crear cuenta' }}</span>
     @if (online()) {
-      <span><img class="yape-mini" src="/brands/yape-logo.svg" alt="Yape" width="63" height="80" />Yape y tarjetas con Mercado Pago</span>
+      @if (store()?.checkout?.publicKey) {
+        <span>Yape y tarjetas con Mercado Pago</span>
+      } @else if (store()?.checkout?.manualPaymentKinds?.length) {
+        <span>Pago directo a la tienda</span>
+      }
     } @else {
       <span><app-icon name="whatsapp" />Pedido y pago coordinados por WhatsApp</span>
     }

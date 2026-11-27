@@ -2,7 +2,8 @@ import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
-import { ConnectPaymentAccountDto } from './dto/payment-account.dto';
+import { ManualPaymentSettingsDto } from './dto/manual-payment.dto';
+import { ConnectPaymentAccountDto, PaymentCheckoutAvailabilityDto } from './dto/payment-account.dto';
 import { MerchantAccountsService } from './merchant-accounts.service';
 import { PaymentsService } from './payments.service';
 
@@ -36,9 +37,27 @@ export class PaymentsController {
   }
 
   @ApiBearerAuth()
+  @Put('payments/account/checkout')
+  setCheckoutAvailability(@CurrentUser() user: AuthUserPayload, @Body() dto: PaymentCheckoutAvailabilityDto) {
+    return this.accounts.setCheckoutAvailability(user, dto.enabled);
+  }
+
+  @ApiBearerAuth()
   @Delete('payments/account')
   disconnectAccount(@CurrentUser() user: AuthUserPayload) {
     return this.accounts.disconnect(user);
+  }
+
+  @ApiBearerAuth()
+  @Get('payments/manual-methods')
+  manualMethods(@CurrentUser() user: AuthUserPayload) {
+    return this.accounts.manualMethods(user.tenantId);
+  }
+
+  @ApiBearerAuth()
+  @Put('payments/manual-methods')
+  saveManualMethods(@CurrentUser() user: AuthUserPayload, @Body() dto: ManualPaymentSettingsDto) {
+    return this.accounts.saveManualMethods(user, dto);
   }
 
   @Public()

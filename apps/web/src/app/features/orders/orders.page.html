@@ -13,8 +13,8 @@
   @if (errorMessage() && !loadFailed() && !createOpen() && !selected(); as error) {
     <ds-banner tone="critical"><span>{{ error }}</span></ds-banner>
   }
-  @if (successMessage(); as success) {
-    <ds-banner tone="success"><span>{{ success }}</span></ds-banner>
+  @if (!selected() && !detailLoading() && !detailFailed() && !createOpen()) {
+    <ds-toast />
   }
 
   @if (!loading() && !loadFailed() && (summary().total > 0 || hasFilters())) {
@@ -192,6 +192,7 @@
 
   @if (selected() || detailLoading() || detailFailed()) {
     <dialog dsModal (dsModalClose)="closeDetail()" class="drawer tw:m-0 tw:ml-auto tw:max-h-none tw:max-w-full tw:border-0 tw:p-0 tw:backdrop:bg-overlay" aria-label="Detalle del pedido">
+      <ds-toast />
       <header class="drawer__head">
         <div>
           <p class="orders__eyebrow">Pedido</p>
@@ -213,8 +214,7 @@
             <ds-button type="button" variant="secondary" (click)="openOrder(detailId())">Reintentar</ds-button>
           </ds-empty-state>
         } @else if (selected(); as order) {
-        @if (errorMessage(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert">{{ error }}</div> }
-        @if (successMessage(); as success) { <div class="tw:feedback tw:feedback-success" role="status">{{ success }}</div> }
+        @if (errorMessage(); as error) { <ds-banner tone="critical" class="tw:lg:col-span-2">{{ error }}</ds-banner> }
         <div class="tw:console-card tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-4 tw:lg:col-span-2">
           <div class="tw:grid tw:gap-2"><span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span><time [attr.datetime]="order.createdAt" class="tw:text-caption tw:text-muted">Creado el {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</time></div>
           <div class="tw:grid tw:gap-1 tw:text-right"><span class="tw:text-caption tw:text-muted">Total del pedido</span><strong class="tw:text-page">{{ formatMoney(order.totalCents, order.currency) }}</strong></div>
@@ -306,8 +306,20 @@
           @if (latestPayment(order); as payment) {
             <div class="payment-box" [attr.data-status]="payment.status">
               <div>
-                <strong>{{ paymentLabel(payment.status) }}</strong>
-                <p>{{ payment.provider }} · {{ payment.externalId || 'sin id externo' }}</p>
+                @if (manualPaymentLabel(payment.provider); as method) {
+                  <strong>{{ method }} · {{ order.paymentState === 'manual_review' ? 'En revisión' : paymentLabel(payment.status) }}</strong>
+                  <p>Número de operación: {{ payment.externalId }}</p>
+                  @if (payment.rawPayload?.bank) {
+                    <p>{{ payment.rawPayload?.bank }} · Cuenta terminada en {{ payment.rawPayload?.lastDigits }}</p>
+                  }
+                  @if (order.paymentState === 'manual_review') {
+                    <p>Verifica que el importe y el número de operación coincidan con el abono en la cuenta del comercio.</p>
+                    @if (order.expiresAt) { <p>Reserva vigente hasta {{ order.expiresAt | date: 'dd/MM HH:mm' }}</p> }
+                  }
+                } @else {
+                  <strong>{{ paymentLabel(payment.status) }}</strong>
+                  <p>{{ payment.provider }} · {{ payment.externalId || 'sin id externo' }}</p>
+                }
               </div>
               @if (payment.checkoutUrl && canCollect(order) && payment.status === 'PENDING') {
                 <div class="payment-box__actions">
@@ -351,7 +363,7 @@
           }
         </section>
 
-        @if (order.channel === 'WEB' && !mockMode() && (order.status === 'PENDING_PAYMENT' || order.status === 'CANCELLED')) {
+        @if (order.channel === 'WEB' && !mockMode() && (order.status === 'PENDING_PAYMENT' || order.status === 'CANCELLED') && !order.paymentState?.startsWith('manual_')) {
           <section class="tw:console-card">
             <h3>Conciliar con Mercado Pago</h3>
             <p class="hint">
@@ -402,7 +414,7 @@
               }
             </div>
           } @else {
-            <p class="tw:m-0 tw:text-body tw:text-muted">{{ order.status === 'CANCELLED' ? 'Este pedido está cancelado.' : 'Este pedido está completado.' }}</p>
+            <p class="tw:m-0 tw:text-body tw:text-muted">{{ order.paymentState === 'manual_review' ? 'Un administrador debe verificar este pago.' : order.status === 'CANCELLED' ? 'Este pedido está cancelado.' : 'Este pedido está completado.' }}</p>
           }
         </footer>
       }
@@ -435,7 +447,7 @@
           <ds-button type="button" variant="ghost" label="Cerrar nuevo pedido" [disabled]="saving()" (click)="closeCreate()"><ds-icon name="x" /></ds-button>
         </header>
 
-        @if (errorMessage(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert">{{ error }}</div> }
+        @if (errorMessage(); as error) { <ds-banner tone="critical">{{ error }}</ds-banner> }
         @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible. <a routerLink="/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
 
         <div class="order-create__body">
@@ -443,7 +455,7 @@
           <legend class="tw:sr-only">Datos del pedido</legend>
         <label for="order-product">
           <span>Producto</span>
-          <ds-select><select id="order-product" formControlName="productId">
+          <ds-select><select id="order-product" formControlName="productId" [attr.aria-invalid]="createForm.controls.productId.touched && createForm.controls.productId.invalid" [attr.aria-describedby]="createForm.controls.productId.touched && createForm.controls.productId.invalid ? 'order-product-error' : null">
             @for (product of products(); track product.id) {
               <option [value]="product.id">
                 {{ product.name }} —
@@ -451,6 +463,7 @@
               </option>
             }
           </select></ds-select>
+          @if (createForm.controls.productId.touched && createForm.controls.productId.invalid) { <span id="order-product-error" class="tw:text-caption tw:text-danger-text">Elige un producto del catálogo.</span> }
         </label>
         <label>
           <span>Cantidad</span>

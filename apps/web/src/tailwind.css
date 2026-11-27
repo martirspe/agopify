@@ -189,6 +189,14 @@
     scrollbar-color: var(--ds-console-scrollbar-thumb) transparent;
   }
 
+  @supports selector(::-webkit-scrollbar) {
+    &,
+    & * {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+  }
+
   & ::-webkit-scrollbar {
     width: var(--ds-console-scrollbar-size);
     height: var(--ds-console-scrollbar-size);
@@ -216,7 +224,7 @@
 
   & ::-webkit-scrollbar-thumb {
     background-color: var(--ds-console-scrollbar-thumb);
-    border: 0;
+    border: 1px solid transparent;
     border-radius: 9999px;
     background-clip: padding-box;
     min-height: 2rem;

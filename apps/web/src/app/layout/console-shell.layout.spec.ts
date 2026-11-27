@@ -90,6 +90,7 @@ describe('console navigation', () => {
   it('opens reactivation for a manager on entry and leaves subsequent navigation available', async () => {
     const { fixture, router, planUsageUpdates } = await setup('EXPIRED');
     await vi.waitFor(() => expect(router.url).toBe('/plans'));
+    expect(fixture.componentInstance.subscriptionNotice()).toBeNull();
     expect(fixture.componentInstance.quotaWarning()).toBeNull();
     planUsageUpdates.next({ planStatus: 'ACTIVE' });
     expect(fixture.componentInstance.canReactivate()).toBe(false);

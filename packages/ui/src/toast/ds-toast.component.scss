@@ -1,0 +1,59 @@
+:host {
+  display: contents;
+}
+
+.toast-region {
+  position: fixed;
+  z-index: var(--ds-z-toast);
+  inset-block-start: calc(var(--ds-toast-top-offset, 0px) + max(var(--ds-space-4), env(safe-area-inset-top)));
+  inset-inline-end: max(var(--ds-space-4), env(safe-area-inset-right));
+  max-inline-size: min(26rem, calc(100% - 2 * var(--ds-space-4)));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4) var(--ds-space-5) var(--ds-space-4) var(--ds-space-4);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-color-surface-elevated);
+  color: var(--ds-color-text-primary);
+  box-shadow: var(--ds-shadow-lg);
+  font-size: var(--ds-type-sm);
+  font-family: var(--ds-font-ui);
+  font-weight: 550;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: toast-enter var(--ds-motion-fast) var(--ds-ease-out);
+}
+
+.toast-copy {
+  display: grid;
+  gap: var(--ds-space-1);
+  min-inline-size: 0;
+}
+
+.toast-copy span {
+  font-weight: 400;
+  color: var(--ds-color-text-secondary);
+}
+
+.toast-mark {
+  display: grid;
+  place-items: center;
+  inline-size: var(--ds-space-8);
+  block-size: var(--ds-space-8);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-primary);
+  flex: none;
+  color: var(--ds-color-ink);
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--ds-space-2)));
+  }
+}

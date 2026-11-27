@@ -1,3 +1,4 @@
+<ds-toast />
 <section class="editor tw:console-scope tw:[&_.ds-button]:rounded-sm!" (keydown)="onKeydown($event)">
   @if (assistantOpen()) {
     <app-home-assistant-panel
@@ -58,6 +59,18 @@
       </div>
     } @else if (view(); as v) {
       <div class="editor__workspace tw:min-w-0">
+        @if (saveError(); as error) {
+          <ds-banner tone="critical">
+            {{ error }}
+            <ds-button dsBannerAction type="button" variant="secondary" [disabled]="busy() !== null || saveState() === 'saving'" (click)="retrySave()">Reintentar</ds-button>
+          </ds-banner>
+        }
+        @if (notice(); as error) {
+          <ds-banner tone="critical">
+            {{ error.text }}
+            <ds-button dsBannerAction type="button" variant="ghost" (click)="notice.set(null)">Cerrar aviso</ds-button>
+          </ds-banner>
+        }
         <div class="editor__stage">
           <div class="editor__toolbar" role="toolbar" aria-label="Editor de tienda">
             <a routerLink="/store" class="editor__tool" aria-label="Volver a Tienda web" title="Volver a Tienda web">
@@ -77,9 +90,7 @@
             <div class="editor__toolbar-meta">
               <span class="editor__toolbar-title">Diseño</span>
               @if (saveState() === 'error') {
-                <span class="editor__status is-error" role="alert">
-                  <button type="button" class="link" [disabled]="busy() !== null" (click)="retrySave()">Reintentar</button>
-                </span>
+                <span class="editor__status is-error">Guardado pendiente</span>
               } @else {
                 <span class="editor__status" role="status">
                   <span class="status-dot" [class.is-pending]="saveState() !== 'saved' || hasUnpublished()" aria-hidden="true"></span>
@@ -557,7 +568,10 @@
         } @else {
           <div class="field">
             <label for="publish-at">Día y hora</label>
-            <input class="tw:console-field" id="publish-at" type="datetime-local" [min]="scheduleMin()" #publishAt />
+            <input class="tw:console-field" id="publish-at" type="datetime-local" [min]="scheduleMin()" [attr.aria-invalid]="!!scheduleError()" [attr.aria-describedby]="scheduleError() ? 'publish-at-error' : null" (input)="scheduleError.set(null)" #publishAt />
+            @if (scheduleError(); as error) {
+              <span id="publish-at-error" class="tw:text-caption tw:text-danger-text" role="alert">{{ error }}</span>
+            }
           </div>
           <ds-button variant="secondary" [disabled]="busy() !== null" (click)="schedule(publishAt.value)">
             {{ busy() === 'schedule' ? 'Programando…' : 'Programar' }}
@@ -959,16 +973,6 @@
       </div>
     }
   </ng-template>
-
-  @if (notice(); as n) {
-    <div class="toast" [class.toast--danger]="n.tone === 'danger'" [attr.role]="n.tone === 'danger' ? 'alert' : 'status'">
-      <ds-icon [name]="n.tone === 'danger' ? 'alert' : 'check'" />
-      <span>{{ n.text }}</span>
-      <button type="button" class="toast__close" aria-label="Cerrar aviso" (click)="notice.set(null)">
-        <ds-icon name="x" [size]="1" />
-      </button>
-    </div>
-  }
 
   <input #filePicker type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" tabindex="-1" aria-hidden="true" (change)="onImagePicked(filePicker)" />
 </section>

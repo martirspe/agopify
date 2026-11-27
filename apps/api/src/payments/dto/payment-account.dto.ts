@@ -1,6 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
+export class PaymentCheckoutAvailabilityDto {
+  @ApiProperty()
+  @IsBoolean()
+  enabled!: boolean;
+}
+
 export class ConnectPaymentAccountDto {
   @ApiPropertyOptional({ description: 'Required on first connection; omit to keep the current one.' })
   @IsOptional()

@@ -7,7 +7,7 @@ import { DsConfirmService } from '@agopify/ui';
 import { IntegrationsPage } from './integrations.page';
 import { IntegrationsApiService, type IntegrationState } from '../../core/api/integrations-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
-import { OrdersApiService } from '../../core/api/orders-api.service';
+import { PaymentsApiService } from '../../core/api/payments-api.service';
 import { LiveApiService, type TikTokStatus } from '../../core/api/live-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 
@@ -18,10 +18,15 @@ async function setup(states = [state], manager = true) {
   const live = { status: vi.fn<() => Promise<TikTokStatus>>().mockResolvedValue(tiktok), connect: vi.fn(), disconnect: vi.fn() };
   const confirm = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   const params = new BehaviorSubject(convertToParamMap({}));
-  TestBed.configureTestingModule({ imports: [IntegrationsPage], providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } } }, { provide: IntegrationsApiService, useValue: api }, { provide: MessagingApiService, useValue: { listChannels: async () => [], getWhatsAppSignupConfiguration: async () => ({ available: false, manualAvailable: true, canManage: manager, appId: null, graphVersion: 'v26.0', message: null }) } }, { provide: OrdersApiService, useValue: { getPaymentProvider: async () => ({ provider: 'mock', mockMode: true, configured: false }) } }, { provide: LiveApiService, useValue: live }, { provide: AuthApiService, useValue: { isManager: () => manager } }, { provide: DsConfirmService, useValue: { confirm } }] });
+  const payment = { connected: true, checkoutEnabled: false, hasWebhookSecret: true };
+  const payments = {
+    get: vi.fn().mockResolvedValue(payment),
+    setCheckoutAvailability: vi.fn().mockImplementation(async (checkoutEnabled: boolean) => ({ ...payment, checkoutEnabled })),
+  };
+  TestBed.configureTestingModule({ imports: [IntegrationsPage], providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } } }, { provide: IntegrationsApiService, useValue: api }, { provide: MessagingApiService, useValue: { listChannels: async () => [], getWhatsAppSignupConfiguration: async () => ({ available: false, manualAvailable: true, canManage: manager, appId: null, graphVersion: 'v26.0', message: null }) } }, { provide: PaymentsApiService, useValue: payments }, { provide: LiveApiService, useValue: live }, { provide: AuthApiService, useValue: { isManager: () => manager } }, { provide: DsConfirmService, useValue: { confirm } }] });
   const fixture = TestBed.createComponent(IntegrationsPage); fixture.detectChanges(); await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
-  return { page: fixture.componentInstance, fixture, api, live, confirm, params };
+  return { payments, page: fixture.componentInstance, fixture, api, live, confirm, params };
 }
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })));
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
@@ -67,6 +72,34 @@ describe('Integrations state and actions', () => {
     const pending = page.toggle(page.features().find(item => item.key === 'store')!); page.busyKey.set('team'); approve(true); await pending;
     expect(api.disable).not.toHaveBeenCalled();
   });
+  it('shows the activation control with configuration guidance when disconnected', async () => {
+    const { page, fixture, payments } = await setup();
+    payments.get.mockResolvedValueOnce({ connected: false, checkoutEnabled: false, hasWebhookSecret: false });
+    await page.load();
+    fixture.detectChanges();
+    const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find((action) => action.textContent?.trim() === 'Activar Mercado Pago');
+    expect(button?.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Conecta tu cuenta para aceptar pagos automáticos.');
+  });
+
+  it('activates and deactivates Mercado Pago from Integraciones', async () => {
+    const { page, fixture, payments } = await setup();
+    const action = (label: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find((button) => button.textContent?.trim() === label);
+    expect(page.cards().find(({ id }) => id === 'mercadopago')?.link).toBe('/payments?configurar=mercado-pago');
+    action('Activar Mercado Pago')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.paymentAccount()?.checkoutEnabled).toBe(true);
+    expect(page.cards().find(({ id }) => id === 'mercadopago')?.link).toBe('/payments');
+    action('Desactivar Mercado Pago')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(payments.setCheckoutAvailability.mock.calls).toEqual([[true], [false]]);
+    expect(page.paymentAccount()?.checkoutEnabled).toBe(false);
+  });
+
   it('restores category from URL changes and rejects unknown values', async () => {
     const { page, params } = await setup(); params.next(convertToParamMap({ category: 'Payments' }));
     expect(page.filter()).toBe('Payments'); expect(page.cards().map(card => card.id)).toEqual(['mercadopago']);

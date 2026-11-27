@@ -1,6 +1,6 @@
 /**
  * Offline AI Core training curriculum (gap matrix, multinicho).
- * Run after build: node scripts/evaluate-ai-core-training.cjs
+ * Run after build: node scripts/ai/evaluate-ai-core-training.cjs
  * Or: npm run train:ai-core
  *
  * No DB, network, secrets or real orders.
@@ -9,7 +9,7 @@ const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { Logger } = require('@nestjs/common');
 
-const root = join(__dirname, '..');
+const root = join(__dirname, '../..');
 const { SalesAgentRuntimeService } = require(join(
   root,
   'apps/api/dist/agent-runtime/sales-agent-runtime.service.js',

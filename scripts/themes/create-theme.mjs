@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import themes from '../packages/themes/index.js';
+import themes from '../../packages/themes/index.js';
 
 const identity = process.argv[2];
 if (!/^[a-z][a-z0-9-]{1,39}\/[a-z][a-z0-9-]{1,39}$/.test(identity ?? '')) throw new Error('Uso: npm run theme:create -- namespace/slug');

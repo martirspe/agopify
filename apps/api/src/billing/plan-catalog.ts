@@ -89,7 +89,7 @@ export const PREPAY_OPTIONS: PrepayOption[] = [
   { months: 1, discountPercent: 0, label: 'Mensual' },
   { months: 3, discountPercent: 5, label: 'Trimestral' },
   { months: 6, discountPercent: 10, label: 'Semestral' },
-  { months: 12, discountPercent: 17, label: 'Anual' },
+  { months: 12, discountPercent: 15, label: 'Anual' },
 ];
 
 /** Extra new chats for the current calendar month, each with its AI replies. */

@@ -1972,10 +1972,10 @@ export class SalesAgentRuntimeService {
         ? (browse.remaining ? '¿Quieres ver más opciones?' : '¿Quieres que te cuente más sobre alguna?')
         : params.pending?.kind === 'product'
           ? '¿Cuál de estas opciones te gustaría llevar?'
-          : second && agent.salesTechniques.includes('alternative_close')
+          : second && params.catalogMatches.length === 2
             ? `¿Cuál te gusta más, ${first.name} o ${second.name}?`
             : second
-              ? '¿Cuál prefieres?'
+              ? '¿Cuál de estas opciones prefieres?'
               : '¿Te lo preparo?';
       const greeting = !params.firstTurn ? '' : browse ? '¡Hola! ' : `¡Hola! Soy ${agent.name} de ${agent.companyName}. `;
       const intro =

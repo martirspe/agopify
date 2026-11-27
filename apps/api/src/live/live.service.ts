@@ -443,9 +443,10 @@ export class LiveService {
       where: { tenantId },
       select: { status: true },
     });
+    const checkout = await this.storefront.checkout(tenantId);
     if (
       published?.status !== 'PUBLISHED' ||
-      (await this.storefront.checkout(tenantId)).mode !== 'online'
+      (!checkout.publicKey && !checkout.simulator)
     )
       throw new ConflictException(
         'Publica tu tienda y habilita sus cobros en línea antes de reservar para LIVE.',

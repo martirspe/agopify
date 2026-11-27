@@ -12,7 +12,10 @@
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
     </ds-save-bar>
   }
-  <ds-page-header title="Envíos" icon="truck" />
+  <ds-page-header
+    title="Envíos"
+    icon="truck"
+  />
   <div class="ds-page-frame__body shipping tw:mx-auto tw:min-w-0">
 
   @if (errorMessage(); as error) {
@@ -43,31 +46,20 @@
     }
 
     <form id="shipping-form" class="shipping__form" [formGroup]="form" (ngSubmit)="save()">
-      <div class="shipping__layout">
-      <fieldset class="shipping__fields tw:console-card tw:shadow-none!" [disabled]="saving()">
+      <fieldset class="shipping__fields" [disabled]="saving()">
       <legend class="tw:sr-only">Configuración de entrega</legend>
-      <ds-form-section class="shipping__section" variant="plain" title="Envío a domicilio" icon="truck">
+      <ds-form-section class="shipping__section" title="Entrega a domicilio">
 
         <ds-checkbox>
           <input type="checkbox" formControlName="deliveryEnabled" />
-          <span>Hago envíos a domicilio</span>
+          <span>Activar entrega a domicilio</span>
         </ds-checkbox>
         @if (form.controls.deliveryEnabled.value) {
-          <label class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body tw:font-semibold">
-            <span class="label-text">Envío gratis desde (S/) <span class="optional">Opcional</span></span>
-            <input class="tw:console-field" formControlName="freeShippingFrom" type="number" min="1" step="1" inputmode="decimal" [attr.aria-invalid]="form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid" [attr.aria-describedby]="form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid ? 'free-shipping-help free-shipping-error' : 'free-shipping-help'" />
-            @if (form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid) { <span class="field-error" id="free-shipping-error" role="alert">Ingresa un importe de al menos S/ 1 o deja el campo vacío.</span> }
-            <small id="free-shipping-help">Vacío: sin envío gratis.</small>
-          </label>
-
           <div class="carriers">
-            <strong>Agencias por distancia</strong>
-            <p class="hint">
-              Tarifas referenciales según la distancia.
-            </p>
+            <h3>Origen del despacho</h3>
             <div class="row row--3">
               <label class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body tw:font-semibold">
-                Departamento de despacho
+                Departamento
                 <ds-select><select (change)="setOriginDepartment($any($event.target).value)">
                   <option value="" [selected]="!originDepartment()">Elige…</option>
                   @for (department of departments(); track department) {
@@ -86,7 +78,7 @@
               </label>
               <label class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body tw:font-semibold">
                 Distrito
-                <ds-select><select formControlName="shippingOriginUbigeo" aria-describedby="shipping-origin-help">
+                <ds-select><select formControlName="shippingOriginUbigeo" [attr.aria-invalid]="form.controls.shippingOriginUbigeo.touched && !form.controls.shippingOriginUbigeo.value && (form.controls.olvaEnabled.value || form.controls.shalomEnabled.value)" [attr.aria-describedby]="form.controls.shippingOriginUbigeo.touched && !form.controls.shippingOriginUbigeo.value && (form.controls.olvaEnabled.value || form.controls.shalomEnabled.value) ? 'shipping-origin-help shipping-origin-error' : 'shipping-origin-help'">
                   <option value="">Elige…</option>
                   @for (district of originDistricts(); track district.code) {
                     <option [value]="district.code">{{ district.district }}</option>
@@ -94,19 +86,20 @@
                 </select></ds-select>
               </label>
             </div>
-            <p class="hint" id="shipping-origin-help">Elige departamento, provincia y distrito de despacho para configurar tarifas por distancia.</p>
-            @if (form.controls.shippingOriginUbigeo.touched && !form.controls.shippingOriginUbigeo.value && (form.controls.olvaEnabled.value || form.controls.shalomEnabled.value)) { <p class="field-error" role="alert">Selecciona el distrito desde donde despachas.</p> }
+            <p class="hint" id="shipping-origin-help">Elige el punto de partida para calcular las tarifas por distancia.</p>
+            @if (form.controls.shippingOriginUbigeo.touched && !form.controls.shippingOriginUbigeo.value && (form.controls.olvaEnabled.value || form.controls.shalomEnabled.value)) { <p class="field-error" id="shipping-origin-error" role="alert">Selecciona el distrito desde donde despachas.</p> }
+            <h3>Agencias y tarifas <span class="optional">S/ · referenciales</span></h3>
             @for (carrier of carriers; track carrier.key) {
-              <section class="shipping__carrier" [class.shipping__carrier--enabled]="form.get(carrier.key + 'Enabled')?.value">
+              <section class="shipping__carrier">
               <ds-checkbox>
                 <input type="checkbox" [formControlName]="carrier.key + 'Enabled'" />
-                <span>Envío con {{ carrier.label }}</span>
+                <span>{{ carrier.label }}</span>
               </ds-checkbox>
               @if (form.get(carrier.key + 'Enabled')?.value) {
-                <div class="tiers" [formArrayName]="carrier.key">
+                <div class="tiers" [formArrayName]="carrier.key" [attr.aria-label]="'Tarifas de ' + carrier.label">
                   @for (label of tierLabels; track label; let i = $index) {
                     <label class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body tw:font-semibold">
-                      <span class="label-text">{{ label }} (S/)</span>
+                      <span class="label-text">{{ label }}</span>
                       <input class="tw:console-field" [formControlName]="i" type="number" min="0" max="1000" step="0.10" inputmode="decimal" [attr.aria-label]="carrier.label + ' · ' + label + ' (S/)'" [attr.aria-invalid]="form.controls[carrier.key].controls[i].touched && form.controls[carrier.key].controls[i].invalid" [attr.aria-describedby]="form.controls[carrier.key].controls[i].touched && form.controls[carrier.key].controls[i].invalid ? carrier.key + '-rate-' + i : null" />
                       @if (form.controls[carrier.key].controls[i].touched && form.controls[carrier.key].controls[i].invalid) { <span class="field-error" [id]="carrier.key + '-rate-' + i" role="alert">Ingresa una tarifa entre S/ 0 y S/ 1.000.</span> }
                     </label>
@@ -116,49 +109,33 @@
               </section>
             }
           </div>
+          <div class="shipping__free">
+            <label class="tw:grid tw:gap-2 tw:text-body tw:font-semibold">
+              <span>Envío gratis desde (S/) <span class="optional">Opcional</span></span>
+              <input class="tw:console-field" formControlName="freeShippingFrom" type="number" min="1" step="1" inputmode="decimal" [attr.aria-invalid]="form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid" aria-describedby="free-shipping-help free-shipping-error" />
+              <small id="free-shipping-help">Se aplica al total después de descuentos. Deja el campo vacío si no ofreces envío gratis.</small>
+              <span id="free-shipping-error" class="field-error">@if (form.controls.freeShippingFrom.touched && form.controls.freeShippingFrom.invalid) { Ingresa un importe de al menos S/ 1 o deja el campo vacío. }</span>
+            </label>
+          </div>
         }
       </ds-form-section>
 
-      <ds-form-section class="shipping__section" variant="plain" title="Recojo en tienda" icon="store">
+      <ds-form-section class="shipping__section" title="Recojo en tienda">
         <ds-checkbox>
           <input type="checkbox" formControlName="pickupEnabled" />
-          <span>Ofrezco recojo en tienda (gratis)</span>
+          <span>Activar recojo gratuito</span>
         </ds-checkbox>
         @if (form.controls.pickupEnabled.value) {
           <label class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body tw:font-semibold">
             Dirección y horario de recojo
-            <input class="tw:console-field" formControlName="pickupAddress" maxlength="240" placeholder="Dirección del local y horario de atención" aria-describedby="pickup-help" />
+            <input class="tw:console-field" formControlName="pickupAddress" maxlength="240" placeholder="Dirección del local y horario de atención" aria-describedby="pickup-help" autocomplete="street-address" />
             <small id="pickup-help">La opción de recojo aparece al guardar una dirección.</small>
           </label>
         }
       </ds-form-section>
 
       </fieldset>
-      <aside class="shipping__summary tw:console-card tw:shadow-none!" aria-label="Opciones de entrega guardadas">
-        <h2 class="tw:m-0 tw:text-section">Opciones guardadas</h2>
-        <ul class="tw:m-0 tw:grid tw:list-none tw:gap-3 tw:p-0">
-          @for (option of options(); track option.mode) {
-            <li class="tw:grid tw:gap-1 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:pb-3">
-              <strong>{{ option.label }}</strong>
-              <span class="tw:text-caption tw:text-muted">{{ option.byDistance ? 'Tarifa referencial según el distrito' : 'Recojo gratis' }}</span>
-              @if (option.eta) { <span class="tw:wrap-anywhere tw:text-caption tw:text-muted">{{ option.eta }}</span> }
-            </li>
-          } @empty { <li class="hint">Sin opciones de entrega guardadas.</li> }
-        </ul>
-        @if (form.dirty) { <p class="tw:m-0 tw:text-caption tw:text-warning-text">Guarda los cambios para actualizar estas opciones.</p> }
-      </aside>
-      </div>
-      <ds-form-section title="Ayuda con los envíos">
-        <ds-disclosure title="¿Las tarifas de las agencias son definitivas?" group="shipping-faq">
-          Son referenciales y se calculan según la distancia desde el distrito de despacho. El comprador las revisa al elegir la entrega.
-        </ds-disclosure>
-        <ds-disclosure title="¿Cuándo aparece el recojo en tienda?" group="shipping-faq">
-          Activa el recojo, completa la dirección y guarda los cambios. El recojo no tiene costo de envío.
-        </ds-disclosure>
-        <ds-disclosure title="¿Sobre qué importe se aplica el envío gratis?" group="shipping-faq">
-          Sobre el total después de descuentos. Deja el importe vacío si no ofreces envío gratis.
-        </ds-disclosure>
-      </ds-form-section>
+
     </form>
   }
   </div>

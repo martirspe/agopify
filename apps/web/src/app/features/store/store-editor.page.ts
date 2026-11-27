@@ -28,6 +28,7 @@ import type {
   StoreTemplateTheme,
   StoreThemeOption,
 } from '@agopify/contracts';
+import { DsBannerComponent, DsToastComponent, DsToastService } from '@agopify/ui';
 import {
   DsChoiceCardComponent,
   DsDisclosureComponent,
@@ -102,7 +103,6 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/;
 /** Upload target of the logo, which lives in the theme instead of a section. */
 const THEME_TARGET = '@theme';
 const FRAME_TIMEOUT_MS = 20_000;
-const NOTICE_MS = 4000;
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error';
 type Device = 'desktop' | 'tablet' | 'mobile';
@@ -148,7 +148,10 @@ type EditorPlusItem = { id: string; label: string; icon: DsIconName; hint?: stri
 @Component({
   selector: 'app-store-editor-page',
   standalone: true,
+  providers: [DsToastService],
   imports: [
+    DsBannerComponent,
+    DsToastComponent,
     RouterLink,
     NgTemplateOutlet,
     FormsModule,
@@ -174,6 +177,7 @@ type EditorPlusItem = { id: string; label: string; icon: DsIconName; hint?: stri
   host: { '(window:message)': 'onMessage($event)', '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class StoreEditorPage {
+  private readonly notifications = inject(DsToastService);
   private readonly api = inject(StoreApiService);
   private readonly catalog = inject(CatalogApiService);
   private readonly integrations = inject(IntegrationsStateService);
@@ -188,7 +192,6 @@ export class StoreEditorPage {
   private readonly history = new ContentHistory();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private frameTimer: ReturnType<typeof setTimeout> | null = null;
-  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private saving: Promise<void> | null = null;
   private dirty = false;
   private savedAt: string | undefined;
@@ -264,7 +267,9 @@ export class StoreEditorPage {
   readonly scheduledAt = signal<string | null>(null);
   readonly busy = signal<'publish' | 'discard' | 'schedule' | 'restore' | null>(null);
   readonly uploading = signal<string | null>(null);
-  readonly notice = signal<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  readonly notice = signal<{ tone: 'danger'; text: string } | null>(null);
+  readonly saveError = signal<string | null>(null);
+  readonly scheduleError = signal<string | null>(null);
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
 
@@ -409,7 +414,6 @@ export class StoreEditorPage {
     inject(DestroyRef).onDestroy(() => {
       if (this.saveTimer) clearTimeout(this.saveTimer);
       if (this.frameTimer) clearTimeout(this.frameTimer);
-      if (this.noticeTimer) clearTimeout(this.noticeTimer);
       this.homeDictation.destroy();
       if (this.dirty) void this.api.saveDraft(this.content(), this.savedAt).catch(() => undefined);
     });
@@ -605,10 +609,10 @@ export class StoreEditorPage {
     this.aiPageOpen.set(false);
     this.aiPagePromptValue.set('');
     this.clearSelection();
-    this.success(
+    this.notifications.success(
       includeBlocks
-        ? 'Propuesta aplicada. Revisa los textos, agrega tus fotos y publica cuando quieras.'
-        : 'Textos aplicados. Puedes deshacerlo con Ctrl+Z.',
+        ? 'Propuesta aplicada al borrador'
+        : 'Textos aplicados',
     );
   }
 
@@ -699,7 +703,7 @@ export class StoreEditorPage {
       this.change(applyTextChanges(this.content(), this.aiSectionChanges(), this.aiSectionSelected()), null);
       this.push();
       this.selectSection(draft.target);
-      this.success('Textos de la sección aplicados. Puedes deshacerlo con Ctrl+Z.');
+      this.notifications.success('Textos de la sección aplicados');
     } else {
       const block = this.library().find((b) => b.id === draft.type);
       if (!block || this.blockCount() >= MAX_BLOCKS) {
@@ -722,7 +726,7 @@ export class StoreEditorPage {
       this.push();
       this.libraryOpen.set(false);
       this.selectSection(id);
-      this.success(`Sección «${block.label}» creada. Revisa sus textos y agrega fotos si lleva.`);
+      this.notifications.success(`Sección «${block.label}» creada`);
     }
     if (input) input.value = '';
     this.discardSectionAi();
@@ -777,7 +781,7 @@ export class StoreEditorPage {
     this.change(duplicateBlock(this.content(), view.template, this.layout(), id, newId), null);
     this.push();
     this.selectSection(newId);
-    this.success('Sección duplicada. Puedes deshacerlo con Ctrl+Z.');
+    this.notifications.success('Sección duplicada');
   }
 
   removeSection(id: string): void {
@@ -786,7 +790,7 @@ export class StoreEditorPage {
     this.change(removeBlock(this.content(), view.template, this.layout(), id), null);
     this.push();
     if (this.selectedSection() === id) this.clearSelection();
-    this.success('Sección quitada. Puedes deshacerlo con Ctrl+Z.');
+    this.notifications.success('Sección quitada');
   }
 
   onDragStart(event: DragEvent, id: string): void {
@@ -870,7 +874,7 @@ export class StoreEditorPage {
     this.change(withField(this.content(), section, field.id, clampValue(field, text)), null);
     this.push();
     this.toggleAi(section, field.id);
-    this.success('Texto aplicado. Puedes deshacerlo con Ctrl+Z.');
+    this.notifications.success('Texto aplicado');
   }
 
   async createImage(section: string, field: string): Promise<void> {
@@ -894,7 +898,7 @@ export class StoreEditorPage {
       }
       this.imageProposal.set({ section, field, original, originalOverride, url });
       this.push();
-      this.success('Imagen lista para revisar. Tu borrador no cambió.');
+      this.notifications.success('Imagen lista para revisar');
     } catch (error) {
       if (request !== this.imageRequest) return;
       const text = this.messageFrom(error, 'No pudimos crear la imagen. Inténtalo de nuevo.');
@@ -916,7 +920,7 @@ export class StoreEditorPage {
     this.imageProposal.set(null);
     this.change(withField(this.content(), proposal.section, proposal.field, proposal.url), null);
     this.push();
-    this.success('Imagen aplicada al borrador. Puedes deshacerlo con Ctrl+Z.');
+    this.notifications.success('Imagen aplicada al borrador');
   }
 
   discardImageProposal(): void {
@@ -1214,10 +1218,10 @@ export class StoreEditorPage {
       this.applyState(state);
       this.versions.set(null);
       if (this.panelTab() === 'versions') void this.loadVersions();
-      this.success(
+      this.notifications.success(
         this.view()?.storeStatus === 'PUBLISHED'
-          ? 'Cambios publicados. Tus clientes ya ven la nueva versión.'
-          : 'Cambios listos. Se verán cuando publiques tu tienda.',
+          ? 'Cambios publicados'
+          : 'Cambios listos para publicar la tienda',
       );
     } catch (error) {
       this.notice.set({ tone: 'danger', text: this.messageFrom(error, 'No pudimos publicar los cambios. Inténtalo de nuevo.') });
@@ -1243,9 +1247,10 @@ export class StoreEditorPage {
       const state = await this.api.discardDraft(this.savedAt);
       this.content.set(state.content);
       this.applyState(state);
+      this.saveError.set(null);
       this.saveState.set('saved');
       this.push();
-      this.success('Cambios descartados.');
+      this.notifications.success('Cambios descartados.');
       if (state.template !== this.view()?.template || state.themeVersion !== this.view()?.themeVersion) await this.load();
     } catch (error) {
       this.notice.set({ tone: 'danger', text: this.messageFrom(error, 'No pudimos descartar los cambios.') });
@@ -1273,9 +1278,10 @@ export class StoreEditorPage {
   /** `value` comes from a `datetime-local` input, in the merchant's local time. */
   async schedule(value: string): Promise<void> {
     if (this.busy()) return;
+    this.scheduleError.set(null);
     const date = value ? new Date(value) : null;
     if (!date || Number.isNaN(date.getTime())) {
-      this.notice.set({ tone: 'danger', text: 'Elige el día y la hora en que quieres publicar.' });
+      this.scheduleError.set('Elige el día y la hora en que quieres publicar.');
       return;
     }
     this.busy.set('schedule');
@@ -1285,7 +1291,7 @@ export class StoreEditorPage {
       if (this.saveState() === 'error') throw new Error('save');
       const state = await this.api.scheduleDraft(date.toISOString(), this.savedAt);
       this.applyState(state);
-      this.success(`Listo: el ${formatDate(date.toISOString())} se publicarán tus cambios.`);
+      this.notifications.success(`Publicación programada: ${formatDate(date.toISOString())}`);
     } catch (error) {
       this.notice.set({ tone: 'danger', text: this.messageFrom(error, 'No pudimos programar la publicación. Inténtalo de nuevo.') });
     } finally {
@@ -1299,7 +1305,7 @@ export class StoreEditorPage {
     this.notice.set(null);
     try {
       this.applyState(await this.api.cancelSchedule(this.savedAt));
-      this.success('Programación cancelada. Tus cambios siguen guardados como borrador.');
+      this.notifications.success('Programación cancelada');
     } catch (error) {
       this.notice.set({ tone: 'danger', text: this.messageFrom(error, 'No pudimos cancelar la programación.') });
     } finally {
@@ -1325,9 +1331,10 @@ export class StoreEditorPage {
       this.content.set(state.content);
       this.syncHistory();
       this.applyState(state);
+      this.saveError.set(null);
       this.saveState.set('saved');
       this.push();
-      this.success('Versión restaurada en tu borrador. Revísala y publícala cuando quieras.');
+      this.notifications.success('Versión restaurada en el borrador');
       await this.load();
     } catch (error) {
       this.notice.set({ tone: 'danger', text: this.messageFrom(error, 'No pudimos restaurar esa versión.') });
@@ -1695,28 +1702,19 @@ export class StoreEditorPage {
       .saveDraft(this.content(), this.savedAt)
       .then((state) => {
         this.applyState(state);
+        this.saveError.set(null);
         this.saveState.set(this.dirty ? 'pending' : 'saved');
       })
       .catch((error: unknown) => {
         this.dirty = true;
         this.saveState.set('error');
-        this.notice.set({ tone: 'danger', text: this.messageFrom(error, 'No pudimos guardar. Revisa tu conexión y vuelve a intentarlo.') });
+        this.saveError.set(this.messageFrom(error, 'No pudimos guardar el borrador. Revisa tu conexión.'));
       })
       .finally(() => {
         this.saving = null;
       });
     await this.saving;
     if (this.dirty && this.saveState() === 'pending') await this.flush();
-  }
-
-  /** Success toasts close by themselves; errors stay until dismissed. */
-  private success(text: string): void {
-    const notice = { tone: 'success' as const, text };
-    this.notice.set(notice);
-    if (this.noticeTimer) clearTimeout(this.noticeTimer);
-    this.noticeTimer = setTimeout(() => {
-      if (this.notice() === notice) this.notice.set(null);
-    }, NOTICE_MS);
   }
 
   private startFrame(url: string): void {

@@ -10,6 +10,8 @@
       <button type="button" disabled><ds-icon name="wallet" />Yape</button>
     </div>
     <button type="button" class="store-btn store-btn--primary store-btn--block" disabled>Pagar {{ payableTotal() | money }}</button>
+  } @else if (manualReview()) {
+    <p role="status">El comercio está verificando tu pago. Revisa el estado desde el enlace del pedido.</p>
   } @else if (processing()) {
     <p role="status">Estamos confirmando tu pago. Tu pedido está registrado; espera la confirmación antes de volver a pagar.</p>
     <button type="button" class="store-btn store-btn--secondary store-btn--block" [disabled]="busy()" (click)="checkStatus()">Verificar pago</button>
@@ -21,10 +23,10 @@
   } @else if (checkout()?.simulator) {
     <p class="payment__notice">Compra de prueba: no se realizará ningún cobro.</p>
     <button type="button" class="store-btn store-btn--primary store-btn--block" [disabled]="busy() || !canPay()" (click)="simulate()">{{ busy() ? 'Procesando…' : 'Probar compra por ' + (payableTotal() | money) }}</button>
-  } @else if (!checkout()?.publicKey) {
+  } @else if (!checkout()?.publicKey && !(allowManualPayment() && checkout()?.manualPaymentKinds?.length)) {
     <p role="alert">El pago en línea no está disponible por ahora. Vuelve al carrito para consultar las opciones de esta tienda.</p>
     <a routerLink="/carrito" class="store-btn store-btn--secondary">Volver al carrito</a>
-  } @else {
+  } @else if (checkout()?.publicKey) {
     <p>Elige cómo pagar. Mercado Pago procesa tu pago de forma segura.</p>
     @if (sdkLoading()) { <p role="status">Cargando medios de pago…</p> }
     <div class="payment__methods" role="group" aria-label="Medio de pago">
@@ -50,10 +52,18 @@
     @if (!checkout()?.liveMode) { <p class="payment__notice">Compra de prueba: no se realizará ningún cobro.</p> }
     <p class="payment__privacy"><ds-icon name="shieldCheck" [size]="1" />Esta tienda no guarda los datos de tu tarjeta ni el código de Yape.</p>
   }
+  @if (!demo.active && allowManualPayment() && canPay() && checkout()?.manualPaymentKinds?.length) {
+    <p>Paga directamente al comercio. Tu pedido se confirma cuando el comercio verifica el abono.</p>
+    <div class="payment__methods" role="group" aria-label="Medios de pago con verificación manual">
+      @for (kind of checkout()?.manualPaymentKinds; track kind) {
+        <button type="button" [disabled]="busy()" (click)="openManualPayment(kind)">{{ manualLabels[kind] }}</button>
+      }
+    </div>
+  }
   @if (rejection(); as message) { <p class="payment__error" role="alert">{{ message }}</p> }
   @if (errorMessage(); as message) { <p class="payment__error" role="alert">{{ message }}</p> }
   @if (order(); as o) {
-    @if (!processing() && !paid()) { <button type="button" class="store-btn store-btn--secondary store-btn--block" [disabled]="busy()" (click)="editCheckout()">Modificar datos del pedido</button> }
+    @if (!processing() && !manualReview() && !paid()) { <button type="button" class="store-btn store-btn--secondary store-btn--block" [disabled]="busy()" (click)="editCheckout()">Modificar datos del pedido</button> }
     <a class="payment__receipt" [routerLink]="['/pedido', o.id]" [queryParams]="{ t: o.token }">Ver estado del pedido {{ o.code }}</a>
   }
 </section>

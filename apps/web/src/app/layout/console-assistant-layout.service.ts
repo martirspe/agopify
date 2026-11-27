@@ -189,9 +189,10 @@ export class ConsoleAssistantLayoutService {
 
   private async requestReply(text: string, version: number): Promise<void> {
     try {
-      const reply = await this.assistantApi.reply(text);
+      const history = this.messages().slice(0, -1).slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 2000) }));
+      const reply = await this.assistantApi.reply(text, history);
       if (version !== this.requestVersion) return;
-      this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', text: reply.text, status: reply.status }]);
+      this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', text: reply.text, status: reply.status, bullets: reply.bullets, actions: reply.actions }]);
     } catch {
       if (version !== this.requestVersion) return;
       this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', status: 'No pudimos conectar con el asistente', text: 'Revisa tu conexión e inténtalo de nuevo. Tu mensaje no se perdió.' }]);

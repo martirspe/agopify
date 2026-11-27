@@ -3,10 +3,16 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { OrdersApiService, type OrderDto } from '../../core/api/orders-api.service';
+import { AuthApiService } from '../../core/auth/auth-api.service';
 import { OrdersPage } from './orders.page';
 import { readOrderList } from './order-list';
 
-beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} })));
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  TestBed.configureTestingModule({
+    providers: [{ provide: AuthApiService, useValue: { isManager: () => true } }],
+  });
+});
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('orders recovery', () => {
@@ -78,6 +84,13 @@ describe('order list UX', () => {
     expect(board.getAttribute('tabindex')).toBe('0');
   });
 
+  it('offers manual settlement and suppresses duplicate payment links during review', async () => {
+    const { page } = await setup();
+    const pending = { ...order('PENDING_PAYMENT'), paymentState: 'manual_review' };
+    expect(page.canCollect(pending)).toBe(false);
+    expect(page.nextActions(pending)).toContainEqual({ status: 'PAID', label: 'Confirmar abono' });
+  });
+
   it('does not claim a connected payment provider merely because test mode is off', async () => {
     const { page, fixture } = await setup();
     page.mockMode.set(false); fixture.detectChanges();
@@ -85,6 +98,37 @@ describe('order list UX', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Pagos en modo de prueba');
     page.mockMode.set(true); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Pagos en modo de prueba');
+  });
+
+  it('shows a single temporary confirmation inside the order dialog and keeps copy failures visible', async () => {
+    const { page, fixture } = await setup();
+    await page.openOrder('test-order');
+    fixture.detectChanges();
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Unavailable')) },
+    });
+    vi.useFakeTimers();
+    try {
+      await page.copyLink('https://example.test/payment');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelectorAll('ds-toast')).toHaveLength(1);
+      expect(host.querySelector('dialog ds-toast [role="status"]')?.textContent).toContain('Enlace copiado');
+      vi.advanceTimersByTime(5000);
+      fixture.detectChanges();
+      expect(host.querySelector('dialog ds-toast [role="status"]')?.textContent).not.toContain('Enlace copiado');
+
+      await page.copyLink('https://example.test/payment');
+      vi.advanceTimersByTime(5000);
+      fixture.detectChanges();
+      expect(host.querySelector('dialog ds-banner [role="alert"]')?.textContent).toContain('Abre la página de pago');
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+      vi.useRealTimers();
+    }
   });
 
   it('restores search, status and board from the URL and keeps cancelled orders visible', async () => {

@@ -126,10 +126,10 @@
     <div>
       <ds-icon name="creditCard" /><span
         ><strong
-          >{{ s.checkout.mode === 'online' ? 'Yape y tarjetas' : 'Pedido por
+          >{{ s.checkout.mode === 'online' ? (s.checkout.publicKey ? 'Yape y tarjetas' : 'Medios de pago de la tienda') : 'Pedido por
           WhatsApp' }}</strong
         ><small
-          >{{ s.checkout.mode === 'online' ? 'Pago con Mercado Pago' : 'Coordina
+          >{{ s.checkout.mode === 'online' ? (s.checkout.publicKey ? 'Pago con Mercado Pago' : 'Elige cómo pagar al finalizar') : 'Coordina
           con la tienda' }}</small
         ></span
       >

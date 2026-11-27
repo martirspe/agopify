@@ -8,22 +8,22 @@
     "packages/*"
   ],
   "scripts": {
-    "theme:create": "node scripts/create-theme.mjs",
-    "theme:build": "node scripts/build-theme-catalog.mjs",
-    "theme:check": "node scripts/theme-check.mjs",
-    "theme:seal": "node scripts/seal-theme-releases.mjs",
+    "theme:create": "node scripts/themes/create-theme.mjs",
+    "theme:build": "node scripts/themes/build-theme-catalog.mjs",
+    "theme:check": "node scripts/themes/theme-check.mjs",
+    "theme:seal": "node scripts/themes/seal-theme-releases.mjs",
     "theme:test": "node --test packages/themes/test/*.test.js",
     "theme:test:store": "node --experimental-strip-types --test apps/store/test/theme-runtime.test.mjs",
     "test:meta-capi": "node --experimental-strip-types --test apps/web/test/meta-capi.test.mjs",
-    "dev": "node scripts/docker.mjs dev",
-    "dev:store": "node scripts/docker.mjs dev",
-    "dev:redis": "node scripts/docker.mjs dev --profile redis",
-    "dev:all": "node scripts/docker.mjs dev --profile redis",
-    "docker:up": "node scripts/docker.mjs dev",
-    "docker:down": "node scripts/docker.mjs down",
-    "docker:logs": "node scripts/docker.mjs logs",
-    "docker:ps": "node scripts/docker.mjs ps",
-    "docker:clean-legacy": "node scripts/docker.mjs clean-legacy",
+    "dev": "node scripts/dev/local.mjs",
+    "dev:store": "node scripts/dev/local.mjs store",
+    "dev:redis": "node scripts/dev/local.mjs all --redis",
+    "dev:all": "node scripts/dev/local.mjs all --redis --vector",
+    "docker:up": "node scripts/dev/docker.mjs infra",
+    "docker:down": "node scripts/dev/docker.mjs down",
+    "docker:logs": "node scripts/dev/docker.mjs logs",
+    "docker:ps": "node scripts/dev/docker.mjs ps",
+    "docker:clean-legacy": "node scripts/dev/docker.mjs clean-legacy",
     "docker:up:prod": "docker compose up -d --build --remove-orphans --wait",
     "docker:down:prod": "docker compose down",
     "docker:logs:prod": "docker compose logs -f --tail 200",
@@ -34,19 +34,22 @@
     "backup:restore": "bash scripts/restore-backup.sh",
     "bootstrap:host": "sudo bash scripts/bootstrap-host.sh",
     "bootstrap:host:generate": "bash scripts/bootstrap-host.sh --generate-only",
-    "test:docker": "node scripts/docker.mjs test",
+    "test:docker": "node scripts/dev/docker.mjs test",
     "build": "npm run build -w @agopify/api && npm run build -w @agopify/web && npm run build -w @agopify/store",
     "build:api": "npm run build -w @agopify/api",
     "build:web": "npm run build -w @agopify/web",
     "build:store": "npm run build -w @agopify/store",
     "lint": "npm run lint -w @agopify/api --if-present && npm run lint -w @agopify/web --if-present",
-    "icons:sync": "node scripts/sync-icons.mjs",
+    "icons:sync": "node scripts/tools/sync-icons.mjs",
     "prisma:generate": "npm run prisma:generate -w @agopify/api",
     "prisma:migrate": "npm run prisma:migrate -w @agopify/api",
-    "taxonomy:load": "node scripts/load-catalog-taxonomy.mjs",
+    "taxonomy:load": "node scripts/data/load-catalog-taxonomy.mjs",
     "eval:sales": "npm run eval:sales -w @agopify/api",
-    "eval:ai-core-training": "node scripts/evaluate-ai-core-training.cjs",
-    "train:ai-core": "node scripts/train-ai-core.mjs"
+    "eval:ai-core-training": "node scripts/ai/evaluate-ai-core-training.cjs",
+    "train:ai-core": "node scripts/ai/train-ai-core.mjs",
+    "dev:api": "node scripts/dev/local.mjs api",
+    "dev:web": "node scripts/dev/local.mjs web",
+    "dev:docker": "node scripts/dev/docker.mjs dev"
   },
   "overrides": {
     "@nestjs/platform-fastify": {
@@ -68,7 +71,6 @@
     "prisma": true,
     "unrs-resolver": true
   },
-
   "engines": {
     "node": ">=22"
   }

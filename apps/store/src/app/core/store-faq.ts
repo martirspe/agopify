@@ -16,6 +16,12 @@ export type FaqCartCopy = { online: string; whatsapp: string };
 /** Answers built from the store settings, so they never promise what the store does not offer. */
 export function defaultFaq(store: StorefrontView, cart: FaqCartCopy): StoreTemplateFaq[] {
   const online = store.checkout.mode === 'online';
+  const labels = { yape_qr: 'Yape por QR', plin_qr: 'Plin por QR', bank_transfer: 'transferencia bancaria' };
+  const manual = store.checkout.manualPaymentKinds?.map((kind) => labels[kind]) ?? [];
+  const methods = [
+    ...(store.checkout.publicKey ? ['tarjetas y Yape a través de Mercado Pago'] : []),
+    ...manual,
+  ];
   const options = store.shipping.options;
   const home = options.filter((o) => o.mode !== 'PICKUP');
   const pickup = options.find((o) => o.mode === 'PICKUP');
@@ -30,7 +36,9 @@ export function defaultFaq(store: StorefrontView, cart: FaqCartCopy): StoreTempl
     {
       question: '¿Qué medios de pago aceptan?',
       answer: online
-        ? 'Yape, con tu celular y el código de aprobación de la app, y tarjetas de crédito o débito en una sola cuota. Mercado Pago procesa cada pago: esta tienda no guarda los datos de tu tarjeta ni tu código Yape.'
+        ? methods.length
+          ? `Puedes pagar con ${new Intl.ListFormat('es-PE').format(methods)}.${manual.length ? ' La tienda verifica los pagos por QR o transferencia antes de confirmar tu pedido.' : ''}`
+          : 'Los medios disponibles se muestran al finalizar la compra.'
         : 'Coordinamos el medio de pago contigo por WhatsApp al confirmar tu pedido.',
     },
   ];

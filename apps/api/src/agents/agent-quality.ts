@@ -1,19 +1,12 @@
 import type { SalesAgent } from '@prisma/client';
 
-/** Field points (190) + published FAQ (25) + active journey (15). */
-export const AGENT_QUALITY_MAX = 230;
+/** Business context (75) + published FAQ (25). Optional personalization is not required. */
+export const AGENT_QUALITY_MAX = 100;
 
 type QualityKey =
   | 'name'
   | 'companyName'
-  | 'companyDescription'
-  | 'audienceDescription'
-  | 'rulesText'
-  | 'communicationStyle'
-  | 'initialMessage'
-  | 'purchaseConfirmMessage'
-  | 'handoffMessage'
-  | 'responseLength';
+  | 'companyDescription';
 
 type QualityField = {
   key: QualityKey;
@@ -27,51 +20,9 @@ const QUALITY_FIELDS: QualityField[] = [
   { key: 'companyName', points: 15, hint: 'Indica el nombre del negocio', minLength: 2 },
   {
     key: 'companyDescription',
-    points: 20,
+    points: 40,
     hint: 'Describe qué vende el negocio',
     minLength: 20,
-  },
-  {
-    key: 'audienceDescription',
-    points: 20,
-    hint: 'Define a quién le vende',
-    minLength: 12,
-  },
-  {
-    key: 'rulesText',
-    points: 25,
-    hint: 'Agrega reglas de qué hacer siempre y qué nunca',
-    minLength: 12,
-  },
-  {
-    key: 'communicationStyle',
-    points: 20,
-    hint: 'Define el estilo de comunicación',
-    minLength: 4,
-  },
-  {
-    key: 'initialMessage',
-    points: 25,
-    hint: 'Escribe el mensaje de bienvenida',
-    minLength: 12,
-  },
-  {
-    key: 'purchaseConfirmMessage',
-    points: 15,
-    hint: 'Agrega el mensaje de confirmación de compra',
-    minLength: 8,
-  },
-  {
-    key: 'handoffMessage',
-    points: 20,
-    hint: 'Configura el mensaje al escalar a humano',
-    minLength: 8,
-  },
-  {
-    key: 'responseLength',
-    points: 10,
-    hint: 'Elige la longitud de respuesta',
-    minLength: 1,
   },
 ];
 
@@ -110,9 +61,8 @@ export function computeAgentQuality(
   }
 
   const publishedFaqs = extras.publishedFaqs ?? 0;
-  const activeJourneys = extras.activeJourneys ?? 0;
   const draftFaqs = extras.draftFaqs ?? 0;
-  const totalFields = QUALITY_FIELDS.length + 2;
+  const totalFields = QUALITY_FIELDS.length + 1;
 
   if (publishedFaqs > 0) {
     score += 25;
@@ -121,12 +71,6 @@ export function computeAgentQuality(
     missingHints.push('Publica al menos 1 FAQ aprobada para políticas reales');
   }
 
-  if (activeJourneys > 0) {
-    score += 15;
-    completedFields += 1;
-  } else {
-    missingHints.push('Activa una plantilla de recorrido de venta');
-  }
 
   if (draftFaqs > 0) {
     missingHints.unshift(

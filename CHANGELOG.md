@@ -2,6 +2,62 @@
 
 ## [Unreleased]
 
+- Correos: añade «Powered by MARRSO» con enlace a marrso.com en el pie compartido.
+
+- Registro: permite retomar la verificación en la misma pestaña, informa fallos de envío y aclara que la cuenta se crea únicamente al verificar el correo.
+
+- Desarrollo local: API, consola y tienda se ejecutan en el host con recarga nativa; Docker conserva PostgreSQL y los servicios opcionales, con alternativa de stack completo.
+
+- Consola: al vencer el plan, la barra lateral conserva su navegación habitual.
+
+- La tienda puede cobrar con Yape por QR, Plin por QR y transferencia bancaria. El comercio puede añadir varias cuentas bancarias en Cobros y verificar cada abono desde Pedidos. Los métodos manuales están disponibles al configurar una cuenta o QR. Los pagos automáticos aparecen primero en Cobros y en el checkout cuando están activos. Mercado Pago se activa y desactiva únicamente desde Integraciones y solo aparece en la vista principal de Cobros mientras está activo.
+
+- Vendedores IA: sitúa las confirmaciones debajo de la cabecera para dejar libre el botón «Probar vendedor».
+
+- Suscripción: renueva la comparación de planes con una cabecera compacta, importes destacados y listas de prestaciones.
+
+- Consola: unifica las confirmaciones breves en Productos, Pedidos, Vendedores IA y el editor de tienda, y mantiene visibles los avisos que requieren atención.
+
+- Vendedores IA: simplifica la cabecera del perfil y reúne las acciones de pausa y activación en su menú.
+
+- Vendedores IA: mueve el interruptor de actividad a la cabecera del vendedor y señala los cambios pendientes de guardar.
+
+- Vendedores IA: mejora la conversación de prueba con desplazamiento al último mensaje, estados de espera, envío con teclado y detalles de respuesta plegables.
+
+- Vendedores IA: integra los ajustes opcionales de atención en Perfil y canales y ordena el formulario para separar identidad, negocio y canales.
+
+- Vendedores IA: deja en la consola la identidad, los canales, el conocimiento y las indicaciones propias del negocio. Elimina perfiles, guiones y ajustes de mensajes que AI Core ya resuelve.
+
+- AI Core: integra las técnicas de venta en el método común, también con instrucciones personalizadas, y elimina la selección de técnicas de la consola; conserva la derivación necesaria cuando el cliente la solicita o faltan datos fiables.
+
+- Vendedores IA: reduce los pasos requeridos a contexto del negocio y políticas; mantiene la personalización opcional y fija los límites de catálogo, descuentos, envíos y pausa al derivar.
+
+- Asistente: añade diagnóstico de preparación por negocio con pasos verificables y accesos a configuración; conserva contexto reciente de la conversación. La web pública incorpora un asesor de planes separado, limitado y basado en el catálogo vigente.
+
+- Vendedores IA: unifica la cabecera entre secciones, alinea nombre y estado, simplifica la navegación y organiza Perfil en filas con campos y estados de canales más claros.
+
+- Integraciones: presenta funciones y conexiones en listas compactas con estados y acciones alineados; prioriza funciones que requieren atención y deja los conectores futuros fuera de la vista inicial.
+
+- Envíos: muestra la cabecera como ruta principal, sin miga ni regreso a Pedidos.
+
+- Envíos: concentra las opciones de entrega en una columna y retira el resumen lateral y las explicaciones repetidas para priorizar la configuración.
+
+- Interfaz: unifica las barras de desplazamiento en web, consola y tiendas con trazo delgado, pista transparente y sin flechas.
+
+- Envíos: integra las aclaraciones en sus campos y retira el bloque de preguntas que interrumpía la configuración.
+
+- Envíos: alinea la cabecera con el patrón compartido de Inventario, con regreso a Pedidos y navegación «Pedidos / Envíos».
+
+- Envíos: reorganiza la configuración en paneles de entrega y recojo, alinea tarifas por distancia en filas y elimina la cabecera visual duplicada en móvil.
+
+- Envíos: mejora la lectura de tarifas por distancia en pantallas estrechas, aclara la configuración guardada y vincula el error de distrito con su selector para lectores de pantalla.
+
+- Organización: agrupa los scripts de desarrollo, temas, IA, datos y herramientas por función; actualiza comandos, Docker, imports y documentación. Conserva las rutas operativas de producción usadas por el VPS.
+
+- Despliegue: `scripts/deploy.sh` concentra `check`, `first`, `update`, `status` y `logs`; valida y construye antes de activar, bloquea operaciones concurrentes y conserva imágenes en ejecución para intentar recuperación ante fallos de salud. La base de datos requiere recuperación separada si una migración falla.
+
+- Planes: el pago anual aplica un descuento de 15%.
+
 - Correos: diseño adaptable y coherente para acceso, pedidos, avisos al equipo y recuperación de carrito; jerarquía visual, vista previa, botones con enlace alternativo y pies claros para cada destinatario.
 
 - Entorno: alinea CORS, GA4, Meta Pixel/CAPI y TikTok Pixel con nombres canónicos MARRSO; actualizar solo los nombres de esas claves en el `.env` del VPS antes del siguiente despliegue, conservando sus valores.

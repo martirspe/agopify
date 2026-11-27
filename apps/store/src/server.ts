@@ -38,7 +38,7 @@ const UPSTREAM_TIMEOUT_MS = 8_000;
 const PAY_TIMEOUT_MS = 25_000;
 /** Only these endpoints of the tenant store are reachable through the proxy. */
 const PROXY_GET = /^(products(\/[^/]+)?|catalog(\/[^/]+)?|orders\/[a-z0-9]{20,40}|ubigeos|shipping-quote|recommendations|recovery\/options)?$/;
-const PROXY_POST = /^(checkout|live-reservation|coupons\/preview|orders\/[a-z0-9]{20,40}\/(pay|cancel|simulate)|recovery(\/(restore|revoke|activity))?|behavior(\/forget)?)$/;
+const PROXY_POST = /^(checkout|live-reservation|coupons\/preview|orders\/[a-z0-9]{20,40}\/(pay|cancel|simulate|manual-payment)|recovery(\/(restore|revoke|activity))?|behavior(\/forget)?)$/;
 
 /** Mercado Pago SDK, Card Payment Brick and Yape tokenization. */
 const MP = 'https://*.mercadopago.com https://*.mercadopago.com.pe https://*.mercadolibre.com https://*.mlstatic.com';

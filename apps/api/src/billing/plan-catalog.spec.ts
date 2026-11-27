@@ -158,7 +158,7 @@ describe('prepay and chat packs', () => {
       [1, 0],
       [3, 5],
       [6, 10],
-      [12, 17],
+      [12, 15],
     ]);
     expect(findPrepayOption(2)).toBeUndefined();
   });
@@ -166,7 +166,7 @@ describe('prepay and chat packs', () => {
   it('rounds prepaid totals to whole soles', () => {
     expect(prepayTotalCents(7_900, findPrepayOption(1)!)).toBe(7_900);
     expect(prepayTotalCents(7_900, findPrepayOption(3)!)).toBe(22_500);
-    expect(prepayTotalCents(7_900, findPrepayOption(12)!)).toBe(78_700);
+    expect(prepayTotalCents(7_900, findPrepayOption(12)!)).toBe(80_600);
     for (const option of PREPAY_OPTIONS) {
       expect(prepayTotalCents(19_900, option) % 100).toBe(0);
     }

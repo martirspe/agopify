@@ -18,6 +18,7 @@ import { AuthShellComponent } from './auth-shell.component';
 import { AuthCodeEntryComponent } from './auth-code-entry.component';
 import { AuthCodeCooldown } from './auth-code-cooldown';
 import { suggestAuthEmail } from './email-suggestion';
+import { readPendingRegistration, savePendingRegistration, clearPendingRegistration } from './pending-registration';
 import { authRedirect } from '../../core/auth/auth-redirect';
 
 type RegisterField = 'fullName' | 'businessName' | 'email' | 'acceptTerms';
@@ -79,6 +80,19 @@ export class RegisterPage {
   readonly links = LEGAL_LINKS;
 
   constructor() {
+    afterNextRender(() => {
+      const pending = readPendingRegistration();
+      if (!pending) return;
+      this.form.patchValue(pending.registration);
+      this.sentEmail.set(pending.registration.email);
+      this.cooldown.start(Math.max(0, Math.ceil((pending.resendAt - Date.now()) / 1000)));
+      if (pending.expiresAt > Date.now()) {
+        this.challengeId = pending.challengeId;
+        this.phase.set('code');
+      } else {
+        this.errorMessage.set('El código anterior venció. Tus datos están listos para solicitar uno nuevo.');
+      }
+    });
     afterNextRender(async () => this.turnstileSiteKey.set(await this.authApi.turnstileSiteKey()));
     afterNextRender(async () => {
       try {
@@ -126,6 +140,13 @@ export class RegisterPage {
       this.sentEmail.set(this.form.controls.email.value.trim().toLowerCase());
       this.cooldown.start(result.resendAfter);
       this.phase.set('code');
+      savePendingRegistration({
+        registration: this.form.getRawValue(),
+        challengeId: result.challengeId,
+        resendAt: Date.now() + result.resendAfter * 1000,
+        expiresAt: Date.now() + result.expiresIn * 1000,
+        discardAt: Date.now() + 24 * 60 * 60 * 1000,
+      });
     } catch (error) {
       this.errorMessage.set(
         authErrorMessage(error) ??
@@ -211,6 +232,7 @@ export class RegisterPage {
       }
       await this.authApi.verifyRegisterCode(this.challengeId, code, token);
       this.challengeId = '';
+      clearPendingRegistration();
       await this.router.navigateByUrl(this.nextTarget());
     } catch (error) {
       this.errorMessage.set(

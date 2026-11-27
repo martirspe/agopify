@@ -1,0 +1,100 @@
+.manual-method {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.manual-method__details,
+.bank-account,
+.bank-account__fields {
+  display: grid;
+  gap: var(--ds-space-3);
+}
+
+.manual-method__details {
+  padding-block-start: var(--ds-space-3);
+}
+
+.manual-method__field,
+.bank-account__fields label {
+  display: grid;
+  gap: var(--ds-space-1);
+  font-weight: 600;
+}
+
+.manual-method__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.manual-method__details p,
+.qr-attachment__text > span {
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+}
+
+.bank-account,
+.qr-attachment {
+  padding: var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+}
+
+.bank-account__fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.qr-attachment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+  border-style: dashed;
+  cursor: pointer;
+}
+
+.qr-attachment:has(input:disabled) {
+  cursor: default;
+}
+
+.qr-attachment:hover:not(:has(input:disabled)),
+.qr-attachment:focus-within {
+  border-color: currentColor;
+  background: var(--ds-color-bg);
+}
+
+.qr-attachment:focus-within {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.qr-attachment__icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--ds-touch-target);
+  block-size: var(--ds-touch-target);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-bg);
+}
+
+.qr-attachment__preview {
+  object-fit: contain;
+  border-radius: var(--ds-radius-sm);
+}
+
+.qr-attachment__text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--ds-space-1);
+}
+
+.qr-attachment__action {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: var(--ds-space-1);
+}

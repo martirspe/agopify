@@ -96,6 +96,8 @@
   --ds-save-capsule-height: 2.25rem; /* 36px */
   --ds-save-capsule-control: 1.75rem; /* 28px */
   --ds-z-sticky: 20;
+  --ds-z-toast: 30;
+  --ds-page-header-height: 3.25rem;
   --ds-touch-target: 2.75rem;
   --ds-gutter: clamp(1rem, 3vw, 2rem);
   /* Console chrome widths: 220px expanded / 60px condensed. */
@@ -146,7 +148,7 @@
   --ds-console-nav-selected: rgb(255 255 255 / 11%);
   --ds-console-nav-border: rgb(255 255 255 / 14%);
   /* Thin console scrollbars (thumb only — no arrow buttons). */
-  --ds-console-scrollbar-size: 0.375rem; /* 6px */
+  --ds-console-scrollbar-size: 7px;
   --ds-console-scrollbar-thumb: rgb(16 16 16 / 22%);
   --ds-console-scrollbar-thumb-hover: rgb(16 16 16 / 38%);
   --ds-console-scrollbar-thumb-active: rgb(16 16 16 / 52%);

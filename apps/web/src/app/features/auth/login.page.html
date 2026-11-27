@@ -19,6 +19,10 @@
       <ds-icon name="circleAlert" /><span>{{ error }}</span>
     </p>
   }
+  <p class="auth-help">
+    Si no verificaste tu correo al registrarte, tu cuenta aún no está creada.
+    <a routerLink="/auth/register" [queryParams]="{ redirect: redirectTarget() }">Retomar registro</a>
+  </p>
   @if (phase() === 'code') {
     <app-auth-code-entry
       [email]="sentEmail()"

@@ -8,6 +8,7 @@ import type {
   PayOrderRequest,
   ProductKind,
   PublicOrder,
+  ReportManualPaymentRequest,
   PublicLiveReservation,
   PublicProductDetail,
   PublicProductList,
@@ -157,6 +158,12 @@ export class StoreApiService {
       this.http.post<PublicOrder>(`${STORE_PROXY_PREFIX}/orders/${encodeURIComponent(id)}/cancel`, {
         token,
       }),
+    );
+  }
+
+  reportManualPayment(id: string, body: ReportManualPaymentRequest): Promise<PublicOrder> {
+    return firstValueFrom(
+      this.http.post<PublicOrder>(`${STORE_PROXY_PREFIX}/orders/${encodeURIComponent(id)}/manual-payment`, body),
     );
   }
 

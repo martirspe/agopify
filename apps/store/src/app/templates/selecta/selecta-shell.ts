@@ -76,7 +76,7 @@ export class SelectaShell {
     if (custom !== undefined) return custom;
     const store = this.store();
     if (this.freeFrom() > 0) {
-      const pay = store?.checkout.mode === 'online' ? ' · Paga con Yape o tarjeta' : '';
+      const pay = store?.checkout.publicKey ? ' · Paga con Yape o tarjeta' : '';
       return `Envío gratis en pedidos desde ${this.freeLabel()}${pay}`;
     }
     return store?.tagline || 'Una selección para regalar. Un ritual para ti.';

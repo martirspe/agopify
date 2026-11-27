@@ -236,14 +236,41 @@ export type StorefrontLegal = {
   updatedAt: string;
 };
 
+export type ManualPaymentKind = 'yape_qr' | 'plin_qr' | 'bank_transfer';
+
+export type ManualBankAccount = {
+  holder: string;
+  bank: string;
+  account?: string;
+  cci?: string;
+};
+
+export type ManualPaymentInstructions = {
+  kind: ManualPaymentKind;
+  holder?: string;
+  bankAccounts?: Array<ManualBankAccount & { destinationId: string }>;
+  qrImage?: string;
+  bank?: string;
+  account?: string;
+  cci?: string;
+};
+
+export type ReportManualPaymentRequest = {
+  token: string;
+  method: ManualPaymentKind;
+  reference: string;
+  destinationId?: string;
+};
+
 export type StorefrontCheckout = {
-  /** `online`: card and Yape on the site. `whatsapp`: the order is sent through WhatsApp. */
+  /** `online`: the store accepts payment on-site. `whatsapp`: the order is sent through WhatsApp. */
   mode: 'online' | 'whatsapp';
   /** Mercado Pago public key of the merchant when `mode` is `online`. */
   publicKey: string | null;
   liveMode: boolean;
   /** Development only: online checkout without credentials, paid with a simulated payment. */
   simulator: boolean;
+  manualPaymentKinds?: ManualPaymentKind[];
   /** True when the store has at least one active coupon. */
   couponsEnabled: boolean;
   /** Cloudflare Turnstile site key; when set, `POST checkout` needs a token (action `checkout`) in `X-Turnstile-Token`. */
@@ -514,6 +541,7 @@ export type PublicOrder = {
   /** `processing` while a payment is in flight, `rejected` after a declined attempt. */
   paymentState: string | null;
   paymentDetail: string | null;
+  manualPaymentMethods?: ManualPaymentInstructions[];
   currency: string;
   items: PublicOrderItem[];
   subtotalCents: number;

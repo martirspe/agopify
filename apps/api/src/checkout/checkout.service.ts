@@ -25,6 +25,7 @@ import { couponCustomerKey, CouponsService } from '../coupons/coupons.service';
 import type { CouponLine } from '../coupons/coupon-engine';
 import { releaseOrder, settlePaidOrder } from '../orders/settlement';
 import { reserveStock, withAllocations } from '../orders/stock';
+import { MANUAL_REVIEW_STATE } from '../payments/dto/manual-payment.dto';
 import { MerchantAccountsService } from '../payments/merchant-accounts.service';
 import {
   type MercadoPagoOrder,
@@ -42,6 +43,7 @@ import {
   CouponPreviewDto,
   CreateCheckoutDto,
   PayOrderDto,
+  ReportManualPaymentDto,
 } from './dto/checkout.dto';
 import { OrderEmailService } from './order-email.service';
 import { ConfigService } from '@nestjs/config';
@@ -51,6 +53,7 @@ import { isIntegrationActive } from '../integrations/integration-state';
 import { liveBusinessEvent, liveReservationId, lockLiveReservation, releasePendingLiveReservation, reservedLine } from '../live/live-reservations';
 
 const RESERVATION_MS = 15 * 60_000;
+const MANUAL_REVIEW_MS = 60 * 60_000;
 const EXPIRY_SWEEP_MS = 60_000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -205,6 +208,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
     const checkout = await this.storefront.checkout(access.tenantId);
     if (checkout.mode !== 'online') {
       throw new ConflictException('Esta tienda recibe pedidos por WhatsApp.');
+    }
+    if (dto.liveReservationToken && !checkout.publicKey && !checkout.simulator) {
+      throw new ConflictException('El pago en línea para esta reserva no está disponible.');
     }
     const email = dto.customer.email.trim().toLowerCase();
     const requestHash = sha256(
@@ -440,7 +446,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
     if (
       order.status === 'PENDING_PAYMENT' &&
       this.isExpired(order) &&
-      !order.paymentKey
+      (!order.paymentKey || order.paymentState === MANUAL_REVIEW_STATE)
     ) {
       await this.expire(order.id);
       order = await this.owned(access.tenantId, orderId, token);
@@ -478,6 +484,83 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
     return this.view(await this.owned(access.tenantId, orderId, token));
   }
 
+  async reportManualPayment(
+    access: StoreAccess,
+    orderId: string,
+    dto: ReportManualPaymentDto,
+  ): Promise<PublicOrder> {
+    this.assertLive(access);
+    const reference = dto.reference.toUpperCase();
+    const fingerprint = sha256(JSON.stringify([dto.method, reference, dto.destinationId ?? null]));
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} AND "tenantId" = ${access.tenantId} FOR UPDATE`;
+      const order = await tx.order.findFirst({
+        where: { id: orderId, tenantId: access.tenantId, publicToken: dto.token, channel: 'WEB' },
+        include: { items: true },
+      });
+      if (!order) throw new NotFoundException('Pedido no encontrado.');
+      if (order.paymentKey === `manual:${order.id}` && order.paymentHash === fingerprint) return order;
+      if (
+        order.status !== 'PENDING_PAYMENT' || order.stockState !== 'held' ||
+        !order.expiresAt || this.isExpired(order) || order.totalCents <= 0 || order.currency !== 'PEN'
+      ) {
+        throw new ConflictException('Este pedido ya no admite pagos manuales.');
+      }
+      const pendingPayment = await tx.payment.findFirst({
+        where: { tenantId: order.tenantId, orderId: order.id, status: 'PENDING', flow: 'COMMERCE_CHECKOUT' },
+        select: { id: true },
+      });
+      if (order.paymentKey || pendingPayment) {
+        throw new ConflictException('Ya hay un pago en curso para este pedido.');
+      }
+      const methods = await this.accounts.manualMethods(access.tenantId, tx);
+      const method = methods.find(({ kind }) => kind === dto.method);
+      if (!method) {
+        throw new ConflictException('Este medio de pago ya no está disponible. Contacta con la tienda si ya pagaste.');
+      }
+      const bankAccounts = method.bankAccounts ?? [];
+      const destination = dto.destinationId
+        ? bankAccounts.find(({ destinationId }) => destinationId === dto.destinationId)
+        : bankAccounts.length === 1 ? bankAccounts[0] : undefined;
+      if (method.kind === 'bank_transfer' && !destination) {
+        throw new ConflictException('Selecciona una cuenta vigente. Contacta con la tienda si ya hiciste la transferencia.');
+      }
+      const paymentKey = `manual:${order.id}`;
+      await tx.payment.create({
+        data: {
+          tenantId: order.tenantId,
+          orderId: order.id,
+          flow: 'COMMERCE_CHECKOUT',
+          provider: dto.method,
+          status: 'PENDING',
+          amountCents: order.totalCents,
+          currency: order.currency,
+          externalId: reference,
+          idempotencyKey: paymentKey,
+          ...(destination && { rawPayload: {
+            destinationId: destination.destinationId,
+            bank: destination.bank,
+            lastDigits: (destination.account ?? destination.cci)?.slice(-4) ?? '',
+          } }),
+        },
+      });
+      await tx.paymentEvent.create({ data: { orderId: order.id, status: MANUAL_REVIEW_STATE } });
+      return tx.order.update({
+        where: { id: order.id, tenantId: order.tenantId },
+        data: {
+          paymentKey,
+          paymentHash: fingerprint,
+          paymentMethod: dto.method,
+          paymentState: MANUAL_REVIEW_STATE,
+          paymentDetail: null,
+          expiresAt: new Date(Date.now() + MANUAL_REVIEW_MS),
+        },
+        include: { items: true },
+      });
+    });
+    return this.view(updated);
+  }
+
   async pay(
     access: StoreAccess,
     orderId: string,
@@ -488,6 +571,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
     if (!credentials?.webhookSecret) {
       throw new ConflictException('Esta tienda no tiene pagos online activos.');
     }
+    const available = await this.accounts.publicCheckout(access.tenantId);
     const { token, ...payment } = dto;
     const fingerprint = sha256(JSON.stringify(payment));
     const claim = await this.prisma.$transaction(async (tx) => {
@@ -513,6 +597,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
         }
         return { order, send: false };
       }
+      if (!available) {
+        throw new ConflictException('Mercado Pago no está activo para esta tienda.');
+      }
       if (order.status !== 'PENDING_PAYMENT') {
         throw new ConflictException('Este pedido ya no admite pagos.');
       }
@@ -521,6 +608,11 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
           'La reserva venció. Vuelve a armar tu carrito.',
         );
       }
+      const linkPayment = await tx.payment.findFirst({
+        where: { tenantId: order.tenantId, orderId: order.id, status: 'PENDING', flow: 'COMMERCE_CHECKOUT' },
+        select: { id: true },
+      });
+      if (linkPayment) throw new ConflictException('Ya hay un enlace de pago para este pedido.');
       const updated = await tx.order.update({
         where: { id: order.id },
         data: {
@@ -649,6 +741,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
         where: { id: order.id },
         include: { items: true },
       });
+      if (fresh.status !== 'PENDING_PAYMENT' || fresh.paymentKey || this.isExpired(fresh)) {
+        throw new ConflictException('Este pedido ya no admite pagos simulados.');
+      }
       await tx.order.update({
         where: { id: fresh.id },
         data: { paymentMethod: 'simulator' },
@@ -679,9 +774,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
         },
         include: { items: true },
       });
-      if (!order) return;
+      if (!order || order.paymentState === MANUAL_REVIEW_STATE) return;
       const attempt = await tx.payment.findFirst({
-        where: { orderId: order.id, externalId: providerOrder.id },
+        where: { tenantId, orderId: order.id, provider: 'mercadopago', externalId: providerOrder.id },
       });
       if (!attempt) return;
 
@@ -796,17 +891,20 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
   async reconcile(tenantId: string, orderId: string, providerOrderId?: string) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId, channel: { in: ['WEB', 'TIKTOK_LIVE'] } },
-      select: { id: true, totalCents: true, currency: true },
+      select: { id: true, totalCents: true, currency: true, paymentState: true },
     });
     if (!order)
       throw new NotFoundException(
         'Solo se concilian pedidos de la tienda web.',
       );
+    if (order.paymentState === MANUAL_REVIEW_STATE) {
+      throw new ConflictException('Este pedido tiene un pago manual en revisión.');
+    }
     const reference =
       providerOrderId?.trim() ||
       (
         await this.prisma.payment.findFirst({
-          where: { orderId: order.id, externalId: { not: null } },
+          where: { tenantId, orderId: order.id, provider: 'mercadopago', externalId: { not: null } },
           orderBy: { createdAt: 'desc' },
           select: { externalId: true },
         })
@@ -838,11 +936,17 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
         'Esa referencia de Mercado Pago pertenece a otro pedido.',
       );
     }
-    const known = await this.prisma.payment.findFirst({
-      where: { orderId: order.id, externalId: reference },
-    });
-    if (!known) {
-      await this.prisma.payment.create({
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockOrder(tx, order.id);
+      const fresh = await tx.order.findFirstOrThrow({ where: { id: order.id, tenantId } });
+      if (fresh.paymentState === MANUAL_REVIEW_STATE) {
+        throw new ConflictException('Este pedido tiene un pago manual en revisión.');
+      }
+      const known = await tx.payment.findFirst({
+        where: { tenantId, orderId: order.id, provider: 'mercadopago', externalId: reference },
+      });
+      if (known) return;
+      await tx.payment.create({
         data: {
           tenantId,
           orderId: order.id,
@@ -854,7 +958,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
           idempotencyKey: `reconcile:${reference}`,
         },
       });
-    }
+    });
     await this.applyProviderOrder(tenantId, providerOrder);
     return {
       reference,
@@ -877,7 +981,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
         status: 'PENDING_PAYMENT',
         stockState: 'held',
         expiresAt: { lt: new Date() },
-        paymentKey: null,
+        OR: [{ paymentKey: null }, { paymentState: MANUAL_REVIEW_STATE }],
       },
       select: { id: true },
       take: 50,
@@ -896,12 +1000,16 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
       if (
         !order ||
         order.status !== 'PENDING_PAYMENT' ||
-        order.paymentKey ||
+        (order.paymentKey && order.paymentState !== MANUAL_REVIEW_STATE) ||
         !this.isExpired(order)
       ) {
         return;
       }
-      await releaseOrder(tx, order, 'Reserva vencida', 'expired');
+      if (order.paymentState === MANUAL_REVIEW_STATE) {
+        await releaseOrder(tx, order, 'Venció el plazo de revisión del pago', 'manual_expired');
+      } else {
+        await releaseOrder(tx, order, 'Reserva vencida', 'expired');
+      }
     });
   }
 
@@ -935,7 +1043,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
   ): Promise<FullOrder | null> {
     const attempt = await this.prisma.payment.findFirst({
       where: {
+        tenantId: order.tenantId,
         orderId: order.id,
+        provider: 'mercadopago',
         externalId: { not: null },
         status: 'PENDING',
       },
@@ -1137,7 +1247,13 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
           .filter(Boolean)
           .join(', ')
       : '';
+    const manualPaymentMethods =
+      order.channel === 'WEB' && order.status === 'PENDING_PAYMENT' && !order.paymentKey &&
+      !this.isExpired(order) && order.totalCents > 0 && order.currency === 'PEN'
+        ? await this.accounts.manualMethods(order.tenantId)
+        : [];
     return {
+      ...(manualPaymentMethods.length && { manualPaymentMethods }),
       id: order.id,
       code: order.code ?? order.id.slice(-6).toUpperCase(),
       token: order.publicToken ?? '',

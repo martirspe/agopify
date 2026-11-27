@@ -1,8 +1,10 @@
 import { DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { DsButtonComponent, DsConfirmService, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent } from '@agopify/ui';
 import {
@@ -11,12 +13,14 @@ import {
   PaymentsApiService,
 } from '../../core/api/payments-api.service';
 
+import { ManualPaymentSettingsComponent } from './manual-payment-settings.component';
+
 const CREDENTIAL = /^(APP_USR|TEST)-[A-Za-z0-9-]{20,200}$/;
 
 @Component({
   selector: 'app-payments-page',
   standalone: true,
-  imports: [DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent],
+  imports: [RouterLink, ManualPaymentSettingsComponent, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent],
   host: { class: 'ds-page-frame-host' },
   templateUrl: './payments.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,6 +30,9 @@ export class PaymentsPage {
   private readonly fb = inject(FormBuilder);
   private readonly confirmDialog = inject(DsConfirmService);
   private readonly auth = inject(AuthApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly queryParams = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  readonly configureMercadoPago = computed(() => this.queryParams().get('configurar') === 'mercado-pago');
   readonly canManage = () => this.auth.isManager();
 
   readonly loading = signal(true);
@@ -105,7 +112,7 @@ export class PaymentsPage {
     if (!this.canManage() || this.saving() || !this.view()?.connected) return;
     const confirmed = await this.confirmDialog.confirm({
       title: '¿Desconectar Mercado Pago?',
-      message: 'Tu tienda dejará de cobrar online hasta que vuelvas a conectar una cuenta.',
+      message: 'La tienda dejará de aceptar pagos con tarjeta y Yape a través de Mercado Pago.',
       confirmLabel: 'Desconectar',
       tone: 'danger',
     });

@@ -1,4 +1,22 @@
 <aside class="floating-actions" aria-label="Accesos rápidos">
+  @if (advisorOpen()) {
+    <section class="floating-actions__advisor" aria-label="Asesor de Agopify">
+      <header><strong>Conoce Agopify</strong><button type="button" aria-label="Cerrar asesor" (click)="advisorOpen.set(false)">×</button></header>
+      <div class="floating-actions__thread" aria-live="polite">
+        @if (!advisorMessages().length) { <p>Cuéntame qué vendes y qué necesitas. Te ayudaré a entender cómo funciona Agopify y qué plan podría servirte.</p> }
+        @for (message of advisorMessages(); track $index) { <p [class.is-user]="message.role === 'user'">{{ message.text }}</p> }
+        @if (advisorBusy()) { <p>Preparando respuesta…</p> }
+        @if (advisorError()) { <p role="alert">{{ advisorError() }}</p> }
+      </div>
+      <form (ngSubmit)="askAdvisor()">
+        <label for="agopify-advisor-question">Tu pregunta</label>
+        <textarea id="agopify-advisor-question" name="question" [ngModel]="advisorDraft()" (ngModelChange)="advisorDraft.set($event)" maxlength="1000" rows="2"></textarea>
+        <button type="submit" [disabled]="!advisorDraft().trim() || advisorBusy()">Enviar</button>
+      </form>
+      <nav aria-label="Siguientes pasos"><a href="#planes">Ver planes</a><a href="/auth/register">Empezar</a></nav>
+    </section>
+  }
+  <button type="button" class="floating-actions__advisor-trigger" [attr.aria-expanded]="advisorOpen()" (click)="advisorOpen.set(!advisorOpen())">Asesor de Agopify</button>
   <button
     type="button"
     class="floating-actions__top"

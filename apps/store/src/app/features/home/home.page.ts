@@ -83,7 +83,7 @@ export class HomePage {
         title: text('how', `step${i + 1}Title`, online && i === 1 ? 'Finaliza tu compra' : step.title),
         text: text('how', `step${i + 1}Text`, online && i === 1
           ? 'Completa tus datos, entrega y pago en una sola página, sin crear cuenta.'
-          : online && i === 2 ? 'Revisa el resumen y paga con tarjeta o Yape. Guarda la confirmación de tu pedido.' : step.text),
+          : online && i === 2 ? 'Revisa el resumen, elige cómo pagar y guarda el enlace a tu pedido.' : step.text),
       })),
     };
   });

@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import themes from '../packages/themes/index.js';
-import releases from '../packages/themes/release-lock.js';
+import themes from '../../packages/themes/index.js';
+import releases from '../../packages/themes/release-lock.js';
 
 const issues = themes.validateCatalog();
 if (issues.length) throw new Error(JSON.stringify(issues));

@@ -5,16 +5,16 @@
  * additive feature migrations (use `prisma migrate dev` after 0001_init).
  *
  * Usage (repo root, API container or local with Prisma):
- *   node scripts/prisma-build-init.mjs
+ *   node scripts/data/prisma-build-init.mjs
  *   # or inside api container:
- *   docker compose -f docker-compose.dev.yml exec api node /app/scripts/prisma-build-init.mjs
+ *   docker compose -f docker-compose.dev.yml exec api node /app/scripts/data/prisma-build-init.mjs
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const apiPrisma = join(root, 'apps', 'api', 'prisma');
 const out = join(apiPrisma, 'migrations', '0001_init', 'migration.sql');
 const custom = join(apiPrisma, 'sql', 'custom.sql');

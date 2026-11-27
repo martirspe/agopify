@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const gzPath = path.join(root, 'apps/api/prisma/data/shopify-taxonomy.es.json.gz');
 
 /** Legacy Agopify ids → Shopify taxonomy handles (es, v2025-12). */

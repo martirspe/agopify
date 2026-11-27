@@ -1,19 +1,16 @@
-<dialog dsModal (dsModalClose)="close()" class="tw:console-scope tw:modal-frame" aria-labelledby="playground-title" (click)="$event.target === $event.currentTarget && close()">
+<dialog dsModal (dsModalClose)="close()" class="tw:console-scope tw:modal-frame" aria-labelledby="playground-title" aria-describedby="playground-description" (click)="$event.target === $event.currentTarget && close()">
   <div class="playground__panel">
     <header class="playground__head">
       <div>
-        <p class="playground__eyebrow">Conversación de prueba</p>
+        <span class="playground__eyebrow">Modo de prueba</span>
         <h2 id="playground-title">Probar a {{ agentName() }}</h2>
-        <p>
-          Conversa con la configuración guardada de tu vendedor.
-          Esta prueba está aislada de tus clientes, pedidos y métricas.
-        </p>
+        <p id="playground-description">Prueba la atención sin contactar clientes ni crear pedidos reales.</p>
       </div>
       <div class="playground__head-actions">
         <ds-button type="button" variant="ghost" [disabled]="sending() || !session()" (click)="reset()">
           Reiniciar
         </ds-button>
-        <ds-button type="button" variant="secondary" (click)="close()" label="Cerrar conversación de prueba">Cerrar</ds-button>
+        <ds-button type="button" variant="ghost" (click)="close()" label="Cerrar conversación de prueba"><ds-icon name="x" /></ds-button>
       </div>
     </header>
 
@@ -26,16 +23,15 @@
     }
 
     <div class="playground__body">
-      <div class="playground__thread" aria-live="polite">
+      <div #thread class="playground__thread" role="log" aria-label="Conversación" tabindex="0">
         @if (loading()) {
           <p class="playground__loading" aria-busy="true">Abriendo prueba…</p>
-        } @else if (messages().length === 0) {
+        } @else if (session() && messages().length === 0 && !sending()) {
           <div class="playground__empty">
             <ds-icon name="sparkles" />
             <strong>Escribe como un comprador</strong>
             <p>
-              Escribe como en el chat real: saludo, “mándame foto”, objeción o
-              “quiero comprar [producto]” hasta el botón de pago.
+              Envía una pregunta o elige un ejemplo para iniciar la conversación.
             </p>
             <div class="playground__suggestions">
               @for (suggestion of suggestions; track suggestion.label) {
@@ -52,7 +48,7 @@
               [class.pg-bubble--buyer]="isBuyer(message)"
               [class.pg-bubble--agent]="!isBuyer(message)"
             >
-              <span class="pg-bubble__label">{{ isBuyer(message) ? 'Comprador' : 'Vendedor IA' }}</span>
+              <span class="pg-bubble__label">{{ isBuyer(message) ? 'Tú · comprador' : agentName() }}</span>
               <p class="pg-bubble__text">{{ message.body }}</p>
               @if (!isBuyer(message)) {
                 @for (image of messageImages(message); track image.url) {
@@ -66,7 +62,7 @@
               }
               @if (!isBuyer(message) && hasPaymentButton(message)) {
                 <span class="pg-bubble__cta" title="En WhatsApp o Instagram abre el link de pago">
-                  <ds-icon name="externalLink" [size]="0.85" /> Pagar pedido
+                  <ds-icon name="externalLink" [size]="0.85" /> Pagar pedido · prueba
                 </span>
                 @if (paymentFooter(message); as footer) {
                   <span class="pg-bubble__cta-note">{{ footer }}</span>
@@ -75,14 +71,14 @@
             </div>
           }
         }
+        @if (sending()) {
+          <p class="playground__loading playground__pending">{{ resetting() ? 'Reiniciando conversación…' : 'Esperando la respuesta…' }}</p>
+        }
       </div>
 
+      @if (lastTools().length) {
       <aside class="playground__explain" aria-label="Por qué respondió">
-        <ds-disclosure title="Qué consultó el vendedor">
-        <p class="playground__explain-lead">Precio y stock salen solo de tu catálogo</p>
-        @if (lastTools().length === 0) {
-          <p class="playground__explain-empty">Envía un mensaje para ver qué consultó tu vendedor.</p>
-        } @else {
+        <ds-disclosure title="Detalles de la última respuesta">
           <ul class="tool-list">
             @for (tool of lastTools(); track $index) {
               <li [attr.data-status]="tool.status">
@@ -91,9 +87,9 @@
               </li>
             }
           </ul>
-        }
         </ds-disclosure>
       </aside>
+      }
     </div>
 
     <form class="playground__composer" (submit)="$event.preventDefault(); send()">
@@ -105,17 +101,16 @@
         autofocus
         [value]="draft()"
         (input)="onDraft($any($event.target).value)"
-        (keydown.enter)="$event.preventDefault(); send()"
         placeholder="Escribe como comprador…"
-        [disabled]="!canCompose()"
+        [disabled]="!session() || loading()"
+        [readOnly]="sending()"
         autocomplete="off"
       />
       <ds-button
-        type="button"
+        type="submit"
         [disabled]="!canCompose() || !draft().trim()"
-        (click)="send()"
       >
-        {{ sending() ? 'Enviando…' : 'Enviar' }}
+        Enviar
       </ds-button>
     </form>
   </div>

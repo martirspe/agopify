@@ -1,4 +1,4 @@
-<section class="plans tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:gap-5">
+<section [class.plans--renewal]="expired()" class="plans tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:gap-5">
   @if (expired()) {
     <header class="renewal-hero">
       <p class="renewal-hero__status">
@@ -7,7 +7,7 @@
       </p>
       <h1>Reactiva tu suscripción</h1>
       <p class="renewal-hero__copy">
-        Tu vendedor IA dejó de atender chats nuevos y no puedes agregar productos.
+        Elige un plan para volver a atender chats nuevos con IA y agregar productos.
         Tus productos, pedidos y configuración se conservan.
       </p>
     </header>
@@ -298,7 +298,7 @@
 
               <ul class="plan-card__features">
                 @for (item of plan.highlights; track item) {
-                  <li>{{ item }}</li>
+                  <li>@if (expired()) { <ds-icon name="check" [size]="0.875" aria-hidden="true" /> }<span>{{ item }}</span></li>
                 }
               </ul>
             </article>
@@ -325,7 +325,7 @@
       @if (data.includedInAllPlans.length) {
         <ds-disclosure title="Qué incluyen los planes">
           <ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-sm">
-            @for (item of data.includedInAllPlans; track item) { <li>{{ item }}</li> }
+            @for (item of data.includedInAllPlans; track item) { <li>@if (expired()) { <ds-icon name="check" [size]="0.875" aria-hidden="true" /> }<span>{{ item }}</span></li> }
           </ul>
         </ds-disclosure>
       }

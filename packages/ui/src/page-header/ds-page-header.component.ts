@@ -139,9 +139,9 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       display: flex;
       align-items: center;
       width: 100%;
-      height: 3.25rem; /* 52px */
-      min-height: 3.25rem;
-      max-height: 3.25rem;
+      height: var(--ds-page-header-height);
+      min-height: var(--ds-page-header-height);
+      max-height: var(--ds-page-header-height);
       margin: 0;
       padding: 0;
       box-sizing: border-box;
@@ -165,7 +165,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       content: '';
       position: absolute;
       inset-inline: 0;
-      top: 3.1875rem; /* 51px — hairline under 52px strip */
+      top: calc(var(--ds-page-header-height) - var(--ds-border-width));
       height: 1px;
       z-index: 1;
       background: rgb(0 0 0 / 7%);

@@ -11,6 +11,32 @@
   gap: var(--ds-space-3);
 }
 
+.floating-actions__advisor {
+  width: min(22rem, calc(100vw - 2 * var(--ds-space-4)));
+  max-height: min(34rem, calc(100dvh - 8rem));
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  overflow: auto;
+  border: var(--ds-border-width) solid var(--ds-marketing-line);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface-elevated-marketing);
+  color: var(--ds-color-marketing-text);
+  box-shadow: var(--ds-shadow-dropdown);
+  font-size: var(--ds-type-sm);
+}
+.floating-actions__advisor header, .floating-actions__advisor nav { display: flex; justify-content: space-between; gap: var(--ds-space-3); }
+.floating-actions__advisor header button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 1.5rem; }
+.floating-actions__thread { display: grid; gap: var(--ds-space-2); overflow: auto; max-height: 17rem; }
+.floating-actions__thread p { margin: 0; padding: var(--ds-space-3); border-radius: var(--ds-radius-sm); background: var(--ds-marketing-soft); }
+.floating-actions__thread p.is-user { background: var(--ds-marketing-panel); }
+.floating-actions__advisor form { display: grid; gap: var(--ds-space-2); }
+.floating-actions__advisor textarea { width: 100%; padding: var(--ds-space-2); border: var(--ds-border-width) solid var(--ds-marketing-line); border-radius: var(--ds-radius-sm); background: var(--ds-color-marketing-bg); color: inherit; font: inherit; resize: vertical; }
+.floating-actions__advisor form button, .floating-actions__advisor-trigger { min-height: var(--ds-touch-target); border: 0; border-radius: var(--ds-radius-pill); background: var(--ds-color-primary); color: var(--ds-color-ink); cursor: pointer; font: inherit; font-weight: 700; padding-inline: var(--ds-space-4); }
+.floating-actions__advisor form button:disabled { opacity: .5; cursor: default; }
+.floating-actions__advisor a { color: var(--ds-color-marketing-text); }
+.floating-actions__advisor :focus-visible, .floating-actions__advisor-trigger:focus-visible { outline: 2px solid var(--ds-color-focus-ring); outline-offset: 2px; }
+
 .floating-actions__top,
 .floating-actions__whatsapp {
   display: grid;

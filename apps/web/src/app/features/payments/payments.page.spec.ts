@@ -1,17 +1,22 @@
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
 import { DsConfirmService } from '@agopify/ui';
+import { ManualPaymentSettingsComponent } from './manual-payment-settings.component';
 import { PaymentsPage } from './payments.page';
 import { PaymentsApiService, type PaymentAccountView, type ConnectPaymentAccountPayload } from '../../core/api/payments-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 
 const credential = 'TEST-' + 'x'.repeat(30);
-const account: PaymentAccountView = { provider: 'mercadopago', connected: false, publicKey: null, liveMode: false, externalUserId: null, verifiedAt: null, hasWebhookSecret: false, webhookUrl: 'https://example.test/webhook', simulatorAvailable: false, encryptionConfigured: true };
+const account: PaymentAccountView = { provider: 'mercadopago', connected: false, checkoutEnabled: false, publicKey: null, liveMode: false, externalUserId: null, verifiedAt: null, hasWebhookSecret: false, webhookUrl: 'https://example.test/webhook', simulatorAvailable: false, encryptionConfigured: true };
 
-async function setup(view = account, manager = true) {
-  const api = { get: vi.fn<() => Promise<PaymentAccountView>>().mockResolvedValue(view), connect: vi.fn<(payload: ConnectPaymentAccountPayload) => Promise<PaymentAccountView>>().mockResolvedValue({ ...view, connected: true, publicKey: credential }), disconnect: vi.fn<() => Promise<PaymentAccountView>>().mockResolvedValue(account) };
+async function setup(view = account, manager = true, configureMercadoPago = true) {
+  const api = { manualMethods: vi.fn().mockResolvedValue([]), saveManualMethods: vi.fn().mockImplementation(async (methods) => methods), get: vi.fn<() => Promise<PaymentAccountView>>().mockResolvedValue(view), connect: vi.fn<(payload: ConnectPaymentAccountPayload) => Promise<PaymentAccountView>>().mockResolvedValue({ ...view, connected: true, publicKey: credential }), disconnect: vi.fn<() => Promise<PaymentAccountView>>().mockResolvedValue(account) };
   const confirm = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-  TestBed.configureTestingModule({ imports: [PaymentsPage], providers: [{ provide: PaymentsApiService, useValue: api }, { provide: AuthApiService, useValue: { isManager: () => manager } }, { provide: DsConfirmService, useValue: { confirm } }] });
+  const queryParamMap = convertToParamMap(configureMercadoPago ? { configurar: 'mercado-pago' } : {});
+  TestBed.configureTestingModule({ imports: [PaymentsPage], providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { queryParamMap: of(queryParamMap), snapshot: { queryParamMap } } }, { provide: PaymentsApiService, useValue: api }, { provide: AuthApiService, useValue: { isManager: () => manager } }, { provide: DsConfirmService, useValue: { confirm } }] });
   const fixture = TestBed.createComponent(PaymentsPage);
   fixture.detectChanges(); await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
@@ -56,6 +61,57 @@ describe('Payment account connection', () => {
     select.selectedIndex = 1; select.dispatchEvent(new Event('change')); fixture.detectChanges();
     await page.save(); expect(api.connect).toHaveBeenCalledWith({ publicKey: credential, liveMode: true });
   });
+  it('lists Mercado Pago above the manual methods only while it is active', async () => {
+    const { page, fixture, api } = await setup({ ...account, connected: true, publicKey: credential, hasWebhookSecret: true }, true, false);
+    expect(fixture.nativeElement.textContent).not.toContain('Mercado Pago');
+    const paymentOrder = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.ds-page-frame__body > app-manual-payment-settings, .ds-page-frame__body > ds-form-section',
+    )).map((section) => section.localName);
+    expect(paymentOrder()).toEqual(['app-manual-payment-settings']);
+    const manualSettings = fixture.debugElement.query(By.directive(ManualPaymentSettingsComponent)).componentInstance;
+    page.view.update((saved) => saved && { ...saved, checkoutEnabled: true });
+    fixture.detectChanges();
+    expect(paymentOrder()).toEqual(['ds-form-section', 'app-manual-payment-settings']);
+    expect(fixture.nativeElement.querySelector('#payment-form')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Desactivar Mercado Pago');
+    expect(fixture.debugElement.query(By.directive(ManualPaymentSettingsComponent)).componentInstance).toBe(manualSettings);
+    expect(api.connect).not.toHaveBeenCalled();
+    page.view.update((saved) => saved && { ...saved, checkoutEnabled: false });
+    fixture.detectChanges();
+    expect(paymentOrder()).toEqual(['app-manual-payment-settings']);
+    expect(fixture.nativeElement.querySelector('#payment-form')).toBeNull();
+  });
+
+  it('links from Mercado Pago configuration to Integraciones to change availability', async () => {
+    const { fixture } = await setup();
+    const link = fixture.nativeElement.querySelector('a[href="/integrations?category=Payments"]');
+    expect(link?.textContent.trim()).toBe('Ir a Integraciones');
+    expect(fixture.nativeElement.textContent).not.toContain('Activar Mercado Pago');
+    expect(fixture.nativeElement.textContent).not.toContain('Desactivar Mercado Pago');
+    expect(fixture.nativeElement.textContent).toContain('Conecta una cuenta y guarda la clave de notificaciones');
+  });
+
+  it('adds, removes and saves separate bank account details', async () => {
+    const { fixture, api } = await setup(account, true, false);
+    const settings: ManualPaymentSettingsComponent = fixture.debugElement.query(By.directive(ManualPaymentSettingsComponent)).componentInstance;
+    const transfer = settings.methods().find(({ kind }) => kind === 'bank_transfer')!;
+    transfer.enabled = true;
+    settings.addAccount(transfer);
+    settings.addAccount(transfer);
+    settings.addAccount(transfer);
+    settings.removeAccount(transfer, transfer.bankAccounts[1]);
+    Object.assign(transfer.bankAccounts[0], { bank: 'Banco A', holder: 'Tienda', account: '000001' });
+    Object.assign(transfer.bankAccounts[1], { bank: 'Banco B', holder: 'Tienda', cci: '00000000000000000002' });
+    await settings.save();
+    expect(api.saveManualMethods).toHaveBeenCalledWith([{
+      kind: 'bank_transfer',
+      bankAccounts: [
+        { bank: 'Banco A', holder: 'Tienda', account: '000001' },
+        { bank: 'Banco B', holder: 'Tienda', cci: '00000000000000000002' },
+      ],
+    }]);
+  });
+
   it('describes a connected test account without promising real payments', async () => {
     const { fixture } = await setup({ ...account, connected: true, publicKey: credential, hasWebhookSecret: true });
     expect(fixture.nativeElement.textContent).toContain('sin dinero real');
@@ -82,7 +138,7 @@ describe('Payment account connection', () => {
   });
   it('recovers a failed status load without showing an empty account form', async () => {
     const { page, fixture, api } = await setup(); api.get.mockRejectedValueOnce(new Error('Offline')); await page.load(); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('form')).toBeNull(); expect(page.loadFailed()).toBe(true);
+    expect(fixture.nativeElement.querySelector('#payment-form')).toBeNull(); expect(page.loadFailed()).toBe(true);
     await page.load(); fixture.detectChanges(); expect(page.loadFailed()).toBe(false); expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
   });
 });

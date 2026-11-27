@@ -1,0 +1,89 @@
+<ds-form-section title="Pagos con verificación manual" icon="wallet" description="Cobra directamente en tu cuenta. Confirma cada abono desde Pedidos antes de preparar la compra.">
+  @if (loading()) {
+    <p role="status">Cargando medios de pago…</p>
+  } @else if (loadFailed()) {
+    <p role="alert">No pudimos cargar los medios de pago.</p>
+    <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
+  } @else {
+    <form class="tw:grid tw:gap-4" (ngSubmit)="save()">
+      @for (method of methods(); track method.kind) {
+        <fieldset class="manual-method" [disabled]="!canManage() || saving() || readingQr()">
+          <legend class="tw:sr-only">{{ method.label }}</legend>
+          <ds-checkbox>
+            <input type="checkbox" [name]="method.kind" [(ngModel)]="method.enabled" (ngModelChange)="success.set('')" />
+            <span>{{ method.label }}</span>
+          </ds-checkbox>
+          @if (method.enabled) {
+            @if (method.kind === 'bank_transfer') {
+              <div class="manual-method__details">
+                <div class="manual-method__header">
+                  <div>
+                    <strong>Cuentas bancarias</strong>
+                    <p>El cliente elegirá una cuenta al pagar.</p>
+                  </div>
+                  <ds-button type="button" variant="secondary" [disabled]="!canManage() || saving() || method.bankAccounts.length >= 10" (click)="addAccount(method)">
+                    <ds-icon name="plus" /> Añadir cuenta
+                  </ds-button>
+                </div>
+                @for (account of method.bankAccounts; track account; let index = $index) {
+                  <div class="bank-account" role="group" [attr.aria-label]="'Cuenta bancaria ' + (index + 1)">
+                    <div class="manual-method__header">
+                      <strong>{{ account.bank || 'Cuenta bancaria' }}</strong>
+                      <ds-button type="button" variant="ghost" [disabled]="!canManage() || saving()" (click)="removeAccount(method, account)">
+                        <ds-icon name="trash" /> Quitar cuenta
+                      </ds-button>
+                    </div>
+                    <div class="bank-account__fields">
+                      <label>Banco
+                        <input class="tw:console-field" [name]="'bank-' + index" [(ngModel)]="account.bank" maxlength="80" required />
+                      </label>
+                      <label>Titular
+                        <input class="tw:console-field" [name]="'holder-' + index" [(ngModel)]="account.holder" maxlength="100" required />
+                      </label>
+                      <label>Número de cuenta
+                        <input class="tw:console-field" [name]="'account-' + index" [(ngModel)]="account.account" maxlength="24" inputmode="numeric" pattern="[0-9]{6,24}" />
+                      </label>
+                      <label>CCI (20 dígitos)
+                        <input class="tw:console-field" [name]="'cci-' + index" [(ngModel)]="account.cci" maxlength="20" inputmode="numeric" pattern="[0-9]{20}" />
+                      </label>
+                    </div>
+                    <p>Completa al menos el número de cuenta o el CCI.</p>
+                  </div>
+                } @empty {
+                  <p>Agrega una cuenta para activar la transferencia bancaria.</p>
+                }
+              </div>
+            } @else {
+              <div class="manual-method__details">
+                <label class="manual-method__field">Titular de la cuenta
+                  <input class="tw:console-field" [name]="method.kind + '-holder'" [(ngModel)]="method.holder" maxlength="100" required />
+                </label>
+                <label class="qr-attachment" (dragover)="$event.preventDefault()" (drop)="dropQr(method, $event)">
+                  <input type="file" class="tw:sr-only" accept="image/png,image/jpeg" (change)="setQr(method, $event)" [attr.aria-describedby]="method.kind + '-qr-format'" />
+                  @if (method.qrImage; as qr) {
+                    <img class="qr-attachment__preview" [src]="qr" alt="Vista previa del código QR" width="64" height="64" />
+                  } @else {
+                    <span class="qr-attachment__icon"><ds-icon name="upload" [size]="1.15" /></span>
+                  }
+                  <span class="qr-attachment__text">
+                    <strong>{{ method.qrImage ? 'QR adjunto' : 'Adjunta tu QR de cobro' }}</strong>
+                    <span [id]="method.kind + '-qr-format'">PNG o JPG · Hasta 96 KB</span>
+                  </span>
+                  <span class="qr-attachment__action">{{ readingQr() ? 'Abriendo…' : method.qrImage ? 'Reemplazar' : 'Elegir imagen' }}</span>
+                </label>
+                @if (method.qrImage && canManage()) {
+                  <div><ds-button type="button" variant="ghost" [disabled]="saving() || readingQr()" (click)="removeQr(method)"><ds-icon name="trash" /> Quitar QR</ds-button></div>
+                }
+              </div>
+            }
+          }
+        </fieldset>
+      }
+      @if (error(); as message) { <p class="tw:feedback tw:feedback-danger" role="alert">{{ message }}</p> }
+      @if (success(); as message) { <p class="tw:feedback tw:feedback-success" role="status">{{ message }}</p> }
+      @if (canManage()) {
+        <div><ds-button type="submit" variant="secondary" [disabled]="saving() || readingQr()">{{ saving() ? 'Guardando…' : 'Guardar pagos manuales' }}</ds-button></div>
+      }
+    </form>
+  }
+</ds-form-section>

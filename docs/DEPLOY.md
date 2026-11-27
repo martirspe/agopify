@@ -24,7 +24,7 @@ Para habilitar el alta autónoma de WhatsApp por negocio, configura Embedded Sig
 ```bash
 cp .env.production.example .env
 nano .env
-bash scripts/ops.sh prod check
+bash scripts/deploy.sh check
 ```
 
 Mínimo:
@@ -53,7 +53,7 @@ Para probar, configura temporalmente `META_CAPI_TEST_EVENT_CODE` con el código 
 ## 3. Deploy
 
 ```bash
-bash scripts/ops.sh prod first
+bash scripts/deploy.sh first
 ```
 
 Hace todo: secretos, validación (incluido el token de Cloudflare), backup, build, arranque, nginx del VPS, firewall 80/443 y un certificado HTTPS comodín (`agopify.com` + `*.agopify.com`) que se renueva solo.
@@ -61,16 +61,16 @@ Hace todo: secretos, validación (incluido el token de Cloudflare), backup, buil
 ## 4. Día a día
 
 ```bash
-bash scripts/ops.sh prod update                                # actualizar
-bash scripts/ops.sh prod status                                # estado y salud de Compose
-bash scripts/ops.sh prod logs                                  # logs
+bash scripts/deploy.sh update                                # actualizar
+bash scripts/deploy.sh status                                # estado y salud de Compose
+bash scripts/deploy.sh logs                                  # logs
 bash scripts/backup.sh                              # backup (base, .env y fotos) → backups/
 bash scripts/restore-backup.sh backups/latest.tar.gz
 ```
 
-Ejecuta `bash scripts/ops.sh prod ...` únicamente desde `/opt/agopify` en el VPS Linux. `prod check` comprueba el host, Compose, sintaxis de scripts y nombres mínimos de configuración sin tocar servicios. `prod first` exige que aún no exista el volumen de Postgres; `prod update` exige que exista. Ambas acciones adquieren un bloqueo, llaman al flujo actual `scripts/deploy.sh`, que genera secretos iniciales si faltan, valida, respalda si aplica, construye imágenes, migra, arranca y configura nginx/TLS; después muestran el estado de Compose. `prod update` aún hace `git pull --ff-only` y build en el VPS: es el mecanismo transitorio, no una promoción de artefactos inmutables. `prod status` y `prod logs` son de solo lectura. El respaldo y la restauración permanecen como operaciones separadas; no se ejecuta seed implícito. No hay `prod rollback` porque la reversión de aplicación y datos no está ensayada como una sola acción. La salud pública se comprueba en `/api/v1/health`; la recuperación de datos sigue requiriendo la restauración deliberada descrita aquí. Este procedimiento no se verificó en el VPS durante la adopción local.
+Ejecuta `bash scripts/deploy.sh <acción>` desde `/opt/agopify` en el VPS Linux. `check` revisa Compose y la sintaxis sin modificar servicios ni archivos privados; en un primer arranque usa valores sintéticos solo para verificar la estructura de Compose, pues `first` genera dos secretos. `first` exige un volumen de base de datos nuevo; `update` exige el volumen existente, Postgres activo, un backup correcto, imágenes anteriores disponibles y un checkout limpio antes de actualizar código. Ambos toman un bloqueo y construyen las imágenes antes de reemplazar contenedores. El script conserva imágenes anteriores y, si falla la activación, intenta recuperarlas. **Esto no revierte migraciones de base de datos**: revisar los logs y el backup antes de repetir. `status` y `logs` consultan Compose. Backup, restore y configuración del host siguen en sus scripts especializados; no hay rollback automático completo probado. El deploy aún construye desde Git en el VPS y no promueve imágenes inmutables. Como hay una sola réplica por servicio, una actualización correcta puede causar una interrupción breve durante la recreación. No se probó este flujo en el VPS durante esta edición.
 
-Antes del corte en el VPS: comprobar allí que `.env` contiene los nombres requeridos por Compose y la API, que `APP_ENV` y `NODE_ENV` llegan como `production`, y que las claves de cifrado siguen siendo las de esa instalación; ejecutar `bash scripts/ops.sh prod check`; revisar el volumen `agopify_pgdata`, los backups y la salud actual. `.env.production` local no es leído por este flujo. Confirmar los consumidores externos de `scripts/deploy.sh` antes de retirar ese comando heredado.
+Antes del corte en el VPS: comprobar allí que `.env` contiene los nombres requeridos por Compose y la API, que `APP_ENV` y `NODE_ENV` llegan como `production`, y que las claves de cifrado siguen siendo las de esa instalación; ejecutar `bash scripts/deploy.sh check`; revisar el volumen `agopify_pgdata`, los backups y la salud actual. `.env.production` local no es leído por este flujo. Los comandos legacy sin acción y con `--pull` siguen admitidos durante la transición; confirmar sus consumidores externos antes de retirarlos.
 
 Operadores de Agopify (superadmin y admin de la plataforma). Es la única forma de dar ese rol: el registro público no puede. Usa el modo interactivo para que la contraseña no quede en el historial:
 

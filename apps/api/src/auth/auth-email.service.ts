@@ -60,10 +60,7 @@ export class AuthEmailService {
     purpose: 'login-code' | 'signup-code' | 'verify-code',
     code: string,
   ): Promise<void> {
-    const title =
-      purpose === 'login-code'
-        ? 'Tu código para entrar a Agopify'
-        : 'Confirma tu correo en Agopify';
+    const title = purpose === 'login-code' ? 'Código de acceso' : 'Verifica tu correo';
     const description =
       'Este código vence en 10 minutos y se puede usar una sola vez. Si no lo solicitaste, ignora este correo.';
     await this.deliver(
@@ -100,7 +97,7 @@ export class AuthEmailService {
           body: JSON.stringify({
             from,
             to: [to],
-            subject: `${title} · Agopify`,
+            subject: title,
             html,
             text,
           }),
@@ -116,7 +113,7 @@ export class AuthEmailService {
               this.config.get<string>('SES_CONFIGURATION_SET') || undefined,
             Content: {
               Simple: {
-                Subject: { Data: `${title} · Agopify`, Charset: 'UTF-8' },
+                Subject: { Data: title, Charset: 'UTF-8' },
                 Body: {
                   Html: { Data: html, Charset: 'UTF-8' },
                   Text: { Data: text, Charset: 'UTF-8' },

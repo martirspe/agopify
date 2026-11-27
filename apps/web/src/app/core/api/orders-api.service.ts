@@ -33,6 +33,7 @@ export type PaymentDto = {
   currency: string;
   checkoutUrl: string | null;
   externalId: string | null;
+  rawPayload?: { bank?: string; lastDigits?: string } | null;
   createdAt: string;
 };
 
@@ -51,6 +52,8 @@ export type OrderDto = {
   id: string;
   status: OrderStatus;
   channel: string;
+  paymentState?: string | null;
+  expiresAt?: string | null;
   delivery: OrderDelivery | null;
   /** Buyer's preferred date for the services; the merchant confirms it in the chat. */
   serviceNote: string | null;

@@ -34,7 +34,7 @@ For a section using existing controls, read section polish and verification. Rea
 - Put reusable visual contracts in `packages/ui` and `packages/design-tokens`; keep feature styles for domain layout. Do not create local colors, spacing scales, radii, shadows or z-index conventions.
 - Consume `--ds-*` on console/marketing and `--store-*` on the tenant store. Preserve store themes and merchant customization; shared architecture does not mean identical surface styling.
 - Use the installed Tailwind integration and static classes. Do not introduce a UI library or a second icon system.
-- Use `ds-icon` and its typed registry. For missing Lucide icons update `scripts/sync-icons.mjs` and run `npm run icons:sync`; keep official brand SVGs in the existing brand registry. Use Manrope for UI and Satoshi for display.
+- Use `ds-icon` and its typed registry. For missing Lucide icons update `scripts/tools/sync-icons.mjs` and run `npm run icons:sync`; keep official brand SVGs in the existing brand registry. Use Manrope for UI and Satoshi for display.
 - Compose quick and primary actions with `ds-action-bar`; use `ds-save-bar` for form saving. Follow the DSM's sticky placement, brand, sizing and projection contracts rather than copying a bar into each page.
 - Preserve handlers, permissions, native form behavior and domain validation. A visual change does not authorize modifying payment flows, tenant boundaries or external messaging behavior.
 - Show page-shaped loading, actionable empty states, recoverable errors and clear operation feedback wherever applicable. Never display failed loading as empty data.

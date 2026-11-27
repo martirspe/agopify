@@ -12,6 +12,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, startWith } from 'rxjs';
+import { DsToastComponent, DsToastService } from '@agopify/ui';
 import {
   DsButtonComponent,
   DsCheckboxComponent,
@@ -167,7 +168,9 @@ function toCents(amount: number): number {
 @Component({
   selector: 'app-products-page',
   standalone: true,
+  providers: [DsToastService],
   imports: [
+    DsToastComponent,
     DsCheckboxComponent,
     DsSelectComponent,
     DsFormSectionComponent,
@@ -191,6 +194,7 @@ export class ProductsPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly maxMedia = MAX_MEDIA;
   readonly variantPageCount = computed(() => Math.max(1, Math.ceil(this.matchingVariants().length / 25)));
+  private readonly notifications = inject(DsToastService);
   private readonly api = inject(CatalogApiService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -371,7 +375,7 @@ export class ProductsPage {
   );
   readonly categoryDraft = signal('');
   readonly errorMessage = signal<string | null>(null);
-  readonly successMessage = signal<string | null>(null);
+  readonly exportWarning = signal<string | null>(null);
   readonly variantDrafts = signal<VariantDraft[]>([]);
   readonly axes = signal<VariantAxis[]>([]);
   readonly axesPending = signal(false);
@@ -830,7 +834,7 @@ export class ProductsPage {
     this.setEnabled.set(false);
     this.components.set([]);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.exportWarning.set(null);
     this.productForm.reset({
       audience: '',
       attributesText: '',
@@ -899,7 +903,7 @@ export class ProductsPage {
     this.handleLocked.set(true);
     this.showHandle.set(false);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.exportWarning.set(null);
     this.variantsEnabled.set((product.variants?.length ?? 0) > 0);
     this.media.set(
       (product.media ?? []).map((item) => ({
@@ -1751,7 +1755,7 @@ export class ProductsPage {
     if (this.exportingPackage() || !this.products().length) return;
     this.exportingPackage.set(true);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.exportWarning.set(null);
     try {
       const pack = await this.api.exportPackage();
       const url = URL.createObjectURL(pack.blob);
@@ -1760,11 +1764,8 @@ export class ProductsPage {
       link.download = pack.filename;
       link.click();
       URL.revokeObjectURL(url);
-      this.successMessage.set(
-        pack.warnings.length
-          ? `Paquete descargado. Aviso: ${pack.warnings[0]}`
-          : 'Paquete descargado. Puedes reimportarlo desde «Importar catálogo».',
-      );
+      this.exportWarning.set(pack.warnings[0] ?? null);
+      this.notifications.success('Paquete descargado');
     } catch {
       this.errorMessage.set(
         'No se pudo exportar el catálogo. Solo el dueño o un administrador puede hacerlo.',
@@ -2024,8 +2025,8 @@ export class ProductsPage {
     this.errorMessage.set(null);
     try {
       const editingId = this.editingId();
-      const saved = editingId
-        ? await this.api.update(editingId, {
+      await (editingId
+        ? this.api.update(editingId, {
             expectedUpdatedAt: this.editingVersion() ?? undefined,
             name: values.name.trim(),
             handle,
@@ -2041,7 +2042,7 @@ export class ProductsPage {
             ...extras,
             ...this.storeFields(values),
           })
-        : await this.api.create({
+        : this.api.create({
             name: values.name.trim(),
             handle,
             descriptionShort: values.descriptionShort.trim() || undefined,
@@ -2057,15 +2058,11 @@ export class ProductsPage {
             optionDefinitions: this.optionDefinitionsFromDrafts(),
             ...extras,
             ...this.storeFields(values),
-          });
+          }));
       this.editorOpen.set(false);
       this.editingId.set(null);
       this.draftDirty.set(false);
-      this.successMessage.set(
-        editingId
-          ? `"${saved.name}" actualizado.`
-          : `"${saved.name}" agregado al catálogo.`,
-      );
+      this.notifications.success(editingId ? 'Producto actualizado' : 'Producto agregado al catálogo');
       await this.load();
     } catch (error) {
       this.errorMessage.set(this.mapSaveError(error));
@@ -2092,7 +2089,7 @@ export class ProductsPage {
       await this.api.remove(productId);
       this.products.set(this.products().filter((product) => product.id !== productId));
       this.closeEditor();
-      this.successMessage.set(`"${name}" eliminado.`);
+      this.notifications.success('Producto eliminado');
     } catch (error) {
       this.errorMessage.set(
         error instanceof HttpErrorResponse && error.status === 409 && typeof error.error?.message === 'string'

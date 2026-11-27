@@ -14,6 +14,7 @@ import {
   CreateCheckoutDto,
   OrderAccessDto,
   PayOrderDto,
+  ReportManualPaymentDto,
   ShippingQuoteQueryDto,
 } from './dto/checkout.dto';
 
@@ -103,6 +104,18 @@ export class CheckoutController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     return this.checkout.pay(await this.access(slug, undefined, reply), id, dto);
+  }
+
+  @Post('orders/:id/manual-payment')
+  @RateLimit('store-manual-payment', 10)
+  @HttpCode(200)
+  async reportManualPayment(
+    @Param('slug') slug: string,
+    @Param('id') id: string,
+    @Body() dto: ReportManualPaymentDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return this.checkout.reportManualPayment(await this.access(slug, undefined, reply), id, dto);
   }
 
   @Post('orders/:id/cancel')

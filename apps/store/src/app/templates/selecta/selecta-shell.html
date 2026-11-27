@@ -12,7 +12,7 @@
   @if (customAnnouncement() === undefined && !editor.active()) {
     <div class="announcement">
       @if (freeFrom() > 0) {
-        <strong>Envío gratis</strong> en pedidos desde {{ freeLabel() }}@if (s.checkout.mode === 'online') { · Paga con Yape o tarjeta}
+        <strong>Envío gratis</strong> en pedidos desde {{ freeLabel() }}@if (s.checkout.publicKey) { · Paga con Yape o tarjeta}
       } @else {
         {{ s.tagline || 'Una selección para regalar. Un ritual para ti.' }}
       }

@@ -18,7 +18,7 @@ export class SelectaOrderPage extends OrderPage {
   private readonly catalog = inject(SelectaCatalog);
 
   readonly ended = computed(
-    () => this.order()?.status === 'CANCELLED' || (this.pending() && !this.processing() && !this.canPay()),
+    () => this.order()?.status === 'CANCELLED' || (this.pending() && !this.processing() && !this.manualReview() && !this.canPay()),
   );
   private readonly cancelledByChoice = computed(() => {
     const order = this.order();
@@ -38,6 +38,7 @@ export class SelectaOrderPage extends OrderPage {
       if (order.status === 'FULFILLING') return order.delivery ? 'Estamos preparando tu pedido.' : 'Estamos coordinando tu pedido.';
       return '¡Gracias, tu pago fue aprobado!';
     }
+    if (this.manualReview()) return 'Pago en revisión';
     if (this.cancelledByChoice()) return 'Tu pedido fue cancelado.';
     if (this.ended() && this.rejected()) return 'El pago no fue aprobado.';
     if (this.ended()) return 'La reserva terminó.';
@@ -48,6 +49,7 @@ export class SelectaOrderPage extends OrderPage {
     if (this.paid()) return this.hasDigital() && !this.order()?.delivery && !this.hasServices()
       ? 'Tu compra está confirmada. Revisa tu acceso digital y guarda este enlace para volver a tu pedido.'
       : 'Tu compra está confirmada. Guarda este enlace para consultar el estado de tu pedido y revisa las indicaciones de entrega o coordinación.';
+    if (this.manualReview()) return 'La tienda verificará el abono antes de confirmar tu pedido.';
     if (this.cancelledByChoice()) return 'Este pedido fue cancelado. Puedes volver a comprar cuando quieras.';
     if (this.ended() && this.rejected()) return 'Vuelve a tu carrito para intentarlo con otro medio de pago.';
     if (this.ended()) return 'Actualiza tu compra para consultar la disponibilidad actual.';

@@ -1,6 +1,6 @@
 // Read-only staging benchmark; pass a store origin and one published product handle.
 const [origin, handle] = process.argv.slice(2);
-if (!origin || !handle) throw new Error('Usage: node scripts/benchmark-recommendations.mjs STORE_ORIGIN PRODUCT_HANDLE');
+if (!origin || !handle) throw new Error('Usage: node scripts/ai/benchmark-recommendations.mjs STORE_ORIGIN PRODUCT_HANDLE');
 const target = new URL('/_api/recommendations', origin);
 target.searchParams.set('handles', handle);
 target.searchParams.set('context', 'cart');

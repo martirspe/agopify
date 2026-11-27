@@ -1,0 +1,14 @@
+# Scripts
+
+Ejecuta los comandos desde la raíz del repositorio. Los scripts de producción conservan sus rutas porque también pueden ser invocados desde el VPS.
+
+| Ruta | Responsabilidad |
+|---|---|
+| `deploy.sh`, `backup.sh`, `restore-backup.sh`, `bootstrap-host.sh` | Despliegue y recuperación; ver [guía](../docs/DEPLOY.md) |
+| `dev/` | `local.mjs`: apps en el host; `docker.mjs`: infraestructura, alternativa completa y pruebas aisladas; preparación de plantillas `.env` |
+| `themes/` | Creación, catálogo, validación y referencias visuales de temas |
+| `ai/` | Evaluaciones, entrenamiento y medición de recomendaciones |
+| `data/` | Taxonomía y preparación de la migración inicial |
+| `tools/` | Generación de iconos compartidos |
+
+Los comandos públicos están en [`package.json`](../package.json). `scripts/deploy.sh` es la única entrada para `check`, `first`, `update`, `status` y `logs` en producción. Los scripts de backup, restauración y host son operaciones independientes que llama el despliegue cuando corresponde.

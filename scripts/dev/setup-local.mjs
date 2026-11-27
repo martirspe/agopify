@@ -49,7 +49,10 @@ if (missingSecrets.length) {
 
 // Append missing non-secret keys from .env.example (commented or set defaults).
 const exampleLines = readFileSync(examplePath, 'utf8').split(/\r?\n/);
-const presentAfter = presentKeys(readFileSync(target, 'utf8'));
+const currentAfter = readFileSync(target, 'utf8');
+const presentAfter = presentKeys(currentAfter);
+// Documented optional keys already exist even when commented out.
+for (const match of currentAfter.matchAll(/^\s*#\s*([A-Z][A-Z0-9_]*)=/gm)) presentAfter.add(match[1]);
 const toAppend = [];
 for (const line of exampleLines) {
   const active = line.match(/^\s*([A-Z][A-Z0-9_]*)=(.*)$/);

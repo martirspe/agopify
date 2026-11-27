@@ -132,7 +132,13 @@ export class AgentsService {
     }
     const updated = await this.prisma.salesAgent.update({
       where: { id },
-      data: dto,
+      data: {
+        ...dto,
+        catalogOnlyFacts: true,
+        neverOfferDiscount: true,
+        neverInventShipping: true,
+        pauseOnHandoff: true,
+      },
       include: { channels: { select: { id: true } } },
     });
     if (

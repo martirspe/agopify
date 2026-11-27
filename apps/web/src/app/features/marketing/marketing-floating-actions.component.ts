@@ -1,10 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { DsIconComponent } from '@agopify/ui';
 
 @Component({
   selector: 'app-marketing-floating-actions',
-  imports: [DsIconComponent],
+  imports: [DsIconComponent, FormsModule],
   templateUrl: './marketing-floating-actions.component.html',
   styleUrl: './marketing-floating-actions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -12,7 +16,13 @@ import { DsIconComponent } from '@agopify/ui';
 export class MarketingFloatingActionsComponent {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly http = inject(HttpClient);
   readonly showBackToTop = signal(false);
+  readonly advisorOpen = signal(false);
+  readonly advisorBusy = signal(false);
+  readonly advisorDraft = signal('');
+  readonly advisorMessages = signal<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
+  readonly advisorError = signal('');
   readonly whatsappUrl =
     'https://wa.me/51957049957?text=' +
     encodeURIComponent('Hola, quisiera conocer más sobre Agopify. ¿Podemos conversar?');
@@ -45,5 +55,25 @@ export class MarketingFloatingActionsComponent {
       top: 0,
       behavior: view.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
+  }
+
+  async askAdvisor(): Promise<void> {
+    const prompt = this.advisorDraft().trim();
+    if (!prompt || this.advisorBusy()) return;
+    this.advisorDraft.set('');
+    this.advisorError.set('');
+    const history = this.advisorMessages().slice(-6).map(({ role, text }) => ({ role, text: text.slice(0, 2000) }));
+    this.advisorMessages.update((messages) => [...messages, { role: 'user', text: prompt }]);
+    this.advisorBusy.set(true);
+    try {
+      const reply = await firstValueFrom(this.http.post<{ text: string }>(
+        `${environment.apiBaseUrl}/console-assistant/public/reply`, { prompt, history },
+      ));
+      this.advisorMessages.update((messages) => [...messages, { role: 'assistant', text: reply.text }]);
+    } catch {
+      this.advisorError.set('No pudimos responder ahora. Inténtalo de nuevo o revisa los planes.');
+    } finally {
+      this.advisorBusy.set(false);
+    }
   }
 }

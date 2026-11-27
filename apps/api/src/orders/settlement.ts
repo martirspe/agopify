@@ -1,4 +1,5 @@
 import { Order, OrderItem, Prisma } from '@prisma/client';
+import { MANUAL_REVIEW_STATE } from '../payments/dto/manual-payment.dto';
 import { consumeStock, restoreStock } from './stock';
 import {
   releaseLiveOrder,
@@ -8,6 +9,9 @@ import {
 type SettlementOrder = Pick<
   Order,
   | 'id'
+  | 'tenantId'
+  | 'paymentState'
+  | 'paymentKey'
   | 'status'
   | 'stockState'
   | 'conversationId'
@@ -83,6 +87,13 @@ export async function releaseOrder(
   reason: string,
   paymentState?: string,
 ): Promise<void> {
+  if (order.paymentState === MANUAL_REVIEW_STATE && order.paymentKey) {
+    await tx.payment.updateMany({
+      where: { tenantId: order.tenantId, orderId: order.id, idempotencyKey: order.paymentKey, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    });
+    paymentState ??= 'manual_cancelled';
+  }
   if (order.channel === 'TIKTOK_LIVE')
     await releaseLiveOrder(tx, order.id, paymentState === 'expired');
   if (order.stockState === 'held' || order.stockState === 'sold') {

@@ -17,85 +17,70 @@ apps/api     NestJS API (`/api/v1`, Swagger at `/docs`)
 apps/web     Angular console + marketing
 apps/store   Tienda pública por tenant (SSR, `{slug}.dominio`)
 packages/*   Design system, tokens y contratos compartidos
+scripts/     Operación, desarrollo y herramientas; ver scripts/README.md
 ```
 
-## Desarrollo (Docker)
+## Desarrollo local
 
-Todo el día a día corre en Docker. No hace falta instalar Node ni Postgres en el host.
-
-### Requisitos
-
-- Docker Desktop (Compose v2) en marcha
-- En la raíz del repo: `package.json` y `docker-compose.dev.yml` (para `npm run …`)
-
-### Primer arranque / día a día
+Node >= 22 compatible con Angular 22, npm y Docker Desktop (Compose v2).
+Ejecuta desde la raíz:
 
 ```bash
+npm ci
 npm run dev
 ```
 
-Interfaz operativa equivalente: `bash scripts/ops.sh dev setup`, `bash scripts/ops.sh dev up`, `bash scripts/ops.sh dev down`, `bash scripts/ops.sh dev logs` y `bash scripts/ops.sh dev check` (requiere Bash y Node en el equipo de desarrollo).
+El comando prepara la configuración privada de la API, inicia PostgreSQL en Docker,
+genera Prisma, aplica las migraciones y carga la taxonomía. Después ejecuta API,
+consola y tienda en el host, con logs identificados y recarga nativa sin sondeo de Docker.
+Conserva el volumen PostgreSQL existente (agopify_pg). Detén los otros proyectos
+antes de arrancar: PostgreSQL conserva el puerto 5432 y la tienda usa 4300. Al pasar a este modo detiene
+los contenedores de aplicaciones para liberar sus puertos; no elimina datos.
 
-Eso:
+| Comando | Acción |
+|---|---|
+| `npm run dev` | Infraestructura y las tres apps locales |
+| `npm run dev:api` | Solo API local, con preparación de Prisma y base |
+| `npm run dev:web` | Solo consola local |
+| `npm run dev:store` | Solo tienda local |
+| `npm run dev:redis` | Las tres apps y Redis local en Docker |
+| `npm run dev:all` | Las tres apps, Redis y Qdrant |
+| `npm run docker:up` | Solo PostgreSQL |
+| `npm run docker:down` | Detiene Docker sin borrar volúmenes |
+| `npm run docker:logs` | Logs de infraestructura |
+| `npm run docker:ps` | Estado de contenedores |
+| `npm run dev:docker` | Alternativa: todas las apps en Docker |
+| `npm run test:docker` | Unit + e2e con API, PostgreSQL, Redis y Qdrant temporales en red aislada |
 
-1. Crea o completa `apps/api/.env` desde `.env.example` (secretos locales aleatorios si faltan).
-2. Levanta Postgres + API + consola (`web`) + tienda (`store`).  
-   `deps` es un one-shot (`npm ci` + Prisma generate) y sale; no queda un contenedor de más corriendo.
-3. Aplica migraciones (`0001_init` en base vacía) y arranca Nest / Angular con recarga en caliente.
+Los comandos individuales requieren infraestructura disponible: primero ejecuta
+`npm run docker:up`. Ctrl+C detiene los procesos locales; PostgreSQL sigue disponible.
+Antes de usar `dev:docker`, detén las apps locales con Ctrl+C.
 
-Cuando `docker compose ps` muestre `api`, `web` y `store` healthy:
-
-| Qué | URL |
-|-----|-----|
+| Servicio | Dirección |
+|---|---|
 | Consola | http://localhost:4201 |
-| API / health | http://localhost:3100/api/v1/health |
+| API | http://localhost:3100/api/v1 |
 | Swagger | http://localhost:3100/docs |
-| Tiendas | http://`{slug}`.localhost:4300 |
-| Postgres (host) | `localhost:5432` — usuario/clave/db: `postgres` / `postgres` / `agopify` |
+| Tienda | http://{slug}.localhost:4300 |
+| PostgreSQL | localhost:5432 (postgres / postgres / agopify) |
 
-Usa siempre **`localhost`** (no `127.0.0.1` en el navegador): los puertos escuchan en loopback y los enlaces de Docker Desktop redirigen a `localhost`.
+### Configuración y cambios
 
-### Servicios opcionales
+La configuración privada de desarrollo se mantiene en `apps/api/.env`; la raíz
+`.env` corresponde a Compose de producción. El lanzador fija APP_ENV/NODE_ENV en
+development, las URLs locales, CORS y DATABASE_URL sin reescribir credenciales.
+`dev:redis` y `dev:all` fijan REDIS_URL en localhost; `dev:all` también fija QDRANT_URL.
+Para procesos individuales puedes pasar `-- --redis` o `-- --vector`.
+Con servicios personalizados, usa direcciones accesibles desde el host en las variables
+opcionales de `apps/api/.env` (no los nombres internos redis o qdrant).
 
-| Comando | Qué añade | Cuándo |
-|---------|-----------|--------|
-| `npm run dev:redis` | Redis | Recuperación / caché conversion; luego `REDIS_URL=redis://redis:6379/0` en `apps/api/.env` y reinicia el API |
-| `npm run dev:all` | Igual que `dev:redis` (la tienda ya va en `dev`) | Alias cómodo |
-| Profile `recommendations-vector` | Qdrant | Búsqueda semántica (sin él basta el full-text de Postgres) |
-
-```bash
-docker compose -f docker-compose.dev.yml --profile recommendations-vector up -d qdrant
-# y en apps/api/.env: QDRANT_URL=http://qdrant:6333
-```
-
-### Comandos útiles
-
-```bash
-npm run docker:ps      # estado
-npm run docker:logs    # api + web (añade store si lo levantaste: npm run docker:logs -- store)
-npm run docker:down    # apaga el stack (incluye perfiles)
-npm run test:docker    # unit + e2e en DB aislada agopify_test (stack core debe estar up)
-```
-
-### Configuración local
-
-La API valida su configuración en `apps/api/src/config/env.validation.ts` antes de abrir el puerto. Compose fija `APP_ENV=development` y `NODE_ENV=development`; CI usa `test` para ambos y Compose de producción usa `production` para ambos. En un futuro staging, usar `APP_ENV=staging` y `NODE_ENV=production`. Una combinación contradictoria detiene el arranque. Los archivos `.env` activos son privados: `apps/api/.env` en desarrollo y `.env` en el VPS; no se copian credenciales entre instalaciones. Los ejemplos versionados son `.env.example` y `.env.production.example`.
-
-Para validar la configuración de la API sin abrir el servidor: `npm run env:check -w @agopify/api` desde la raíz (lee `apps/api/.env`) o `npm run env:check` desde `apps/api`. En producción, Compose suministra las variables y la API valida antes de escuchar. `scripts/deploy.sh` conserva sus comprobaciones de host y Compose. El archivo `.env.production` no forma parte de los comandos documentados.
-
-- Variables: `apps/api/.env` (plantilla: [`.env.example`](./.env.example)). Docker sobrescribe `PORT`, `DATABASE_URL`, `CORS_ORIGINS` y URLs públicas dentro del contenedor.
-- El stack de desarrollo no pasa identificadores de medición al servicio web: GA4 y los píxeles de Meta/TikTok permanecen inactivos allí. El `.env` de la raíz lo usa Compose de producción; no sirve para activar medición en `npm run dev`.
-- `OPENAI_API_KEY` opcional: sin clave el vendedor usa respuestas deterministas; con clave, playground y canales usan el modelo.
-- Meta / Turnstile / Mercado Pago: solo si pruebas esas integraciones (ver comentarios en `.env.example`).
-
-### Flujo habitual de código
-
-- Guardar un archivo recarga API (Nest `--watch`) y consola (`ng serve` con sondeo; necesario en Docker Desktop/Windows).
-- Tras cambiar `package.json` / lock: `npm run dev` otra vez para que `deps` rehaga `npm ci`.
-- Migración nueva:  
-  `docker compose -f docker-compose.dev.yml exec api npx prisma migrate dev --name <snake_case>`
-- Una sola vez si vienes del stack Docker antiguo: `npm run docker:clean-legacy` (conserva el volumen de Postgres).
-- Puertos distintos de selecta (3000/4200/5433): ambos stacks pueden correr a la vez.
+Tras cambiar dependencias: `npm ci`. Migraciones nuevas: `npm run prisma:migrate -w @agopify/api -- --name <snake_case>`.
+Validación de configuración: `npm run env:check -w @agopify/api`.
+En modo Docker completo, las migraciones y dependencias se preparan dentro del contenedor.
+Logs de apps Docker: `npm run docker:logs -- api web store`.
+Las pruebas Docker preparan las dependencias y los secretos locales, aplican las
+migraciones en una base temporal y retiran PostgreSQL, Redis y Qdrant al finalizar.
+Los e2e se ejecutan en serie para reducir la presión de memoria del entorno local.
 
 ### Usuarios en desarrollo
 
@@ -122,9 +107,9 @@ Guía completa: [`docs/DEPLOY.md`](./docs/DEPLOY.md).
 
 ```bash
 cp .env.production.example .env   # dominio, CERTBOT_EMAIL y CLOUDFLARE_API_TOKEN
-bash scripts/ops.sh prod check
-bash scripts/ops.sh prod first             # instalación nueva, solo en /opt/agopify
-bash scripts/ops.sh prod update            # instalación existente, solo en /opt/agopify
+bash scripts/deploy.sh check
+bash scripts/deploy.sh first             # instalación nueva, solo en /opt/agopify
+bash scripts/deploy.sh update            # instalación existente, solo en /opt/agopify
 ```
 
 Fotos S3/CloudFront y SES (opcional): Terraform en `infra/terraform/`, guía en [`docs/TERRAFORM.md`](./docs/TERRAFORM.md).

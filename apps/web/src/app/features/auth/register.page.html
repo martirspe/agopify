@@ -2,7 +2,7 @@
   [title]="phase() === 'code' ? 'Verifica tu correo' : 'Crear cuenta'"
   [lead]="
     phase() === 'code'
-      ? 'Solo falta confirmar tu correo para empezar.'
+      ? 'Tu cuenta se creará únicamente cuando verifiques tu correo.'
       : googleAvailable()
         ? 'Elige Google o confirma tu correo. No necesitas una contraseña.'
         : 'Confirma tu correo y empieza a configurar tu negocio.'
@@ -135,7 +135,7 @@
           ? 'Enviando código…'
           : requestCooldown() > 0
             ? 'Enviar en ' + requestCooldown() + ' s'
-            : 'Crear mi cuenta'
+            : 'Enviar código de verificación'
       }}</ds-button>
       @if (googleAvailable()) {
         <p class="auth-divider">o continúa con Google</p>

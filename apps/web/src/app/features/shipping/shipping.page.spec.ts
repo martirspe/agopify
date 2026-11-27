@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ShippingApiService, type ShippingSettingsView } from '../../core/api/shipping-api.service';
 import { ShippingPage } from './shipping.page';
 
@@ -18,7 +19,7 @@ async function setup(fail = false) {
     ubigeos: vi.fn(async () => [{ code: '150101', department: 'Lima', province: 'Lima', district: 'Lima' }]),
     update: vi.fn(async () => saved),
   };
-  TestBed.configureTestingModule({ imports: [ShippingPage], providers: [{ provide: ShippingApiService, useValue: api }] });
+  TestBed.configureTestingModule({ imports: [ShippingPage], providers: [provideRouter([]), { provide: ShippingApiService, useValue: api }] });
   const fixture = TestBed.createComponent(ShippingPage);
   fixture.detectChanges(); await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
@@ -41,17 +42,16 @@ describe('shipping configuration feedback', () => {
     expect(api.update).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeNull();
   });
-  it('keeps saved options distinct from pending changes and preserves them after a failed save', async () => {
+  it('preserves edits after a failed save and can restore the saved configuration', async () => {
     const { fixture, page, api } = await setup();
     page.form.controls.olvaEnabled.setValue(false); page.form.markAsDirty(); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Cambios sin guardar');
-    const summary = fixture.nativeElement.querySelector('[aria-label="Opciones de entrega guardadas"]');
-    expect(summary.textContent).toContain('Olva Courier');
-    expect(summary.textContent).toContain('Guarda los cambios');
     api.update.mockRejectedValueOnce(new Error('offline'));
     await page.save(); fixture.detectChanges();
     expect(page.form.dirty).toBe(true);
-    expect(page.options()).toEqual(saved.options);
+    expect(page.form.controls.olvaEnabled.value).toBe(false);
+    page.discardChanges();
+    expect(page.form.controls.olvaEnabled.value).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('No se pudo guardar');
   });
 
@@ -103,6 +103,7 @@ describe('shipping configuration feedback', () => {
     await saving; fixture.detectChanges();
     expect(page.form.pristine).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Envíos actualizados');
-    expect(fixture.nativeElement.querySelector('[aria-label="Opciones de entrega guardadas"]').textContent).toContain('Recojo en tienda');
+    expect(page.form.controls.pickupEnabled.value).toBe(true);
+    expect(page.form.controls.pickupAddress.value).toBe('Local de prueba');
   });
 });

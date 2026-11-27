@@ -1,6 +1,6 @@
 # Agopify
 
-Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") plus a public web store per tenant. Brownfield npm-workspaces monorepo, Node >= 22, Docker-first development.
+Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") plus a public web store per tenant. Brownfield npm-workspaces monorepo, Node >= 22, Local app processes with Docker infrastructure for development.
 
 ## Authority
 1. Executable code > tests > config/CI/Docker > the user's instructions for the task.
@@ -38,11 +38,11 @@ Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") pl
 - S3/CloudFront media, SES email, AWS IAM, deliverability and Terraform (`infra/terraform/`): `agopify-aws`
 - Reviewing a diff or PR: `agopify-review`
 - Full release pass (cleanup + security + copy + prod config): `agopify-production-readiness`, which runs `agopify-dead-code-cleanup`, `agopify-security-audit` and `agopify-copy-audit` (each also usable alone)
-- Docker/deploy: `docker-compose*.yml`, `Dockerfile`, `docker/nginx/`, `scripts/docker.mjs`, `scripts/deploy.sh`, `docs/DEPLOY.md`.
+- Docker/deploy: `docker-compose*.yml`, `Dockerfile`, `docker/nginx/`, `scripts/dev/docker.mjs`, `scripts/deploy.sh`, `docs/DEPLOY.md`. Índice de scripts: `scripts/README.md`.
 
 ## Canonical commands (repo root)
-- Dev Docker: see `README.md` → Desarrollo. Canonical: `npm run dev` (postgres + api + console + store). Optional: `dev:redis` / `dev:all`.
-- `npm run test:docker` (api unit + e2e on isolated `agopify_test`; dev stack must be up)
+- Dev Docker: see `README.md` → Desarrollo. Canonical: `npm run dev` (postgres in Docker; api + console + store on host). Full Docker: `npm run dev:docker`. Optional: `dev:redis` / `dev:all`.
+- `npm run test:docker` (api unit + e2e on isolated `agopify_test`; uses temporary API, PostgreSQL, Redis and Qdrant containers on an isolated network without host ports)
 - `npm run build:api` · `npm run build:web` · `npm run build:store`
 - `npm run lint` (api eslint with `--fix` + web dev build; it rewrites files)
 - `npm run prisma:generate`

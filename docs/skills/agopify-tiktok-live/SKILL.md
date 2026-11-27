@@ -49,7 +49,7 @@ Load the repository's data, security or UI skill only when the change needs thos
 
 ## Verify the affected change
 
-Use Docker's mounted dependency volumes, not assumptions about the host's generated Prisma client. If a delegate such as `recoveryCart` or `liveReservation` is missing, run Prisma generation inside API, then check migration status. A migration alone does not generate client types. If Docker is absent from PATH on Windows, use the locator already implemented in `scripts/docker.mjs` and verify `compose ps` before concluding the stack is unavailable.
+Use Docker's mounted dependency volumes, not assumptions about the host's generated Prisma client. If a delegate such as `recoveryCart` or `liveReservation` is missing, run Prisma generation inside API, then check migration status. A migration alone does not generate client types. If Docker is absent from PATH on Windows, use the locator already implemented in `scripts/dev/docker.mjs` and verify `compose ps` before concluding the stack is unavailable.
 
 Focused baseline commands:
 

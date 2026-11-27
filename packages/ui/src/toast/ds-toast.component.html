@@ -1,0 +1,11 @@
+<div class="toast-region" role="status" aria-atomic="true">
+  @if (notifications.toast(); as toast) {
+    <div class="toast">
+      <span class="toast-mark" aria-hidden="true"><ds-icon name="check" [size]="1.125" /></span>
+      <div class="toast-copy">
+        <strong>{{ toast.message }}</strong>
+        @if (toast.detail) { <span>{{ toast.detail }}</span> }
+      </div>
+    </div>
+  }
+</div>

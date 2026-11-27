@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { LoginPage } from './login.page';
 import { RegisterPage } from './register.page';
+import { readPendingRegistration, savePendingRegistration, clearPendingRegistration } from './pending-registration';
 import { suggestAuthEmail } from './email-suggestion';
 
-afterEach(() => TestBed.resetTestingModule());
+afterEach(() => { TestBed.resetTestingModule(); clearPendingRegistration(); });
 async function setup<T extends typeof LoginPage | typeof RegisterPage>(component: T) {
   const challenge = { challengeId: 'a'.repeat(96), expiresIn: 600, resendAfter: 60, message: 'Revisa tu correo.' };
   const auth = {
@@ -52,6 +53,29 @@ describe('Passwordless entry pages', () => {
     await page.resendCode(); expect(auth.requestRegisterCode).toHaveBeenCalledTimes(1);
     await page.verifyCode('123456');
     expect(navigate).toHaveBeenCalledWith('/orders?status=PAID');
+  });
+  it('resumes verification after navigation and clears the draft only after successful proof', async () => {
+    const registration = { fullName: 'Test Owner', businessName: 'Test Business', email: 'owner@example.test', acceptTerms: true };
+    savePendingRegistration({ registration, challengeId: 'b'.repeat(96), resendAt: Date.now() + 30000, expiresAt: Date.now() + 600000, discardAt: Date.now() + 86400000 });
+    const { fixture, auth } = await setup(RegisterPage);
+    const page = fixture.componentInstance as unknown as RegisterPage;
+    expect(page.phase()).toBe('code');
+    expect(page.form.getRawValue()).toEqual(registration);
+    expect(auth.requestRegisterCode).not.toHaveBeenCalled();
+    await page.verifyCode('123456');
+    expect(auth.verifyRegisterCode).toHaveBeenCalledWith('b'.repeat(96), '123456', undefined);
+    expect(readPendingRegistration()).toBeNull();
+  });
+  it('keeps the registration form when code delivery fails', async () => {
+    const { fixture, auth, navigate } = await setup(RegisterPage);
+    const page = fixture.componentInstance as unknown as RegisterPage;
+    page.form.setValue({ fullName: 'Test Owner', businessName: 'Test Business', email: 'owner@example.test', acceptTerms: true });
+    auth.requestRegisterCode.mockRejectedValueOnce(new Error('Delivery failed'));
+    await page.submit();
+    expect(page.phase()).toBe('details');
+    expect(page.errorMessage()).toContain('No pudimos enviar');
+    expect(page.form.controls.email.value).toBe('owner@example.test');
+    expect(navigate).not.toHaveBeenCalled();
   });
   it('suggests known email mistakes without silently changing the address', () => {
     expect(suggestAuthEmail('owner@gmial.com')).toBe('owner@gmail.com');

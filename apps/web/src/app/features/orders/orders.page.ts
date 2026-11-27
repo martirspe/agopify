@@ -1,3 +1,4 @@
+import { DsToastComponent, DsToastService } from '@agopify/ui';
 import { DsCheckboxComponent, DsDisclosureComponent, DsModalDirective, DsSelectComponent } from '@agopify/ui';
 import {
   ChangeDetectionStrategy,
@@ -25,6 +26,7 @@ import {
   OrdersApiService,
   ProductOption,
 } from '../../core/api/orders-api.service';
+import { AuthApiService } from '../../core/auth/auth-api.service';
 import { readOrderList } from './order-list';
 
 type ViewMode = 'table' | 'kanban';
@@ -42,7 +44,13 @@ const KANBAN_COLUMNS: Array<{ id: OrderStatus; label: string }> = [
 @Component({
   selector: 'app-orders-page',
   standalone: true,
-  imports: [DsCheckboxComponent, DsDisclosureComponent, DsModalDirective, DsSelectComponent,
+  providers: [DsToastService],
+  imports: [
+    DsToastComponent,
+    DsCheckboxComponent,
+    DsDisclosureComponent,
+    DsModalDirective,
+    DsSelectComponent,
     DatePipe,
     ReactiveFormsModule,
     RouterLink,
@@ -57,6 +65,7 @@ const KANBAN_COLUMNS: Array<{ id: OrderStatus; label: string }> = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrdersPage {
+  private readonly notifications = inject(DsToastService);
   private readonly api = inject(OrdersApiService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -82,7 +91,6 @@ export class OrdersPage {
   readonly statusFilter = signal<OrderStatus | 'ALL'>('ALL');
   readonly mockMode = signal(true);
   readonly errorMessage = signal<string | null>(null);
-  readonly successMessage = signal<string | null>(null);
   readonly createOpen = signal(false);
   readonly trackingDraft = signal('');
   readonly reconcileDraft = signal('');
@@ -259,7 +267,7 @@ export class OrdersPage {
 
   openCreate(): void {
     this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.notifications.clear();
     this.createOpen.set(true);
     this.createForm.reset({
       productId: this.products()[0]?.id ?? '',
@@ -280,7 +288,7 @@ export class OrdersPage {
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
       this.errorMessage.set('Revisa el producto y la cantidad antes de crear el pedido.');
-      this.host.nativeElement.querySelector<HTMLElement>('[formControlName="quantity"].ng-invalid')?.focus();
+      this.host.nativeElement.querySelector<HTMLElement>('[formControlName].ng-invalid')?.focus();
       return;
     }
     const product = this.products().find(
@@ -309,14 +317,14 @@ export class OrdersPage {
         ],
         createPaymentLink: values.createPaymentLink,
       });
-      this.successMessage.set(
-        values.createPaymentLink
-          ? 'Pedido creado con enlace de pago.'
-          : 'Pedido creado.',
-      );
       this.createOpen.set(false);
       await this.load();
       this.selected.set(order);
+      this.notifications.success(
+        values.createPaymentLink
+          ? 'Pedido creado con enlace de pago'
+          : 'Pedido creado',
+      );
     } catch {
       this.errorMessage.set('No se pudo crear el pedido.');
     } finally {
@@ -331,7 +339,7 @@ export class OrdersPage {
     this.detailLoading.set(true);
     this.detailFailed.set(false);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.notifications.clear();
     this.trackingDraft.set('');
     this.reconcileDraft.set('');
     try {
@@ -364,17 +372,29 @@ export class OrdersPage {
         Boolean(order.conversationId),
       );
       this.selected.set(updated);
-      this.successMessage.set('Link de pago generado.');
+      this.notifications.success('Enlace de pago generado');
       await this.load();
     } catch {
-      this.errorMessage.set('No se pudo crear el link de pago.');
+      this.errorMessage.set('No pudimos generar el enlace de pago. Inténtalo de nuevo.');
     } finally {
       this.saving.set(false);
     }
   }
 
+  private readonly auth = inject(AuthApiService);
+  readonly canReviewManualPayments = () => this.auth.isManager();
+
+  manualPaymentLabel(provider: string): string | null {
+    switch (provider) {
+      case 'yape_qr': return 'Yape por QR';
+      case 'plin_qr': return 'Plin por QR';
+      case 'bank_transfer': return 'Transferencia bancaria';
+      default: return null;
+    }
+  }
+
   canCollect(order: OrderDto): boolean {
-    return order.status === 'DRAFT' || order.status === 'PENDING_PAYMENT';
+    return order.paymentState !== 'manual_review' && (order.status === 'DRAFT' || order.status === 'PENDING_PAYMENT');
   }
 
   async simulatePay(order: OrderDto): Promise<void> {
@@ -383,7 +403,7 @@ export class OrdersPage {
     this.saving.set(true);
     try {
       await this.api.simulatePayment(payment.id);
-      this.successMessage.set('Pago simulado · pedido marcado como Pagado.');
+      this.notifications.success('Pago de prueba registrado');
       await this.load();
       this.selected.set(await this.api.get(order.id));
     } catch {
@@ -422,7 +442,7 @@ export class OrdersPage {
     this.errorMessage.set(null);
     try {
       const result = await this.api.reconcile(order.id, this.reconcileDraft().trim() || undefined);
-      this.successMessage.set(`Mercado Pago ${result.reference}: ${this.providerStatusLabel(result.providerStatus)}.`);
+      this.notifications.success(`Mercado Pago ${result.reference}: ${this.providerStatusLabel(result.providerStatus)}.`);
       this.reconcileDraft.set('');
       await this.load();
       this.selected.set(await this.api.get(order.id));
@@ -485,11 +505,12 @@ export class OrdersPage {
   }
 
   async copyLink(url: string): Promise<void> {
+    this.errorMessage.set(null);
     try {
       await navigator.clipboard.writeText(url);
-      this.successMessage.set('Link copiado al portapapeles.');
+      this.notifications.success('Enlace copiado');
     } catch {
-      this.errorMessage.set('No se pudo copiar el link.');
+      this.errorMessage.set('No pudimos copiar el enlace. Abre la página de pago y copia la dirección desde el navegador.');
     }
   }
 
@@ -518,7 +539,7 @@ export class OrdersPage {
       case 'DRAFT':
         return 'Borrador';
       case 'PENDING_PAYMENT':
-        return 'Por pagar';
+        return order?.paymentState === 'manual_review' ? 'Pago en revisión' : 'Por pagar';
       case 'PAID':
         return 'Pagado';
       case 'FULFILLING':
@@ -564,6 +585,13 @@ export class OrdersPage {
       case 'DRAFT':
         return [{ status: 'CANCELLED', label: 'Cancelar' }];
       case 'PENDING_PAYMENT':
+        if (order.paymentState === 'manual_review') {
+          if (!this.canReviewManualPayments()) return [];
+          return [
+            { status: 'PAID', label: 'Confirmar abono' },
+            { status: 'CANCELLED', label: 'Cancelar pedido' },
+          ];
+        }
         return [{ status: 'CANCELLED', label: 'Cancelar' }];
       case 'PAID':
         return order.delivery ? [prepare, ship, complete] : [prepare, complete];

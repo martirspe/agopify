@@ -19,6 +19,55 @@
   @include meta.load-css('store-base');
 }
 
+/* Thin native scrollbars inherit each storefront's palette. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--store-text) 45%, transparent) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    html {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+
+    :where(html, body, body *)::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    :where(html, body, body *)::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    :where(html, body, body *)::-webkit-scrollbar-track,
+    :where(html, body, body *)::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    :where(html, body, body *)::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--store-text) 45%, transparent);
+      background-clip: padding-box;
+      border: 1px solid transparent;
+      border-radius: 999px;
+    }
+
+    :where(html, body, body *)::-webkit-scrollbar-thumb:hover {
+      background-color: color-mix(in srgb, var(--store-text) 65%, transparent);
+    }
+  }
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  html {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
 /* Editable texts render their own line breaks (see core/store-editor.ts). */
 .store-edit-multiline {
   white-space: pre-line;

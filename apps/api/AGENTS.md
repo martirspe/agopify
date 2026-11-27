@@ -20,5 +20,5 @@ Global rules live in the root `AGENTS.md`. Data work: `agopify-data` skill. Auth
 
 ## Tests
 - Unit: `src/**/*.spec.ts` next to the source (jest `rootDir: src`). E2E: `test/*.e2e-spec.ts` (`test/storefront-isolation.e2e-spec.ts` is the tenant-isolation reference).
-- Focused run inside the dev stack: `docker compose -f docker-compose.dev.yml exec api npx jest <file-pattern>`.
+- Focused local unit tests: `npm run test -w @agopify/api -- <file-pattern>`. With `npm run dev:docker`, `docker compose -f docker-compose.dev.yml exec api npx jest <file-pattern>` is also available.
 - Full suite: `npm run test:docker`. Build: `npm run build:api`.

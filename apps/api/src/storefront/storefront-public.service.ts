@@ -266,13 +266,15 @@ export class StorefrontPublicService {
   }
 
   async checkout(tenantId: string): Promise<StorefrontCheckout> {
-    const [account, activeCoupons] = await Promise.all([
+    const [account, activeCoupons, manualMethods] = await Promise.all([
       this.accounts.publicCheckout(tenantId),
       this.prisma.coupon.count({ where: { tenantId, isActive: true } }),
+      this.accounts.manualMethods(tenantId),
     ]);
-    const simulator = !account && this.accounts.simulatorAllowed();
+    const simulator = !account && !manualMethods.length && this.accounts.simulatorAllowed();
     return {
-      mode: account || simulator ? 'online' : 'whatsapp',
+      mode: account || simulator || manualMethods.length ? 'online' : 'whatsapp',
+      ...(manualMethods.length && { manualPaymentKinds: manualMethods.map(({ kind }) => kind) }),
       publicKey: account?.publicKey ?? null,
       liveMode: account?.liveMode ?? false,
       simulator,

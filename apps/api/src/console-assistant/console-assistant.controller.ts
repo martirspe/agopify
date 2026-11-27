@@ -14,12 +14,14 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/auth.decorators';
+import { Public } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { RateLimit } from '../rate-limit/rate-limit.decorator';
 import { ConsoleAssistantService } from './console-assistant.service';
 import {
   CONSOLE_ASSISTANT_CONVERSATION_ID,
   ConsoleAssistantReplyDto,
+  PublicAssistantReplyDto,
   ImportConsoleAssistantConversationsDto,
   RenameConsoleAssistantConversationDto,
   UpdateConsoleAssistantPreferencesDto,
@@ -45,6 +47,18 @@ export class ConsoleAssistantController {
   @Get()
   state(@CurrentUser() user: AuthUserPayload) {
     return this.assistant.getState(user.userId, user.tenantId);
+  }
+
+  @Get('readiness')
+  readiness(@CurrentUser() user: AuthUserPayload) {
+    return this.assistant.getReadiness(user.tenantId);
+  }
+
+  @Public()
+  @RateLimit('public-assistant-reply', 8)
+  @Post('public/reply')
+  publicReply(@Body() dto: PublicAssistantReplyDto) {
+    return this.assistant.publicReply(dto);
   }
 
   @RateLimit('console-assistant-reply', 20)

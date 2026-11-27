@@ -207,6 +207,7 @@ model User {
 }
 
 model Tenant {
+  manualPaymentMethods Json?
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
@@ -439,6 +440,7 @@ model MerchantPaymentAccount {
   provider         String    @default("mercadopago")
   accessTokenEnc   String
   webhookSecretEnc String?
+  checkoutEnabled  Boolean   @default(false)
   publicKey        String
   liveMode         Boolean   @default(false)
   externalUserId   String?

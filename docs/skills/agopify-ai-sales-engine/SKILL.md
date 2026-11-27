@@ -22,7 +22,7 @@ Paths relative to repository root:
 - `sales-search.service.ts`, `knowledge/knowledge.service.ts`: semantic IDs, current DB hydration and published knowledge.
 - `sales-response-validator.ts`, `sales-evaluation.ts`: grounding/known-question guardrails and annotated metrics.
 - Prisma `SalesEngineTurn`, `SalesCustomerMemory`, `SalesSearchJob`, `Conversation.salesState`, `Message.inboundKey/enginePending`; migrations also contain transactional indexing triggers.
-- `docs/agent/evals/sales-engine.json`, `scripts/evaluate-sales-engine.cjs`: reproducible offline evaluation; gateway/provider integration lives in `apps/api/test/sales-engine.e2e-spec.ts`.
+- `docs/agent/evals/sales-engine.json`, `scripts/ai/evaluate-sales-engine.cjs`: reproducible offline evaluation; gateway/provider integration lives in `apps/api/test/sales-engine.e2e-spec.ts`.
 
 ## Invariants that guide changes
 

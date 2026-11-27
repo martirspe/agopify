@@ -19,3 +19,5 @@ export * from './src/page-header/ds-page-header.component';
 export * from './src/page-frame/ds-page-frame.component';
 export * from './src/sticky-edge/ds-sticky-edge.directive';
 export * from './src/banner/ds-banner.component';
+export * from './src/toast/ds-toast.component';
+export * from './src/toast/ds-toast.service';

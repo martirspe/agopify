@@ -60,8 +60,8 @@ híbrido existente (`sales-engine-v2` / AI Core).
 | Model tools | `sales-tool-registry.service.ts` |
 | Reply grounding | `sales-response-validator.ts` |
 | Prompt / playbook | `sales-playbook.ts` + runtime system blocks |
-| Golden evals | `docs/agent/evals/sales-engine.json` + `scripts/evaluate-sales-engine.cjs` |
-| Training curriculum | `docs/agent/evals/ai-core-training.json` + `scripts/evaluate-ai-core-training.cjs` → `npm run train:ai-core` |
+| Golden evals | `docs/agent/evals/sales-engine.json` + `scripts/ai/evaluate-sales-engine.cjs` |
+| Training curriculum | `docs/agent/evals/ai-core-training.json` + `scripts/ai/evaluate-ai-core-training.cjs` → `npm run train:ai-core` |
 | Specs | `conversation-understanding.spec.ts`, `sales-engine.spec.ts`, `sales-agent-tools.service.spec.ts` |
 
 ## Training loop (execute in order)

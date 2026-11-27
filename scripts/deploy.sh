@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Despliega Agopify en un VPS (stack Docker Compose de producción), patrón gohabix.
 #
-# Uso:
-#   bash scripts/deploy.sh                 # backup (si la DB está arriba) + build + arranque + host
-#   bash scripts/deploy.sh --pull          # git pull --ff-only y luego deploy
+# Uso en /opt/agopify:
+#   bash scripts/deploy.sh check|first|update|status|logs
+# Compatibilidad temporal con operadores existentes:
+#   bash scripts/deploy.sh                 # despliegue existente
+#   bash scripts/deploy.sh --pull          # actualiza código y despliega
 #   bash scripts/deploy.sh --skip-nginx    # solo Docker (no toca nginx / firewall / certbot del host)
 #   bash scripts/deploy.sh --skip-tls      # nginx del host + firewall, sin Let's Encrypt
 #   bash scripts/deploy.sh --skip-backup   # sin backup de la base y .env antes de recrear
@@ -22,10 +24,17 @@ SKIP_NGINX=false
 SKIP_TLS=false
 SKIP_BACKUP=false
 DO_PULL=false
+ACTION=legacy
 
 log() { printf '\033[1;34m[deploy]\033[0m %s\n' "$*"; }
 err() { printf '\033[1;31m[deploy]\033[0m %s\n' "$*" >&2; }
 warn() { printf '\033[1;33m[deploy]\033[0m %s\n' "$*"; }
+
+if [[ $# -gt 0 ]]; then
+  case "$1" in
+    check|first|update|status|logs) ACTION="$1"; shift ;;
+  esac
+fi
 
 for arg in "$@"; do
   case "$arg" in
@@ -34,7 +43,8 @@ for arg in "$@"; do
     --skip-tls) SKIP_TLS=true ;;
     --skip-backup) SKIP_BACKUP=true ;;
     -h|--help)
-      echo "Usage: bash scripts/deploy.sh [--pull] [--skip-nginx] [--skip-tls] [--skip-backup]"
+      echo "Usage: bash scripts/deploy.sh <check|first|update|status|logs>"
+      echo "Legacy: bash scripts/deploy.sh [--pull] [--skip-nginx] [--skip-tls] [--skip-backup]"
       exit 0
       ;;
     *)
@@ -44,10 +54,78 @@ for arg in "$@"; do
   esac
 done
 
+if [[ "$ACTION" != legacy && $# -gt 0 ]]; then
+  err "Options are only supported by the legacy deploy command."
+  exit 2
+fi
+
+[[ "$(uname -s)" == Linux && "$ROOT" == /opt/agopify ]] || {
+  err "Production actions require /opt/agopify on the Linux deployment host."
+  exit 2
+}
+
 command -v docker >/dev/null 2>&1 || { err "Docker not found. See README → Producción."; exit 1; }
 docker compose version >/dev/null 2>&1 || { err "Docker Compose v2 plugin not found."; exit 1; }
 command -v curl >/dev/null 2>&1 || { err "curl not found (sudo apt-get install -y curl)."; exit 1; }
 [[ -f .env ]] || { err "Missing .env — cp .env.production.example .env and fill it in."; exit 1; }
+
+if [[ "$ACTION" == status ]]; then
+  "${COMPOSE[@]}" ps
+  exit 0
+fi
+if [[ "$ACTION" == logs ]]; then
+  exec docker compose logs -f --tail 200
+fi
+
+read_env() {
+  grep -m1 "^$1=" .env 2>/dev/null | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true
+}
+
+preflight() {
+  bash -n scripts/deploy.sh scripts/backup.sh scripts/restore-backup.sh scripts/bootstrap-host.sh
+  local name value duplicates
+  duplicates="$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env | sort | uniq -d)"
+  [[ -z "$duplicates" ]] || { err "Duplicate .env variable names: $duplicates"; return 1; }
+  local domain_re='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$'
+  for name in STORE_BASE_DOMAIN CONSOLE_HOST; do
+    value="$(read_env "$name")"
+    [[ "$value" =~ $domain_re ]] || { err "${name} must be a valid public domain in .env."; return 1; }
+  done
+  value="$(read_env WEB_PORT)"
+  [[ -z "$value" || "$value" =~ ^[0-9]+$ ]] || { err "WEB_PORT must be numeric."; return 1; }
+  local db_password payment_key
+  db_password="$(read_env POSTGRES_PASSWORD)"
+  payment_key="$(read_env PAYMENT_CREDENTIALS_KEY)"
+  # First boot generates these two values; check Compose with synthetic values only.
+  POSTGRES_PASSWORD="${db_password:-synthetic-preflight-password}" \
+    PAYMENT_CREDENTIALS_KEY="${payment_key:-$(printf 'a%.0s' {1..64})}" \
+    "${COMPOSE[@]}" config --quiet
+}
+
+if [[ "$ACTION" == check ]]; then
+  preflight
+  log "Preflight passed; no services or private files were changed."
+  exit 0
+fi
+
+if [[ "$ACTION" == first || "$ACTION" == update || "$ACTION" == legacy ]]; then
+  preflight
+  command -v flock >/dev/null 2>&1 || { err "flock is required for production deployment."; exit 2; }
+  mkdir -p backups
+  exec 9>"$ROOT/backups/.deploy.lock"
+  flock -n 9 || { err "Another deployment is already running."; exit 2; }
+  trap 'flock -u 9' EXIT
+  if [[ "$ACTION" == first ]]; then
+    docker volume inspect agopify_pgdata >/dev/null 2>&1 && { err "Database volume exists; use update."; exit 2; }
+  elif [[ "$ACTION" == update ]]; then
+    docker volume inspect agopify_pgdata >/dev/null 2>&1 || { err "Database volume is missing; use first."; exit 2; }
+    DO_PULL=true
+  fi
+fi
+
+if [[ "$DO_PULL" == true ]]; then
+  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { err "Tracked checkout has local changes; refusing git pull."; exit 2; }
+fi
 
 if [[ "$DO_PULL" == true ]]; then
   [[ -d .git ]] || { err "Not a git repository — cannot --pull."; exit 1; }
@@ -58,10 +136,6 @@ fi
 # .env edited on Windows: CRLF would end up inside the container values.
 sed -i 's/\r$//' .env
 chmod 600 .env
-
-read_env() {
-  grep -m1 "^$1=" .env 2>/dev/null | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true
-}
 
 set_env() {
   if grep -q "^$1=" .env; then
@@ -210,6 +284,10 @@ elif "${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx postg
     exit 1
   fi
 else
+  if [[ "$ACTION" == update ]]; then
+    err "Postgres is not running; update requires a successful backup."
+    exit 1
+  fi
   warn "Postgres not running — skipping pre-deploy backup (first boot OK)."
 fi
 
@@ -217,15 +295,52 @@ log "Generating host nginx config..."
 bash "${ROOT}/scripts/bootstrap-host.sh" --generate-only
 
 # ---- Build & start ------------------------------------------------------------
+UPDATED_SERVICES=false
+declare -a PREVIOUS_IMAGES=()
+for service in migrate api web store; do
+  running_image="$(docker inspect --format '{{.Image}}' "agopify-${service}" 2>/dev/null || true)"
+  if [[ -n "$running_image" ]] && docker image inspect "$running_image" >/dev/null 2>&1; then
+    docker image tag "$running_image" "agopify-${service}:pre-deploy"
+    PREVIOUS_IMAGES+=("$service")
+  fi
+done
+if [[ "$ACTION" == update ]]; then
+  for service in api web store; do
+    [[ " ${PREVIOUS_IMAGES[*]} " == *" $service "* ]] || {
+      err "Previous ${service} image is unavailable; refusing update without a recovery image."
+      exit 2
+    }
+  done
+fi
+
+recover_previous_images() {
+  local status=$?
+  trap - EXIT
+  if (( status != 0 )) && [[ "$UPDATED_SERVICES" == true ]]; then
+    if (( ${#PREVIOUS_IMAGES[@]} == 0 )); then
+      err "No previous running images were found; inspect Compose before retrying."
+      exit "$status"
+    fi
+    err "Deployment failed after service update. Attempting application image recovery."
+    for service in "${PREVIOUS_IMAGES[@]}"; do
+      docker image tag "agopify-${service}:pre-deploy" "agopify-${service}:latest" || true
+    done
+    "${COMPOSE[@]}" up -d --no-build --wait api web store nginx ||
+      err "Automatic application recovery failed; inspect Compose and backups before retrying."
+    err "Database migrations are not reversed by image recovery."
+  fi
+  exit "$status"
+}
+trap recover_previous_images EXIT
+
 log "Building images one at a time (parallel Angular builds OOM on 2 GB VPS)..."
 for service in migrate api web store; do
   COMPOSE_PARALLEL_LIMIT=1 "${COMPOSE[@]}" build "$service"
 done
 
 log "Starting stack..."
-"${COMPOSE[@]}" up -d --remove-orphans
-# The internal nginx renders its template at start: recreate it so config changes apply.
-"${COMPOSE[@]}" up -d --no-deps --force-recreate nginx
+UPDATED_SERVICES=true
+"${COMPOSE[@]}" up -d --no-build --wait
 
 log "Waiting for health (http://127.0.0.1:${WEB_PORT}/api/v1/health)..."
 HEALTH_OK=false
@@ -247,18 +362,21 @@ STORE_STATUS="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: deploy-check.${
 if [[ "$STORE_STATUS" == "404" ]]; then
   log "Store server OK (unknown store answers 404)."
 else
-  warn "Store server answered ${STORE_STATUS} for an unknown store (expected 404): docker compose logs store"
+  err "Store server answered ${STORE_STATUS} for an unknown store (expected 404): docker compose logs store"
+  exit 1
 fi
 
 SITE_STATUS="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${STORE_BASE_DOMAIN}" "http://127.0.0.1:${WEB_PORT}/" || true)"
 if [[ "$SITE_STATUS" == "200" ]]; then
   log "Marketing site OK (${STORE_BASE_DOMAIN})."
 else
-  warn "Marketing site answered ${SITE_STATUS} for ${STORE_BASE_DOMAIN} (expected 200): docker compose logs web nginx"
+  err "Marketing site answered ${SITE_STATUS} for ${STORE_BASE_DOMAIN} (expected 200): docker compose logs web nginx"
+  exit 1
 fi
 
 "${COMPOSE[@]}" ps
-docker image prune -f >/dev/null 2>&1 || true
+# Keep previous images for a deliberate application recovery.
+UPDATED_SERVICES=false
 
 if [[ "$SKIP_NGINX" == true ]]; then
   log "Skipped host bootstrap (--skip-nginx). Generated config: docker/nginx/generated/"

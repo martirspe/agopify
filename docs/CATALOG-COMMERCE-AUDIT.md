@@ -84,7 +84,7 @@ Agregar una categoría o atributo es un cambio de datos; no requiere nuevas colu
 | Disponibilidad | `storefront-availability.ts`, servicios storefront público/configuración, página Tienda web |
 | Consola | `products.page.*`, `variant-combinations.ts`, `catalog-api.service.ts` |
 | Tiendas | `cart.service.ts`, `checkout-context.ts`, producto/checkout/recibo Clásica y Selecta |
-| Contratos y ejecución | `packages/contracts/index.d.ts`, `scripts/docker.mjs`, `CHANGELOG.md` |
+| Contratos y ejecución | `packages/contracts/index.d.ts`, `scripts/dev/docker.mjs`, `CHANGELOG.md` |
 
 Nuevo `GET /api/v1/catalog/categories`, autenticado, devuelve ruta e atributos heredados. Crear y editar productos aceptan `categoryId`, `attributeValues`, `variants[].options` y `priceInherited`; editar acepta `expectedUpdatedAt` y `variants[].expectedStockQty`. Los controles de versión son opcionales para clientes existentes y la consola nueva los envía. El stock esperado se compara dentro de la actualización transaccional, no solo al cargar el formulario.
 

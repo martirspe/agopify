@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -5,14 +6,23 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { decryptSecret, encryptSecret, parseCredentialsKey } from './credentials-cipher';
 import { MercadoPagoError, mercadoPago } from './mercadopago.client';
+import type { ManualBankAccount, ManualPaymentInstructions } from '@agopify/contracts';
+import { ManualPaymentSettingsDto } from './dto/manual-payment.dto';
 import { ConnectPaymentAccountDto } from './dto/payment-account.dto';
 
 const PROVIDER = 'mercadopago';
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
+
+function bankDestination(account: ManualBankAccount): ManualBankAccount & { destinationId: string } {
+  const identity = account.cci ?? JSON.stringify([account.bank.toLowerCase(), account.account]);
+  const destinationId = createHash('sha256').update(identity).digest('hex');
+  return { ...account, destinationId };
+}
 
 export type MerchantCredentials = {
   accessToken: string;
@@ -24,6 +34,7 @@ export type MerchantCredentials = {
 export type PaymentAccountView = {
   provider: 'mercadopago';
   connected: boolean;
+  checkoutEnabled: boolean;
   publicKey: string | null;
   liveMode: boolean;
   externalUserId: string | null;
@@ -61,6 +72,7 @@ export class MerchantAccountsService {
     return {
       provider: PROVIDER,
       connected: Boolean(account?.verifiedAt),
+      checkoutEnabled: account?.checkoutEnabled ?? false,
       publicKey: account?.publicKey ?? null,
       liveMode: account?.liveMode ?? false,
       externalUserId: account?.externalUserId ?? null,
@@ -128,6 +140,22 @@ export class MerchantAccountsService {
     return this.view(user.tenantId);
   }
 
+  async setCheckoutAvailability(user: AuthUserPayload, enabled: boolean): Promise<PaymentAccountView> {
+    this.assertManager(user);
+    const result = await this.prisma.merchantPaymentAccount.updateMany({
+      where: {
+        tenantId: user.tenantId,
+        provider: PROVIDER,
+        ...(enabled && { verifiedAt: { not: null }, webhookSecretEnc: { not: null } }),
+      },
+      data: { checkoutEnabled: enabled },
+    });
+    if (!result.count) {
+      throw new BadRequestException('Conecta una cuenta verificada y configura su clave de notificaciones.');
+    }
+    return this.view(user.tenantId);
+  }
+
   async disconnect(user: AuthUserPayload): Promise<PaymentAccountView> {
     this.assertManager(user);
     await this.prisma.merchantPaymentAccount.deleteMany({
@@ -159,12 +187,55 @@ export class MerchantAccountsService {
   async publicCheckout(tenantId: string): Promise<{ publicKey: string; liveMode: boolean } | null> {
     const account = await this.prisma.merchantPaymentAccount.findUnique({
       where: { tenantId_provider: { tenantId, provider: PROVIDER } },
-      select: { publicKey: true, liveMode: true, verifiedAt: true, webhookSecretEnc: true },
+      select: { publicKey: true, liveMode: true, verifiedAt: true, webhookSecretEnc: true, checkoutEnabled: true },
     });
-    if (!account?.verifiedAt || !account.webhookSecretEnc) {
+    if (!account?.verifiedAt || !account.webhookSecretEnc || !account.checkoutEnabled) {
       return null;
     }
     return { publicKey: account.publicKey, liveMode: account.liveMode };
+  }
+
+  async manualMethods(
+    tenantId: string,
+    db: Pick<Prisma.TransactionClient, 'tenant'> = this.prisma,
+  ): Promise<ManualPaymentInstructions[]> {
+    const tenant = await db.tenant.findUnique({
+      where: { id: tenantId },
+      select: { manualPaymentMethods: true },
+    });
+    const saved = (tenant?.manualPaymentMethods as ManualPaymentInstructions[] | null) ?? [];
+    return saved.map((method) => {
+      if (method.kind !== 'bank_transfer' || method.bankAccounts) return method;
+      const { bank, holder, account, cci } = method;
+      if (!bank || !holder) return method;
+      return { kind: method.kind, bankAccounts: [bankDestination({ holder, bank, account, cci })] };
+    });
+  }
+
+  async saveManualMethods(user: AuthUserPayload, dto: ManualPaymentSettingsDto) {
+    this.assertManager(user);
+    const methods = dto.methods.map(({ kind, holder, qrImage, bank, account, cci, bankAccounts }): ManualPaymentInstructions => {
+      if (kind === 'bank_transfer') {
+        const entries = bankAccounts ?? (bank && holder ? [{ bank, holder, account, cci }] : []);
+        if (!entries.length || entries.some((entry) => !entry.bank.trim() || !entry.holder.trim() || (!entry.account && !entry.cci))) {
+          throw new BadRequestException('Completa el banco, el titular y el número de cuenta o CCI de cada cuenta.');
+        }
+        const destinations = entries.map(({ bank, holder, account, cci }) =>
+          bankDestination({ bank: bank.trim(), holder: holder.trim(), ...(account && { account }), ...(cci && { cci }) }),
+        );
+        if (new Set(destinations.map(({ destinationId }) => destinationId)).size !== destinations.length) {
+          throw new BadRequestException('Hay cuentas bancarias repetidas.');
+        }
+        return { kind, bankAccounts: destinations };
+      }
+      if (!holder || !qrImage) throw new BadRequestException('Ingresa el titular y sube el QR de la cuenta de cobro.');
+      return { kind, holder, qrImage };
+    });
+    await this.prisma.tenant.update({
+      where: { id: user.tenantId },
+      data: { manualPaymentMethods: methods },
+    });
+    return methods;
   }
 
   private assertManager(user: AuthUserPayload): void {

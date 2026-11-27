@@ -15,7 +15,8 @@ backups
 docker
 scripts/*
 !scripts/
-!scripts/load-catalog-taxonomy.mjs
+!scripts/data/
+!scripts/data/load-catalog-taxonomy.mjs
 docs
 infra
 .local

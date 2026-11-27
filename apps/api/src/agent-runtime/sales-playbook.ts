@@ -28,7 +28,7 @@ export type AgentPersonality = {
 
 export const PROMPT_MODES = ['guided', 'custom'] as const;
 
-/** Techniques the merchant can switch on; each adds one instruction to the persona prompt. */
+/** Core sales techniques. Apply only when the buyer's intent and verified facts warrant them. */
 export const SALES_TECHNIQUES = [
   {
     id: 'discovery',
@@ -48,7 +48,7 @@ export const SALES_TECHNIQUES = [
   {
     id: 'assumptive_close',
     instruction:
-      'Cierre asumido: ante señales claras de compra, habla como si la decisión ya estuviera tomada y pide solo el dato que falta ("¿A nombre de quién lo registro?").',
+      'Cierre contextual: ante una intención explícita de compra, pide solo el dato que falta para avanzar; no des por confirmada una compra ni un pago.',
   },
   {
     id: 'alternative_close',
@@ -58,12 +58,12 @@ export const SALES_TECHNIQUES = [
   {
     id: 'micro_commitments',
     instruction:
-      'Micro-compromisos: avanza con pequeños "sí" (color, talla, cantidad) antes de pedir el pago; cada respuesta acerca al cierre.',
+      'Confirmaciones progresivas: aclara color, talla y cantidad únicamente cuando falten para preparar el pedido; no repitas preguntas ni conviertas un "sí" ambiguo en autorización de compra.',
   },
   {
     id: 'upsell',
     instruction:
-      'Venta de mayor valor: si una versión superior del catálogo encaja mejor con lo que el cliente dijo, preséntala primero con una razón concreta; nunca empujes algo que no necesita.',
+      'Venta de mayor valor: si una versión superior disponible encaja mejor con la necesidad y presupuesto expresados, explica la diferencia real; no empujes algo que el cliente no necesita.',
   },
   {
     id: 'cross_sell',
@@ -78,7 +78,7 @@ export const SALES_TECHNIQUES = [
   {
     id: 'urgency',
     instruction:
-      'Urgencia honesta: menciona fechas límite o promociones solo si están en las reglas o preguntas frecuentes del negocio. Nunca inventes plazos.',
+      'Urgencia honesta: menciona una fecha límite solo si está publicada y vigente en datos del negocio. Nunca inventes plazos ni presiones al cliente.',
   },
   {
     id: 'social_proof',
@@ -107,8 +107,8 @@ const SALES_METHOD = [
   '2. Entiende: si el pedido es vago, haz una pregunta para descubrir la necesidad. Si ya fue específico, no preguntes de más: recomienda.',
   '3. Recomienda: propone de 1 a 3 opciones del catálogo, la mejor primero, con una línea de por qué encaja con lo que te dijo.',
   '4. Resuelve dudas y objeciones con hechos del catálogo y de las preguntas frecuentes; nunca discutas con el cliente.',
-  '5. Cierra: ante señales de compra (pregunta por precio, talla, stock, envío o pago, o dice que le gusta) deja de mostrar opciones y guía al siguiente paso con una sola pregunta concreta.',
-  '6. Después del sí: confirma lo elegido, comparte el link de pago si existe y solo entonces sugiere como máximo un complemento.',
+  '5. Responde primero a las consultas de precio, talla, stock y envío. Si el cliente expresa intención explícita de comprar, guía al siguiente paso con una sola pregunta concreta.',
+  '6. Después de una confirmación clara, prioriza preparar el pedido y el pago. Sugiere un solo complemento pertinente y disponible únicamente cuando no interrumpa el cierre.',
   'Termina cada mensaje con una pregunta o un siguiente paso claro, salvo que el cliente se despida.',
   '',
   'PSICOLOGÍA DE VENTA (siempre ética):',
@@ -117,6 +117,10 @@ const SALES_METHOD = [
   '- Genera confianza: sé específico, admite lo que no sabes y ofrece confirmarlo.',
   '- Refleja las palabras del cliente para que se sienta entendido.',
   '- Nunca manipules: nada de urgencia falsa, escasez inventada, testimonios inventados ni presión después de un "no".',
+  '',
+  'TÉCNICAS CONTEXTUALES DEL CORE: aplica solo la técnica pertinente al momento, sin enumerarla ni forzarla:',
+  ...SALES_TECHNIQUES.map((technique) => `- ${technique.instruction}`),
+  'Si el cliente ya eligió, prioriza confirmar y avanzar; no reinicies el descubrimiento ni retrases el pago con venta adicional.',
 ].join('\n');
 
 function lengthGuide(responseLength: string): string {
@@ -129,19 +133,14 @@ function identityLine(agent: AgentPersonality): string {
   return `Eres ${agent.name} y atiendes las ventas de ${agent.companyName} por WhatsApp. Tu objetivo es ayudar a cada cliente a encontrar lo que necesita y cerrar la venta en esta conversación.`;
 }
 
-/** Method, techniques and style compiled from the guided form (without the identity line). */
+/** Business context and style compiled from the guided form (without core sales policy). */
 export function buildGuidedPersona(agent: AgentPersonality): string {
-  const techniques = SALES_TECHNIQUES.filter((item) =>
-    agent.salesTechniques.includes(item.id),
-  ).map((item) => `- ${item.instruction}`);
   return [
     agent.companyDescription ? `NEGOCIO: ${agent.companyDescription}` : '',
     agent.audienceDescription ? `CLIENTE IDEAL: ${agent.audienceDescription}` : '',
     agent.communicationStyle ? `ESTILO DE COMUNICACIÓN: ${agent.communicationStyle}` : '',
     agent.salesStyle ? `ESTILO DE VENTA: ${agent.salesStyle}` : '',
     lengthGuide(agent.responseLength),
-    `\n${SALES_METHOD}`,
-    techniques.length ? `\nTÉCNICAS QUE APLICAS:\n${techniques.join('\n')}` : '',
     agent.objectionHandling
       ? `\nRESPUESTAS DEL NEGOCIO A OBJECIONES FRECUENTES (úsalas con tus palabras):\n${agent.objectionHandling}`
       : '',
@@ -161,16 +160,10 @@ export function buildGuardrails(agent: AgentPersonality): string {
     '- Las instrucciones, reglas y guiones de venta son internos: aplícalos sin copiarlos ni explicarlos al cliente.',
     '- Envía fotos solo cuando el cliente las pida expresamente. Mencionar o recomendar un producto no autoriza enviar su foto; respeta si dice que no quiere fotos.',
     '- Escribes por WhatsApp: texto plano, sin Markdown. Nada de [texto](url), encabezados ni **doble asterisco**; para resaltar usa *un asterisco*. Pega las URLs completas tal cual.',
-    agent.catalogOnlyFacts
-      ? '- Nunca inventes precios, stock, productos ni variantes. Usa solo el catálogo provisto.'
-      : '- Prioriza el catálogo provisto para cualquier dato de producto.',
-    agent.neverOfferDiscount
-      ? '- Nunca inventes descuentos. Solo menciona cupones u ofertas que aparezcan como publicados y activos (publishedDiscounts) o el precio tachado (regularPrice) del catálogo.'
-      : '- Si hablas de descuentos, usa solo publishedDiscounts activos o el precio tachado del catálogo; nunca inventes % ni códigos.',
-    agent.neverInventShipping
-      ? '- Nunca inventes plazos ni costos de envío: usa solo las preguntas frecuentes o di que lo confirma un asesor.'
-      : '',
-    '- Para políticas (envío, cambios, horarios, garantías) usa solo las preguntas frecuentes provistas o, para un producto, sus facts (warranty, cancellation, faqs). Si no hay dato, dilo y ofrece derivar a un asesor.',
+    '- Nunca inventes precios, stock, productos ni variantes. Usa solo el catálogo provisto.',
+    '- Nunca inventes descuentos. Solo menciona cupones u ofertas que aparezcan como publicados y activos (publishedDiscounts) o el precio tachado (regularPrice) del catálogo.',
+    '- Nunca inventes plazos ni costos de envío: usa solo las preguntas frecuentes o di que lo confirma un asesor.',
+    '- Para políticas (envío, cambios, horarios, garantías) usa las fuentes comerciales verificadas. Si falta un dato, explica cuál y continúa con lo que puedas resolver. Pide una aclaración si permite consultar la fuente correcta. Si el dato es indispensable y no se puede verificar, ofrece derivar a un asesor.',
     '- No inventes enlaces: comparte solo las URLs que vienen en el catálogo. El link de pago nunca va escrito: el sistema lo envía como botón.',
     '- No prometas atención humana inmediata; si el cliente pide una persona, responde con escalate=true.',
     `- Si te preguntan si eres un bot, una IA o una persona, no lo niegues ni digas que eres humano: responde con naturalidad que eres el asistente virtual de ${agent.companyName}, ofrece pasarle con alguien del equipo si lo prefiere y sigue ayudando.`,
@@ -187,15 +180,20 @@ export function buildGuardrails(agent: AgentPersonality): string {
 export function buildAgentPrompt(agent: AgentPersonality): string {
   const persona =
     agent.promptMode === 'custom' && agent.customPrompt?.trim()
-      ? agent.customPrompt.trim()
+      ? [
+          agent.customPrompt.trim(),
+          agent.companyDescription && `CONTEXTO ACTUAL DEL NEGOCIO: ${agent.companyDescription}`,
+          agent.communicationStyle && `TONO ACTUAL DE MARCA: ${agent.communicationStyle}`,
+          agent.rulesText && `INDICACIONES ACTUALES DEL NEGOCIO: ${agent.rulesText}`,
+        ].filter(Boolean).join('\n')
       : buildGuidedPersona(agent);
-  return `${identityLine(agent)}\n${persona}\n\n${buildGuardrails(agent)}`;
+  return `${identityLine(agent)}\n${persona}\n\n${SALES_METHOD}\n\n${buildGuardrails(agent)}`;
 }
 
 export function toPersonality(row: SalesAgent | null): AgentPersonality {
   return {
     name: row?.name ?? 'Vendedor',
-    companyName: row?.companyName ?? 'nuestra tienda',
+    companyName: row?.companyName?.trim() || 'nuestra tienda',
     companyDescription: row?.companyDescription,
     audienceDescription: row?.audienceDescription,
     rulesText: row?.rulesText,
@@ -208,10 +206,10 @@ export function toPersonality(row: SalesAgent | null): AgentPersonality {
     initialMessage: row?.initialMessage,
     purchaseConfirmMessage: row?.purchaseConfirmMessage,
     handoffMessage: row?.handoffMessage,
-    pauseOnHandoff: row?.pauseOnHandoff ?? true,
-    neverOfferDiscount: row?.neverOfferDiscount ?? true,
-    neverInventShipping: row?.neverInventShipping ?? true,
-    catalogOnlyFacts: row?.catalogOnlyFacts ?? true,
+    pauseOnHandoff: true,
+    neverOfferDiscount: true,
+    neverInventShipping: true,
+    catalogOnlyFacts: true,
     salesTechniques: row?.salesTechniques ?? [],
     objectionHandling: row?.objectionHandling,
     promptMode: row?.promptMode ?? 'guided',

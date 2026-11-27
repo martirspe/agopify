@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +11,7 @@ import { CheckoutService } from '../checkout/checkout.service';
 import { OrderEmailService } from '../checkout/order-email.service';
 import { InboxEventsService } from '../conversations/inbox-events.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { MANUAL_REVIEW_STATE } from '../payments/dto/manual-payment.dto';
 import { PaymentsService } from '../payments/payments.service';
 import { OrderNotificationsService } from './order-notifications.service';
 import { releaseOrder, settlePaidOrder } from './settlement';
@@ -305,6 +309,7 @@ export class OrdersService {
     tenantId: string,
     orderId: string,
     dto: UpdateOrderStatusDto,
+    actor?: { userId: string; membershipRole: string },
   ) {
     const order = await this.getById(tenantId, orderId);
     this.assertTransition(order.status, dto.status);
@@ -346,6 +351,36 @@ export class OrdersService {
       const fresh = await tx.order.findFirstOrThrow({ where: { id: order.id, tenantId }, include: ORDER_INCLUDE });
       this.assertTransition(fresh.status, dto.status);
       if (fresh.status === dto.status) return false;
+      if (fresh.paymentState === MANUAL_REVIEW_STATE) {
+        if (!actor || !['OWNER', 'ADMIN'].includes(actor.membershipRole)) {
+          throw new ForbiddenException('Solo el dueño o un administrador puede revisar pagos manuales.');
+        }
+        if (dto.status === 'PAID') {
+          if (!fresh.expiresAt || fresh.expiresAt.getTime() <= Date.now() || fresh.stockState !== 'held') {
+            throw new ConflictException('Venció la reserva. Coordina con el comprador antes de registrar un nuevo pedido.');
+          }
+          const payment = fresh.payments.find(({ idempotencyKey }) => idempotencyKey === fresh.paymentKey);
+          if (!payment?.externalId || payment.status !== 'PENDING') {
+            throw new ConflictException('No se encontró un pago manual pendiente para este pedido.');
+          }
+          const metadata = payment.rawPayload && typeof payment.rawPayload === 'object' && !Array.isArray(payment.rawPayload)
+            ? payment.rawPayload
+            : {};
+          const operationKey = createHash('sha256')
+            .update(JSON.stringify([tenantId, payment.provider, payment.externalId, metadata.destinationId ?? null]))
+            .digest('hex');
+          await tx.payment.update({
+            where: { id: payment.id, tenantId },
+            data: {
+              status: 'SUCCEEDED',
+              idempotencyKey: `manual-confirmed:${operationKey}`,
+              rawPayload: { ...metadata, confirmedBy: actor.userId, confirmedAt: new Date().toISOString() },
+            },
+          });
+        } else if (dto.status !== 'CANCELLED') {
+          throw new ConflictException('Confirma el abono o cancela el pedido para cerrar la revisión.');
+        }
+      }
       if (dto.status === 'CANCELLED') {
         await releaseOrder(tx, fresh, 'Cancelado desde la consola');
       } else if (dto.status === 'PAID') {
@@ -362,7 +397,13 @@ export class OrdersService {
         });
       }
       return false;
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && order.paymentState === MANUAL_REVIEW_STATE) {
+        throw new ConflictException('Ese número de operación ya se confirmó en otro pedido.');
+      }
+      throw error;
     });
+    if (paidNow && order.channel === 'WEB') await this.email.sendConfirmation(order.id);
     if (order.conversationId) {
       this.inboxEvents.publish(tenantId, order.conversationId, 'conversation');
       if (paidNow)

@@ -1,3 +1,4 @@
+<ds-toast />
 <section class="catalog tw:grid tw:w-full tw:min-w-0 tw:gap-5" [class.catalog--editing]="editorOpen()">
   @if (!editorOpen()) {
     <ds-page-header title="Productos" icon="package">
@@ -32,8 +33,8 @@
     @if (errorMessage() && !editorOpen() && !loadFailed()) {
       <ds-banner tone="critical">{{ errorMessage() }}</ds-banner>
     }
-    @if (successMessage()) {
-      <ds-banner tone="success">{{ successMessage() }}</ds-banner>
+    @if (exportWarning(); as warning) {
+      <ds-banner tone="warning" title="Aviso de exportación">{{ warning }}</ds-banner>
     }
 
     @if (loading()) {

@@ -18,7 +18,16 @@ describe('Transactional account mail', () => {
     const command = send.mock.calls[0][0] as SendEmailCommand;
     expect(command.input.Content?.Simple?.Body?.Text?.Data).toContain('https://app.example.test/auth/reset-password#token=');
     expect(command.input.Content?.Simple?.Body?.Html?.Data).toContain('20 minutos');
+    expect(command.input.Content?.Simple?.Subject?.Data).toBe('Restablece tu contraseña');
     expect(command.input.ConfigurationSetName).toBe('transactional');
     expect(command.input.FromEmailAddress).toBe('Agopify <access@example.test>');
+  });
+
+  it('uses a concise professional subject for verification codes', async () => {
+    const send = jest.spyOn(SESv2Client.prototype, 'send').mockImplementation(async () => ({}));
+    const service = new AuthEmailService(new ConfigService({ EMAIL_MODE: 'live', EMAIL_FROM: 'Agopify <access@example.test>', SES_REGION: 'us-east-1' }));
+    await service.sendCode('recipient@example.test', 'verify-code', '123456');
+    const command = send.mock.calls[0][0] as SendEmailCommand;
+    expect(command.input.Content?.Simple?.Subject?.Data).toBe('Verifica tu correo');
   });
 });

@@ -40,6 +40,21 @@ beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addE
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('seller configuration feedback', () => {
+  it('confirms a successful profile save in the shared toast', async () => {
+    const { page, fixture, api } = await setupSeller();
+    api.update.mockResolvedValue({
+      ...page.form.getRawValue(), id: 'test-agent', tenantId: 'test-tenant',
+      isPrimary: true, channelIds: [], aiRuntimeMode: 'inherit', quality: page.quality(),
+    });
+
+    await page.save();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('ds-toast [role="status"]')?.textContent).toContain('Vendedor actualizado');
+    expect(host.querySelector('.tw\\:feedback-success')).toBeNull();
+  });
+
   it('discards configuration changes locally and restores the last loaded seller', async () => {
     const { page, fixture, api } = await setupSeller();
     const saved = {
@@ -59,15 +74,16 @@ describe('seller configuration feedback', () => {
     expect(api.get).toHaveBeenCalledTimes(1);
     expect(api.update).not.toHaveBeenCalled();
   });
-  it('changes the activity draft through the shared switch without changing the saved status', async () => {
+  it('stages a pause from the actions menu without changing the saved status', async () => {
     const { fixture, page } = await setupSeller();
-    const label = fixture.nativeElement.querySelector('.seller-activity label') as HTMLLabelElement;
-    label.click();
+    const action = fixture.nativeElement.querySelector('.seller-activity-action') as HTMLButtonElement;
+    expect(action.textContent).toContain('Pausar vendedor');
+    action.click();
     fixture.detectChanges();
     expect(page.form.controls.isActive.value).toBe(false);
     expect(page.dirty()).toBe(true);
     expect(page.currentAgent()?.isActive).toBe(true);
-    expect(fixture.nativeElement.querySelector('.seller-activity input').checked).toBe(false);
+    expect(action.textContent).toContain('Activar vendedor');
   });
 
   it('counts fallback channels only for the primary seller', async () => {
@@ -136,7 +152,7 @@ describe('seller configuration feedback', () => {
   it('does not label a complete configuration as sales readiness', async () => {
     const { fixture, page } = await setupSeller();
     expect(page.qualityLabel()).toBe('Configuración completa');
-    expect(fixture.nativeElement.textContent).toContain('Avance de los bloques de configuración');
+    expect(fixture.nativeElement.querySelector('progress')?.getAttribute('aria-label')).toBe('Avance de configuración del vendedor');
     expect(fixture.nativeElement.textContent).not.toContain('Listo para vender');
   });
 

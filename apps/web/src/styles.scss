@@ -72,39 +72,45 @@ body {
 }
 
 html {
-  --page-scrollbar-track: var(--ds-color-bg);
+  --page-scrollbar-track: transparent;
   --page-scrollbar-thumb-hover: var(--ds-color-text-secondary);
-  --page-scrollbar-thumb: color-mix(in srgb, var(--page-scrollbar-thumb-hover) 80%, var(--page-scrollbar-track));
+  --page-scrollbar-thumb: color-mix(in srgb, var(--page-scrollbar-thumb-hover) 45%, transparent);
   scrollbar-width: thin;
   scrollbar-color: var(--page-scrollbar-thumb) var(--page-scrollbar-track);
 }
 
 html:has(app-marketing-home) {
-  --page-scrollbar-track: var(--ds-color-marketing-bg);
   --page-scrollbar-thumb-hover: var(--ds-color-marketing-muted);
-  --page-scrollbar-thumb: color-mix(in srgb, var(--page-scrollbar-thumb-hover) 65%, var(--page-scrollbar-track));
+  --page-scrollbar-thumb: color-mix(in srgb, var(--page-scrollbar-thumb-hover) 60%, transparent);
 }
 
 @supports selector(::-webkit-scrollbar) {
-  @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
     html {
       scrollbar-width: auto;
       scrollbar-color: auto;
     }
 
     html::-webkit-scrollbar {
-      width: var(--ds-space-2);
-      height: var(--ds-space-2);
-      background-color: var(--page-scrollbar-track);
+      width: var(--ds-console-scrollbar-size);
+      height: var(--ds-console-scrollbar-size);
     }
 
     html::-webkit-scrollbar-button {
       display: none;
+      width: 0;
+      height: 0;
+    }
+
+    html::-webkit-scrollbar-track,
+    html::-webkit-scrollbar-corner {
+      background: transparent;
     }
 
     html::-webkit-scrollbar-thumb {
       background-color: var(--page-scrollbar-thumb);
-      border: var(--ds-border-width) solid var(--page-scrollbar-track);
+      background-clip: padding-box;
+      border: 1px solid transparent;
       border-radius: var(--ds-radius-pill);
     }
 
@@ -114,7 +120,7 @@ html:has(app-marketing-home) {
   }
 }
 
-@media (forced-colors: active) {
+@media (forced-colors: active), (prefers-contrast: more) {
   html {
     scrollbar-width: auto;
     scrollbar-color: auto;

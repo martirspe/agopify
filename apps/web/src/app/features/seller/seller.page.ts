@@ -23,6 +23,8 @@ import {
   DsSelectComponent,
   DsMenuComponent,
   DsDisclosureComponent,
+  DsToastComponent,
+  DsToastService,
 } from '@agopify/ui';
 import { SellerIdentityComponent } from './seller-identity.component';
 import { SellerPlaygroundComponent } from './seller-playground.component';
@@ -31,13 +33,9 @@ import {
   AgentAnalyticsDto,
   AgentQuality,
   SalesAgentDto,
-  SalesAgentPromptDto,
-  SalesAgentPromptMode,
   SalesAgentSummaryDto,
 } from '../../core/api/agents-api.service';
 import {
-  JourneyStage,
-  JourneyTemplateDto,
   KnowledgeApiService,
   KnowledgeFaqDto,
   KnowledgePolicyCatalogDto,
@@ -48,22 +46,17 @@ import {
   MessagingApiService,
 } from '../../core/api/messaging-api.service';
 import {
-  SALES_TECHNIQUES,
-  SELLER_PRESETS,
   SELLER_SECTIONS,
-  SellerPreset,
   SellerSectionId,
-  TECHNIQUE_GROUPS,
   asSellerSection,
-  resolveSellerPreset,
 } from './seller-config';
 
-const CUSTOM_PROMPT_MAX = 12000;
 
 @Component({
   selector: 'app-seller-page',
   standalone: true,
-  imports: [DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent,
+  providers: [DsToastService],
+  imports: [DsToastComponent, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent,
     DsMenuComponent, DsDisclosureComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -80,6 +73,7 @@ const CUSTOM_PROMPT_MAX = 12000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SellerPage {
+  private readonly notifications = inject(DsToastService);
   private readonly api = inject(AgentsApiService);
   private readonly knowledgeApi = inject(KnowledgeApiService);
   private readonly messagingApi = inject(MessagingApiService);
@@ -90,9 +84,6 @@ export class SellerPage {
   private readonly confirmDialog = inject(DsConfirmService);
 
   readonly sections = SELLER_SECTIONS;
-  readonly techniqueGroups = TECHNIQUE_GROUPS;
-  readonly presets = SELLER_PRESETS;
-  readonly customPromptMax = CUSTOM_PROMPT_MAX;
 
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
@@ -101,7 +92,6 @@ export class SellerPage {
   readonly saving = signal(false);
   readonly dirty = signal(false);
   readonly errorMessage = signal<string | null>(null);
-  readonly successMessage = signal<string | null>(null);
   readonly quality = signal<AgentQuality | null>(null);
 
   readonly agents = signal<SalesAgentSummaryDto[]>([]);
@@ -115,11 +105,8 @@ export class SellerPage {
   readonly newAgentCopy = signal(false);
   readonly agentBusy = signal(false);
 
-  readonly prompt = signal<SalesAgentPromptDto | null>(null);
-  readonly promptLoading = signal(false);
 
   readonly faqs = signal<KnowledgeFaqDto[]>([]);
-  readonly journeys = signal<JourneyTemplateDto[]>([]);
   readonly knowledgeBusy = signal(false);
   readonly importDraft = signal('');
   readonly faqQuestion = signal('');
@@ -127,9 +114,6 @@ export class SellerPage {
   readonly faqTopic = signal<KnowledgeTopic>('GENERAL');
   readonly knowledgeFilter = signal<KnowledgeTopic | 'ALL'>('ALL');
   readonly policyCatalog = signal<KnowledgePolicyCatalogDto | null>(null);
-  readonly journeyTitle = signal('');
-  readonly journeyStage = signal<JourneyStage>('DISCOVER');
-  readonly journeyScript = signal('');
 
   readonly playgroundOpen = signal(false);
   readonly analytics = signal<AgentAnalyticsDto | null>(null);
@@ -150,26 +134,8 @@ export class SellerPage {
     name: ['', [Validators.required, Validators.minLength(2)]],
     companyName: [''],
     companyDescription: [''],
-    audienceDescription: [''],
     rulesText: [''],
     communicationStyle: [''],
-    personalityPreset: [''],
-    salesStyle: [''],
-    responseLength: ['balanced' as 'concise' | 'balanced' | 'detailed'],
-    useEmojis: [true],
-    emojiPalette: [''],
-    wordsToAvoid: [''],
-    initialMessage: [''],
-    purchaseConfirmMessage: [''],
-    handoffMessage: [''],
-    pauseOnHandoff: [true],
-    neverOfferDiscount: [true],
-    neverInventShipping: [true],
-    catalogOnlyFacts: [true],
-    salesTechniques: this.fb.nonNullable.control<string[]>([]),
-    objectionHandling: [''],
-    promptMode: ['guided' as SalesAgentPromptMode],
-    customPrompt: ['', [Validators.maxLength(CUSTOM_PROMPT_MAX)]],
     isActive: [true],
   });
 
@@ -194,48 +160,13 @@ export class SellerPage {
     }).length;
   });
 
-  readonly selectedTechniques = computed(
-    () => new Set(this.formValues().salesTechniques),
-  );
-
-  readonly techniquesByGroup = computed(() =>
-    this.techniqueGroups.map((group) => ({
-      ...group,
-      items: SALES_TECHNIQUES.filter((item) => item.group === group.id),
-    })),
-  );
-
-  readonly activePreset = computed(() => resolveSellerPreset(this.formValues()));
   readonly pendingSetup = computed(() => {
     const values = this.formValues();
-    if (values.promptMode === 'custom') {
-      return values.customPrompt.trim()
-        ? []
-        : [{ section: 'advanced' as SellerSectionId, label: 'Escribe las instrucciones personalizadas', done: false }];
-    }
     const tasks: { section: SellerSectionId; label: string; done: boolean }[] = [
-      { section: 'profile', label: 'Describe tu negocio y a quién vende', done: values.companyName.trim().length >= 2 && values.companyDescription.trim().length >= 20 && values.audienceDescription.trim().length >= 12 },
-      { section: 'personality', label: 'Define su tono y mensaje de bienvenida', done: values.communicationStyle.trim().length >= 4 && values.initialMessage.trim().length >= 12 },
-      { section: 'rules', label: 'Configura reglas y derivación a un asesor', done: values.rulesText.trim().length >= 12 && values.handoffMessage.trim().length >= 8 },
+      { section: 'profile', label: 'Describe qué vende tu negocio', done: values.companyName.trim().length >= 2 && values.companyDescription.trim().length >= 20 },
       { section: 'knowledge', label: 'Publica las políticas de tu negocio', done: this.publishedFaqCount() > 0 },
-      { section: 'sales', label: 'Añade un guion para acompañar la venta', done: this.activeJourneyCount() > 0 },
     ];
     return tasks.filter(task => !task.done);
-  });
-
-  readonly customPromptLength = computed(
-    () => this.formValues().customPrompt.length,
-  );
-
-  readonly previewGreeting = computed(() => {
-    const values = this.formValues();
-    const name = values.name?.trim() || 'tu vendedor IA';
-    const company = values.companyName?.trim() || 'tu negocio';
-    const custom = values.initialMessage?.trim();
-    if (custom) {
-      return custom;
-    }
-    return `¡Hola! Soy ${name} de ${company}. ¿En qué puedo ayudarte hoy?`;
   });
 
   readonly qualityPercent = computed(() => {
@@ -266,9 +197,6 @@ export class SellerPage {
     () => this.faqs().filter((item) => item.reviewStatus === 'DRAFT').length,
   );
 
-  readonly activeJourneyCount = computed(
-    () => this.journeys().filter((item) => item.isActive).length,
-  );
 
   readonly filteredFaqs = computed(() => {
     const filter = this.knowledgeFilter();
@@ -334,10 +262,9 @@ export class SellerPage {
     this.channelsFailed.set(false);
     this.errorMessage.set(null);
     try {
-      const [agents, faqs, journeys, channels, catalog] = await Promise.all([
+      const [agents, faqs, channels, catalog] = await Promise.all([
         this.api.list(),
         this.knowledgeApi.listFaqs(),
-        this.knowledgeApi.listJourneys(),
         this.messagingApi.listChannels().catch(() => {
           this.channelsFailed.set(true);
           return [] as ChannelDto[];
@@ -346,7 +273,6 @@ export class SellerPage {
       ]);
       this.agents.set(agents);
       this.faqs.set(faqs);
-      this.journeys.set(journeys);
       this.channels.set(channels);
       this.policyCatalog.set(catalog);
       const requested = this.route.snapshot.queryParamMap.get('agent');
@@ -373,7 +299,6 @@ export class SellerPage {
     try {
       const agent = await this.api.get(id);
       this.applyAgent(agent);
-      this.prompt.set(null);
       if (this.section() === 'advanced') {
         void this.loadAnalytics();
       }
@@ -475,7 +400,7 @@ export class SellerPage {
 
   markDirty(): void {
     this.dirty.set(true);
-    this.successMessage.set(null);
+    this.notifications.clear();
     this.quality.set(this.estimateQuality(this.form.getRawValue()));
   }
 
@@ -514,11 +439,7 @@ export class SellerPage {
       await this.router.navigate(['/seller', 'profile'], {
         queryParams: { agent: created.id },
       });
-      this.successMessage.set(
-        this.newAgentCopy()
-          ? `${created.name} está listo con la copia. Asígnale un canal para que empiece a vender.`
-          : `${created.name} está listo en blanco. Configúralo y asígnale un canal para vender.`,
-      );
+      this.notifications.success(this.newAgentCopy() ? 'Vendedor duplicado' : 'Vendedor creado');
     } catch (error) {
       this.errorMessage.set(
         this.apiMessage(error) ?? 'No se pudo crear el vendedor. Inténtalo otra vez.',
@@ -548,7 +469,7 @@ export class SellerPage {
         relativeTo: this.route,
         queryParams: { agent: agents[0]?.id },
       });
-      this.successMessage.set(`${agent.name} fue eliminado.`);
+      this.notifications.success(`${agent.name} fue eliminado.`);
     } catch {
       this.errorMessage.set('No se pudo eliminar el vendedor.');
     } finally {
@@ -580,87 +501,11 @@ export class SellerPage {
     try {
       await this.api.assignChannels(agent.id, next);
       this.agents.set(await this.api.list());
-      this.successMessage.set('Canales actualizados. Aplica desde el próximo mensaje.');
+      this.notifications.success('Canales actualizados. Aplica desde el próximo mensaje.');
     } catch {
       this.errorMessage.set('No se pudieron actualizar los canales.');
     } finally {
       this.channelsBusy.set(false);
-    }
-  }
-
-  applyPreset(preset: SellerPreset): void {
-    this.form.patchValue({
-      personalityPreset: preset.id,
-      communicationStyle: preset.communicationStyle,
-      salesStyle: '',
-      responseLength: preset.responseLength,
-      salesTechniques: [...preset.salesTechniques],
-    });
-    this.markDirty();
-  }
-
-  customizePersonality(): void {
-    this.form.controls.personalityPreset.setValue('custom');
-    this.markDirty();
-  }
-
-  toggleTechnique(id: string): void {
-    const current = this.form.controls.salesTechniques.value;
-    this.form.controls.salesTechniques.setValue(
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
-    this.markDirty();
-  }
-
-  setPromptMode(mode: SalesAgentPromptMode): void {
-    this.form.controls.promptMode.setValue(mode);
-    this.markDirty();
-  }
-
-  async loadPrompt(): Promise<void> {
-    const id = this.agentId();
-    if (!id) return;
-    this.promptLoading.set(true);
-    try {
-      if (this.dirty()) {
-        await this.save(true);
-      }
-      this.prompt.set(await this.api.getPrompt(id));
-    } catch {
-      this.errorMessage.set('No pudimos generar la vista del prompt.');
-    } finally {
-      this.promptLoading.set(false);
-    }
-  }
-
-  async startFromGuided(): Promise<void> {
-    const current = this.form.controls.customPrompt.value.trim();
-    if (
-      current &&
-      !(await this.confirmDialog.confirm({
-        title: '¿Reemplazar tu prompt personalizado?',
-        message: 'Cargaremos las instrucciones guiadas en el editor en lugar del texto que tienes ahora.',
-        confirmLabel: 'Reemplazar',
-        tone: 'danger',
-      }))
-    ) {
-      return;
-    }
-    await this.loadPrompt();
-    const prompt = this.prompt();
-    if (!prompt) return;
-    this.form.patchValue({ customPrompt: prompt.guidedPersona, promptMode: 'custom' });
-    this.markDirty();
-  }
-
-  async copyPrompt(): Promise<void> {
-    const text = this.prompt()?.effectivePrompt;
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      this.successMessage.set('Prompt copiado.');
-    } catch {
-      this.errorMessage.set('No se pudo copiar. Selecciona el texto y cópialo manualmente.');
     }
   }
 
@@ -675,19 +520,6 @@ export class SellerPage {
 
   closePlayground(): void {
     this.playgroundOpen.set(false);
-  }
-
-  stageLabel(stage: JourneyStage): string {
-    switch (stage) {
-      case 'DISCOVER':
-        return 'Descubrir';
-      case 'RECOMMEND':
-        return 'Recomendar';
-      case 'CLOSE':
-        return 'Cerrar';
-      case 'SUPPORT':
-        return 'Postventa';
-    }
   }
 
   onFaqQuestion(value: string): void {
@@ -738,25 +570,6 @@ export class SellerPage {
     this.importDraft.set(value);
   }
 
-  onJourneyTitle(value: string): void {
-    this.journeyTitle.set(value);
-  }
-
-  onJourneyStage(value: string): void {
-    if (
-      value === 'DISCOVER' ||
-      value === 'RECOMMEND' ||
-      value === 'CLOSE' ||
-      value === 'SUPPORT'
-    ) {
-      this.journeyStage.set(value);
-    }
-  }
-
-  onJourneyScript(value: string): void {
-    this.journeyScript.set(value);
-  }
-
   async addFaq(): Promise<void> {
     const question = this.faqQuestion().trim();
     const answer = this.faqAnswer().trim();
@@ -775,7 +588,7 @@ export class SellerPage {
       this.faqs.update((list) => [created, ...list]);
       this.faqQuestion.set('');
       this.faqAnswer.set('');
-      this.successMessage.set('Entrada publicada. Tus vendedores ya pueden usarla.');
+      this.notifications.success('Entrada publicada. Tus vendedores ya pueden usarla.');
       await this.refreshQuality();
     } catch {
       this.errorMessage.set('No se pudo guardar la pregunta frecuente.');
@@ -791,7 +604,7 @@ export class SellerPage {
       this.faqs.update((list) =>
         list.map((item) => (item.id === faq.id ? updated : item)),
       );
-      this.successMessage.set('Pregunta aprobada y publicada.');
+      this.notifications.success('Pregunta aprobada y publicada.');
       await this.refreshQuality();
     } catch {
       this.errorMessage.set('No se pudo aprobar la pregunta frecuente.');
@@ -816,7 +629,7 @@ export class SellerPage {
   async applySuggestedPolicies(): Promise<void> {
     const missing = this.missingPolicyTopics().map((item) => item.id);
     if (!missing.length) {
-      this.successMessage.set(
+      this.notifications.success(
         'Ya tienes al menos una entrada publicada en cada tema clave.',
       );
       return;
@@ -826,14 +639,14 @@ export class SellerPage {
     try {
       const result = await this.knowledgeApi.applyPolicyTemplates(missing);
       if (!result.created.length) {
-        this.successMessage.set(
+        this.notifications.success(
           'Las plantillas de esos temas ya estaban en tu base.',
         );
         return;
       }
       this.faqs.update((list) => [...result.created, ...list]);
-      this.successMessage.set(
-        `Añadimos ${result.created.length} política${result.created.length === 1 ? '' : 's'} sugerida${result.created.length === 1 ? '' : 's'}. Revísalas y ajústalas a tu negocio.`,
+      this.notifications.success(
+        result.created.length === 1 ? 'Política sugerida añadida' : `${result.created.length} políticas sugeridas añadidas`,
       );
       await this.refreshQuality();
     } catch {
@@ -864,70 +677,12 @@ export class SellerPage {
       }
       this.faqs.update((list) => [...result.created, ...list]);
       this.importDraft.set('');
-      this.successMessage.set(
-        `${result.created.length} borrador${result.created.length === 1 ? '' : 'es'} listo${result.created.length === 1 ? '' : 's'} para revisar. No se publican hasta que apruebes.`,
+      this.notifications.success(
+        result.created.length === 1 ? 'Borrador importado para revisión' : `${result.created.length} borradores importados para revisión`,
       );
       await this.refreshQuality();
     } catch {
       this.errorMessage.set('No se pudo importar el texto.');
-    } finally {
-      this.knowledgeBusy.set(false);
-    }
-  }
-
-  async addJourney(): Promise<void> {
-    const title = this.journeyTitle().trim();
-    const scriptText = this.journeyScript().trim();
-    if (title.length < 2 || scriptText.length < 8) {
-      this.errorMessage.set('El guion necesita título y texto.');
-      return;
-    }
-    this.knowledgeBusy.set(true);
-    try {
-      const created = await this.knowledgeApi.createJourney({
-        title,
-        stage: this.journeyStage(),
-        scriptText,
-      });
-      this.journeys.update((list) => [created, ...list]);
-      this.journeyTitle.set('');
-      this.journeyScript.set('');
-      this.successMessage.set('Guion activo.');
-      await this.refreshQuality();
-    } catch {
-      this.errorMessage.set('No se pudo guardar el guion.');
-    } finally {
-      this.knowledgeBusy.set(false);
-    }
-  }
-
-  async toggleJourney(journey: JourneyTemplateDto): Promise<void> {
-    this.knowledgeBusy.set(true);
-    try {
-      const updated = await this.knowledgeApi.updateJourney(journey.id, {
-        isActive: !journey.isActive,
-      });
-      this.journeys.update((list) =>
-        list.map((item) => (item.id === journey.id ? updated : item)),
-      );
-      await this.refreshQuality();
-    } catch {
-      this.errorMessage.set('No se pudo actualizar el guion.');
-    } finally {
-      this.knowledgeBusy.set(false);
-    }
-  }
-
-  async deleteJourney(journey: JourneyTemplateDto): Promise<void> {
-    this.knowledgeBusy.set(true);
-    try {
-      await this.knowledgeApi.deleteJourney(journey.id);
-      this.journeys.update((list) =>
-        list.filter((item) => item.id !== journey.id),
-      );
-      await this.refreshQuality();
-    } catch {
-      this.errorMessage.set('No se pudo eliminar el guion.');
     } finally {
       this.knowledgeBusy.set(false);
     }
@@ -939,40 +694,24 @@ export class SellerPage {
     if (!id) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.errorMessage.set(
-        this.form.controls.customPrompt.invalid
-          ? `El prompt personalizado supera los ${CUSTOM_PROMPT_MAX} caracteres.`
-          : 'Revisa el nombre del vendedor antes de guardar.',
-      );
+      this.errorMessage.set('Revisa el nombre del vendedor antes de guardar.');
       return;
     }
 
     this.saving.set(true);
     this.errorMessage.set(null);
     if (!quiet) {
-      this.successMessage.set(null);
+      this.notifications.clear();
     }
 
     try {
       const values = this.form.getRawValue();
       const updated = await this.api.update(id, {
         ...values,
-        personalityPreset: this.activePreset(),
-        companyName: values.companyName.trim() || undefined,
-        companyDescription: values.companyDescription.trim() || undefined,
-        audienceDescription: values.audienceDescription.trim() || undefined,
-        rulesText: values.rulesText.trim() || undefined,
-        communicationStyle: values.communicationStyle.trim() || undefined,
-        // Removed from console — clear so they do not linger in the prompt.
-        salesStyle: '',
-        emojiPalette: '',
-        wordsToAvoid: '',
-        objectionHandling: '',
-        initialMessage: values.initialMessage.trim() || undefined,
-        purchaseConfirmMessage:
-          values.purchaseConfirmMessage.trim() || undefined,
-        handoffMessage: values.handoffMessage.trim() || undefined,
-        customPrompt: values.customPrompt.trim() || undefined,
+        companyName: values.companyName.trim(),
+        companyDescription: values.companyDescription.trim(),
+        rulesText: values.rulesText.trim(),
+        communicationStyle: values.communicationStyle.trim(),
       });
       this.applyAgent(updated);
       this.agents.update((list) =>
@@ -983,8 +722,9 @@ export class SellerPage {
         ),
       );
       if (!quiet) {
-        this.successMessage.set(
-          'Vendedor actualizado. Los cambios aplican en el próximo mensaje.',
+        this.notifications.success(
+          'Vendedor actualizado',
+          'Los cambios se aplican desde el próximo mensaje.',
         );
       }
     } catch {
@@ -1010,7 +750,7 @@ export class SellerPage {
     if (this.saving() || !this.savedAgent) return;
     this.applyAgent(this.savedAgent);
     this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.notifications.clear();
   }
 
   private async refreshQuality(): Promise<void> {
@@ -1034,30 +774,8 @@ export class SellerPage {
       name: agent.name,
       companyName: agent.companyName ?? '',
       companyDescription: agent.companyDescription ?? '',
-      audienceDescription: agent.audienceDescription ?? '',
       rulesText: agent.rulesText ?? '',
       communicationStyle: agent.communicationStyle ?? '',
-      personalityPreset: agent.personalityPreset ?? '',
-      salesStyle: agent.salesStyle ?? '',
-      responseLength: (['concise', 'balanced', 'detailed'].includes(
-        agent.responseLength,
-      )
-        ? agent.responseLength
-        : 'balanced') as 'concise' | 'balanced' | 'detailed',
-      useEmojis: agent.useEmojis,
-      emojiPalette: agent.emojiPalette ?? '',
-      wordsToAvoid: agent.wordsToAvoid ?? '',
-      initialMessage: agent.initialMessage ?? '',
-      purchaseConfirmMessage: agent.purchaseConfirmMessage ?? '',
-      handoffMessage: agent.handoffMessage ?? '',
-      pauseOnHandoff: agent.pauseOnHandoff,
-      neverOfferDiscount: agent.neverOfferDiscount ?? true,
-      neverInventShipping: agent.neverInventShipping ?? true,
-      catalogOnlyFacts: agent.catalogOnlyFacts ?? true,
-      salesTechniques: agent.salesTechniques ?? [],
-      objectionHandling: agent.objectionHandling ?? '',
-      promptMode: agent.promptMode === 'custom' ? 'custom' : 'guided',
-      customPrompt: agent.customPrompt ?? '',
       isActive: agent.isActive,
     });
   }
@@ -1066,66 +784,10 @@ export class SellerPage {
     values: ReturnType<typeof this.form.getRawValue>,
   ): AgentQuality {
     const checks: Array<{ ok: boolean; points: number; hint: string }> = [
-      {
-        ok: values.name.trim().length >= 2,
-        points: 20,
-        hint: 'Ponle un nombre memorable al vendedor',
-      },
-      {
-        ok: values.companyName.trim().length >= 2,
-        points: 15,
-        hint: 'Indica el nombre del negocio',
-      },
-      {
-        ok: values.companyDescription.trim().length >= 20,
-        points: 20,
-        hint: 'Describe qué vende el negocio',
-      },
-      {
-        ok: values.audienceDescription.trim().length >= 12,
-        points: 20,
-        hint: 'Define a quién le vende',
-      },
-      {
-        ok: values.rulesText.trim().length >= 12,
-        points: 25,
-        hint: 'Agrega reglas de qué hacer siempre y qué nunca',
-      },
-      {
-        ok: values.communicationStyle.trim().length >= 4,
-        points: 20,
-        hint: 'Define el estilo de comunicación',
-      },
-      {
-        ok: values.initialMessage.trim().length >= 12,
-        points: 25,
-        hint: 'Escribe el mensaje de bienvenida',
-      },
-      {
-        ok: values.purchaseConfirmMessage.trim().length >= 8,
-        points: 15,
-        hint: 'Agrega el mensaje de confirmación de compra',
-      },
-      {
-        ok: values.handoffMessage.trim().length >= 8,
-        points: 20,
-        hint: 'Configura el mensaje al escalar a humano',
-      },
-      {
-        ok: Boolean(values.responseLength),
-        points: 10,
-        hint: 'Elige la longitud de respuesta',
-      },
-      {
-        ok: this.publishedFaqCount() > 0,
-        points: 25,
-        hint: 'Publica al menos 1 FAQ aprobada para políticas reales',
-      },
-      {
-        ok: this.activeJourneyCount() > 0,
-        points: 15,
-        hint: 'Activa una plantilla de recorrido de venta',
-      },
+      { ok: values.name.trim().length >= 2, points: 20, hint: 'Ponle un nombre memorable al vendedor' },
+      { ok: values.companyName.trim().length >= 2, points: 15, hint: 'Indica el nombre del negocio' },
+      { ok: values.companyDescription.trim().length >= 20, points: 40, hint: 'Describe qué vende el negocio' },
+      { ok: this.publishedFaqCount() > 0, points: 25, hint: 'Publica al menos 1 FAQ aprobada para políticas reales' },
     ];
 
     const completed = checks.filter((item) => item.ok);
@@ -1141,9 +803,9 @@ export class SellerPage {
     return {
       score: Math.min(
         completed.reduce((sum, item) => sum + item.points, 0),
-        230,
+        100,
       ),
-      max: 230,
+      max: 100,
       completedFields: completed.length,
       totalFields: checks.length,
       missingHints: missing.slice(0, 4),

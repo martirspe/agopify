@@ -83,6 +83,6 @@ export class OrdersController {
     @Param('orderId') orderId: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
-    return this.ordersService.updateStatus(user.tenantId, orderId, dto);
+    return this.ordersService.updateStatus(user.tenantId, orderId, dto, user);
   }
 }

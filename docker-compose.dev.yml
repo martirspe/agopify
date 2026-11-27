@@ -1,7 +1,7 @@
 # Agopify — desarrollo local con recarga en caliente.
-# Instrucciones: README.md → «Desarrollo (Docker)».
+# Instrucciones: README.md → «Desarrollo local».
 #
-# Por defecto: postgres + api + consola + tienda. Opcional: redis | recommendations-vector.
+# Por defecto: postgres. Perfil apps: api + consola + tienda; opcionales: redis | recommendations-vector.
 # Uso: npm run dev | dev:redis | docker:down | docker:logs | test:docker
 
 name: agopify-dev
@@ -24,6 +24,42 @@ x-node: &node
   init: true
 
 services:
+  test-redis:
+    profiles: [tests]
+    image: redis:7.4-alpine
+    command: [redis-server, --save, '', --appendonly, 'no']
+    networks:
+      tests:
+        aliases: [redis]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  test-qdrant:
+    profiles: [tests]
+    image: qdrant/qdrant:v1.19.1
+    tmpfs: [/qdrant/storage]
+    networks:
+      tests:
+        aliases: [qdrant]
+
+  test-postgres:
+    networks: [tests]
+    profiles: [tests]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: agopify_test
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d agopify_test]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   postgres:
     image: postgres:16-alpine
     container_name: agopify-dev-db
@@ -42,12 +78,14 @@ services:
 
   # One-shot: llena volúmenes de node_modules y sale. No queda corriendo.
   deps:
+    profiles: [apps]
     <<: *node
     build: {context: ., target: dependencies}
     working_dir: /app
     command: sh -c 'npm ci --no-audit --no-fund && npm run prisma:generate'
 
-  api:
+  api: &api
+    profiles: [apps]
     <<: *node
     container_name: agopify-dev-api
     working_dir: /app/apps/api
@@ -64,7 +102,7 @@ services:
       TSC_WATCHFILE: DynamicPriorityPolling
       TSC_WATCHDIRECTORY: DynamicPriorityPolling
     ports: ['127.0.0.1:3100:3100']
-    command: sh -c 'npx prisma migrate deploy && node ../../scripts/load-catalog-taxonomy.mjs && npm run start:dev'
+    command: sh -c 'npx prisma migrate deploy && node ../../scripts/data/load-catalog-taxonomy.mjs && npm run start:dev'
     depends_on:
       postgres: {condition: service_healthy}
       deps: {condition: service_completed_successfully}
@@ -76,7 +114,18 @@ services:
       retries: 12
     restart: unless-stopped
 
+  test-api:
+    <<: *api
+    container_name: agopify-test-api
+    restart: "no"
+    healthcheck: {disable: true}
+    profiles: [tests]
+    networks: [tests]
+    depends_on: {}
+    ports: []
+
   web:
+    profiles: [apps]
     <<: *node
     container_name: agopify-dev-web
     working_dir: /app/apps/web
@@ -93,6 +142,7 @@ services:
     restart: unless-stopped
 
   store:
+    profiles: [apps]
     <<: *node
     container_name: agopify-dev-store
     working_dir: /app/apps/store
@@ -113,6 +163,7 @@ services:
     restart: unless-stopped
 
   redis:
+    ports: ['127.0.0.1:6379:6379']
     profiles: [redis]
     image: redis:7.4-alpine
     command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction
@@ -125,6 +176,7 @@ services:
     restart: unless-stopped
 
   qdrant:
+    ports: ['127.0.0.1:6333:6333']
     image: qdrant/qdrant:v1.19.1
     profiles: [recommendations-vector]
     volumes: [qdrant_conversion:/qdrant/storage]
@@ -142,3 +194,6 @@ volumes:
   store_node_modules_dev:
   web_angular_cache_dev:
   store_angular_cache_dev:
+
+networks:
+  tests:

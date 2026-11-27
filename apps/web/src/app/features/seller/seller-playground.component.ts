@@ -1,12 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnInit,
+  afterRenderEffect,
   computed,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
@@ -34,10 +37,23 @@ export class SellerPlaygroundComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly sending = signal(false);
+  readonly resetting = signal(false);
   readonly error = signal<string | null>(null);
   readonly session = signal<PlaygroundSessionDto | null>(null);
   readonly draft = signal('');
   readonly lastTools = signal<AgentToolTrace[]>([]);
+  private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
+
+  constructor() {
+    afterRenderEffect({
+      write: () => {
+        this.messages();
+        this.sending();
+        const thread = this.thread()?.nativeElement;
+        if (thread) thread.scrollTop = thread.scrollHeight;
+      },
+    });
+  }
 
   readonly messages = computed(() => this.session()?.messages ?? []);
   readonly canCompose = computed(
@@ -80,6 +96,7 @@ export class SellerPlaygroundComponent implements OnInit {
   async reset(): Promise<void> {
     const session = this.session();
     if (!session || this.sending()) return;
+    this.resetting.set(true);
     this.sending.set(true);
     this.error.set(null);
     try {
@@ -89,6 +106,7 @@ export class SellerPlaygroundComponent implements OnInit {
     } catch (error) {
       this.error.set(this.describeError(error, 'No se pudo reiniciar la prueba.'));
     } finally {
+      this.resetting.set(false);
       this.sending.set(false);
     }
   }

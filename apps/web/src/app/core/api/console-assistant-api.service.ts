@@ -13,7 +13,7 @@ export type ConsoleAssistantState = {
   memoryEnabled: boolean;
   conversations: AssistantConversation[];
 };
-export type ConsoleAssistantReply = { text: string; status: string };
+export type ConsoleAssistantReply = { text: string; status: string; bullets?: string[]; actions?: AssistantPanelMessage['actions'] };
 
 type JwtIdentity = { userId: string; tenantId: string };
 
@@ -74,8 +74,8 @@ export class ConsoleAssistantApiService {
     }
   }
 
-  reply(prompt: string): Promise<ConsoleAssistantReply> {
-    return firstValueFrom(this.http.post<ConsoleAssistantReply>(`${this.base}/reply`, { prompt }).pipe(timeout(15_000)));
+  reply(prompt: string, history: Array<{ role: 'user' | 'assistant'; text: string }> = []): Promise<ConsoleAssistantReply> {
+    return firstValueFrom(this.http.post<ConsoleAssistantReply>(`${this.base}/reply`, { prompt, history }).pipe(timeout(15_000)));
   }
 
   /** Optimistic list replace + persist each changed conversation. */

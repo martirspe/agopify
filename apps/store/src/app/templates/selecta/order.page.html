@@ -21,16 +21,16 @@
         <div class="checkout-form">
           <section class="checkout-section payment-section">
             <h2><span>03</span>Tu pago</h2>
-            <p>Procesado de forma segura por Mercado Pago.</p>
+            @if (checkout()?.publicKey && !manualInstructions()) { <p>Procesado de forma segura por Mercado Pago.</p> }
             <p class="reserve-timer" [class.urgent]="secondsLeft() < 180" role="timer">
               <app-icon name="package" /><span>Tu selección está reservada para ti por <strong>{{ countdown() }}</strong></span>
             </p>
             @if (checkout()?.simulator) {
               <p class="notice">Modo de prueba: esta tienda aún no conectó Mercado Pago. El pago es simulado y no se cobra dinero.</p>
               <button type="button" class="button full" [disabled]="busy()" (click)="simulate()">{{ busy() ? 'Procesando…' : 'Pagar ' + (o.totalCents | money) + ' (simulado)' }}<app-icon name="lock" /></button>
-            } @else if (sdkError()) {
+            } @else if (checkout()?.publicKey && !manualInstructions() && sdkError()) {
               <div class="error-box" role="alert">No pudimos cargar el formulario de pago. Revisa tu conexión y recarga la página.</div>
-            } @else {
+            } @else if (checkout()?.publicKey && !manualInstructions()) {
               <div class="payment-tabs" role="tablist" aria-label="Elige cómo pagar">
                 <button type="button" role="tab" [attr.aria-selected]="method() === 'yape'" [class.active]="method() === 'yape'" [disabled]="busy()" (click)="selectMethod('yape')"><img src="/brands/yape-logo.svg" alt="Yape" width="63" height="80" /><span>Pagar con Yape</span></button>
                 <button type="button" role="tab" [attr.aria-selected]="method() === 'card'" [class.active]="method() === 'card'" [disabled]="busy()" (click)="selectMethod('card')"><app-icon name="card" /><span>Tarjeta de crédito o débito</span></button>
@@ -49,7 +49,48 @@
                 <p class="muted">Credenciales de prueba: no se cobra dinero real.</p>
               }
             }
-            <p class="secure"><app-icon name="shield" />Tu código de Yape y los datos de tarjeta no se guardan en esta tienda.</p>
+            @if (checkout()?.publicKey && !manualInstructions()) {
+              <p class="secure"><app-icon name="shield" />Tu código de Yape y los datos de tarjeta no se guardan en esta tienda.</p>
+            }
+            @if (o.manualPaymentMethods?.length) {
+              <div class="payment-tabs" role="group" aria-label="Medios de pago con verificación manual">
+                @if (checkout()?.publicKey && manualInstructions()) {
+                  <button type="button" [disabled]="busy()" (click)="selectMethod('card')">Volver a Mercado Pago</button>
+                }
+                @for (option of o.manualPaymentMethods; track option.kind) {
+                  <button type="button" [disabled]="busy()" [attr.aria-pressed]="manualInstructions()?.kind === option.kind" [class.active]="manualInstructions()?.kind === option.kind" (click)="selectManualMethod(option.kind)">{{ manualLabels[option.kind] }}</button>
+                }
+              </div>
+            }
+            @if (manualInstructions(); as instructions) {
+              <form class="yape-form" (ngSubmit)="reportManualPayment(instructions.kind)">
+                @if ((instructions.bankAccounts?.length ?? 0) > 1) {
+                  <label class="field">
+                    <span>Cuenta para transferir</span>
+                    <select name="bankDestination" [ngModel]="selectedBankAccount()?.destinationId" (ngModelChange)="bankDestinationId.set($event)" [disabled]="busy()">
+                      @for (account of instructions.bankAccounts; track account.destinationId) {
+                        <option [value]="account.destinationId">{{ account.bank }} · {{ (account.account ?? account.cci ?? '').slice(-4) }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                <p>Paga <strong>{{ o.totalCents | money }}</strong> a <strong>{{ selectedBankAccount()?.holder ?? instructions.holder }}</strong>. Verifica el titular antes de enviar el dinero.</p>
+                @if (instructions.qrImage; as qr) {
+                  <img [src]="qr" [alt]="'Código QR de ' + manualLabels[instructions.kind]" width="200" height="200" />
+                  <a class="text-link" [href]="qr" download="qr-de-pago">Guardar QR</a>
+                }
+                @if (selectedBankAccount(); as account) {
+                  <p>Banco: <strong>{{ account.bank }}</strong></p>
+                  @if (account.account) { <p>Cuenta: <strong>{{ account.account }}</strong></p> }
+                  @if (account.cci) { <p>CCI: <strong>{{ account.cci }}</strong></p> }
+                }
+                <p>Después de pagar, ingresa el número de operación. La tienda verificará el abono.</p>
+                <label>Número de operación
+                  <input name="manualReference" [(ngModel)]="manualReference" required minlength="4" maxlength="40" autocomplete="off" [disabled]="busy()" />
+                </label>
+                <button class="button full" type="submit" [disabled]="busy() || !manualReference.trim()">{{ busy() ? 'Enviando…' : 'Informar pago' }}</button>
+              </form>
+            }
             <button class="text-link" type="button" [disabled]="busy()" (click)="cancel()">Cancelar mi pedido</button>
           </section>
           @if (rejection(); as text) {
@@ -95,6 +136,13 @@
       <h1>{{ title() }}</h1>
       <p aria-live="polite">{{ message() }}</p>
       <p class="order-reference">{{ o.code }}</p>
+      @if (manualReview()) {
+        <p>Tiempo de revisión restante: <strong>{{ countdown() }}</strong></p>
+        <button class="button" type="button" [disabled]="busy()" (click)="checkStatus()">Actualizar estado</button>
+      }
+      @if (o.paymentState === 'manual_expired' || o.paymentState === 'manual_cancelled') {
+        <p>Si ya pagaste, contacta con la tienda e indica el número de pedido y el número de operación.</p>
+      }
       <div class="confirmation-card">
         @for (item of o.items; track $index) {
           <div class="total-line"><span>{{ item.title }} × {{ item.quantity }}</span><strong>{{ item.totalCents | money }}</strong></div>

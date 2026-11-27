@@ -3,7 +3,7 @@ import { buildAgentPrompt, toPersonality } from './sales-playbook';
 describe('sales playbook prompt', () => {
   const base = toPersonality(null);
 
-  it('compiles the guided persona with the selected techniques only', () => {
+  it('includes the core sales method independently of selected techniques', () => {
     const prompt = buildAgentPrompt({
       ...base,
       name: 'Valeria',
@@ -13,7 +13,7 @@ describe('sales playbook prompt', () => {
     expect(prompt).toContain('Eres Valeria');
     expect(prompt).toContain('MÉTODO DE VENTA');
     expect(prompt).toContain('Cierre por alternativa');
-    expect(prompt).not.toContain('Escasez real');
+    expect(prompt).toContain('Escasez real');
   });
 
   it('replaces the persona in custom mode but keeps the system guardrails', () => {
@@ -25,7 +25,7 @@ describe('sales playbook prompt', () => {
       neverOfferDiscount: true,
     });
     expect(prompt).toContain('Vende como un sommelier.');
-    expect(prompt).not.toContain('MÉTODO DE VENTA');
+    expect(prompt).toContain('MÉTODO DE VENTA');
     expect(prompt).toContain('REGLAS DEL SISTEMA');
     expect(prompt).toContain('Nunca inventes precios');
     expect(prompt).toContain('Nunca inventes descuentos');
@@ -34,5 +34,26 @@ describe('sales playbook prompt', () => {
   it('falls back to the guided persona when custom mode has an empty prompt', () => {
     const prompt = buildAgentPrompt({ ...base, promptMode: 'custom', customPrompt: '  ' });
     expect(prompt).toContain('MÉTODO DE VENTA');
+  });
+
+  it('keeps all sales techniques available with an empty legacy selection', () => {
+    const prompt = buildAgentPrompt({ ...base, salesTechniques: [] });
+    expect(prompt).toContain('Descubrimiento:');
+    expect(prompt).toContain('Venta cruzada:');
+    expect(prompt).toContain('Venta de mayor valor:');
+    expect(prompt).toContain('Urgencia honesta:');
+    expect(prompt).toContain('Rescate de indecisos:');
+  });
+
+  it('keeps commercial guardrails even when old settings are disabled', () => {
+    const prompt = buildAgentPrompt({
+      ...base,
+      catalogOnlyFacts: false,
+      neverOfferDiscount: false,
+      neverInventShipping: false,
+    });
+    expect(prompt).toContain('Nunca inventes precios');
+    expect(prompt).toContain('Nunca inventes descuentos');
+    expect(prompt).toContain('Nunca inventes plazos ni costos de envío');
   });
 });

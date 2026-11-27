@@ -6,6 +6,9 @@ import {
 import { Test } from '@nestjs/testing';
 import { randomBytes } from 'node:crypto';
 import { AppModule } from '../src/app.module';
+import { CheckoutService } from '../src/checkout/checkout.service';
+import { OrdersService } from '../src/orders/orders.service';
+import { MerchantAccountsService } from '../src/payments/merchant-accounts.service';
 import { CatalogService } from '../src/catalog/catalog.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createPreviewToken } from '../src/storefront/storefront-preview';
@@ -58,6 +61,9 @@ describe('Storefront tenant isolation (e2e)', () => {
         data: {
           name: slug,
           slug,
+          planTier: 'GROW',
+          planTrial: false,
+          planExpiresAt: null,
           storefront: {
             create: { displayName: `Tienda ${slug}`, status, whatsappPhone: '51900000000' },
           },
@@ -125,6 +131,87 @@ describe('Storefront tenant isolation (e2e)', () => {
     const list = (await get(`/storefront/${slugA}/products`)).json();
     expect(list.items.map((item: { handle: string }) => item.handle)).toEqual(['a-visible']);
     expect(list.total).toBe(1);
+  });
+
+  it('isolates manual payment reporting and settles a verified operation only once', async () => {
+    const orders = app.get(OrdersService);
+    const accounts = app.get(MerchantAccountsService);
+    const owner = { userId: 'operator', tenantId: tenantAId, email: 'owner@example.test', membershipRole: 'OWNER' };
+    const methods = [{
+      kind: 'bank_transfer' as const,
+      bankAccounts: [
+        { holder: 'Comercio de prueba', bank: 'Banco de prueba', cci: '00000000000000000001' },
+        { holder: 'Comercio de prueba', bank: 'Otro banco', account: '000002' },
+      ],
+    }];
+    await expect(accounts.saveManualMethods({ ...owner, membershipRole: 'AGENT' }, { methods })).rejects.toThrow();
+    const [configured] = await accounts.saveManualMethods(owner, { methods });
+    const destinations = configured.bankAccounts!;
+    expect(destinations).toHaveLength(2);
+    const destinationId = destinations[1].destinationId;
+    expect((await get(`/storefront/${slugA}`)).json().checkout.manualPaymentKinds).toEqual(['bank_transfer']);
+    expect((await get(`/storefront/${slugB}`)).json().checkout.manualPaymentKinds).toBeUndefined();
+
+    const createOrder = (publicToken: string) => prisma.order.create({
+      data: {
+        tenantId: tenantAId, channel: 'WEB', publicToken, totalCents: 1000,
+        status: 'PENDING_PAYMENT', stockState: 'held', expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const token = randomBytes(24).toString('base64url');
+    const order = await createOrder(token);
+    const submit = (slug: string, id: string, accessToken: string, reference: string, account = destinationId) => app.inject({
+      method: 'POST',
+      url: `/storefront/${slug}/orders/${id}/manual-payment`,
+      payload: { token: accessToken, method: 'bank_transfer', reference, destinationId: account },
+    });
+    expect((await submit(slugB, order.id, token, 'TEST-100')).statusCode).toBe(404);
+    expect((await submit(slugA, order.id, randomBytes(24).toString('base64url'), 'TEST-100')).statusCode).toBe(404);
+    expect((await submit(slugA, order.id, token, 'TEST-100', 'f'.repeat(64))).statusCode).toBe(409);
+    const results = await Promise.all([
+      submit(slugA, order.id, token, 'TEST-100'),
+      submit(slugA, order.id, token, 'TEST-100'),
+    ]);
+    for (const result of results) {
+      expect(result.statusCode).toBe(200);
+      expect(result.json()).toMatchObject({ status: 'PENDING_PAYMENT', paymentState: 'manual_review' });
+    }
+    expect(await prisma.payment.count({ where: { orderId: order.id } })).toBe(1);
+    await expect(orders.updateStatus(tenantAId, order.id, { status: 'PAID' }, { ...owner, membershipRole: 'AGENT' })).rejects.toThrow();
+    await expect(orders.updateStatus(tenantAId, order.id, { status: 'PAID' }, owner)).resolves.toMatchObject({
+      status: 'PAID',
+      payments: [{ status: 'SUCCEEDED', amountCents: 1000, rawPayload: { confirmedBy: 'operator', bank: 'Otro banco', lastDigits: '0002' } }],
+    });
+    expect(await prisma.paymentEvent.count({ where: { orderId: order.id, status: 'paid' } })).toBe(1);
+
+    const duplicateToken = randomBytes(24).toString('base64url');
+    const duplicate = await createOrder(duplicateToken);
+    expect((await submit(slugA, duplicate.id, duplicateToken, 'test-100')).statusCode).toBe(200);
+    await expect(orders.updateStatus(tenantAId, duplicate.id, { status: 'PAID' }, owner)).rejects.toThrow('ya se confirmó');
+    await prisma.order.update({ where: { id: duplicate.id }, data: { expiresAt: new Date(0) } });
+    await app.get(CheckoutService).expireDue();
+    expect(await prisma.order.findUnique({ where: { id: duplicate.id }, include: { payments: true } })).toMatchObject({
+      status: 'CANCELLED', stockState: 'released', paymentState: 'manual_expired',
+      payments: [{ status: 'CANCELLED' }],
+    });
+  });
+
+  it('requires explicit checkout activation for a newly connected automatic account', async () => {
+    const accounts = app.get(MerchantAccountsService);
+    const owner = { userId: 'operator', tenantId: tenantBId, email: 'owner@example.test', membershipRole: 'OWNER' };
+    const fixture = await prisma.merchantPaymentAccount.create({
+      data: { tenantId: tenantBId, accessTokenEnc: 'test', publicKey: 'public-key', verifiedAt: new Date(), webhookSecretEnc: 'test' },
+    });
+    try {
+      expect((await get(`/storefront/${slugB}`)).json().checkout.publicKey).toBeNull();
+      await expect(accounts.setCheckoutAvailability({ ...owner, membershipRole: 'AGENT' }, true)).rejects.toThrow();
+      await accounts.setCheckoutAvailability(owner, true);
+      expect((await get(`/storefront/${slugB}`)).json().checkout.publicKey).toBe('public-key');
+      await accounts.setCheckoutAvailability(owner, false);
+      expect((await get(`/storefront/${slugB}`)).json().checkout.publicKey).toBeNull();
+    } finally {
+      await prisma.merchantPaymentAccount.delete({ where: { id: fixture.id } });
+    }
   });
 
   it('never serves a product of another tenant or an unpublished one', async () => {

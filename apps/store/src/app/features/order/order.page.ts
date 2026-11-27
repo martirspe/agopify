@@ -15,7 +15,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import type { PayOrderRequest, PublicOrder } from '@agopify/contracts';
+import type { ManualBankAccount, ManualPaymentKind, PayOrderRequest, PublicOrder } from '@agopify/contracts';
 import { DsIconComponent } from '@agopify/ui';
 import { AnalyticsService } from '../../core/analytics.service';
 import { CartService } from '../../core/cart.service';
@@ -60,6 +60,7 @@ export class OrderPage {
   readonly reserve = input<(() => Promise<PublicOrder | null>) | null>(null);
   readonly amountCents = input(0);
   readonly payerEmail = input('');
+  readonly allowManualPayment = input(true);
   readonly checkoutStorageKey = input<string | null>(null);
   readonly reservationReleased = output<void>();
   readonly inline = computed(() => typeof this.reserve() === 'function');
@@ -86,6 +87,25 @@ export class OrderPage {
   readonly now = signal(Date.now());
   yapePhone = '';
   yapeOtp = '';
+  manualReference = '';
+  readonly manualKind = signal<ManualPaymentKind | null>(null);
+  readonly bankDestinationId = signal<string | null>(null);
+  readonly manualLabels: Record<ManualPaymentKind, string> = {
+    yape_qr: 'Yape por QR',
+    plin_qr: 'Plin por QR',
+    bank_transfer: 'Transferencia bancaria',
+  };
+  readonly manualInstructions = computed(() => {
+    const methods = this.order()?.manualPaymentMethods ?? [];
+    const selected = this.manualKind();
+    return methods.find(({ kind }) => kind === selected) ??
+      (!this.checkout()?.publicKey && !this.checkout()?.simulator ? methods[0] : undefined);
+  });
+
+  readonly selectedBankAccount = computed<(ManualBankAccount & { destinationId: string }) | undefined>(() => {
+    const accounts = this.manualInstructions()?.bankAccounts ?? [];
+    return accounts.find(({ destinationId }) => destinationId === this.bankDestinationId()) ?? accounts[0];
+  });
 
   private mp: MercadoPagoInstance | null = null;
   private brick: CardBrickController | null = null;
@@ -98,8 +118,9 @@ export class OrderPage {
   readonly checkout = computed(() => this.store()?.checkout ?? null);
   readonly pending = computed(() => this.order()?.status === 'PENDING_PAYMENT');
   readonly processing = computed(() => this.pending() && ['processing', 'review'].includes(this.order()?.paymentState ?? ''));
+  readonly manualReview = computed(() => this.pending() && this.order()?.paymentState === 'manual_review');
   readonly canPay = computed(() =>
-    this.order() ? this.pending() && !this.processing() && this.secondsLeft() > 0 : this.inline() && this.amountCents() > 0,
+    this.order() ? this.pending() && !this.processing() && !this.manualReview() && this.secondsLeft() > 0 : this.inline() && this.amountCents() > 0,
   );
   readonly paid = computed(() => ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'].includes(this.order()?.status ?? ''));
   readonly hasDigital = computed(() => this.order()?.kinds.includes('DIGITAL') ?? false);
@@ -183,11 +204,52 @@ export class OrderPage {
   }
 
   async selectMethod(method: PayMethod): Promise<void> {
-    if (this.method() === method) return;
+    this.manualKind.set(null);
+    if (this.method() === method) {
+      if (method === 'card') this.mountBrickAfterRender();
+      return;
+    }
     this.method.set(method);
     this.errorMessage.set(null);
     if (method === 'card') this.mountBrickAfterRender();
     else this.unmountBrick();
+  }
+
+  selectManualMethod(kind: ManualPaymentKind): void {
+    this.manualKind.set(kind);
+    this.manualReference = '';
+    this.bankDestinationId.set(null);
+    this.errorMessage.set(null);
+    this.unmountBrick();
+  }
+
+  async openManualPayment(kind: ManualPaymentKind): Promise<void> {
+    if (this.busy() || !this.canPay()) return;
+    this.busy.set(true);
+    try {
+      if (!(await this.ensureOrder(this.payableTotal()))) return;
+      const order = this.order();
+      if (!order?.manualPaymentMethods?.some((method) => method.kind === kind)) {
+        this.errorMessage.set('Este medio de pago ya no está disponible para tu pedido.');
+        return;
+      }
+      await this.router.navigate(['/pedido', order.id], { queryParams: { t: order.token, medio: kind } });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async reportManualPayment(kind: ManualPaymentKind): Promise<void> {
+    if (this.busy() || !this.canPay()) return;
+    const reference = this.manualReference.trim();
+    if (!/^[a-zA-Z0-9-]{4,40}$/.test(reference)) {
+      this.errorMessage.set('Ingresa un número de operación válido.');
+      return;
+    }
+    const destinationId = this.selectedBankAccount()?.destinationId;
+    await this.run(() => this.api.reportManualPayment(this.id, {
+      token: this.token, method: kind, reference, ...(destinationId && { destinationId }),
+    }));
   }
 
   async simulate(): Promise<void> {
@@ -248,7 +310,11 @@ export class OrderPage {
     try {
       const order = await this.api.order(this.id, this.token);
       if (!order) this.notFound.set(true);
-      else this.apply(order);
+      else {
+        const kind = order.manualPaymentMethods?.find(({ kind }) => kind === this.route.snapshot.queryParamMap.get('medio'))?.kind;
+        if (kind) this.selectManualMethod(kind);
+        this.apply(order);
+      }
     } catch {
       this.errorMessage.set('No pudimos cargar tu pedido. Recarga la página.');
     } finally {
@@ -395,7 +461,7 @@ export class OrderPage {
 
   private async mountBrick(): Promise<void> {
     const order = this.order();
-    if (this.destroyed || this.mountingBrick || !this.mp || (!order && !this.inline()) || this.brick || this.method() !== 'card' || !this.canPay()) return;
+    if (this.destroyed || this.mountingBrick || !this.mp || (!order && !this.inline()) || this.brick || this.method() !== 'card' || this.manualInstructions() || !this.canPay()) return;
     if (!document.getElementById(BRICK_ID)) return;
     const revision = ++this.brickRevision;
     const amount = this.payableTotal();

@@ -8,7 +8,7 @@ The renderer lives in apps/store/src/app/templates/rosaline. The original-* temp
 
 reference.css contains the original Bootstrap, Swiper, animate, image-compare, Icomoon and Rosaline styles. Selectors are scoped below body.tpl-rosaline .ro-shell, asset URLs are local, animations are namespaced and the icon family is renamed to Rosaline Icons. Visual declaration values are preserved. reference-provenance.json records SHA-256 source hashes. Regenerate with:
 
-    node scripts/import-rosaline-reference.cjs <original-template-directory>
+    node scripts/themes/import-rosaline-reference.cjs <original-template-directory>
 
 rosaline.scss provides local font declarations and the structural adapters needed by native dialogs, Angular component hosts, scroll sliders, comparison and keyboard focus. Typography, colors, gutters, breakpoints and component shapes come from the source stylesheet. Local fonts include Anton, Geist, Poppins and Instrument Serif with OFL notices. The original Icomoon glyphs are retained. No jQuery or vendor JavaScript runtime is loaded.
 

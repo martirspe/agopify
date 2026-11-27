@@ -76,6 +76,10 @@ Orchestrator picks lane with cheap signals (no extra LLM call):
 
 ## 3. Memory and knowledge
 
+The shared sales playbook in `agent-runtime/sales-playbook.ts` applies in guided and custom prompt modes. Business instructions customize voice and exceptions. The Core supplies discovery, recommendation, objection handling and checkout guidance. Commercial techniques such as cross-selling, urgency and scarcity depend on buyer intent and verified evidence. The deterministic recommendation path also guides selection without a merchant technique flag. Existing technique fields remain compatible with older clients.
+
+Measure avoidable handoffs separately from explicit requests for a person, commercial exceptions and provider failures. Offline regression scores do not establish a production handoff rate.
+
 PostgreSQL authoritative for structured memory. Redis for working buffer/locks/hot state when available. Qdrant for semantic **candidate IDs** only (keep; see `DECISIONS.md`). Never read price/stock/payment from memory or summaries.
 
 ## 4. Vertical delivery (v2)

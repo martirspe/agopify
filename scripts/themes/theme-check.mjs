@@ -1,7 +1,7 @@
 import { readFile, access } from 'node:fs/promises';
 import path from 'node:path';
-import themes from '../packages/themes/index.js';
-import releases from '../packages/themes/release-lock.js';
+import themes from '../../packages/themes/index.js';
+import releases from '../../packages/themes/release-lock.js';
 
 const file = process.argv[2];
 const values = file ? [JSON.parse(await readFile(file, 'utf8'))] : themes.THEME_CATALOG;

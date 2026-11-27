@@ -9,12 +9,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { LiveApiService, TikTokStatus } from '../../core/api/live-api.service';
-import { DsButtonComponent, DsConfirmService, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent, DsEmptyStateComponent } from '@agopify/ui';
+import { DsButtonComponent, DsConfirmService, DsPageHeaderComponent, DsSelectComponent, DsEmptyStateComponent } from '@agopify/ui';
 import { DsIconComponent } from '@agopify/ui';
 import type { IntegrationKey } from '../../core/api/billing-api.service';
 import { IntegrationState, IntegrationsApiService } from '../../core/api/integrations-api.service';
 import { MessagingApiService, WhatsAppSignupConfiguration } from '../../core/api/messaging-api.service';
-import { OrdersApiService } from '../../core/api/orders-api.service';
+import { PaymentAccountView, PaymentsApiService } from '../../core/api/payments-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import {
   INTEGRATIONS,
@@ -62,13 +62,13 @@ type IntegrationCard = {
 @Component({
   selector: 'app-integrations-page',
   standalone: true,
-  imports: [DatePipe, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent, DsEmptyStateComponent],
+  imports: [DatePipe, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, DsSelectComponent, DsEmptyStateComponent],
   templateUrl: './integrations.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IntegrationsPage {
   private readonly messaging = inject(MessagingApiService);
-  private readonly orders = inject(OrdersApiService);
+  private readonly payments = inject(PaymentsApiService);
   private readonly liveApi = inject(LiveApiService);
   readonly tiktok = signal<TikTokStatus | null>(null);
   private readonly api = inject(IntegrationsApiService);
@@ -79,7 +79,7 @@ export class IntegrationsPage {
   readonly integrations = inject(IntegrationsStateService);
   readonly canManage = inject(AuthApiService).isManager();
 
-  readonly busyKey = signal<IntegrationKey | null>(null);
+  readonly busyKey = signal<IntegrationKey | 'mercadopago' | null>(null);
   readonly actionError = signal<string | null>(null);
   readonly actionSuccess = signal<string | null>(null);
   readonly loading = signal(true);
@@ -91,9 +91,7 @@ export class IntegrationsPage {
   readonly connectionError = signal<string | null>(null);
   readonly whatsappConnected = signal(false);
   readonly whatsappConfiguration = signal<WhatsAppSignupConfiguration | null>(null);
-  readonly paymentsMock = signal(true);
-  readonly paymentsProvider = signal('mock');
-  readonly paymentsConfigured = signal(false);
+  readonly paymentAccount = signal<PaymentAccountView | null>(null);
   private loadInFlight = false;
 
   readonly categories: IntegrationCategory[] = [
@@ -128,6 +126,12 @@ export class IntegrationsPage {
   );
   readonly activeCount = computed(() => this.features().filter(card => card.status === 'active').length);
   readonly pausedCount = computed(() => this.features().filter(card => card.status === 'paused').length);
+  readonly sortedFeatures = computed(() => [...this.features()].sort((a, b) => {
+    const priority: Record<FeatureCard['status'], number> = {
+      paused: 0, needs: 1, available: 2, active: 3, locked: 4, unavailable: 5,
+    };
+    return priority[a.status] - priority[b.status];
+  }));
 
   readonly cards = computed<IntegrationCard[]>(() => {
     const list: IntegrationCard[] = [
@@ -152,16 +156,16 @@ export class IntegrationsPage {
         id: 'mercadopago',
         name: 'Mercado Pago',
         category: 'Payments',
-        status: this.paymentsProvider() === 'mercadopago' && this.paymentsConfigured() ? 'connected' : 'ready',
-        summary: this.paymentsMock()
-          ? 'Sin cuenta conectada · los links de pago son simulados (modo de prueba).'
-          : this.paymentsProvider() === 'mercadopago' && this.paymentsConfigured()
-            ? 'Proveedor de cobros configurado. Revisa el entorno y las notificaciones en Cobros.'
-            : 'Sin cuenta conectada · la tienda funciona en modo "pedir por WhatsApp".',
-        nextStep: this.paymentsProvider() === 'mercadopago' && this.paymentsConfigured()
-          ? 'Revisa credenciales y webhook en Cobros.'
-          : 'Conecta tu cuenta de Mercado Pago en Cobros.',
-        link: '/payments',
+        status: this.paymentAccount()?.connected ? 'connected' : 'ready',
+        summary: this.paymentAccount()?.checkoutEnabled
+          ? 'Activo en el checkout de la tienda.'
+          : this.paymentAccount()?.connected
+            ? this.paymentAccount()?.hasWebhookSecret
+              ? 'Desactivado en el checkout de la tienda.'
+              : 'Configura la clave de notificaciones en Cobros para activar Mercado Pago.'
+            : 'Conecta tu cuenta para aceptar pagos automáticos.',
+        nextStep: 'Gestiona las credenciales y las notificaciones en Cobros.',
+        link: this.paymentAccount()?.checkoutEnabled ? '/payments' : '/payments?configurar=mercado-pago',
       },
       {
         id: 'magento',
@@ -223,7 +227,7 @@ export class IntegrationsPage {
 
     const filter = this.filter();
     return filter === 'ALL'
-      ? list
+      ? list.filter(item => item.status !== 'waitlist')
       : list.filter((item) => item.category === filter);
   });
 
@@ -317,9 +321,9 @@ export class IntegrationsPage {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      const [channels, provider, , whatsappConfiguration] = await Promise.all([
+      const [channels, paymentAccount, , whatsappConfiguration] = await Promise.all([
         this.messaging.listChannels(),
-        this.orders.getPaymentProvider(),
+        this.payments.get(),
         this.integrations.refresh(),
         this.messaging.getWhatsAppSignupConfiguration(),
       ]);
@@ -330,15 +334,33 @@ export class IntegrationsPage {
             channel.type === 'WHATSAPP' && channel.healthStatus === 'CONNECTED',
         ),
       );
-      this.paymentsMock.set(provider.mockMode);
-      this.paymentsProvider.set(provider.provider);
-      this.paymentsConfigured.set(provider.configured);
+      this.paymentAccount.set(paymentAccount);
       await this.refreshTikTok();
     } catch {
       this.errorMessage.set('No pudimos cargar el estado de integraciones.');
     } finally {
       this.loading.set(false);
       this.loadInFlight = false;
+    }
+  }
+
+  async toggleMercadoPago(): Promise<void> {
+    const account = this.paymentAccount();
+    if (!this.canManage || this.busyKey() || !account) return;
+    const enable = !account.checkoutEnabled;
+    if (enable && (!account.connected || !account.hasWebhookSecret)) return;
+
+    this.busyKey.set('mercadopago');
+    this.actionError.set(null);
+    this.actionSuccess.set(null);
+    try {
+      const updated = await this.payments.setCheckoutAvailability(enable);
+      this.paymentAccount.set(updated);
+      this.actionSuccess.set(updated.checkoutEnabled ? 'Mercado Pago activado en tu tienda.' : 'Mercado Pago desactivado en tu tienda.');
+    } catch (error) {
+      this.actionError.set(messageFrom(error, 'No pudimos cambiar la disponibilidad de Mercado Pago.'));
+    } finally {
+      this.busyKey.set(null);
     }
   }
 

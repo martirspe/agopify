@@ -208,7 +208,7 @@
         }
 
 </fieldset>
-<store-checkout-payment [reserve]="reserveOrder" [checkoutStorageKey]="reservationStorageKey()" (reservationReleased)="releaseReservation()" [amountCents]="displayedTotal()" [payerEmail]="form.controls.email.value" />
+<store-checkout-payment [allowManualPayment]="!liveExpiresAt()" [reserve]="reserveOrder" [checkoutStorageKey]="reservationStorageKey()" (reservationReleased)="releaseReservation()" [amountCents]="displayedTotal()" [payerEmail]="form.controls.email.value" />
       </div>
 
       <aside class="summary" aria-labelledby="summary-title">

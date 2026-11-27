@@ -118,15 +118,20 @@ export class EmailCodeService {
     });
     // Keep response and timing identical for unknown accounts; never send codes for platform-only login.
     if ((purpose === 'signup-code' && !user) || user?.memberships.length) {
-      void this.email
+      const delivery = this.email
         .sendCode(email, purpose, code)
         .catch(async () => {
           await this.prisma.authAction.updateMany({
             where: { id: action.id, consumedAt: null },
             data: { consumedAt: new Date() },
           });
-        })
-        .catch(() => undefined);
+          throw new ServiceUnavailableException(
+            'No pudimos enviar el código. Espera un minuto y vuelve a intentarlo.',
+          );
+        });
+      // Signup must report delivery failures; login keeps its generic timing.
+      if (purpose === 'signup-code') await delivery;
+      else void delivery.catch(() => undefined);
     }
     return {
       challengeId,

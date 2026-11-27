@@ -28,13 +28,13 @@
                 </a>
               }
             </div>
-            <p class="hero__note">{{ s.checkout.mode === 'online' ? 'Compra sin crear cuenta. Paga con tarjeta o Yape.' : 'Elige aquí y coordina tu pedido por WhatsApp.' }}</p>
+            <p class="hero__note">{{ s.checkout.mode === 'online' ? 'Compra sin crear cuenta y elige el medio de pago al finalizar.' : 'Elige aquí y coordina tu pedido por WhatsApp.' }}</p>
           </div>
           </div>
         </section>
         <div class="store-container trust-strip" aria-label="Información de compra">
           <span><ds-icon name="shoppingBag" [size]="1.1" /> Compra sin crear cuenta</span>
-          @if (s.checkout.mode === 'online') { <span><ds-icon name="lock" [size]="1.1" /> Pago con tarjeta o Yape</span> }
+          @if (s.checkout.mode === 'online') { <span><ds-icon name="lock" [size]="1.1" /> Elige cómo pagar</span> }
           @if (s.shipping.freeShippingFromCents; as minimum) { <span><ds-icon name="truck" [size]="1.1" /> Envío gratis desde {{ minimum | money }}</span> }
           <a routerLink="/cambios-y-devoluciones"><ds-icon name="book" [size]="1.1" /> Consulta nuestras políticas</a>
         </div>
