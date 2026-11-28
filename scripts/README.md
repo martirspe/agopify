@@ -10,6 +10,8 @@ Ejecuta los comandos desde la raíz del repositorio. Los scripts de producción 
 | `ai/` | Evaluaciones, entrenamiento y medición de recomendaciones |
 | `data/` | Taxonomía y preparación de la migración inicial |
 | `tools/` | Generación de iconos compartidos |
+| `qa/check-frontend-boundaries.mjs` | Impide imports de código fuente entre web comercial y consola |
+| `qa/check-frontend-runtime.mjs` | Comprueba por HTTP los builds de web y consola con procesos temporales, sin datos de clientes |
 | `qa/` | Comprobación de nombres y grupos de las plantillas de entorno |
 
 Los comandos públicos están en [`package.json`](../package.json). `scripts/deploy.sh` es la única entrada para `check`, `first`, `update`, `status` y `logs` en producción. Los scripts de backup, restauración y host son operaciones independientes que llama el despliegue cuando corresponde.

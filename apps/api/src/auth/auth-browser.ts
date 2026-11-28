@@ -75,6 +75,10 @@ export class AuthBrowser {
     reply.header('Cache-Control', 'no-store');
   }
 
+  setPlatformRefresh(reply: FastifyReply, token: string): void {
+    this.setCookie(reply, 'agopify_platform_refresh', token, token ? 12 * 3600 : 0);
+  }
+
   clearRefresh(reply: FastifyReply): void {
     this.setCookie(reply, REFRESH_COOKIE, '', 0);
   }

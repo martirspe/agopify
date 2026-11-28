@@ -44,7 +44,7 @@ export async function isIntegrationActive(
     }),
     prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { planTier: true, planTrial: true, planExpiresAt: true },
+      select: { planTier: true, planTrial: true, planExpiresAt: true, suspendedAt: true },
     }),
   ]);
   if (!tenant) return false;

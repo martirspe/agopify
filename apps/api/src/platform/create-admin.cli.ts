@@ -1,5 +1,5 @@
 /**
- * Creates, updates or revokes Agopify staff (SUPERADMIN | ADMIN). The only way to grant a platform role.
+ * Creates, updates or revokes Agopify staff (SUPERADMIN | ADMIN). Bootstrap and recovery entry point; Superadmin can also manage operators in the platform console.
  *
  *   npm run create-admin -w @agopify/api
  *   npm run create-admin -w @agopify/api -- --role=ADMIN --email=ops@agopify.com --name="Ops"

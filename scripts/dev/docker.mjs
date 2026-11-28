@@ -10,7 +10,7 @@ const composeFile = ['compose', '-f', 'docker-compose.dev.yml'];
 const keepVolumes = new Set(['agopify_pg', 'agopify_pgdata']);
 
 /** Default stack: postgres + deps (one-shot) + api + web + store. */
-const CORE = ['postgres', 'deps', 'api', 'web', 'store'];
+const CORE = ['postgres', 'deps', 'api', 'web', 'console', 'store'];
 
 function parseProfiles(argv) {
   const profiles = [];
@@ -70,6 +70,7 @@ if (mode === 'infra') {
   ]);
   const lines = [
     'Agopify en Docker (postgres + api + consola + tienda):',
+    '  Web      http://localhost:4200',
     '  Consola  http://localhost:4201',
     '  API      http://localhost:3100/api/v1  (Swagger: http://localhost:3100/docs)',
     '  Tiendas  http://{slug}.localhost:4300',

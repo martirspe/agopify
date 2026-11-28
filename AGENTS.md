@@ -11,7 +11,8 @@ Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") pl
 ## Repository map
 - Commerce Integration Core (external Magento/Woo/… → unified catalog): `INTEGRATION_CORE_ARCHITECTURE.md`, gap `docs/architecture/INTEGRATION_CORE_GAP_ANALYSIS.md`, code `apps/api/src/commerce-integrations/` (distinct from plan `integrations/`)
 - `apps/api` NestJS 11 + Fastify + Prisma 6 + PostgreSQL (`/api/v1`, Swagger `/docs`) → `apps/api/AGENTS.md`
-- `apps/web` Angular 22 console + marketing (prerendered SSR) → `apps/web/AGENTS.md`
+- `apps/web` Angular 22 commercial website + legal (prerendered SSR) → `apps/web/AGENTS.md`
+- `apps/console` Angular 22 business console + platform operations (client-rendered, independent build) → `apps/console/AGENTS.md`
 - `apps/store` Angular 22 tenant store, SSR per request resolved by host → `apps/store/AGENTS.md`
 - `packages/ui`, `packages/design-tokens`, `packages/contracts` → `packages/AGENTS.md`
 - Domain → paths index: `docs/agent/context-map.md`
@@ -43,13 +44,13 @@ Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") pl
 ## Canonical commands (repo root)
 - Dev Docker: see `README.md` → Desarrollo. Canonical: `npm run dev` (postgres in Docker; api + console + store on host). Full Docker: `npm run dev:docker`. Optional: `dev:redis` / `dev:all`.
 - `npm run test:docker` (api unit + e2e on isolated `agopify_test`; uses temporary API, PostgreSQL, Redis and Qdrant containers on an isolated network without host ports)
-- `npm run build:api` · `npm run build:web` · `npm run build:store`
+- `npm run build:api` · `npm run build:web` · `npm run build:console` · `npm run build:store`
 - `npm run lint` (api eslint with `--fix` + web dev build; it rewrites files)
 - `npm run prisma:generate`
 
 ## Verification
 - Build every affected app and run the narrowest relevant test first. Run everything only for cross-surface, contract, config or build changes.
-- CI (`.github/workflows/ci.yml`) runs Prisma generation, all three builds, theme validation/tests, store runtime tests and console tests. Run API unit/e2e locally in the isolated Docker test DB when touched.
+- CI (`.github/workflows/ci.yml`) runs Prisma generation, all four builds, theme validation/tests, store runtime tests and console tests. Run API unit/e2e locally in the isolated Docker test DB when touched.
 - Product-relevant changes get an entry in `CHANGELOG.md` → `[Unreleased]`.
 
 ## Documentation

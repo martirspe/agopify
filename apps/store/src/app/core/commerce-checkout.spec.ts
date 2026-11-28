@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { CartService, type CartLine } from '../../../../../store/src/core/cart.service';
-import { AnalyticsService } from '../../../../../store/src/core/analytics.service';
-import { TemplateDemo } from '../../../../../store/src/core/template-demo';
-import { checkoutStorageKey } from '../../../../../store/src/core/checkout-context';
+import { CartService, type CartLine } from './cart.service';
+import { AnalyticsService } from './analytics.service';
+import { TemplateDemo } from './template-demo';
+import { checkoutStorageKey } from './checkout-context';
 
 const line: Omit<CartLine, 'key' | 'quantity'> = { handle: 'shoe', name: 'Calzado', variantId: 'black-38', variantLabel: 'Negro / 38', unitCents: 10000, currency: 'PEN', imageUrl: null };
 describe('checkout cart isolation and persistence', () => {

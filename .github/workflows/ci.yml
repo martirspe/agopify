@@ -48,5 +48,9 @@ jobs:
       - run: npm run test -w @agopify/store -- --watch=false
       - run: npm run test -w @agopify/web -- --watch=false
       - run: npm run test:meta-capi
+      - run: npm run test -w @agopify/console -- --watch=false
+      - run: npm run check:boundaries
+      - run: npm run build:console
       - run: npm run build:web
       - run: npm run build:store
+      - run: npm run check:frontend-runtime

@@ -11,6 +11,7 @@ import {
 
 type PlatformJwtPayload = {
   sub: string;
+  sid?: string;
   scope?: string;
 };
 
@@ -43,6 +44,7 @@ export class PlatformJwtStrategy extends PassportStrategy(
     if (!user?.platformRole) {
       throw new UnauthorizedException('Authentication required');
     }
+    if (!payload.sid || !await this.prisma.refreshToken.findFirst({ where: { userId: user.id, sessionId: payload.sid, platform: true, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } })) throw new UnauthorizedException('La sesión terminó.');
     return {
       userId: user.id,
       email: user.email,

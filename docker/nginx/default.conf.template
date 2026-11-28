@@ -94,20 +94,22 @@ server {
         include /etc/nginx/snippets/proxy-params.conf;
     }
 
-    # The marketing site lives on the bare domain.
-    location = / {
-        return 302 https://${STORE_BASE_DOMAIN}/;
+
+    location ~ ^/(auth|invite|payment)(/|$) {
+        access_log off;
+        set $console_upstream console:4001;
+        proxy_pass http://$console_upstream;
+        include /etc/nginx/snippets/proxy-params.conf;
     }
 
     location / {
-        set $web_upstream web:4000;
-        proxy_pass http://$web_upstream;
+        set $console_upstream console:4001;
+        proxy_pass http://$console_upstream;
         include /etc/nginx/snippets/proxy-params.conf;
     }
 }
 
-# Web comercial en el dominio raíz (${STORE_BASE_DOMAIN}): mismas páginas prerenderizadas de la
-# consola; entrar, crear cuenta y la consola viven solo en ${CONSOLE_HOST} (sesión en un único origen).
+# Web comercial independiente en el dominio raíz (${STORE_BASE_DOMAIN}); entrar, crear cuenta y la consola viven solo en ${CONSOLE_HOST} (sesión en un único origen).
 server {
     listen 80;
     server_name ${STORE_BASE_DOMAIN};
@@ -117,7 +119,8 @@ server {
     include /etc/nginx/snippets/security-headers.conf;
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com https://connect.facebook.net https://analytics.tiktok.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://analytics.tiktok.com https://*.tiktok.com; frame-src https://challenges.cloudflare.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
 
-    location ~ ^/(app|auth)(/|$) {
+    location ~ ^/(app|auth|platform|invite|payment|products|shipping|store|get-started|seller|channels|messages|orders|metrics|inventory|coupons|payments|integrations|commerce-integrations|plans|billing|domain|instagram|tracking|team|settings|profile|help|tiktok-live)(/|$) {
+        access_log off;
         return 301 https://${CONSOLE_HOST}$request_uri;
     }
 

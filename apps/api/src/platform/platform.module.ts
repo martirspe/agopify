@@ -1,3 +1,7 @@
+import { AuthBrowser } from '../auth/auth-browser';
+import { BillingModule } from '../billing/billing.module';
+import { PlatformOperationsController } from './platform-operations.controller';
+import { PlatformOperationsService } from './platform-operations.service';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -10,9 +14,9 @@ import {
 } from './platform.controller';
 
 @Module({
-  imports: [PassportModule, JwtModule.register({})],
-  controllers: [PlatformAuthController, PlatformController],
-  providers: [PlatformAuthService, PlatformAuditService, PlatformJwtStrategy],
+  imports: [BillingModule, PassportModule, JwtModule.register({})],
+  controllers: [PlatformOperationsController, PlatformAuthController, PlatformController],
+  providers: [AuthBrowser, PlatformOperationsService, PlatformAuthService, PlatformAuditService, PlatformJwtStrategy],
   exports: [PlatformAuditService],
 })
 export class PlatformModule {}

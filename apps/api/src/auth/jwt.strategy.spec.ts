@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtStrategy } from './jwt.strategy';
@@ -22,7 +22,7 @@ describe('Business JWT membership authorization', () => {
 
   it('AUTH-001 uses the current role and identity instead of stale signed claims', async () => {
     findUnique.mockResolvedValue({
-      role: 'AGENT',
+      role: 'AGENT', tenant: { suspendedAt: null },
       user: { email: 'current@example.test' },
     });
     await expect(strategy.validate(payload)).resolves.toEqual({
@@ -33,13 +33,18 @@ describe('Business JWT membership authorization', () => {
     });
     expect(findUnique).toHaveBeenCalledWith({
       where: { tenantId_userId: { tenantId: 'tenant-a', userId: 'user-a' } },
-      select: { role: true, user: { select: { email: true } } },
+      select: { role: true, tenant: { select: { suspendedAt: true } }, user: { select: { email: true } } },
     });
+  });
+
+  it('rejects an existing session when the business is suspended', async () => {
+    findUnique.mockResolvedValue({ role: 'OWNER', tenant: { suspendedAt: new Date() }, user: { email: payload.email } });
+    await expect(strategy.validate(payload)).rejects.toThrow(ForbiddenException);
   });
 
   it('AUTH-002 denies a removed membership on the next request', async () => {
     findUnique
-      .mockResolvedValueOnce({ role: 'ADMIN', user: { email: payload.email } })
+      .mockResolvedValueOnce({ role: 'ADMIN', tenant: { suspendedAt: null }, user: { email: payload.email } })
       .mockResolvedValueOnce(null);
     await expect(strategy.validate(payload)).resolves.toMatchObject({
       membershipRole: 'ADMIN',
@@ -53,7 +58,7 @@ describe('Business JWT membership authorization', () => {
     findUnique.mockImplementation(
       ({ where }: { where: { tenantId_userId: { tenantId: string } } }) =>
         where.tenantId_userId.tenantId === 'tenant-a'
-          ? { role: 'OWNER', user: { email: payload.email } }
+          ? { role: 'OWNER', tenant: { suspendedAt: null }, user: { email: payload.email } }
           : null,
     );
     await expect(

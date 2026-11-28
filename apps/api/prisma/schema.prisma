@@ -26,7 +26,7 @@ enum MembershipRole {
   AGENT
 }
 
-/// Agopify staff role, unrelated to any tenant membership. Granted only through the create-admin CLI.
+/// Agopify staff role, unrelated to any tenant membership. Bootstrapped through the create-admin CLI; managed by Superadmin in the platform console.
 enum PlatformRole {
   SUPERADMIN
   ADMIN
@@ -207,6 +207,8 @@ model User {
 }
 
 model Tenant {
+  /// Administrative service suspension; does not alter the paid period.
+  suspendedAt DateTime?
   manualPaymentMethods Json?
   id        String   @id @default(cuid())
   name      String

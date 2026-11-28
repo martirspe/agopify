@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,7 @@ import { installMarketingSeo } from './marketing-seo';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketingHomePage implements OnDestroy {
+  readonly consoleUrl = environment.consoleUrl;
   private readonly removeSeo = installMarketingSeo();
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);

@@ -1,5 +1,7 @@
 # Despliegue en producción
 
+La web comercial y la consola tienen imágenes y servicios independientes (`web` y `console`). El despliegue incluye ambas. Ver [operación y separación de frontends](PLATFORM-OPERATIONS.md).
+
 ```text
 Internet :80/:443
   → nginx del VPS (HTTPS automático)    ← scripts/bootstrap-host.sh

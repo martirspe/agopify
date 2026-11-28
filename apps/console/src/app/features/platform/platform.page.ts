@@ -1,0 +1,474 @@
+import { combineLatest } from 'rxjs';
+import { DatePipe, JsonPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  DsBannerComponent,
+  DsButtonComponent,
+  DsConfirmService,
+  DsDisclosureComponent,
+  DsEmptyStateComponent,
+  DsFormSectionComponent,
+  DsPageHeaderComponent,
+  DsSelectComponent,
+} from '@agopify/ui';
+import {
+  PlatformApiService,
+  PlatformAudit,
+  PlatformDetail,
+  PlatformOverview,
+  PlatformPage as Page,
+  PlatformPayment,
+  PlatformTenant,
+  PlatformUser,
+  platformError,
+} from '../../core/api/platform-api.service';
+
+type Section = 'overview' | 'tenants' | 'payments' | 'operators' | 'audit';
+const TITLES: Record<Section, string> = {
+  overview: 'Resumen operativo',
+  tenants: 'Negocios',
+  payments: 'Suscripciones y pagos',
+  operators: 'Operadores',
+  audit: 'Auditoría',
+};
+const PLAN_NAMES: Record<string, string> = {
+  START: 'Inicia',
+  GROW: 'Crece',
+  SCALE: 'Escala',
+  LEAD: 'Lidera',
+  ENTERPRISE: 'A medida',
+};
+
+@Component({
+  selector: 'app-platform-page',
+  standalone: true,
+  imports: [
+    DatePipe,
+    JsonPipe,
+    ReactiveFormsModule,
+    RouterLink,
+    DsBannerComponent,
+    DsButtonComponent,
+    DsDisclosureComponent,
+    DsEmptyStateComponent,
+    DsFormSectionComponent,
+    DsPageHeaderComponent,
+    DsSelectComponent,
+  ],
+  templateUrl: './platform.page.html',
+  styleUrl: './platform.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PlatformPage {
+  readonly api = inject(PlatformApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly confirm = inject(DsConfirmService);
+  private readonly fb = inject(FormBuilder);
+  readonly section = signal<Section>('overview');
+  readonly title = signal('');
+  readonly loading = signal(true);
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly loadFailed = signal(false);
+  readonly success = signal('');
+  readonly q = signal('');
+  readonly state = signal('');
+  readonly page = signal(1);
+  readonly total = signal(0);
+  readonly overview = signal<PlatformOverview | null>(null);
+  readonly tenants = signal<PlatformTenant[]>([]);
+  readonly payments = signal<PlatformPayment[]>([]);
+  readonly audit = signal<PlatformAudit[]>([]);
+  readonly operators = signal<PlatformUser[]>([]);
+  readonly detail = signal<PlatformDetail | null>(null);
+  readonly names = PLAN_NAMES;
+  private version = 0;
+  readonly search = this.fb.nonNullable.group({ q: [''], state: [''] });
+  readonly suspension = this.fb.nonNullable.group({
+    reason: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(300)]],
+  });
+  readonly activation = this.fb.nonNullable.group({
+    kind: ['transfer', Validators.required],
+    planTier: ['START', Validators.required],
+    months: [1, Validators.required],
+    amount: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
+    reference: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9/_-]{5,99}$/)]],
+    paidAt: [
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Lima',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date()),
+      Validators.required,
+    ],
+    reason: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(300)]],
+  });
+  readonly operator = this.fb.nonNullable.group({
+    email: ['', [Validators.required, Validators.email]],
+    fullName: [''],
+    role: ['ADMIN', Validators.required],
+    password: [''],
+    reason: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(300)]],
+  });
+
+  constructor() {
+    combineLatest([this.route.paramMap, this.route.queryParamMap])
+      .pipe(takeUntilDestroyed())
+      .subscribe(([, params]) => {
+        this.q.set(params.get('q') ?? '');
+        this.state.set(params.get('state') ?? '');
+        this.page.set(Math.max(1, Number(params.get('page')) || 1));
+        this.search.setValue({ q: this.q(), state: this.state() });
+        void this.load();
+      });
+    this.activation.controls.kind.valueChanges.pipe(takeUntilDestroyed()).subscribe((kind) => {
+      if (kind === 'courtesy') this.activation.controls.amount.setValue('0');
+      else this.activation.controls.amount.setValue('');
+    });
+  }
+
+  private focusInvalid(id: string) {
+    queueMicrotask(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>(
+          `#${id} input.ng-invalid, #${id} textarea.ng-invalid, #${id} select.ng-invalid`,
+        )
+        ?.focus(),
+    );
+  }
+
+  allowExitAfterLogout() {
+    this.activation.markAsPristine();
+    this.operator.markAsPristine();
+    this.suspension.markAsPristine();
+  }
+
+  async canLeave() {
+    if (this.busy()) return false;
+    if (!this.activation.dirty && !this.operator.dirty && !this.suspension.dirty) return true;
+    return this.confirm.confirm({
+      title: 'Salir sin guardar',
+      message: 'Los datos de esta operación todavía no se han registrado.',
+      confirmLabel: 'Salir sin guardar',
+    });
+  }
+
+  async load() {
+    const version = ++this.version;
+    this.loading.set(true);
+    this.error.set('');
+    this.loadFailed.set(false);
+    const section = (this.route.snapshot.data['section'] ?? 'overview') as Section;
+    this.section.set(section);
+    this.title.set(TITLES[section]);
+    const id = this.route.snapshot.paramMap.get('id');
+    const params = new URLSearchParams({ page: String(this.page()) });
+    if (this.q()) params.set('q', this.q());
+    if (this.state() && section === 'tenants') params.set('state', this.state());
+    try {
+      if (id) {
+        const [detail, payments] = await Promise.all([
+          this.api.request<PlatformDetail>(`tenants/${encodeURIComponent(id)}`),
+          this.api.request<Page<PlatformPayment>>(
+            `tenants/${encodeURIComponent(id)}/payments?${params}`,
+          ),
+        ]);
+        if (version !== this.version) return;
+        this.detail.set(detail);
+        this.title.set(detail.name);
+        this.payments.set(payments.items);
+        this.total.set(payments.total);
+        if (!this.activation.dirty) this.activation.controls.planTier.setValue(detail.planTier);
+      } else {
+        this.detail.set(null);
+        if (section === 'overview') {
+          const data = await this.api.request<PlatformOverview>('overview');
+          if (version === this.version) this.overview.set(data);
+        }
+        if (section === 'tenants') {
+          const data = await this.api.request<Page<PlatformTenant>>(`tenants?${params}`);
+          if (version === this.version) {
+            this.tenants.set(data.items);
+            this.total.set(data.total);
+          }
+        }
+        if (section === 'payments') {
+          const data = await this.api.request<Page<PlatformPayment>>(`payments?${params}`);
+          if (version === this.version) {
+            this.payments.set(data.items);
+            this.total.set(data.total);
+          }
+        }
+        if (section === 'audit') {
+          const data = await this.api.request<Page<PlatformAudit>>(`audit?${params}`);
+          if (version === this.version) {
+            this.audit.set(data.items);
+            this.total.set(data.total);
+          }
+        }
+        if (section === 'operators') {
+          const data = await this.api.request<PlatformUser[]>('operators');
+          if (version === this.version) this.operators.set(data);
+        }
+      }
+    } catch (error) {
+      if (version === this.version) {
+        this.loadFailed.set(true);
+        this.error.set(platformError(error));
+      }
+    } finally {
+      if (version === this.version) this.loading.set(false);
+    }
+  }
+
+  filter() {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: this.search.controls.q.value.trim() || null,
+        state: this.search.controls.state.value || null,
+        page: null,
+      },
+    });
+  }
+  paginate(delta: number) {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: this.page() + delta },
+      queryParamsHandling: 'merge',
+    });
+  }
+  tenantState(tenant: PlatformTenant) {
+    return tenant.suspendedAt
+      ? 'Suspendido'
+      : tenant.planStatus === 'EXPIRED' ||
+          (tenant.planExpiresAt && new Date(tenant.planExpiresAt) <= new Date())
+        ? 'Vencido'
+        : tenant.planTrial
+          ? 'En prueba'
+          : 'Activo';
+  }
+  money(amountCents: number, currency: string) {
+    return new Intl.NumberFormat('es-PE', { style: 'currency', currency }).format(
+      amountCents / 100,
+    );
+  }
+
+  paymentState(status: string) {
+    return (
+      (
+        {
+          SUCCEEDED: 'Confirmado',
+          PENDING: 'Pendiente',
+          FAILED: 'Fallido',
+          REFUNDED: 'Reembolsado',
+          CANCELLED: 'Cancelado',
+        } as Record<string, string>
+      )[status] ?? status
+    );
+  }
+  channelState(status: string) {
+    return (
+      (
+        {
+          PENDING: 'Pendiente',
+          CONNECTED: 'Conectado',
+          DISCONNECTED: 'Desconectado',
+          ERROR: 'Requiere atención',
+          DEGRADED: 'Requiere atención',
+        } as Record<string, string>
+      )[status] ?? status
+    );
+  }
+  auditAction(action: string) {
+    return (
+      (
+        {
+          'platform.login': 'Inicio de sesión',
+          'tenant.suspended': 'Negocio suspendido',
+          'tenant.reactivated': 'Negocio reactivado',
+          'billing.transfer_recorded': 'Transferencia registrada',
+          'billing.courtesy_granted': 'Cortesía otorgada',
+          'operator.created': 'Operador creado',
+          'operator.granted': 'Acceso de operador habilitado',
+          'operator.role_changed': 'Rol de operador actualizado',
+          'operator.password_reset': 'Contraseña de operador actualizada',
+          'operator.revoked': 'Acceso de operador revocado',
+          'operator.profile_updated': 'Perfil de operador actualizado',
+        } as Record<string, string>
+      )[action] ?? 'Operación administrativa'
+    );
+  }
+
+  provider(provider: string) {
+    return (
+      (
+        {
+          bank_transfer: 'Transferencia',
+          courtesy: 'Cortesía',
+          mercadopago: 'Mercado Pago',
+          mock: 'Prueba',
+        } as Record<string, string>
+      )[provider] ?? provider
+    );
+  }
+  expiresAt(): Date {
+    const tenant = this.detail();
+    const now = new Date();
+    const end = tenant?.planExpiresAt ? new Date(tenant.planExpiresAt) : null;
+    const start =
+      tenant?.planTier === this.activation.controls.planTier.value && end && end > now ? end : now;
+    return new Date(start.getTime() + this.activation.controls.months.value * 30 * 86400000);
+  }
+  invalid(form: 'activation' | 'operator' | 'suspension', field: string) {
+    const control = (this[form] as FormGroup).get(field);
+    return !!control?.touched && !!control.invalid;
+  }
+
+  async activate() {
+    if (this.busy()) return;
+    this.activation.markAllAsTouched();
+    if (this.activation.invalid) {
+      this.focusInvalid('platform-activation');
+      return;
+    }
+    const tenant = this.detail();
+    if (!tenant) return;
+    const value = this.activation.getRawValue();
+    const amountCents =
+      Number(value.amount.split('.')[0]) * 100 +
+      Number((value.amount.split('.')[1] ?? '').padEnd(2, '0'));
+    if (value.kind === 'transfer' && amountCents <= 0) {
+      this.error.set('Ingresa el importe recibido, mayor que cero.');
+      return;
+    }
+    this.busy.set(true);
+    try {
+      const confirmed = await this.confirm.confirm({
+        title: value.kind === 'transfer' ? 'Registrar pago y activar plan' : 'Otorgar cortesía',
+        message: `${tenant.name}: ${PLAN_NAMES[value.planTier]}, ${value.months * 30} días. ${value.kind === 'transfer' ? `Pago recibido: S/ ${(amountCents / 100).toFixed(2)}. Referencia: ${value.reference}.` : 'Sin ingresos registrados.'} Vigencia resultante: ${this.expiresAt().toLocaleDateString('es-PE', { timeZone: 'America/Lima' })}.${tenant.planTier !== value.planTier ? ' El cambio sustituye la vigencia del plan anterior y comienza hoy.' : ''}`,
+        confirmLabel: 'Confirmar activación',
+      });
+      if (!confirmed) return;
+      const result = await this.api.request<{ duplicate: boolean }>(
+        `tenants/${tenant.id}/activation`,
+        {
+          kind: value.kind,
+          planTier: value.planTier,
+          months: value.months,
+          amountCents,
+          currency: 'PEN',
+          reference: value.reference,
+          reason: value.reason.trim(),
+          paidAt: `${value.paidAt}T00:00:00-05:00`,
+          expectedUpdatedAt: tenant.updatedAt,
+        },
+      );
+      this.success.set(
+        result.duplicate
+          ? 'La operación ya estaba registrada. No se añadió otro periodo.'
+          : 'Plan habilitado. La operación quedó registrada.',
+      );
+      this.activation.reset({
+        kind: 'transfer',
+        planTier: value.planTier,
+        months: 1,
+        amount: '',
+        reference: '',
+        paidAt: new Date().toISOString().slice(0, 10),
+        reason: '',
+      });
+      await this.load();
+    } catch (error) {
+      this.error.set(platformError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async suspend() {
+    if (this.busy()) return;
+    this.suspension.markAllAsTouched();
+    if (this.suspension.invalid) {
+      this.focusInvalid('platform-suspension');
+      return;
+    }
+    const tenant = this.detail();
+    if (!tenant) return;
+    this.busy.set(true);
+    try {
+      if (
+        !(await this.confirm.confirm({
+          title: tenant.suspendedAt ? 'Reactivar negocio' : 'Suspender negocio',
+          message: tenant.suspendedAt
+            ? 'Se restablecerá el servicio según la vigencia actual del plan.'
+            : 'Se bloqueará el acceso al panel del negocio y se pausarán las capacidades del plan, incluida la tienda. La vigencia pagada seguirá transcurriendo.',
+          confirmLabel: tenant.suspendedAt ? 'Reactivar' : 'Suspender',
+          tone: tenant.suspendedAt ? 'default' : 'danger',
+        }))
+      )
+        return;
+      await this.api.request(`tenants/${tenant.id}/suspension`, {
+        suspended: !tenant.suspendedAt,
+        reason: this.suspension.controls.reason.value.trim(),
+      });
+      this.suspension.reset();
+      this.success.set('Estado del negocio actualizado.');
+      await this.load();
+    } catch (error) {
+      this.error.set(platformError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  editOperator(user: PlatformUser) {
+    this.operator.reset({
+      email: user.email,
+      fullName: user.fullName ?? '',
+      role: user.platformRole,
+      password: '',
+      reason: '',
+    });
+  }
+  async saveOperator() {
+    if (this.busy()) return;
+    this.operator.markAllAsTouched();
+    if (this.operator.invalid) {
+      this.focusInvalid('platform-operator');
+      return;
+    }
+    const value = this.operator.getRawValue();
+    this.busy.set(true);
+    try {
+      if (
+        !(await this.confirm.confirm({
+          title:
+            value.role === 'REVOKE' ? 'Revocar acceso de operador' : 'Guardar acceso de operador',
+          message: `${value.email}: ${value.role === 'REVOKE' ? 'se retirará el acceso a la plataforma' : `rol ${value.role}`}. Los cambios de rol o contraseña cerrarán sus sesiones de plataforma.`,
+          confirmLabel: 'Confirmar',
+          tone: value.role === 'REVOKE' ? 'danger' : 'default',
+        }))
+      )
+        return;
+      await this.api.request('operators', {
+        ...value,
+        reason: value.reason.trim(),
+        password: value.password || undefined,
+      });
+      this.operator.reset({ email: '', fullName: '', role: 'ADMIN', password: '', reason: '' });
+      this.success.set('Acceso del operador actualizado.');
+      await this.load();
+    } catch (error) {
+      this.error.set(platformError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

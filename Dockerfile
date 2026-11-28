@@ -9,6 +9,7 @@ ENV NG_CLI_ANALYTICS=false
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/console/package.json apps/console/
 COPY apps/store/package.json apps/store/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/design-tokens/package.json packages/design-tokens/
@@ -58,6 +59,18 @@ COPY --from=web-build --chown=node:node /app/apps/web/dist/web ./dist/web
 USER node
 EXPOSE 4000
 CMD ["node", "dist/web/server/server.mjs"]
+
+FROM dependencies AS console-build
+COPY . .
+RUN npm run build:console
+
+FROM base AS console
+ENV NODE_ENV=production PORT=4001
+WORKDIR /app
+COPY --from=console-build --chown=node:node /app/apps/console/dist/console ./dist/console
+USER node
+EXPOSE 4001
+CMD ["node", "dist/console/server/server.mjs"]
 
 FROM dependencies AS store-build
 COPY . .

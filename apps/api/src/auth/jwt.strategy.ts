@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -42,11 +42,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       where: {
         tenantId_userId: { tenantId: payload.tenantId, userId: payload.sub },
       },
-      select: { role: true, user: { select: { email: true } } },
+      select: { role: true, tenant: { select: { suspendedAt: true } }, user: { select: { email: true } } },
     });
     if (!membership) {
       throw new UnauthorizedException('Authentication required');
     }
+    if (membership.tenant.suspendedAt) throw new ForbiddenException('El negocio está suspendido. Contacta con soporte.');
     if (payload.sid) {
       const active = await this.prisma.refreshToken.findFirst({
         where: { userId: payload.sub, sessionId: payload.sid, platform: false, revokedAt: null, expiresAt: { gt: new Date() } },

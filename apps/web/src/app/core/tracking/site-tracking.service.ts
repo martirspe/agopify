@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
@@ -117,7 +118,7 @@ export class SiteTrackingService {
     const link = target instanceof Element ? target.closest('a[href]') : null;
     if (!link) return;
     const href = link.getAttribute('href') ?? '';
-    const kind = href === '/auth/register' ? 'signup_intent' : href.startsWith('https://wa.me/') ? 'contact' : null;
+    const kind = (href === '/auth/register' || href === environment.consoleUrl + '/auth/register') ? 'signup_intent' : href.startsWith('https://wa.me/') ? 'contact' : null;
     if (!kind) return;
     const win = this.document.defaultView as TrackingWindow;
     if (this.consent.preferences()?.analytics) {

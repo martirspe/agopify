@@ -37,6 +37,8 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- Frontends are now independent: apps/web owns marketing/legal; apps/console owns business/auth/platform operations. Older console paths under apps/web refer to apps/console. Platform roles can also be managed by an authenticated Superadmin via the audited API; create-admin remains bootstrap/recovery.
+
 - Billing trials use Inicia (`START`) for seven days with Inicia limits; the constitution's Crece trial description is outdated. Existing unpaid trials resolve as Inicia without changing their expiry or paid plans.
 
 - Business console routes live at the root (`/products`, `/orders`, `/profile`), despite older `/app/*` examples. Auth return paths now follow the executable route table. Browser sessions restore through an HttpOnly refresh cookie, with in-memory access tokens and passwordless email codes; existing API clients retain their bearer/refresh response contract.

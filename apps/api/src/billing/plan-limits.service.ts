@@ -60,7 +60,7 @@ export class PlanLimitsService {
   async getPlanState(tenantId: string): Promise<PlanState> {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { planTier: true, planTrial: true, planExpiresAt: true },
+      select: { planTier: true, planTrial: true, planExpiresAt: true, suspendedAt: true },
     });
     if (!tenant) {
       throw new NotFoundException('Negocio no encontrado.');

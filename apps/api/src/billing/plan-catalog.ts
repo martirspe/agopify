@@ -303,11 +303,11 @@ function limitsOf(source: PlanLimits): PlanLimits {
  * included) stop until the tenant pays. Current team members keep their access.
  */
 export function resolvePlanState(
-  tenant: { planTier: PlanTier; planTrial: boolean; planExpiresAt: Date | null },
+  tenant: { planTier: PlanTier; planTrial: boolean; planExpiresAt: Date | null; suspendedAt?: Date | null },
   now = new Date(),
 ): PlanState {
   const plan = getPlanDefinition(tenant.planTrial ? TRIAL_PLAN : tenant.planTier);
-  if (tenant.planExpiresAt && tenant.planExpiresAt <= now) {
+  if (tenant.suspendedAt || (tenant.planExpiresAt && tenant.planExpiresAt <= now)) {
     const base = tenant.planTrial ? TRIAL_LIMITS : plan;
     return {
       plan,

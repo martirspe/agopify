@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { PlatformRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
 import { LoginDto } from '../auth/dto/auth.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlatformAuditService } from './platform-audit.service';
@@ -62,15 +62,22 @@ export class PlatformAuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { revokedAt: new Date() },
+    const claimed = await this.prisma.refreshToken.updateMany({
+      where: { id: stored.id, revokedAt: null }, data: { revokedAt: new Date() },
     });
+    if (claimed.count !== 1) throw new UnauthorizedException('La sesión terminó.');
     return this.issueTokens(
       stored.user.id,
       stored.user.email,
       stored.user.platformRole,
+      stored.sessionId,
     );
+  }
+
+  async logout(token?: string) {
+    if (!token) return;
+    const stored = await this.prisma.refreshToken.findUnique({ where: { tokenHash: this.hashToken(token) }, select: { userId: true, sessionId: true, platform: true } });
+    if (stored?.platform) await this.prisma.refreshToken.updateMany({ where: { userId: stored.userId, sessionId: stored.sessionId, platform: true, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
   /** Permissions let the console show only the actions the operator can perform. */
@@ -89,9 +96,10 @@ export class PlatformAuthService {
     userId: string,
     email: string,
     platformRole: PlatformRole,
+    sessionId: string = randomUUID(),
   ) {
     const accessToken = await this.jwt.signAsync(
-      { sub: userId, email, scope: PLATFORM_TOKEN_SCOPE },
+      { sub: userId, email, scope: PLATFORM_TOKEN_SCOPE, sid: sessionId },
       {
         secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         audience: PLATFORM_TOKEN_AUDIENCE,
@@ -103,6 +111,7 @@ export class PlatformAuthService {
     await this.prisma.refreshToken.create({
       data: {
         userId,
+        sessionId,
         tokenHash: this.hashToken(refreshToken),
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_HOURS * 60 * 60 * 1000),
         platform: true,

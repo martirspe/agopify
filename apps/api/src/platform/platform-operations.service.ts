@@ -1,0 +1,410 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import { PlanLimitsService } from '../billing/plan-limits.service';
+import {
+  PLAN_CATALOG,
+  PLAN_PERIOD_DAYS,
+  PREPAY_OPTIONS,
+  resolvePlanState,
+} from '../billing/plan-catalog';
+import { applyOperatorChange } from './platform-operators';
+import {
+  PlatformActivationDto,
+  PlatformListDto,
+  PlatformOperatorDto,
+  PlatformSuspensionDto,
+} from './platform-operations.dto';
+
+const tenantSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  planTier: true,
+  planTrial: true,
+  planExpiresAt: true,
+  suspendedAt: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.TenantSelect;
+const paymentSelect = {
+  id: true,
+  tenantId: true,
+  provider: true,
+  status: true,
+  amountCents: true,
+  currency: true,
+  externalId: true,
+  planTier: true,
+  planMonths: true,
+  createdAt: true,
+} satisfies Prisma.PaymentSelect;
+
+@Injectable()
+export class PlatformOperationsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly limits: PlanLimitsService,
+  ) {}
+
+  async overview() {
+    const now = new Date();
+    const [total, suspended, trials, active, expiring] = await Promise.all([
+      this.prisma.tenant.count(),
+      this.prisma.tenant.count({ where: { suspendedAt: { not: null } } }),
+      this.prisma.tenant.count({
+        where: {
+          suspendedAt: null,
+          planTrial: true,
+          planExpiresAt: { gt: now },
+        },
+      }),
+      this.prisma.tenant.count({
+        where: {
+          suspendedAt: null,
+          planTrial: false,
+          OR: [{ planExpiresAt: null }, { planExpiresAt: { gt: now } }],
+        },
+      }),
+      this.prisma.tenant.count({
+        where: {
+          suspendedAt: null,
+          planExpiresAt: {
+            gt: now,
+            lte: new Date(now.getTime() + 7 * 86400000),
+          },
+        },
+      }),
+    ]);
+    return {
+      total,
+      suspended,
+      trials,
+      active,
+      expired: total - suspended - trials - active,
+      expiring,
+    };
+  }
+
+  async tenants(query: PlatformListDto) {
+    const now = new Date();
+    const where: Prisma.TenantWhereInput = {
+      ...(query.q
+        ? {
+            OR: [
+              { name: { contains: query.q, mode: 'insensitive' } },
+              { slug: { contains: query.q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(query.state === 'suspended'
+        ? { suspendedAt: { not: null } }
+        : query.state
+          ? { suspendedAt: null }
+          : {}),
+      ...(query.state === 'expired' ? { planExpiresAt: { lte: now } } : {}),
+      ...(query.state === 'trial'
+        ? { planTrial: true, planExpiresAt: { gt: now } }
+        : {}),
+      ...(query.state === 'active'
+        ? {
+            planTrial: false,
+            AND: [
+              { OR: [{ planExpiresAt: null }, { planExpiresAt: { gt: now } }] },
+            ],
+          }
+        : {}),
+    };
+    const [total, items] = await this.prisma.$transaction([
+      this.prisma.tenant.count({ where }),
+      this.prisma.tenant.findMany({
+        where,
+        select: tenantSelect,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * 25,
+        take: 25,
+      }),
+    ]);
+    return {
+      total,
+      page: query.page,
+      pageSize: 25,
+      items: items.map((item) => ({
+        ...item,
+        planStatus: resolvePlanState(item).status,
+      })),
+    };
+  }
+
+  async detail(id: string) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id },
+      select: {
+        ...tenantSelect,
+        channels: { select: { id: true, type: true, healthStatus: true } },
+      },
+    });
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+    return {
+      ...tenant,
+      usage: await this.limits.getUsage(id),
+      plans: PLAN_CATALOG.map(({ id, name, priceCents }) => ({
+        id,
+        name,
+        priceCents,
+      })),
+      periods: PREPAY_OPTIONS,
+    };
+  }
+
+  async payments(query: PlatformListDto, tenantId?: string) {
+    const where: Prisma.PaymentWhereInput = {
+      flow: 'BILLING_SUBSCRIPTION',
+      ...(tenantId ? { tenantId } : {}),
+      ...(query.q
+        ? {
+            tenant: {
+              OR: [
+                { name: { contains: query.q, mode: 'insensitive' } },
+                { slug: { contains: query.q, mode: 'insensitive' } },
+              ],
+            },
+          }
+        : {}),
+    };
+    const [total, items] = await this.prisma.$transaction([
+      this.prisma.payment.count({ where }),
+      this.prisma.payment.findMany({
+        where,
+        select: {
+          ...paymentSelect,
+          tenant: { select: { name: true, slug: true } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 25,
+        skip: (query.page - 1) * 25,
+      }),
+    ]);
+    return { total, items, page: query.page, pageSize: 25 };
+  }
+
+  async activate(
+    actorUserId: string,
+    tenantId: string,
+    dto: PlatformActivationDto,
+  ) {
+    if (dto.kind === 'transfer' && dto.amountCents <= 0)
+      throw new BadRequestException(
+        'El importe recibido debe ser mayor que cero.',
+      );
+    if (dto.kind === 'courtesy' && dto.amountCents !== 0)
+      throw new BadRequestException('Una cortesía no registra ingresos.');
+    if (new Date(dto.paidAt).getTime() > Date.now())
+      throw new BadRequestException('La fecha del pago no puede ser futura.');
+    const key = `platform:${dto.kind}:${createHash('sha256').update(dto.reference).digest('hex')}`;
+    return this.serial(async (tx) => {
+      const existing = await tx.payment.findUnique({
+        where: { idempotencyKey: key },
+        select: paymentSelect,
+      });
+      if (existing) {
+        if (
+          existing.tenantId === tenantId &&
+          existing.planTier === dto.planTier &&
+          existing.planMonths === dto.months &&
+          existing.amountCents === dto.amountCents &&
+          existing.currency === dto.currency
+        )
+          return { payment: existing, duplicate: true };
+        throw new ConflictException(
+          'Esta referencia ya se registró con otros datos. Revisa el historial.',
+        );
+      }
+      const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
+      if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+      if (
+        tenant.updatedAt.toISOString() !==
+        new Date(dto.expectedUpdatedAt).toISOString()
+      )
+        throw new ConflictException(
+          'La suscripción cambió. Actualiza y revisa la operación antes de confirmar.',
+        );
+      if (tenant.suspendedAt)
+        throw new ConflictException(
+          'Reactiva el negocio antes de habilitar su plan.',
+        );
+      const now = new Date();
+      const start =
+        tenant.planTier === dto.planTier &&
+        tenant.planExpiresAt &&
+        tenant.planExpiresAt > now
+          ? tenant.planExpiresAt
+          : now;
+      const expiresAt = new Date(
+        start.getTime() + dto.months * PLAN_PERIOD_DAYS * 86400000,
+      );
+      const payment = await tx.payment.create({
+        data: {
+          tenantId,
+          flow: 'BILLING_SUBSCRIPTION',
+          provider: dto.kind === 'transfer' ? 'bank_transfer' : 'courtesy',
+          status: 'SUCCEEDED',
+          amountCents: dto.amountCents,
+          currency: dto.currency,
+          externalId: dto.reference,
+          idempotencyKey: key,
+          planTier: dto.planTier,
+          planMonths: dto.months,
+          rawPayload: { paidAt: dto.paidAt, reason: dto.reason },
+        },
+        select: paymentSelect,
+      });
+      await tx.tenant.update({
+        where: { id: tenantId },
+        data: {
+          planTier: dto.planTier,
+          planTrial: false,
+          planExpiresAt: expiresAt,
+        },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId,
+          action:
+            dto.kind === 'transfer'
+              ? 'billing.transfer_recorded'
+              : 'billing.courtesy_granted',
+          targetTenantId: tenantId,
+          metadata: {
+            paymentId: payment.id,
+            from: tenant.planTier,
+            to: dto.planTier,
+            months: dto.months,
+            amountCents: dto.amountCents,
+            reason: dto.reason,
+            expiresAt: expiresAt.toISOString(),
+          },
+        },
+      });
+      return { payment, expiresAt, duplicate: false };
+    });
+  }
+
+  async suspend(
+    actorUserId: string,
+    tenantId: string,
+    dto: PlatformSuspensionDto,
+  ) {
+    return this.serial(async (tx) => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { suspendedAt: true },
+      });
+      if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+      if (!!tenant.suspendedAt === dto.suspended) return { changed: false };
+      await tx.tenant.update({
+        where: { id: tenantId },
+        data: { suspendedAt: dto.suspended ? new Date() : null },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId,
+          targetTenantId: tenantId,
+          action: dto.suspended ? 'tenant.suspended' : 'tenant.reactivated',
+          metadata: { reason: dto.reason },
+        },
+      });
+      return { changed: true };
+    });
+  }
+
+  async operators() {
+    return this.prisma.user.findMany({
+      where: { platformRole: { not: null } },
+      select: { id: true, email: true, fullName: true, platformRole: true },
+      orderBy: { createdAt: 'asc' },
+      take: 200,
+    });
+  }
+
+  async changeOperator(actorUserId: string, dto: PlatformOperatorDto) {
+    try {
+      return await applyOperatorChange(
+        this.prisma,
+        dto.role === 'REVOKE'
+          ? { kind: 'revoke', email: dto.email }
+          : {
+              kind: 'grant',
+              email: dto.email,
+              role: dto.role,
+              password: dto.password,
+              fullName: dto.fullName,
+            },
+        { actorUserId, reason: dto.reason },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError)
+        throw new ConflictException(
+          'La operación coincidió con otro cambio. Actualiza y vuelve a intentarlo.',
+        );
+      throw new BadRequestException(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar el operador.',
+      );
+    }
+  }
+
+  async audit(query: PlatformListDto) {
+    const where: Prisma.PlatformAuditLogWhereInput = query.q
+      ? {
+          OR: [
+            { action: { contains: query.q, mode: 'insensitive' } },
+            { targetTenantId: query.q },
+            { actorUserId: query.q },
+          ],
+        }
+      : {};
+    const [total, items] = await this.prisma.$transaction([
+      this.prisma.platformAuditLog.count({ where }),
+      this.prisma.platformAuditLog.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 25,
+        skip: (query.page - 1) * 25,
+      }),
+    ]);
+    return { total, items, page: query.page, pageSize: 25 };
+  }
+
+  private async serial<T>(
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await this.prisma.$transaction(work, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          ['P2034', 'P2002'].includes(error.code) &&
+          attempt < 2
+        )
+          continue;
+        if (error instanceof Prisma.PrismaClientKnownRequestError)
+          throw new ConflictException(
+            'No se pudo completar la operación. Actualiza y revisa el historial antes de reintentar.',
+          );
+        throw error;
+      }
+    }
+    throw new ConflictException('Vuelve a intentarlo.');
+  }
+}

@@ -1,0 +1,31 @@
+<div class="platform-shell tw:console-scope">
+  <a class="platform-skip" href="#platform-main">Saltar al contenido</a>
+  <aside class="platform-sidebar">
+    <a routerLink="/platform/overview" class="platform-brand">Agopify <span>Operaciones</span></a>
+    <nav aria-label="Administración de plataforma">
+      @for (link of links; track link.path) {
+        @if (api.can(link.permission)) {
+          <a
+            [routerLink]="['/platform', link.path]"
+            routerLinkActive="platform-active"
+            ariaCurrentWhenActive="page"
+            >{{ link.label }}</a
+          >
+        }
+      }
+    </nav>
+    <div class="platform-session">
+      <p>{{ api.user()?.email }}</p>
+      <p>{{ api.user()?.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin' }}</p>
+      <ds-button variant="secondary" [disabled]="busy()" (click)="logout()"
+        >Cerrar sesión</ds-button
+      >
+    </div>
+  </aside>
+  <main id="platform-main" #main tabindex="-1" class="platform-main">
+    @if (error()) {
+      <ds-banner tone="critical">{{ error() }}</ds-banner>
+    }
+    <router-outlet (activate)="activate($event, main)" />
+  </main>
+</div>

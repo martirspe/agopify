@@ -1,5 +1,7 @@
 # Agopify
 
+Web comercial: `apps/web` (localhost:4200). Consola de negocios y plataforma: `apps/console` (localhost:4201). Tiendas: `apps/store` (localhost:4300). Ver [operación de plataforma y separación de frontends](docs/PLATFORM-OPERATIONS.md).
+
 Premium AI Sales Agents SaaS — WhatsApp/Instagram sales agents from greeting to payment.
 
 Authority document: [`PROJECT CONSTITUTION.md`](./PROJECT%20CONSTITUTION.md) · Agent instructions: [`AGENTS.md`](./AGENTS.md)

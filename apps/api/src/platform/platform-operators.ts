@@ -41,6 +41,7 @@ export function assertOperatorPassword(password: string): void {
 export async function applyOperatorChange(
   prisma: PrismaClient,
   change: OperatorChange,
+  context?: { actorUserId: string; reason: string },
 ): Promise<OperatorChangeResult> {
   const email = change.email.trim().toLowerCase();
   assertOperatorEmail(email);
@@ -54,7 +55,7 @@ export async function applyOperatorChange(
     async (tx) => {
       const user = await tx.user.findUnique({
         where: { email },
-        select: { id: true, platformRole: true },
+        select: { id: true, platformRole: true, fullName: true },
       });
       const audit = (
         userId: string,
@@ -62,7 +63,15 @@ export async function applyOperatorChange(
         metadata?: Prisma.InputJsonObject,
       ) =>
         tx.platformAuditLog.create({
-          data: { actorUserId: null, action, targetUserId: userId, metadata },
+          data: {
+            actorUserId: context?.actorUserId ?? null,
+            action,
+            targetUserId: userId,
+            metadata: {
+              ...metadata,
+              ...(context ? { reason: context.reason } : {}),
+            },
+          },
         });
 
       if (change.kind === 'revoke') {
@@ -94,6 +103,13 @@ export async function applyOperatorChange(
       }
 
       const actions: string[] = [];
+      const fullName = change.fullName?.trim();
+      if (fullName !== undefined && (fullName || null) !== user.fullName) {
+        await audit(user.id, 'operator.profile_updated', {
+          fields: ['fullName'],
+        });
+        actions.push('operator.profile_updated');
+      }
       if (user.platformRole !== change.role) {
         await assertNotLastSuperadmin(tx, user.id, user.platformRole);
         const action = user.platformRole
@@ -113,11 +129,11 @@ export async function applyOperatorChange(
         where: { id: user.id },
         data: {
           platformRole: change.role,
-          ...(change.fullName ? { fullName: change.fullName } : {}),
+          ...(fullName !== undefined ? { fullName: fullName || null } : {}),
           ...(passwordHash ? { passwordHash } : {}),
         },
       });
-      if (actions.length > 0) {
+      if (actions.some((action) => action !== 'operator.profile_updated')) {
         // A new password ends every session; a role change only ends platform sessions.
         await revokeSessions(tx, user.id, !passwordHash);
       }

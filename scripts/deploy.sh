@@ -313,15 +313,20 @@ bash "${ROOT}/scripts/bootstrap-host.sh" --generate-only
 # ---- Build & start ------------------------------------------------------------
 UPDATED_SERVICES=false
 declare -a PREVIOUS_IMAGES=()
-for service in migrate api web store; do
+for service in migrate api web console store; do
   running_image="$(docker inspect --format '{{.Image}}' "agopify-${service}" 2>/dev/null || true)"
   if [[ -n "$running_image" ]] && docker image inspect "$running_image" >/dev/null 2>&1; then
     docker image tag "$running_image" "agopify-${service}:pre-deploy"
     PREVIOUS_IMAGES+=("$service")
   fi
 done
+# The first split can recover the previous combined frontend on the console host.
+if [[ ! " ${PREVIOUS_IMAGES[*]} " == *" console "* ]] && docker image inspect agopify-web:pre-deploy >/dev/null 2>&1; then
+  docker image tag agopify-web:pre-deploy agopify-console:pre-deploy
+  PREVIOUS_IMAGES+=(console)
+fi
 if [[ "$ACTION" == update ]]; then
-  for service in api web store; do
+  for service in api web console store; do
     [[ " ${PREVIOUS_IMAGES[*]} " == *" $service "* ]] || {
       err "Previous ${service} image is unavailable; refusing update without a recovery image."
       exit 2
@@ -341,7 +346,7 @@ recover_previous_images() {
     for service in "${PREVIOUS_IMAGES[@]}"; do
       docker image tag "agopify-${service}:pre-deploy" "agopify-${service}:latest" || true
     done
-    "${COMPOSE[@]}" up -d --no-build --wait api web store nginx ||
+    "${COMPOSE[@]}" up -d --no-build --wait api web console store nginx ||
       err "Automatic application recovery failed; inspect Compose and backups before retrying."
     err "Database migrations are not reversed by image recovery."
   fi
@@ -350,7 +355,7 @@ recover_previous_images() {
 trap recover_previous_images EXIT
 
 log "Building images one at a time (parallel Angular builds OOM on 2 GB VPS)..."
-for service in migrate api web store; do
+for service in migrate api web console store; do
   COMPOSE_PARALLEL_LIMIT=1 "${COMPOSE[@]}" build "$service"
 done
 
@@ -370,6 +375,8 @@ fi
 log "Starting stack..."
 UPDATED_SERVICES=true
 "${COMPOSE[@]}" up -d --no-build --wait
+# Regenerate the mounted routing template even when the nginx image is unchanged.
+"${COMPOSE[@]}" up -d --no-build --no-deps --force-recreate --wait nginx
 
 log "Waiting for health (http://127.0.0.1:${WEB_PORT}/api/v1/health)..."
 HEALTH_OK=false

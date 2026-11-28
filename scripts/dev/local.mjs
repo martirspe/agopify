@@ -8,11 +8,11 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
 const target = process.argv[2] || 'all';
 const flags = process.argv.slice(3);
-const targets = ['api', 'web', 'store'];
-if (target !== 'all' && !targets.includes(target)) throw new Error('Usa all, api, web o store.');
+const targets = ['api', 'web', 'console', 'store'];
+if (target !== 'all' && !targets.includes(target)) throw new Error('Usa all, api, web, console o store.');
 const env = {
   ...process.env, NODE_ENV: 'development', APP_ENV: 'development',
-  NG_CLI_ANALYTICS: 'false',
+  NG_CLI_ANALYTICS: 'false', PUBLIC_CONSOLE_URL: 'http://localhost:4201',
   PORT: '3100', DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/agopify?schema=public',
   CORS_ORIGINS: 'http://localhost:4201', PUBLIC_API_BASE_URL: 'http://localhost:3100/api/v1',
   STOREFRONT_URL_TEMPLATE: 'http://{slug}.localhost:4300',
@@ -28,7 +28,7 @@ function run(args, cwd = root) {
 }
 async function checkPorts() {
   for (const name of target === 'all' ? targets : [target]) {
-    const port = { api: 3100, web: 4201, store: 4300 }[name];
+    const port = { api: 3100, web: 4200, console: 4201, store: 4300 }[name];
     await new Promise((accept, reject) => {
       const server = createServer();
       server.once('error', () => reject(new Error(`El puerto ${port} (${name}) está ocupado. Detén la otra app antes de continuar.`)));
@@ -70,7 +70,7 @@ for (const name of target === 'all' ? targets : [target]) {
   const cwd = resolve(root, 'apps', name);
   const cli = require.resolve(name === 'api' ? '@nestjs/cli/bin/nest.js' : '@angular/cli/bin/ng.js', { paths: [cwd] });
   const args = name === 'api' ? ['start', '--watch', '--path', 'tsconfig.watch.json']
-    : ['serve', '--host', 'localhost', '--port', name === 'web' ? '4201' : '4300'];
+    : ['serve', '--host', 'localhost', '--port', name === 'web' ? '4200' : name === 'console' ? '4201' : '4300'];
   const appEnv = { ...env };
   if (name !== 'api') delete appEnv.PORT;
   const child = spawn(process.execPath, [cli, ...args], { cwd, env: appEnv, stdio: ['inherit', 'pipe', 'pipe'] });
@@ -81,4 +81,4 @@ for (const name of target === 'all' ? targets : [target]) {
   child.on('error', (error) => { console.error(`[${name}] ${error.message}`); stop(1); });
   child.on('exit', (code) => stop(code ?? 1));
 }
-console.log('Consola: http://localhost:4201 | API: http://localhost:3100/api/v1 | Tiendas: http://{slug}.localhost:4300');
+console.log('Web comercial: http://localhost:4200 | Consola: http://localhost:4201 | API: http://localhost:3100/api/v1 | Tiendas: http://{slug}.localhost:4300');

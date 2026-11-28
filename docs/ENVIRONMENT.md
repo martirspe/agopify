@@ -1,5 +1,9 @@
 # Entorno de Agopify
 
+## Frontends independientes
+
+`apps/web` sirve marketing en localhost:4200 y `apps/console` las sesiones de negocio/plataforma en localhost:4201. `CORS_ORIGINS` continúa apuntando al origen de consola. Compose dirige el sitio comercial y consola a servicios independientes; `PUBLIC_CONSOLE_URL` se fija en el proceso SSR web para redirigir enlaces antiguos. Las URLs de CTAs se definen en los entornos Angular.
+
 ## Archivos y consumidores
 
 | Archivo | Uso |

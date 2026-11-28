@@ -373,6 +373,8 @@ export class ConversationsService {
     },
   ) {
     const now = new Date();
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: channel.tenantId }, select: { suspendedAt: true } });
+    if (!tenant || tenant.suspendedAt) return { paused: true };
     const agentMode = await this.resolveChannelAiRuntimeMode(channel);
     const durable = this.salesGateway.usesDurablePath(agentMode);
     if (params.externalMessageId && await this.salesGateway.isDuplicate(channel.tenantId, channel.id, params.externalMessageId)) return { duplicate: true };

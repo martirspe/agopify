@@ -13,7 +13,7 @@
         <textarea id="agopify-advisor-question" name="question" [ngModel]="advisorDraft()" (ngModelChange)="advisorDraft.set($event)" maxlength="1000" rows="2"></textarea>
         <button type="submit" [disabled]="!advisorDraft().trim() || advisorBusy()">Enviar</button>
       </form>
-      <nav aria-label="Siguientes pasos"><a href="#planes">Ver planes</a><a href="/auth/register">Empezar</a></nav>
+      <nav aria-label="Siguientes pasos"><a href="#planes">Ver planes</a><a [href]="consoleUrl + '/auth/register'">Empezar</a></nav>
     </section>
   }
   <button type="button" class="floating-actions__advisor-trigger" [attr.aria-expanded]="advisorOpen()" (click)="advisorOpen.set(!advisorOpen())">Asesor de Agopify</button>

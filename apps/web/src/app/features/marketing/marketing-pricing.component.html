@@ -51,7 +51,7 @@
               </dd>
             </div>
           </dl>
-          <a dsLink [variant]="plan.featured ? 'primary' : 'secondary'" href="/auth/register"
+          <a dsLink [variant]="plan.featured ? 'primary' : 'secondary'" [href]="consoleUrl + '/auth/register'"
             >{{ plan.featured ? 'Probar gratis' : 'Crear cuenta' }}
             <ds-icon name="arrowRight" [size]="1" />
           </a>
@@ -97,7 +97,7 @@
         <p>Prueba el plan Inicia con tu catálogo durante 7 días. No necesitas tarjeta.</p>
       </div>
       <div class="close__actions">
-        <a dsLink href="/auth/register">Empezar gratis <ds-icon name="arrowRight" /></a>
+        <a dsLink [href]="consoleUrl + '/auth/register'">Empezar gratis <ds-icon name="arrowRight" /></a>
         <a href="#demo">Volver a la demo</a>
       </div>
     </div>

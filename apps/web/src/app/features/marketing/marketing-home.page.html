@@ -13,8 +13,8 @@
       <a href="#planes">Planes</a>
     </nav>
     <div class="site-header__actions">
-      <a class="login-link" href="/auth/login">Iniciar sesión</a>
-      <a class="header-cta" dsLink href="/auth/register">Empezar gratis</a>
+      <a class="login-link" [href]="consoleUrl + '/auth/login'">Iniciar sesión</a>
+      <a class="header-cta" dsLink [href]="consoleUrl + '/auth/register'">Empezar gratis</a>
       <details
         #mobileMenu
         class="mobile-menu"
@@ -29,7 +29,7 @@
           <a href="#producto" (click)="closeMobileMenu(mobileMenu)">Integraciones</a>
           <a href="#planes" (click)="closeMobileMenu(mobileMenu)">Planes</a>
           <a href="#preguntas" (click)="closeMobileMenu(mobileMenu)">Preguntas</a>
-          <a href="/auth/login">Iniciar sesión</a>
+          <a [href]="consoleUrl + '/auth/login'">Iniciar sesión</a>
         </nav>
       </details>
     </div>
@@ -52,7 +52,7 @@
           con los precios y el stock de tu catálogo.
         </p>
         <div class="hero__actions">
-          <a dsLink href="/auth/register"
+          <a dsLink [href]="consoleUrl + '/auth/register'"
             >Empezar gratis <ds-icon name="arrowRight" [size]="1"
           /></a>
           <a dsLink variant="secondary" href="#demo">

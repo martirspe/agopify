@@ -13,8 +13,10 @@ x-node: &node
     - node_modules_dev:/app/node_modules
     - api_node_modules_dev:/app/apps/api/node_modules
     - web_node_modules_dev:/app/apps/web/node_modules
+    - console_node_modules_dev:/app/apps/console/node_modules
     - store_node_modules_dev:/app/apps/store/node_modules
     - web_angular_cache_dev:/app/apps/web/.angular
+    - console_angular_cache_dev:/app/apps/console/.angular
     - store_angular_cache_dev:/app/apps/store/.angular
   environment: &node-env
     NODE_ENV: development
@@ -131,6 +133,26 @@ services:
     <<: *node
     container_name: agopify-dev-web
     working_dir: /app/apps/web
+    ports: ['127.0.0.1:4200:4200']
+    environment:
+      <<: *node-env
+      PUBLIC_CONSOLE_URL: http://localhost:4201
+    command: npx ng serve --host 0.0.0.0 --port 4200 --poll 1000
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:4200/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      start_period: 120s
+      timeout: 10s
+      retries: 12
+    restart: unless-stopped
+
+  console:
+    profiles: [apps]
+    <<: *node
+    container_name: agopify-dev-console
+    working_dir: /app/apps/console
     ports: ['127.0.0.1:4201:4201']
     command: npx ng serve --host 0.0.0.0 --port 4201 --poll 1000
     depends_on:
@@ -193,8 +215,10 @@ volumes:
   node_modules_dev:
   api_node_modules_dev:
   web_node_modules_dev:
+  console_node_modules_dev:
   store_node_modules_dev:
   web_angular_cache_dev:
+  console_angular_cache_dev:
   store_angular_cache_dev:
 
 networks:

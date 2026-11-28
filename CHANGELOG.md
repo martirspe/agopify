@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Plataforma: incorpora consola independiente para Admin/Superadmin con negocios, suscripciones, transferencias, cortesías, operadores y auditoría; activaciones transaccionales, referencias únicas, suspensión y sesiones propias.
+- Arquitectura: separa la web comercial en `apps/web` y la consola en `apps/console`, con builds, procesos, Docker y enrutamiento por dominio independientes. Conserva API, tiendas y Design System compartidos.
+
 - Facturación: pule el modal de pago con total destacado, período y ausencia de cobros automáticos, formulario de tarjeta alineado al diseño de consola y textos de seguridad específicos para tarjeta y Yape.
 
 - Facturación: añade historial de pagos de planes y chats extra para propietarios y administradores, con estados, referencias, filtros, paginación y exportación CSV de la página visible. Conserva el acceso al historial con el plan vencido y distingue pagos de prueba y comprobantes fiscales.

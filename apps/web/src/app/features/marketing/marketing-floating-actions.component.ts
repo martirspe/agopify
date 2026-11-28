@@ -1,9 +1,9 @@
+import { environment } from '../../../environments/environment';
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { DsIconComponent } from '@agopify/ui';
 
 @Component({
@@ -14,6 +14,7 @@ import { DsIconComponent } from '@agopify/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketingFloatingActionsComponent {
+  readonly consoleUrl = environment.consoleUrl;
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly http = inject(HttpClient);

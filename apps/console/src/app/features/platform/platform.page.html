@@ -1,0 +1,527 @@
+<section class="platform-content">
+  <ds-page-header [title]="title()" [backHref]="detail() ? '/platform/tenants' : ''">
+    <div dsPageActions>
+      <ds-button variant="secondary" [disabled]="loading() || busy()" (click)="load()"
+        >Actualizar</ds-button
+      >
+    </div>
+  </ds-page-header>
+  @if (success()) {
+    <ds-banner tone="success"
+      ><span role="status">{{ success() }}</span></ds-banner
+    >
+  }
+  @if (error()) {
+    <ds-banner tone="critical"
+      ><span role="alert">{{ error() }}</span
+      ><ds-button dsBannerAction variant="secondary" [disabled]="busy()" (click)="load()"
+        >Reintentar</ds-button
+      ><a dsBannerAction routerLink="/platform/login">Volver al acceso</a></ds-banner
+    >
+  }
+  @if (
+    !detail() && (section() === 'tenants' || section() === 'payments' || section() === 'audit')
+  ) {
+    <form class="tw:console-filter-bar platform-filters" [formGroup]="search" (ngSubmit)="filter()">
+      <label for="platform-search">{{
+        section() === 'audit' ? 'Buscar acción o identificador' : 'Buscar negocio'
+      }}</label>
+      <input
+        id="platform-search"
+        class="tw:console-field"
+        type="search"
+        formControlName="q"
+        maxlength="100"
+      />
+      @if (section() === 'tenants') {
+        <label for="platform-state">Estado</label
+        ><ds-select
+          ><select id="platform-state" formControlName="state">
+            <option value="">Todos</option>
+            <option value="active">Activos</option>
+            <option value="trial">En prueba</option>
+            <option value="expired">Vencidos</option>
+            <option value="suspended">Suspendidos</option>
+          </select></ds-select
+        >
+      }
+      <ds-button type="submit" variant="secondary" [disabled]="loading()">Buscar</ds-button>
+    </form>
+  }
+  @if (loading()) {
+    <div
+      class="tw:console-list-skeleton"
+      aria-busy="true"
+      role="status"
+      aria-label="Cargando operaciones"
+    >
+      @for (row of [1, 2, 3, 4]; track row) {
+        <div aria-hidden="true"></div>
+      }
+    </div>
+  } @else if (!loadFailed()) {
+    @if (detail(); as tenant) {
+      <div class="platform-detail-grid">
+        <ds-form-section
+          title="Suscripción actual"
+          description="La vigencia del plan es independiente del estado administrativo."
+        >
+          <dl class="platform-facts">
+            <div>
+              <dt>Negocio</dt>
+              <dd>{{ tenant.slug }}</dd>
+            </div>
+            <div>
+              <dt>Estado</dt>
+              <dd>{{ tenantState(tenant) }}</dd>
+            </div>
+            <div>
+              <dt>Plan</dt>
+              <dd>{{ names[tenant.planTier] }}</dd>
+            </div>
+            <div>
+              <dt>Vencimiento</dt>
+              <dd>
+                {{
+                  tenant.planExpiresAt
+                    ? (tenant.planExpiresAt | date: 'dd/MM/yyyy HH:mm' : '-0500')
+                    : 'Sin vencimiento'
+                }}
+              </dd>
+            </div>
+          </dl>
+        </ds-form-section>
+        <ds-form-section title="Uso del periodo">
+          <dl class="platform-facts">
+            <div>
+              <dt>Conversaciones</dt>
+              <dd>
+                {{ tenant.usage.conversationsUsed }} /
+                {{ tenant.usage.conversationQuota ?? 'Sin límite' }}
+              </dd>
+            </div>
+            <div>
+              <dt>Productos</dt>
+              <dd>
+                {{ tenant.usage.productsUsed }} / {{ tenant.usage.productQuota ?? 'Sin límite' }}
+              </dd>
+            </div>
+            <div>
+              <dt>Miembros</dt>
+              <dd>{{ tenant.usage.seatsUsed }} / {{ tenant.usage.seatQuota ?? 'Sin límite' }}</dd>
+            </div>
+          </dl>
+          <h2 class="platform-subtitle">Canales</h2>
+          @for (channel of tenant.channels; track channel.id) {
+            <p>{{ channel.type }} · {{ channelState(channel.healthStatus) }}</p>
+          } @empty {
+            <p>No hay canales conectados.</p>
+          }
+        </ds-form-section>
+      </div>
+      @if (api.can('billing.grant') && !tenant.suspendedAt) {
+        <ds-form-section
+          title="Habilitar un plan"
+          description="Registra un pago recibido o una cortesía. No se realiza un cobro automático."
+        >
+          <form
+            id="platform-activation"
+            [formGroup]="activation"
+            (ngSubmit)="activate()"
+            class="platform-form"
+          >
+            <fieldset [disabled]="busy()" class="platform-fieldset">
+              <div class="platform-form-grid">
+                <div>
+                  <label for="activation-kind">Tipo de operación</label
+                  ><ds-select
+                    ><select id="activation-kind" formControlName="kind">
+                      <option value="transfer">Transferencia recibida</option>
+                      <option value="courtesy">Cortesía</option>
+                    </select></ds-select
+                  >
+                </div>
+                <div>
+                  <label for="activation-plan">Plan</label
+                  ><ds-select
+                    ><select id="activation-plan" formControlName="planTier">
+                      @for (plan of tenant.plans; track plan.id) {
+                        <option [value]="plan.id">{{ plan.name }}</option>
+                      }
+                    </select></ds-select
+                  >
+                </div>
+                <div>
+                  <label for="activation-months">Periodo</label
+                  ><ds-select
+                    ><select id="activation-months" formControlName="months">
+                      @for (period of tenant.periods; track period.months) {
+                        <option [ngValue]="period.months">{{ period.months * 30 }} días</option>
+                      }
+                    </select></ds-select
+                  >
+                </div>
+                <div>
+                  <label for="activation-amount">Importe recibido (S/)</label
+                  ><input
+                    id="activation-amount"
+                    class="tw:console-field"
+                    inputmode="decimal"
+                    formControlName="amount"
+                    required
+                    [readonly]="activation.controls.kind.value === 'courtesy'"
+                    [attr.aria-invalid]="invalid('activation', 'amount')"
+                    aria-describedby="amount-help"
+                  /><small id="amount-help">{{
+                    invalid('activation', 'amount')
+                      ? 'Ingresa un importe con hasta dos decimales.'
+                      : 'Registra el importe efectivamente recibido. Las cortesías tienen importe cero.'
+                  }}</small>
+                </div>
+                <div>
+                  <label for="activation-reference">{{
+                    activation.controls.kind.value === 'courtesy'
+                      ? 'Referencia de cortesía'
+                      : 'Banco y número de operación'
+                  }}</label
+                  ><input
+                    id="activation-reference"
+                    class="tw:console-field"
+                    formControlName="reference"
+                    required
+                    [attr.aria-invalid]="invalid('activation', 'reference')"
+                    aria-describedby="reference-help"
+                  /><small id="reference-help"
+                    >Entre 6 y 100 caracteres; letras, números, guion, barra o guion bajo. Ejemplo:
+                    BCP-12345678.</small
+                  >
+                </div>
+                <div>
+                  <label for="activation-date">Fecha del pago o cortesía</label
+                  ><input
+                    id="activation-date"
+                    class="tw:console-field"
+                    type="date"
+                    formControlName="paidAt"
+                    required
+                  />
+                </div>
+              </div>
+              <label for="activation-reason">Motivo o detalle de la operación</label
+              ><textarea
+                id="activation-reason"
+                class="tw:console-field"
+                formControlName="reason"
+                required
+                minlength="8"
+                maxlength="300"
+                [attr.aria-invalid]="invalid('activation', 'reason')"
+                aria-describedby="activation-reason-help"
+              ></textarea
+              ><small id="activation-reason-help"
+                >Entre 8 y 300 caracteres. No incluyas datos bancarios completos ni información
+                personal.</small
+              >
+              <p class="platform-review">
+                Vigencia resultante: <strong>{{ expiresAt() | date: 'dd/MM/yyyy HH:mm' }}</strong
+                >.
+                {{
+                  tenant.planTier === activation.controls.planTier.value
+                    ? 'El periodo se añade al vencimiento vigente; si venció, comienza hoy.'
+                    : 'El nuevo plan comienza hoy y sustituye la vigencia anterior.'
+                }}
+              </p>
+              @if (activation.touched && activation.invalid) {
+                <p role="alert">Revisa los campos antes de continuar.</p>
+              }
+              <ds-button type="submit" [disabled]="busy()">{{
+                busy()
+                  ? 'Procesando…'
+                  : activation.controls.kind.value === 'transfer'
+                    ? 'Revisar pago y activación'
+                    : 'Revisar cortesía'
+              }}</ds-button>
+            </fieldset>
+          </form>
+        </ds-form-section>
+      }
+      @if (api.can('tenants.suspend')) {
+        <ds-disclosure [title]="tenant.suspendedAt ? 'Reactivar servicio' : 'Suspender servicio'">
+          <form
+            id="platform-suspension"
+            [formGroup]="suspension"
+            (ngSubmit)="suspend()"
+            class="platform-form"
+          >
+            <label for="suspension-reason">Motivo</label
+            ><textarea
+              id="suspension-reason"
+              class="tw:console-field"
+              formControlName="reason"
+              minlength="8"
+              maxlength="300"
+              required
+              [attr.aria-invalid]="invalid('suspension', 'reason')"
+              aria-describedby="suspension-help"
+            ></textarea
+            ><small id="suspension-help"
+              >Registra un motivo de al menos 8 caracteres. La vigencia pagada no cambia.</small
+            >
+            <ds-button
+              type="submit"
+              [variant]="tenant.suspendedAt ? 'primary' : 'danger'"
+              [disabled]="busy()"
+              >{{ tenant.suspendedAt ? 'Revisar reactivación' : 'Revisar suspensión' }}</ds-button
+            >
+          </form>
+        </ds-disclosure>
+      }
+      <h2 class="platform-subtitle">Historial de suscripción</h2>
+    } @else if (section() === 'overview') {
+      @if (overview(); as data) {
+        <p>Estado actual de los negocios en Agopify.</p>
+        <div class="platform-metrics">
+          <a routerLink="/platform/tenants" class="tw:console-metric"
+            ><span>Negocios</span><strong>{{ data.total }}</strong></a
+          >
+          <a
+            routerLink="/platform/tenants"
+            [queryParams]="{ state: 'active' }"
+            class="tw:console-metric"
+            ><span>Planes activos</span><strong>{{ data.active }}</strong></a
+          >
+          <a
+            routerLink="/platform/tenants"
+            [queryParams]="{ state: 'trial' }"
+            class="tw:console-metric"
+            ><span>En prueba</span><strong>{{ data.trials }}</strong></a
+          >
+          <a
+            routerLink="/platform/tenants"
+            [queryParams]="{ state: 'expired' }"
+            class="tw:console-metric"
+            ><span>Vencidos</span><strong>{{ data.expired }}</strong></a
+          >
+          <a
+            routerLink="/platform/tenants"
+            [queryParams]="{ state: 'suspended' }"
+            class="tw:console-metric"
+            ><span>Suspendidos</span><strong>{{ data.suspended }}</strong></a
+          >
+          <div class="tw:console-metric">
+            <span>Vencen en los próximos 7 días</span><strong>{{ data.expiring }}</strong>
+          </div>
+        </div>
+        <ds-form-section
+          title="Atender un pago por transferencia"
+          description="Busca el negocio, revisa su suscripción y registra el pago recibido."
+          ><a class="tw:console-action-secondary" routerLink="/platform/tenants"
+            >Buscar negocio</a
+          ></ds-form-section
+        >
+      }
+    } @else if (section() === 'tenants') {
+      <div class="tw:console-list-panel">
+        @for (tenant of tenants(); track tenant.id) {
+          <article class="platform-row">
+            <div>
+              <a [routerLink]="['/platform/tenants', tenant.id]">{{ tenant.name }}</a>
+              <p>{{ tenant.slug }}</p>
+            </div>
+            <span>{{ names[tenant.planTier] }} · {{ tenantState(tenant) }}</span
+            ><span>{{
+              tenant.planExpiresAt
+                ? (tenant.planExpiresAt | date: 'dd/MM/yyyy' : '-0500')
+                : 'Sin vencimiento'
+            }}</span
+            ><a
+              [routerLink]="['/platform/tenants', tenant.id]"
+              class="tw:console-action-secondary"
+              [attr.aria-label]="'Gestionar ' + tenant.name"
+              >Gestionar</a
+            >
+          </article>
+        } @empty {
+          <ds-empty-state
+            title="No hay negocios para mostrar"
+            body="Prueba con otro nombre o cambia el filtro de estado."
+          />
+        }
+      </div>
+    } @else if (section() === 'operators') {
+      <div class="tw:console-list-panel">
+        @for (user of operators(); track user.id) {
+          <article class="platform-row">
+            <div>
+              <strong>{{ user.fullName || user.email }}</strong>
+              <p>{{ user.email }}</p>
+            </div>
+            <span>{{ user.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin' }}</span
+            ><ds-button variant="secondary" (click)="editOperator(user)" [disabled]="busy()"
+              >Editar acceso</ds-button
+            >
+          </article>
+        }
+      </div>
+      <ds-form-section
+        title="Gestionar acceso"
+        description="Admin opera negocios y consulta pagos. Superadmin también gestiona suscripciones y operadores."
+      >
+        <form
+          id="platform-operator"
+          [formGroup]="operator"
+          (ngSubmit)="saveOperator()"
+          class="platform-form"
+        >
+          <fieldset [disabled]="busy()" class="platform-fieldset">
+            <div class="platform-form-grid">
+              <div>
+                <label for="operator-manage-email">Correo electrónico</label
+                ><input
+                  id="operator-manage-email"
+                  type="email"
+                  class="tw:console-field"
+                  formControlName="email"
+                  autocomplete="off"
+                  required
+                  [attr.aria-invalid]="invalid('operator', 'email')"
+                />
+              </div>
+              <div>
+                <label for="operator-name">Nombre</label
+                ><input
+                  id="operator-name"
+                  class="tw:console-field"
+                  formControlName="fullName"
+                  maxlength="100"
+                />
+              </div>
+              <div>
+                <label for="operator-role">Acceso</label
+                ><ds-select
+                  ><select id="operator-role" formControlName="role">
+                    <option value="ADMIN">Admin</option>
+                    <option value="SUPERADMIN">Superadmin</option>
+                    <option value="REVOKE">Revocar acceso</option>
+                  </select></ds-select
+                >
+              </div>
+              @if (operator.controls.role.value !== 'REVOKE') {
+                <div>
+                  <label for="operator-new-password">Contraseña inicial o nueva</label
+                  ><input
+                    id="operator-new-password"
+                    class="tw:console-field"
+                    type="password"
+                    formControlName="password"
+                    autocomplete="new-password"
+                    minlength="12"
+                    maxlength="72"
+                    aria-describedby="operator-password-help"
+                  /><small id="operator-password-help"
+                    >Obligatoria para un usuario nuevo: al menos 12 caracteres, letras y números.
+                    Déjala vacía para conservar la actual.</small
+                  >
+                </div>
+              }
+            </div>
+            <label for="operator-reason">Motivo</label
+            ><textarea
+              id="operator-reason"
+              class="tw:console-field"
+              formControlName="reason"
+              required
+              minlength="8"
+              maxlength="300"
+              [attr.aria-invalid]="invalid('operator', 'reason')"
+            ></textarea>
+            @if (operator.touched && operator.invalid) {
+              <p role="alert">Revisa el correo y registra un motivo de al menos 8 caracteres.</p>
+            }
+            <ds-button type="submit" [disabled]="busy()">Revisar cambio de acceso</ds-button>
+          </fieldset>
+        </form>
+      </ds-form-section>
+    } @else if (section() === 'audit') {
+      <div class="tw:console-list-panel">
+        @for (entry of audit(); track entry.id) {
+          <article class="platform-audit-row">
+            <div>
+              <strong>{{ auditAction(entry.action) }}</strong>
+              <p>{{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+            </div>
+            <dl class="platform-facts">
+              <div>
+                <dt>Operador</dt>
+                <dd>{{ entry.actorUserId || 'Proceso administrativo' }}</dd>
+              </div>
+              <div>
+                <dt>Destino</dt>
+                <dd>
+                  @if (entry.targetTenantId) {
+                    <a [routerLink]="['/platform/tenants', entry.targetTenantId]">{{
+                      entry.targetTenantId
+                    }}</a>
+                  } @else {
+                    {{ entry.targetUserId || 'Plataforma' }}
+                  }
+                </dd>
+              </div>
+            </dl>
+            @if (entry.metadata) {
+              <ds-disclosure title="Detalle de la operación">
+                <pre>{{ entry.metadata | json }}</pre>
+              </ds-disclosure>
+            }
+          </article>
+        } @empty {
+          <ds-empty-state
+            title="No hay operaciones para mostrar"
+            body="Las acciones administrativas aparecerán aquí."
+          />
+        }
+      </div>
+    }
+    @if (detail() || section() === 'payments') {
+      @if (!detail()) {
+        <p>Pagos de planes y servicios de Agopify.</p>
+      }
+      <div class="tw:console-list-panel">
+        @for (payment of payments(); track payment.id) {
+          <article class="platform-row">
+            <div>
+              <a [routerLink]="['/platform/tenants', payment.tenantId]">{{
+                payment.tenant.name
+              }}</a>
+              <p>{{ payment.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <small>{{ payment.externalId || payment.id }}</small>
+            </div>
+            <div>
+              {{ payment.planTier ? names[payment.planTier] : 'Chats extra' }}
+              <p>{{ provider(payment.provider) }} · {{ paymentState(payment.status) }}</p>
+            </div>
+            <strong>{{ money(payment.amountCents, payment.currency) }}</strong>
+          </article>
+        } @empty {
+          <ds-empty-state
+            title="No hay pagos registrados"
+            body="Los pagos de suscripción aparecerán aquí cuando se registren."
+          />
+        }
+      </div>
+    }
+    @if (detail() || section() === 'tenants' || section() === 'payments' || section() === 'audit') {
+      <nav class="platform-pagination" aria-label="Paginación">
+        <span role="status">{{ total() }} registros · Página {{ page() }}</span
+        ><ds-button variant="secondary" [disabled]="page() <= 1 || busy()" (click)="paginate(-1)"
+          >Anterior</ds-button
+        ><ds-button
+          variant="secondary"
+          [disabled]="page() * 25 >= total() || busy()"
+          (click)="paginate(1)"
+          >Siguiente</ds-button
+        >
+      </nav>
+    }
+  }
+</section>

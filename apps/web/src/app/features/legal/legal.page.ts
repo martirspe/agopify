@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { ChangeDetectionStrategy, Component, DOCUMENT, OnDestroy, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
@@ -19,6 +20,7 @@ import { ConsentService } from '../../core/tracking/consent.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LegalPage implements OnDestroy {
+  readonly consoleUrl = environment.consoleUrl;
   private readonly slug = inject(ActivatedRoute).snapshot.data['slug'] as LegalSlug | undefined;
   private readonly document = inject(DOCUMENT);
   private readonly meta = inject(Meta);

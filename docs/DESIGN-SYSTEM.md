@@ -35,6 +35,8 @@ Selecta también compone el inicio mediante `_selecta-editorial.scss`: fotograf�
 
 ### Plataforma
 
+Operaciones (`apps/console`, `/platform/*`) compone `ds-page-header`, `ds-form-section`, `ds-select`, `ds-disclosure`, confirmaciones, banners y patrones de lista/métricas existentes. Navegación propia con salto al contenido y foco al cambiar de vista; estados de carga, error, vacío y éxito. Formularios de pago/cortesía y acceso de operadores revisan consecuencias antes de confirmar. Layout adaptable sin nuevas escalas de tokens. La web comercial permanece en `apps/web` y comparte únicamente paquetes de diseño, sin importar sesiones ni features privadas.
+
 | Categoría | Fuente y decisión vigente |
 | --- | --- |
 | Marca | Primario de marca `#CCFF00` e ink `#0B0D12` en marketing, tienda y consola. La consola usa chrome propio (rail oscuro, frame blanco) sin adoptar verdes de terceros. |

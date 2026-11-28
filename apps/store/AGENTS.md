@@ -1,6 +1,6 @@
 # apps/store — Public tenant store (Angular SSR)
 
-Global rules live in the root `AGENTS.md`. Angular conventions are the same as `apps/web/AGENTS.md` → "Angular conventions". UI polish: `agopify-ui`. Premium template architecture, art direction and ecommerce presentation: `agopify-storefront-premium`. Visual editor bridge, schemas and AI copilot evolution: `agopify-store-editor`.
+Global rules live in the root `AGENTS.md`. Angular conventions are the same as `apps/console/AGENTS.md` → "Angular conventions". UI polish: `agopify-ui`. Premium template architecture, art direction and ecommerce presentation: `agopify-storefront-premium`. Visual editor bridge, schemas and AI copilot evolution: `agopify-store-editor`.
 
 ## How it works
 - Every route renders per request (`RenderMode.Server`); nothing is prerendered because content depends on the host.

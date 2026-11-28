@@ -182,6 +182,8 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
   }
 
   async process(tenantId: string, conversationId: string): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { suspendedAt: true } });
+    if (!tenant || tenant.suspendedAt) return;
     await this.locks.run(tenantId, conversationId, async (assertOwned) => {
       const conversation = await this.prisma.conversation.findFirst({
         where: { id: conversationId, tenantId },
@@ -271,7 +273,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           await assertOwned();
           if (this.stopped) throw new Error('SALES_GATEWAY_STOPPED');
           const active = await this.prisma.conversation.findFirst({
-            where: { id: conversationId, tenantId, agentEnabled: true },
+            where: { id: conversationId, tenantId, agentEnabled: true, tenant: { suspendedAt: null } },
             select: { id: true },
           });
           if (!active) throw new Error('SALES_AGENT_PAUSED');

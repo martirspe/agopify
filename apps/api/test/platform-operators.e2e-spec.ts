@@ -1,4 +1,5 @@
-﻿import { ValidationPipe } from '@nestjs/common';
+﻿import { ConfigService } from '@nestjs/config';
+import { ValidationPipe } from '@nestjs/common';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -165,6 +166,85 @@ describe('Platform operators (e2e)', () => {
     expect((await get('/platform/me', refreshed.accessToken)).statusCode).toBe(
       200,
     );
+  });
+
+  it('restricts financial and operator actions to Superadmin and keeps business credentials out', async () => {
+    const admin = await platformLogin(adminEmail);
+    const business = await session('/auth/login', { email: ownerEmail, password });
+    for (const url of ['/platform/operators', '/platform/tenants']) {
+      expect((await get(url, business.accessToken)).statusCode).toBe(401);
+    }
+    expect((await get('/platform/operators', admin.accessToken)).statusCode).toBe(403);
+    expect((await get('/platform/tenants', admin.accessToken)).statusCode).toBe(200);
+    const denied = await app.inject({ method: 'POST', url: `/platform/tenants/${tenantId}/activation`, headers: { authorization: `Bearer ${admin.accessToken}` }, payload: {} });
+    expect(denied.statusCode).toBe(403);
+    expect((await get('/platform/tenants?page=0', admin.accessToken)).statusCode).toBe(400);
+    expect((await get('/platform/tenants?state=invalid', admin.accessToken)).statusCode).toBe(400);
+  });
+
+  it('records a transfer once under concurrent retries, rejects reused references and stale reviews', async () => {
+    const operator = await platformLogin(superEmail);
+    const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const dto = { kind: 'transfer', planTier: 'START', months: 1, amountCents: 4900, currency: 'PEN', reference: `BANK-${run}`, reason: 'Pago confirmado en banco', paidAt: new Date(Date.now() - 60000).toISOString(), expectedUpdatedAt: tenant.updatedAt.toISOString() };
+    const send = (payload: object) => app.inject({ method: 'POST', url: `/platform/tenants/${tenantId}/activation`, headers: { authorization: `Bearer ${operator.accessToken}` }, payload });
+    const results = await Promise.all([send(dto), send(dto)]);
+    expect(results.map(response => response.statusCode)).toEqual([201, 201]);
+    expect(results.map(response => response.json<{ duplicate: boolean }>().duplicate).sort()).toEqual([false, true]);
+    const updated = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    expect(updated.planTrial).toBe(false);
+    expect(updated.planExpiresAt!.getTime() - tenant.planExpiresAt!.getTime()).toBe(30 * 86400000);
+    expect(await prisma.payment.count({ where: { tenantId, provider: 'bank_transfer' } })).toBe(1);
+    expect(await prisma.platformAuditLog.count({ where: { targetTenantId: tenantId, action: 'billing.transfer_recorded' } })).toBe(1);
+    expect((await send({ ...dto, amountCents: 5900 })).statusCode).toBe(409);
+    expect((await send({ ...dto, reference: `OTHER-${run}` })).statusCode).toBe(409);
+    expect((await send({ ...dto, amountCents: -1 })).statusCode).toBe(400);
+    expect((await send({ ...dto, kind: 'courtesy' })).statusCode).toBe(400);
+    const business = await session('/auth/login', { email: ownerEmail, password });
+    const history = await get('/billing/history', business.accessToken);
+    expect(history.statusCode).toBe(200);
+    expect(history.body).toContain('Plan Inicia');
+    expect(history.body).not.toContain('Pago confirmado en banco');
+    expect(history.body).not.toContain('rawPayload');
+  });
+
+  it('suspends access without changing paid dates and restores access on reactivation', async () => {
+    const admin = await platformLogin(adminEmail);
+    const business = await session('/auth/login', { email: ownerEmail, password });
+    const before = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    for (const suspended of [true, false]) {
+      const response = await app.inject({ method: 'POST', url: `/platform/tenants/${tenantId}/suspension`, headers: { authorization: `Bearer ${admin.accessToken}` }, payload: { suspended, reason: 'Revisión administrativa' } });
+      expect(response.statusCode).toBe(201);
+      expect((await get('/tenants/me', business.accessToken)).statusCode).toBe(suspended ? 403 : 200);
+    }
+    const after = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    expect(after.planExpiresAt).toEqual(before.planExpiresAt);
+  });
+
+  it('uses separate HttpOnly cookies, validates origin and revokes access on logout', async () => {
+    const origin = app.get(ConfigService).get<string>('CORS_ORIGINS', 'http://localhost:4200').split(',')[0].trim();
+    const response = await app.inject({ method: 'POST', url: '/platform/auth/login', headers: { origin, 'x-requested-with': 'AgopifyConsole' }, payload: { email: superEmail, password } });
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).not.toHaveProperty('refreshToken');
+    const cookieHeader = response.headers['set-cookie'];
+    const cookie = (Array.isArray(cookieHeader) ? cookieHeader[0] : String(cookieHeader));
+    expect(cookie).toContain('agopify_platform_refresh=');
+    expect(cookie).toContain('HttpOnly');
+    const cookieValue = cookie.split(';')[0];
+    const token = response.json<{ accessToken: string }>().accessToken;
+    expect((await app.inject({ method: 'POST', url: '/platform/auth/refresh', headers: { origin: 'https://attacker.test', cookie: cookieValue }, payload: {} })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/platform/auth/logout', headers: { origin, cookie: cookieValue }, payload: {} })).statusCode).toBe(201);
+    expect((await get('/platform/me', token)).statusCode).toBe(401);
+  });
+
+  it('audits console operator updates with the authenticated actor and omits profile PII', async () => {
+    const operator = await platformLogin(superEmail);
+    const response = await app.inject({ method: 'POST', url: '/platform/operators', headers: { authorization: `Bearer ${operator.accessToken}` }, payload: { email: adminEmail, role: 'ADMIN', fullName: 'Operador de prueba', reason: 'Actualización de identidad' } });
+    expect(response.statusCode).toBe(201);
+    const admin = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } });
+    const actor = await prisma.user.findUniqueOrThrow({ where: { email: superEmail } });
+    const entry = await prisma.platformAuditLog.findFirstOrThrow({ where: { targetUserId: admin.id, action: 'operator.profile_updated' } });
+    expect(entry.actorUserId).toBe(actor.id);
+    expect(JSON.stringify(entry.metadata)).not.toContain('Operador de prueba');
   });
 
   it('cuts platform access as soon as the role is revoked', async () => {
