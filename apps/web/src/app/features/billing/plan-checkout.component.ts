@@ -273,13 +273,38 @@ export class PlanCheckoutComponent {
   private async mountBrick(): Promise<void> {
     const session = this.session();
     if (!this.mp || this.brick || this.method() !== 'card' || this.processing()) return;
-    if (!document.getElementById(BRICK_ID)) return;
+    const container = document.getElementById(BRICK_ID);
+    if (!container) return;
+    const styles = getComputedStyle(container);
+    const token = (name: string) => styles.getPropertyValue(name).trim();
     try {
       const brick = await this.mp.bricks().create('cardPayment', BRICK_ID, {
         initialization: { amount: session.amountCents / 100, payer: { email: session.payerEmail } },
         customization: {
           paymentMethods: { maxInstallments: 1 },
-          visual: { hideFormTitle: true, style: { theme: 'default' } },
+          visual: {
+            hideFormTitle: true,
+            texts: {
+              cardholderName: { label: 'Nombre del titular', placeholder: 'Como aparece en la tarjeta' },
+              formSubmit: 'Pagar ' + this.money(session.amountCents),
+            },
+            style: {
+              theme: 'default',
+              customVariables: {
+                baseColor: token('--ds-color-ink'),
+                buttonTextColor: token('--ds-color-surface'),
+                textPrimaryColor: token('--ds-color-text-primary'),
+                textSecondaryColor: token('--ds-color-text-secondary'),
+                formBackgroundColor: token('--ds-color-surface'),
+                inputBackgroundColor: token('--ds-color-surface'),
+                outlinePrimaryColor: token('--ds-color-border'),
+                errorColor: token('--ds-color-danger-text'),
+                borderRadiusMedium: token('--ds-radius-md'),
+                borderRadiusLarge: token('--ds-radius-md'),
+                formPadding: '0px',
+              },
+            },
+          },
         },
         callbacks: {
           onReady: () => undefined,

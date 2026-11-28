@@ -7,12 +7,8 @@
   <section class="checkout" aria-labelledby="plan-checkout-title">
     <header class="checkout__header">
       <div>
-        <p class="checkout__eyebrow">Pago seguro con Mercado Pago</p>
+        <p class="checkout__eyebrow"><ds-icon name="lock" /> Pago con Mercado Pago</p>
         <h2 id="plan-checkout-title">{{ session().title }}</h2>
-        <strong class="checkout__amount">{{ money(session().amountCents) }}</strong>
-        @if (planMonths(); as months) {
-          <p class="checkout__period">Pago único por {{ months }} {{ months === 1 ? 'mes' : 'meses' }}</p>
-        }
       </div>
       <button
         type="button"
@@ -26,6 +22,19 @@
       </button>
     </header>
 
+    <div class="checkout__summary">
+      <div>
+        <p class="checkout__total-label">Total a pagar</p>
+        @if (planMonths(); as months) {
+          <p class="checkout__period">Pago único por {{ months }} {{ months === 1 ? 'mes' : 'meses' }}</p>
+        } @else {
+          <p class="checkout__period">Pago único</p>
+        }
+      </div>
+      <strong class="checkout__amount">{{ money(session().amountCents) }}</strong>
+      <p class="checkout__renewal">Sin cobros automáticos</p>
+    </div>
+
     @if (errorMessage(); as error) {
       <p class="checkout__alert" role="alert">
         <ds-icon name="alert" />
@@ -37,12 +46,12 @@
       <div class="checkout__processing" role="status" aria-busy="true">
         <span class="spinner" aria-hidden="true"></span>
         <p>
-          Estamos confirmando tu pago con Mercado Pago. No cierres esta ventana; tu plan se activa
-          apenas se apruebe.
+          Estamos confirmando tu pago con Mercado Pago. No cierres esta ventana; la compra se acredita
+          cuando se apruebe.
         </p>
       </div>
     } @else if (sdkLoading()) {
-      <div class="checkout__processing" aria-busy="true">
+      <div class="checkout__processing" role="status" aria-busy="true">
         <span class="spinner" aria-hidden="true"></span>
         <p>Cargando el formulario de pago…</p>
       </div>
@@ -52,11 +61,11 @@
         <span>No pudimos cargar el formulario de pago. Revisa tu conexión y vuelve a intentarlo.</span>
       </p>
     } @else {
-      <div class="methods" role="tablist" aria-label="Elige cómo pagar">
+      <p class="checkout__method-label" id="checkout-method-label">¿Cómo quieres pagar?</p>
+      <div class="methods" role="group" aria-labelledby="checkout-method-label">
         <button
           type="button"
-          role="tab"
-          [attr.aria-selected]="method() === 'card'"
+          [attr.aria-pressed]="method() === 'card'"
           [class.is-active]="method() === 'card'"
           [disabled]="busy()"
           (click)="selectMethod('card')"
@@ -65,8 +74,7 @@
         </button>
         <button
           type="button"
-          role="tab"
-          [attr.aria-selected]="method() === 'yape'"
+          [attr.aria-pressed]="method() === 'yape'"
           [class.is-active]="method() === 'yape'"
           [disabled]="busy()"
           (click)="selectMethod('yape')"
@@ -79,7 +87,7 @@
         <div [id]="brickId" class="checkout__brick"></div>
       } @else {
         <form class="yape" [formGroup]="yapeForm" (ngSubmit)="payWithYape()">
-          <p>Abre Yape, entra a <strong>Código de aprobación</strong> y escribe el código de 6 dígitos.</p>
+          <p>En Yape, abre <strong>Código de aprobación</strong>. Ingresa aquí tu celular y el código de 6 dígitos para confirmar el pago.</p>
           <label>
             Celular de Yape
             <input
@@ -100,24 +108,25 @@
               placeholder="123456"
             />
           </label>
-          <ds-button type="submit" variant="primary" [disabled]="busy()">
+          <ds-button type="submit" variant="primary" [block]="true" [disabled]="busy()">
             {{ busy() ? 'Procesando…' : 'Pagar ' + money(session().amountCents) + ' con Yape' }}
           </ds-button>
         </form>
       }
     }
 
+    <footer class="checkout__footer">
     <p class="checkout__hint">
       <ds-icon name="lock" />
-      <span>Los datos de tu tarjeta van directo a Mercado Pago: Agopify no los ve ni los guarda.</span>
+      <span>{{ method() === 'card' ? 'Mercado Pago procesa tu tarjeta de forma segura. Agopify no recibe ni guarda sus datos.' : 'El código de aprobación se envía directamente a Mercado Pago. Agopify no lo guarda.' }}</span>
     </p>
     <p class="checkout__hint">
       <ds-icon name="fileText" />
       <span>
         Al pagar aceptas la política de
         <a [href]="billingPolicy" target="_blank" rel="noopener">planes, pagos y reembolsos</a>.
-        No hay cobros automáticos.
       </span>
     </p>
+    </footer>
   </section>
 </dialog>
