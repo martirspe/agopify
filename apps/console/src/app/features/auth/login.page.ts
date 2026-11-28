@@ -5,12 +5,14 @@ import {
   ElementRef,
   afterNextRender,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DsButtonComponent, DsIconComponent, DsTurnstileComponent } from '@agopify/ui';
+import { PlatformApiService } from '../../core/api/platform-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { authErrorMessage, CHALLENGE_PENDING } from './auth-errors';
 import { fieldError, focusFirstInvalid } from './auth-form';
@@ -41,6 +43,9 @@ export class LoginPage {
   private readonly authApi = inject(AuthApiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
+  readonly isPlatform = this.route.snapshot.data?.['authContext'] === 'platform';
+  readonly authReady = signal(!this.isPlatform);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly turnstile = viewChild(DsTurnstileComponent);
 
@@ -49,7 +54,7 @@ export class LoginPage {
   readonly showPassword = signal(false);
   readonly turnstileSiteKey = signal<string | null>(null);
   readonly googleAvailable = signal(false);
-  readonly phase = signal<'email' | 'code' | 'password'>('email');
+  readonly phase = signal<'email' | 'code' | 'password'>(this.isPlatform ? 'password' : 'email');
   readonly sentEmail = signal('');
   readonly codeVersion = signal(0);
   readonly cooldown = inject(AuthCodeCooldown);
@@ -61,8 +66,20 @@ export class LoginPage {
   });
 
   constructor() {
-    afterNextRender(async () => this.turnstileSiteKey.set(await this.authApi.turnstileSiteKey()));
     afterNextRender(async () => {
+      if (!this.isPlatform) {
+        this.turnstileSiteKey.set(await this.authApi.turnstileSiteKey());
+        return;
+      }
+      try {
+        this.turnstileSiteKey.set(await this.injector.get(PlatformApiService).turnstileSiteKey());
+        this.authReady.set(true);
+      } catch {
+        this.errorMessage.set('No pudimos preparar el acceso. Recarga la página.');
+      }
+    });
+    afterNextRender(async () => {
+      if (this.isPlatform) return;
       try {
         this.googleAvailable.set((await this.authApi.config()).google);
       } catch {
@@ -93,7 +110,7 @@ export class LoginPage {
   }
 
   async submit(): Promise<void> {
-    if (this.submitting()) return;
+    if (this.submitting() || !this.authReady()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       focusFirstInvalid(this.host);
@@ -110,7 +127,15 @@ export class LoginPage {
         this.errorMessage.set(CHALLENGE_PENDING);
         return;
       }
-      await this.authApi.login(this.form.getRawValue(), token);
+      if (this.isPlatform) {
+        const value = this.form.getRawValue();
+        await this.injector
+          .get(PlatformApiService)
+          .login(value.email.trim().toLowerCase(), value.password, token);
+        this.form.controls.password.reset();
+      } else {
+        await this.authApi.login(this.form.getRawValue(), token);
+      }
       await this.router.navigateByUrl(this.redirectTarget());
     } catch (error) {
       this.errorMessage.set(
@@ -126,14 +151,14 @@ export class LoginPage {
   }
 
   changePhase(phase: 'email' | 'password'): void {
-    if (this.submitting()) return;
+    if (this.isPlatform || this.submitting()) return;
     this.phase.set(phase);
     this.errorMessage.set(null);
     this.form.controls.password.reset();
   }
 
   async requestCode(): Promise<void> {
-    if (this.submitting()) return;
+    if (this.isPlatform || this.submitting()) return;
     const email = this.form.controls.email;
     email.markAsTouched();
     if (email.invalid) {
@@ -169,7 +194,7 @@ export class LoginPage {
   }
 
   async verifyCode(code: string): Promise<void> {
-    if (this.submitting() || !this.challengeId) return;
+    if (this.isPlatform || this.submitting() || !this.challengeId) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
     const widget = this.turnstile();
@@ -195,15 +220,19 @@ export class LoginPage {
 
   /** Allow only existing console paths when restoring a deep link. */
   redirectTarget(): string {
-    return authRedirect(this.route.snapshot.queryParamMap.get('redirect'));
+    return this.isPlatform
+      ? '/platform/overview'
+      : authRedirect(this.route.snapshot.queryParamMap.get('redirect'));
   }
 
   requestCooldown(): number {
-    return this.form.controls.email.value.trim().toLowerCase() === this.sentEmail() ? this.cooldown.remaining() : 0;
+    return this.form.controls.email.value.trim().toLowerCase() === this.sentEmail()
+      ? this.cooldown.remaining()
+      : 0;
   }
 
   async google(): Promise<void> {
-    if (this.submitting()) return;
+    if (this.isPlatform || this.submitting()) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
     const widget = this.turnstile();

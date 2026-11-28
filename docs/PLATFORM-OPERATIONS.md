@@ -68,3 +68,11 @@ La migración `20261128000100_platform_suspension` agrega una columna nullable; 
 - Revisión visual de escritorio/móvil pendiente: no hubo acceso autorizado al navegador. Las pruebas de componentes y la inspección de HTML no equivalen a una auditoría WCAG completa.
 
 No se desplegó en producción ni se acreditó un pago real.
+
+## Unificación visual y autenticación
+
+`/auth/login` y `/platform/login` cargan el mismo `LoginPage` del módulo `features/auth`, con `AuthShellComponent`, campos, validación, control de contraseña y estilos comunes. El contexto de ruta selecciona el servicio de sesión y la acción de Turnstile. Operaciones conserva acceso por contraseña; no muestra registro público, Google, códigos de acceso ni recuperación de negocio que su API no admite. El resto de los flujos de auth continúa en el mismo módulo compartido, sin una implementación paralela de plataforma.
+
+Los shells de negocio y Operaciones consumen `ConsoleWorkspaceComponent`, `ConsoleBrandRowComponent` y `ConsoleNavigationLinksComponent`, extraídos del diseño existente. Operaciones usa el mismo rail compacto, tooltips, menú de cuenta, drawer móvil, marco y scroll; formularios, métricas y listas consumen los patrones de consola. Se eliminaron `platform-login.page.*` y `platform.page.scss`.
+
+Verificación de la unificación: 33 pruebas focales de auth, plataforma y componentes de consola aprobadas. La prueba adicional del shell de negocios conserva tres fallos previos (atributo title, clase del ancho contextual y etiqueta de ubicación); las diez restantes pasan tras la extracción. La revisión visual en navegador continúa pendiente y no se presenta como auditoría WCAG completada.

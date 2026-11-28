@@ -59,7 +59,6 @@ const PLAN_NAMES: Record<string, string> = {
     DsSelectComponent,
   ],
   templateUrl: './platform.page.html',
-  styleUrl: './platform.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlatformPage {

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Consola: unifica el acceso de negocios y Operaciones en el mismo módulo de autenticación y componente de login. Operaciones reutiliza el marco, marca, navegación y patrones visuales de la consola; elimina su login y estilos independientes.
+
 - Plataforma: incorpora consola independiente para Admin/Superadmin con negocios, suscripciones, transferencias, cortesías, operadores y auditoría; activaciones transaccionales, referencias únicas, suspensión y sesiones propias.
 - Arquitectura: separa la web comercial en `apps/web` y la consola en `apps/console`, con builds, procesos, Docker y enrutamiento por dominio independientes. Conserva API, tiendas y Design System compartidos.
 

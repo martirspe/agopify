@@ -4,16 +4,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlatformApiService } from '../../core/api/platform-api.service';
 import { PlatformShellLayout } from './platform-shell.layout';
 import type { PlatformPage } from './platform.page';
+import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 
 afterEach(() => TestBed.resetTestingModule());
 function setup(leave: boolean) {
   const logout = vi.fn().mockResolvedValue(undefined);
   const navigateByUrl = vi.fn().mockResolvedValue(true);
   const page = { canLeave: vi.fn().mockResolvedValue(leave), allowExitAfterLogout: vi.fn() };
-  TestBed.configureTestingModule({ providers: [
-    { provide: PlatformApiService, useValue: { logout } },
-    { provide: Router, useValue: { navigateByUrl } },
-  ] });
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: PlatformApiService, useValue: { logout } },
+      { provide: Router, useValue: { navigateByUrl } },
+    ],
+  });
   const shell = TestBed.runInInjectionContext(() => new PlatformShellLayout());
   shell.activate(page as unknown as PlatformPage, document.createElement('main'));
   return { shell, logout, navigateByUrl, page };
@@ -39,5 +43,57 @@ describe('Platform logout', () => {
     await shell.logout();
     expect(page.allowExitAfterLogout).toHaveBeenCalledOnce();
     expect(navigateByUrl).toHaveBeenCalledWith('/platform/login');
+  });
+});
+
+describe('Shared console navigation in platform context', () => {
+  it('uses the same chrome and navigation components while hiding unauthorized destinations', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    try {
+      const permissions = ['tenants.read', 'billing.read', 'metrics.read', 'audit.read'];
+      TestBed.configureTestingModule({
+        imports: [PlatformShellLayout],
+        providers: [
+          provideRouter([]),
+          {
+            provide: PlatformApiService,
+            useValue: {
+              can: (permission: string) => permissions.includes(permission),
+              user: signal({ email: 'fixture@example.test', platformRole: 'ADMIN' }),
+            },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(PlatformShellLayout);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const host: HTMLElement = fixture.nativeElement;
+      expect(host.querySelector('app-console-workspace')).not.toBeNull();
+      expect(host.querySelector('#console-navigation app-console-brand-row')).not.toBeNull();
+      expect(host.querySelector('#console-navigation app-console-navigation-links')).not.toBeNull();
+      expect(host.querySelector('main .console-workspace-scroll')).not.toBeNull();
+      expect(host.querySelector('a[href="/platform/operators"]')).toBeNull();
+      fixture.componentInstance.currentPath.set('/platform/tenants/fixture');
+      fixture.detectChanges();
+      expect(host.querySelector('a[href="/platform/tenants"]')?.getAttribute('aria-current')).toBe(
+        'page',
+      );
+      fixture.componentInstance.toggleNavigation();
+      fixture.detectChanges();
+      expect(host.querySelector('#console-navigation')?.hasAttribute('data-collapsed')).toBe(true);
+      fixture.componentInstance.openSearch();
+      fixture.componentInstance.search('pagos');
+      expect(fixture.componentInstance.results().map((item) => item.path)).toEqual([
+        '/platform/payments',
+      ]);
+      fixture.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

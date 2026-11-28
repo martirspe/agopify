@@ -1,5 +1,20 @@
-<section class="platform-content">
-  <ds-page-header [title]="title()" [backHref]="detail() ? '/platform/tenants' : ''">
+<section class="tw:grid tw:w-full tw:min-w-0 tw:gap-4">
+  <ds-page-header
+    [title]="title()"
+    [icon]="
+      section() === 'overview'
+        ? 'home'
+        : section() === 'tenants'
+          ? 'store'
+          : section() === 'payments'
+            ? 'creditCard'
+            : section() === 'operators'
+              ? 'users'
+              : 'shieldCheck'
+    "
+    [parentTitle]="detail() ? 'Negocios' : ''"
+    [backHref]="detail() ? '/platform/tenants' : ''"
+  >
     <div dsPageActions>
       <ds-button variant="secondary" [disabled]="loading() || busy()" (click)="load()"
         >Actualizar</ds-button
@@ -22,8 +37,8 @@
   @if (
     !detail() && (section() === 'tenants' || section() === 'payments' || section() === 'audit')
   ) {
-    <form class="tw:console-filter-bar platform-filters" [formGroup]="search" (ngSubmit)="filter()">
-      <label for="platform-search">{{
+    <form class="tw:console-filter-bar" [formGroup]="search" (ngSubmit)="filter()">
+      <label class="tw:text-caption tw:font-medium" for="platform-search">{{
         section() === 'audit' ? 'Buscar acción o identificador' : 'Buscar negocio'
       }}</label>
       <input
@@ -34,7 +49,7 @@
         maxlength="100"
       />
       @if (section() === 'tenants') {
-        <label for="platform-state">Estado</label
+        <label class="tw:text-caption tw:font-medium" for="platform-state">Estado</label
         ><ds-select
           ><select id="platform-state" formControlName="state">
             <option value="">Todos</option>
@@ -61,27 +76,27 @@
     </div>
   } @else if (!loadFailed()) {
     @if (detail(); as tenant) {
-      <div class="platform-detail-grid">
+      <div class="tw:grid tw:gap-4 tw:lg:grid-cols-2">
         <ds-form-section
           title="Suscripción actual"
           description="La vigencia del plan es independiente del estado administrativo."
         >
-          <dl class="platform-facts">
-            <div>
-              <dt>Negocio</dt>
-              <dd>{{ tenant.slug }}</dd>
+          <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-body">
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+              <dt class="tw:text-muted">Negocio</dt>
+              <dd class="tw:m-0 tw:break-words">{{ tenant.slug }}</dd>
             </div>
-            <div>
-              <dt>Estado</dt>
-              <dd>{{ tenantState(tenant) }}</dd>
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+              <dt class="tw:text-muted">Estado</dt>
+              <dd class="tw:m-0 tw:break-words">{{ tenantState(tenant) }}</dd>
             </div>
-            <div>
-              <dt>Plan</dt>
-              <dd>{{ names[tenant.planTier] }}</dd>
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+              <dt class="tw:text-muted">Plan</dt>
+              <dd class="tw:m-0 tw:break-words">{{ names[tenant.planTier] }}</dd>
             </div>
-            <div>
-              <dt>Vencimiento</dt>
-              <dd>
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+              <dt class="tw:text-muted">Vencimiento</dt>
+              <dd class="tw:m-0 tw:break-words">
                 {{
                   tenant.planExpiresAt
                     ? (tenant.planExpiresAt | date: 'dd/MM/yyyy HH:mm' : '-0500')
@@ -92,26 +107,28 @@
           </dl>
         </ds-form-section>
         <ds-form-section title="Uso del periodo">
-          <dl class="platform-facts">
-            <div>
-              <dt>Conversaciones</dt>
-              <dd>
+          <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-body">
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+              <dt class="tw:text-muted">Conversaciones</dt>
+              <dd class="tw:m-0 tw:break-words">
                 {{ tenant.usage.conversationsUsed }} /
                 {{ tenant.usage.conversationQuota ?? 'Sin límite' }}
               </dd>
             </div>
-            <div>
-              <dt>Productos</dt>
-              <dd>
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+              <dt class="tw:text-muted">Productos</dt>
+              <dd class="tw:m-0 tw:break-words">
                 {{ tenant.usage.productsUsed }} / {{ tenant.usage.productQuota ?? 'Sin límite' }}
               </dd>
             </div>
-            <div>
-              <dt>Miembros</dt>
-              <dd>{{ tenant.usage.seatsUsed }} / {{ tenant.usage.seatQuota ?? 'Sin límite' }}</dd>
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+              <dt class="tw:text-muted">Miembros</dt>
+              <dd class="tw:m-0 tw:break-words">
+                {{ tenant.usage.seatsUsed }} / {{ tenant.usage.seatQuota ?? 'Sin límite' }}
+              </dd>
             </div>
           </dl>
-          <h2 class="platform-subtitle">Canales</h2>
+          <h2 class="tw:m-0 tw:text-heading-sm">Canales</h2>
           @for (channel of tenant.channels; track channel.id) {
             <p>{{ channel.type }} · {{ channelState(channel.healthStatus) }}</p>
           } @empty {
@@ -128,12 +145,16 @@
             id="platform-activation"
             [formGroup]="activation"
             (ngSubmit)="activate()"
-            class="platform-form"
+            class="tw:grid tw:gap-4"
           >
-            <fieldset [disabled]="busy()" class="platform-fieldset">
-              <div class="platform-form-grid">
-                <div>
-                  <label for="activation-kind">Tipo de operación</label
+            <fieldset
+              [disabled]="busy()"
+              class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0"
+            >
+              <div class="tw:grid tw:gap-4 tw:md:grid-cols-2">
+                <div class="tw:grid tw:content-start tw:gap-2">
+                  <label class="tw:text-caption tw:font-medium" for="activation-kind"
+                    >Tipo de operación</label
                   ><ds-select
                     ><select id="activation-kind" formControlName="kind">
                       <option value="transfer">Transferencia recibida</option>
@@ -141,8 +162,8 @@
                     </select></ds-select
                   >
                 </div>
-                <div>
-                  <label for="activation-plan">Plan</label
+                <div class="tw:grid tw:content-start tw:gap-2">
+                  <label class="tw:text-caption tw:font-medium" for="activation-plan">Plan</label
                   ><ds-select
                     ><select id="activation-plan" formControlName="planTier">
                       @for (plan of tenant.plans; track plan.id) {
@@ -151,8 +172,9 @@
                     </select></ds-select
                   >
                 </div>
-                <div>
-                  <label for="activation-months">Periodo</label
+                <div class="tw:grid tw:content-start tw:gap-2">
+                  <label class="tw:text-caption tw:font-medium" for="activation-months"
+                    >Periodo</label
                   ><ds-select
                     ><select id="activation-months" formControlName="months">
                       @for (period of tenant.periods; track period.months) {
@@ -161,8 +183,9 @@
                     </select></ds-select
                   >
                 </div>
-                <div>
-                  <label for="activation-amount">Importe recibido (S/)</label
+                <div class="tw:grid tw:content-start tw:gap-2">
+                  <label class="tw:text-caption tw:font-medium" for="activation-amount"
+                    >Importe recibido (S/)</label
                   ><input
                     id="activation-amount"
                     class="tw:console-field"
@@ -172,14 +195,14 @@
                     [readonly]="activation.controls.kind.value === 'courtesy'"
                     [attr.aria-invalid]="invalid('activation', 'amount')"
                     aria-describedby="amount-help"
-                  /><small id="amount-help">{{
+                  /><small class="tw:text-caption tw:text-muted" id="amount-help">{{
                     invalid('activation', 'amount')
                       ? 'Ingresa un importe con hasta dos decimales.'
                       : 'Registra el importe efectivamente recibido. Las cortesías tienen importe cero.'
                   }}</small>
                 </div>
-                <div>
-                  <label for="activation-reference">{{
+                <div class="tw:grid tw:content-start tw:gap-2">
+                  <label class="tw:text-caption tw:font-medium" for="activation-reference">{{
                     activation.controls.kind.value === 'courtesy'
                       ? 'Referencia de cortesía'
                       : 'Banco y número de operación'
@@ -191,13 +214,14 @@
                     required
                     [attr.aria-invalid]="invalid('activation', 'reference')"
                     aria-describedby="reference-help"
-                  /><small id="reference-help"
+                  /><small class="tw:text-caption tw:text-muted" id="reference-help"
                     >Entre 6 y 100 caracteres; letras, números, guion, barra o guion bajo. Ejemplo:
                     BCP-12345678.</small
                   >
                 </div>
-                <div>
-                  <label for="activation-date">Fecha del pago o cortesía</label
+                <div class="tw:grid tw:content-start tw:gap-2">
+                  <label class="tw:text-caption tw:font-medium" for="activation-date"
+                    >Fecha del pago o cortesía</label
                   ><input
                     id="activation-date"
                     class="tw:console-field"
@@ -207,8 +231,10 @@
                   />
                 </div>
               </div>
-              <label for="activation-reason">Motivo o detalle de la operación</label
+              <label class="tw:text-caption tw:font-medium" for="activation-reason"
+                >Motivo o detalle de la operación</label
               ><textarea
+                rows="3"
                 id="activation-reason"
                 class="tw:console-field"
                 formControlName="reason"
@@ -218,12 +244,12 @@
                 [attr.aria-invalid]="invalid('activation', 'reason')"
                 aria-describedby="activation-reason-help"
               ></textarea
-              ><small id="activation-reason-help"
+              ><small class="tw:text-caption tw:text-muted" id="activation-reason-help"
                 >Entre 8 y 300 caracteres. No incluyas datos bancarios completos ni información
                 personal.</small
               >
-              <p class="platform-review">
-                Vigencia resultante: <strong>{{ expiresAt() | date: 'dd/MM/yyyy HH:mm' }}</strong
+              <p class="tw:m-0 tw:rounded-sm tw:bg-canvas tw:p-4 tw:text-body">
+                Vigencia resultante: <strong>{{ expiresAt() | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</strong
                 >.
                 {{
                   tenant.planTier === activation.controls.planTier.value
@@ -251,10 +277,11 @@
             id="platform-suspension"
             [formGroup]="suspension"
             (ngSubmit)="suspend()"
-            class="platform-form"
+            class="tw:grid tw:gap-4"
           >
-            <label for="suspension-reason">Motivo</label
+            <label class="tw:text-caption tw:font-medium" for="suspension-reason">Motivo</label
             ><textarea
+              rows="3"
               id="suspension-reason"
               class="tw:console-field"
               formControlName="reason"
@@ -264,7 +291,7 @@
               [attr.aria-invalid]="invalid('suspension', 'reason')"
               aria-describedby="suspension-help"
             ></textarea
-            ><small id="suspension-help"
+            ><small class="tw:text-caption tw:text-muted" id="suspension-help"
               >Registra un motivo de al menos 8 caracteres. La vigencia pagada no cambia.</small
             >
             <ds-button
@@ -276,11 +303,11 @@
           </form>
         </ds-disclosure>
       }
-      <h2 class="platform-subtitle">Historial de suscripción</h2>
+      <h2 class="tw:m-0 tw:text-heading-sm">Historial de suscripción</h2>
     } @else if (section() === 'overview') {
       @if (overview(); as data) {
-        <p>Estado actual de los negocios en Agopify.</p>
-        <div class="platform-metrics">
+        <p class="tw:m-0 tw:text-body tw:text-muted">Estado actual de los negocios en Agopify.</p>
+        <div class="tw:grid tw:gap-4 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
           <a routerLink="/platform/tenants" class="tw:console-metric"
             ><span>Negocios</span><strong>{{ data.total }}</strong></a
           >
@@ -323,20 +350,23 @@
     } @else if (section() === 'tenants') {
       <div class="tw:console-list-panel">
         @for (tenant of tenants(); track tenant.id) {
-          <article class="platform-row">
-            <div>
+          <article
+            class="tw:console-data-row tw:border-0 tw:border-t tw:border-solid tw:border-divider"
+          >
+            <div class="tw:grid tw:min-w-0 tw:gap-2 tw:md:col-span-6">
               <a [routerLink]="['/platform/tenants', tenant.id]">{{ tenant.name }}</a>
-              <p>{{ tenant.slug }}</p>
+              <p class="tw:m-0 tw:text-caption tw:text-muted">{{ tenant.slug }}</p>
             </div>
-            <span>{{ names[tenant.planTier] }} · {{ tenantState(tenant) }}</span
-            ><span>{{
+            <span class="tw:md:col-span-2"
+              >{{ names[tenant.planTier] }} · {{ tenantState(tenant) }}</span
+            ><span class="tw:md:col-span-2">{{
               tenant.planExpiresAt
                 ? (tenant.planExpiresAt | date: 'dd/MM/yyyy' : '-0500')
                 : 'Sin vencimiento'
             }}</span
             ><a
               [routerLink]="['/platform/tenants', tenant.id]"
-              class="tw:console-action-secondary"
+              class="tw:console-action-secondary tw:md:col-span-2"
               [attr.aria-label]="'Gestionar ' + tenant.name"
               >Gestionar</a
             >
@@ -351,13 +381,21 @@
     } @else if (section() === 'operators') {
       <div class="tw:console-list-panel">
         @for (user of operators(); track user.id) {
-          <article class="platform-row">
-            <div>
+          <article
+            class="tw:console-data-row tw:border-0 tw:border-t tw:border-solid tw:border-divider"
+          >
+            <div class="tw:grid tw:min-w-0 tw:gap-2 tw:md:col-span-7">
               <strong>{{ user.fullName || user.email }}</strong>
-              <p>{{ user.email }}</p>
+              <p class="tw:m-0 tw:text-caption tw:text-muted">{{ user.email }}</p>
             </div>
-            <span>{{ user.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin' }}</span
-            ><ds-button variant="secondary" (click)="editOperator(user)" [disabled]="busy()"
+            <span class="tw:md:col-span-3">{{
+              user.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin'
+            }}</span
+            ><ds-button
+              class="tw:md:col-span-2"
+              variant="secondary"
+              (click)="editOperator(user)"
+              [disabled]="busy()"
               >Editar acceso</ds-button
             >
           </article>
@@ -371,12 +409,16 @@
           id="platform-operator"
           [formGroup]="operator"
           (ngSubmit)="saveOperator()"
-          class="platform-form"
+          class="tw:grid tw:gap-4"
         >
-          <fieldset [disabled]="busy()" class="platform-fieldset">
-            <div class="platform-form-grid">
-              <div>
-                <label for="operator-manage-email">Correo electrónico</label
+          <fieldset
+            [disabled]="busy()"
+            class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0"
+          >
+            <div class="tw:grid tw:gap-4 tw:md:grid-cols-2">
+              <div class="tw:grid tw:content-start tw:gap-2">
+                <label class="tw:text-caption tw:font-medium" for="operator-manage-email"
+                  >Correo electrónico</label
                 ><input
                   id="operator-manage-email"
                   type="email"
@@ -387,8 +429,8 @@
                   [attr.aria-invalid]="invalid('operator', 'email')"
                 />
               </div>
-              <div>
-                <label for="operator-name">Nombre</label
+              <div class="tw:grid tw:content-start tw:gap-2">
+                <label class="tw:text-caption tw:font-medium" for="operator-name">Nombre</label
                 ><input
                   id="operator-name"
                   class="tw:console-field"
@@ -396,8 +438,8 @@
                   maxlength="100"
                 />
               </div>
-              <div>
-                <label for="operator-role">Acceso</label
+              <div class="tw:grid tw:content-start tw:gap-2">
+                <label class="tw:text-caption tw:font-medium" for="operator-role">Acceso</label
                 ><ds-select
                   ><select id="operator-role" formControlName="role">
                     <option value="ADMIN">Admin</option>
@@ -407,8 +449,9 @@
                 >
               </div>
               @if (operator.controls.role.value !== 'REVOKE') {
-                <div>
-                  <label for="operator-new-password">Contraseña inicial o nueva</label
+                <div class="tw:grid tw:content-start tw:gap-2">
+                  <label class="tw:text-caption tw:font-medium" for="operator-new-password"
+                    >Contraseña inicial o nueva</label
                   ><input
                     id="operator-new-password"
                     class="tw:console-field"
@@ -418,15 +461,16 @@
                     minlength="12"
                     maxlength="72"
                     aria-describedby="operator-password-help"
-                  /><small id="operator-password-help"
+                  /><small class="tw:text-caption tw:text-muted" id="operator-password-help"
                     >Obligatoria para un usuario nuevo: al menos 12 caracteres, letras y números.
                     Déjala vacía para conservar la actual.</small
                   >
                 </div>
               }
             </div>
-            <label for="operator-reason">Motivo</label
+            <label class="tw:text-caption tw:font-medium" for="operator-reason">Motivo</label
             ><textarea
+              rows="3"
               id="operator-reason"
               class="tw:console-field"
               formControlName="reason"
@@ -445,19 +489,23 @@
     } @else if (section() === 'audit') {
       <div class="tw:console-list-panel">
         @for (entry of audit(); track entry.id) {
-          <article class="platform-audit-row">
-            <div>
+          <article
+            class="tw:grid tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:p-4"
+          >
+            <div class="tw:grid tw:content-start tw:gap-2">
               <strong>{{ auditAction(entry.action) }}</strong>
-              <p>{{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+              <p>{{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</p>
             </div>
-            <dl class="platform-facts">
-              <div>
-                <dt>Operador</dt>
-                <dd>{{ entry.actorUserId || 'Proceso administrativo' }}</dd>
+            <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-body">
+              <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+                <dt class="tw:text-muted">Operador</dt>
+                <dd class="tw:m-0 tw:break-words">
+                  {{ entry.actorUserId || 'Proceso administrativo' }}
+                </dd>
               </div>
-              <div>
-                <dt>Destino</dt>
-                <dd>
+              <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
+                <dt class="tw:text-muted">Destino</dt>
+                <dd class="tw:m-0 tw:break-words">
                   @if (entry.targetTenantId) {
                     <a [routerLink]="['/platform/tenants', entry.targetTenantId]">{{
                       entry.targetTenantId
@@ -470,7 +518,9 @@
             </dl>
             @if (entry.metadata) {
               <ds-disclosure title="Detalle de la operación">
-                <pre>{{ entry.metadata | json }}</pre>
+                <pre
+                  class="tw:m-0 tw:whitespace-pre-wrap tw:break-words tw:text-caption tw:text-muted"
+                  >{{ entry.metadata | json }}</pre>
               </ds-disclosure>
             }
           </article>
@@ -488,19 +538,25 @@
       }
       <div class="tw:console-list-panel">
         @for (payment of payments(); track payment.id) {
-          <article class="platform-row">
-            <div>
+          <article
+            class="tw:console-data-row tw:border-0 tw:border-t tw:border-solid tw:border-divider"
+          >
+            <div class="tw:grid tw:min-w-0 tw:gap-2 tw:md:col-span-6">
               <a [routerLink]="['/platform/tenants', payment.tenantId]">{{
                 payment.tenant.name
               }}</a>
-              <p>{{ payment.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
-              <small>{{ payment.externalId || payment.id }}</small>
+              <p class="tw:m-0 tw:text-caption tw:text-muted">{{ payment.createdAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</p>
+              <small class="tw:text-caption tw:text-muted">{{
+                payment.externalId || payment.id
+              }}</small>
             </div>
-            <div>
+            <div class="tw:grid tw:gap-2 tw:md:col-span-3">
               {{ payment.planTier ? names[payment.planTier] : 'Chats extra' }}
-              <p>{{ provider(payment.provider) }} · {{ paymentState(payment.status) }}</p>
+              <p class="tw:m-0 tw:text-caption tw:text-muted">{{ provider(payment.provider) }} · {{ paymentState(payment.status) }}</p>
             </div>
-            <strong>{{ money(payment.amountCents, payment.currency) }}</strong>
+            <strong class="tw:md:col-span-3 tw:md:text-right">{{
+              money(payment.amountCents, payment.currency)
+            }}</strong>
           </article>
         } @empty {
           <ds-empty-state
@@ -511,7 +567,10 @@
       </div>
     }
     @if (detail() || section() === 'tenants' || section() === 'payments' || section() === 'audit') {
-      <nav class="platform-pagination" aria-label="Paginación">
+      <nav
+        class="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-3"
+        aria-label="Paginación"
+      >
         <span role="status">{{ total() }} registros · Página {{ page() }}</span
         ><ds-button variant="secondary" [disabled]="page() <= 1 || busy()" (click)="paginate(-1)"
           >Anterior</ds-button

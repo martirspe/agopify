@@ -1,31 +1,222 @@
-<div class="platform-shell tw:console-scope">
-  <a class="platform-skip" href="#platform-main">Saltar al contenido</a>
-  <aside class="platform-sidebar">
-    <a routerLink="/platform/overview" class="platform-brand">Agopify <span>Operaciones</span></a>
-    <nav aria-label="Administración de plataforma">
-      @for (link of links; track link.path) {
-        @if (api.can(link.permission)) {
-          <a
-            [routerLink]="['/platform', link.path]"
-            routerLinkActive="platform-active"
-            ariaCurrentWhenActive="page"
-            >{{ link.label }}</a
-          >
-        }
-      }
-    </nav>
-    <div class="platform-session">
-      <p>{{ api.user()?.email }}</p>
-      <p>{{ api.user()?.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin' }}</p>
-      <ds-button variant="secondary" [disabled]="busy()" (click)="logout()"
-        >Cerrar sesión</ds-button
-      >
-    </div>
+<app-console-workspace [collapsed]="collapsed()">
+  <a
+    href="#platform-main"
+    class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50 tw:console-action-link"
+    >Saltar al contenido</a
+  >
+  <aside
+    id="console-navigation"
+    class="tw:console-navigation tw:sticky tw:top-0 tw:hidden tw:h-dvh tw:shrink-0 tw:flex-col tw:gap-0 tw:overflow-y-auto tw:overflow-x-hidden tw:px-0 tw:pt-3 tw:pb-2 tw:text-navigation-foreground tw:console:flex"
+    [class.tw:w-sidebar]="!collapsed()"
+    [class.tw:w-rail]="collapsed()"
+    [attr.data-collapsed]="collapsed() || null"
+    aria-label="Navegación de consola"
+  >
+    <ng-container
+      [ngTemplateOutlet]="navigation"
+      [ngTemplateOutletContext]="{ compact: collapsed(), mobile: false }"
+    />
   </aside>
-  <main id="platform-main" #main tabindex="-1" class="platform-main">
-    @if (error()) {
-      <ds-banner tone="critical">{{ error() }}</ds-banner>
+  <div class="tw:console-frame tw:relative">
+    <header
+      class="tw:flex tw:min-h-12 tw:shrink-0 tw:items-center tw:justify-between tw:gap-3 tw:px-gutter tw:py-2 tw:console:hidden"
+    >
+      <button
+        type="button"
+        class="tw:console-icon-button"
+        aria-label="Abrir navegación"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="mobileNavOpen()"
+        (click)="mobileNavOpen.set(true)"
+      >
+        <ds-icon name="menu" />
+      </button>
+      <span class="tw:text-body tw:font-semibold">Operaciones</span>
+    </header>
+    <main id="platform-main" #main tabindex="-1" class="tw:console-workspace console-workspace">
+      <div class="tw:console-workspace-scroll console-workspace-scroll">
+        @if (error()) {
+          <ds-banner tone="critical">{{ error() }}</ds-banner>
+        }
+        <router-outlet (activate)="activate($event, main)" />
+      </div>
+    </main>
+  </div>
+</app-console-workspace>
+
+<ng-template #navigation let-compact="compact" let-mobile="mobile">
+  <app-console-brand-row
+    home="/platform/overview"
+    [compact]="!!compact"
+    [mobile]="!!mobile"
+    (toggled)="toggleNavigation()"
+    (closed)="mobileNavOpen.set(false)"
+  />
+  <button
+    type="button"
+    class="tw:console-rail-search-field tw:w-full"
+    aria-label="Buscar páginas y acciones"
+    aria-haspopup="dialog"
+    [class.tw:console-rail-search]="compact"
+    [class.tw:justify-center]="compact"
+    consoleRailTooltip="Buscar"
+    consoleRailTooltipKeys="CTRL,K"
+    [consoleRailTooltipWhen]="!!compact"
+    (click)="openSearch()"
+  >
+    <ds-icon name="search" [size]="1" />
+    @if (!compact) {
+      <span>Buscar</span><kbd>Ctrl K</kbd>
     }
-    <router-outlet (activate)="activate($event, main)" />
-  </main>
-</div>
+  </button>
+  <app-console-navigation-links
+    [groups]="groups()"
+    [compact]="!!compact"
+    [active]="navigationActive"
+    label="Administración de plataforma"
+    (navigated)="mobileNavOpen.set(false)"
+  />
+  <div class="tw:relative tw:z-1 tw:mt-auto tw:grid tw:min-w-0 tw:grid-cols-1 tw:gap-0 tw:pt-2">
+    <div
+      class="tw:min-w-0 tw:pt-2"
+      [class.tw:px-3]="!compact"
+      [class.tw:mt-1]="!compact"
+      [class.tw:flex]="compact"
+      [class.tw:justify-center]="compact"
+    >
+      <ds-menu
+        label="Menú de cuenta"
+        [menuId]="mobile ? 'platform-account-mobile' : 'platform-account'"
+        tone="navigation"
+        [attr.data-compact]="compact || null"
+      >
+        <span
+          dsMenuTrigger
+          class="tw:console-account-trigger"
+          [class.tw:console-account-trigger--compact]="compact"
+        >
+          <span
+            class="tw:grid tw:size-5 tw:shrink-0 tw:place-items-center tw:rounded-[0.35rem] tw:bg-primary tw:text-[10px] tw:font-bold tw:text-ink"
+            aria-hidden="true"
+            >{{ initials() }}</span
+          >
+          @if (!compact) {
+            <span
+              class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-[13px] tw:font-medium tw:text-[color:var(--ds-console-nav-text-active)]"
+              >Agopify · Operaciones</span
+            ><ds-icon name="chevronUp" [size]="0.85" />
+          }
+        </span>
+        <div class="tw:console-account-menu__store" role="presentation">
+          <span class="tw:console-account-menu__avatar" aria-hidden="true">{{ initials() }}</span
+          ><span class="tw:console-account-menu__store-name">{{
+            api.user()?.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin'
+          }}</span>
+        </div>
+        <div class="tw:console-account-menu__section" role="group" aria-label="Cuenta de operador">
+          <div class="tw:console-account-menu__profile" role="presentation">
+            <span class="tw:console-account-menu__profile-copy"
+              ><span class="tw:console-account-menu__profile-name">{{
+                api.user()?.fullName || 'Tu cuenta'
+              }}</span
+              ><span class="tw:console-account-menu__profile-email">{{
+                api.user()?.email
+              }}</span></span
+            >
+          </div>
+          <button
+            role="menuitem"
+            type="button"
+            class="tw:console-account-menu__item"
+            [disabled]="busy()"
+            (click)="logout()"
+          >
+            <ds-icon name="logOut" [size]="1" /><span>Cerrar sesión</span>
+          </button>
+        </div>
+      </ds-menu>
+    </div>
+  </div>
+</ng-template>
+
+@if (mobileNavOpen()) {
+  <dialog
+    dsModal
+    (dsModalClose)="mobileNavOpen.set(false)"
+    aria-label="Navegación de consola"
+    class="tw:console-scope tw:fixed tw:inset-y-0 tw:left-0 tw:right-auto tw:m-0 tw:flex tw:h-dvh tw:max-h-none tw:w-context-sidebar tw:max-w-full tw:flex-col tw:gap-2 tw:overflow-y-auto tw:border-0 tw:bg-navigation tw:p-2 tw:text-navigation-foreground tw:shadow-dropdown tw:backdrop:bg-overlay"
+  >
+    <ng-container
+      [ngTemplateOutlet]="navigation"
+      [ngTemplateOutletContext]="{ compact: false, mobile: true }"
+    />
+  </dialog>
+}
+@if (paletteOpen()) {
+  <dialog
+    dsModal
+    (dsModalClose)="paletteOpen.set(false)"
+    aria-labelledby="platform-search-title"
+    class="tw:console-scope tw:console-search-overlay"
+    (click)="paletteOpen.set(false)"
+  >
+    <div class="tw:console-search-panel" (click)="$event.stopPropagation()">
+      <h2 id="platform-search-title" class="tw:sr-only">Buscar páginas de Operaciones</h2>
+      <div class="tw:console-search-panel__input-row">
+        <ds-icon name="search" [size]="1.25" /><input
+          aria-label="Buscar páginas de Operaciones" class="tw:console-search-panel__input"
+          type="text"
+          role="combobox"
+          aria-controls="platform-search-results"
+          autocomplete="off"
+          [attr.aria-expanded]="results().length > 0"
+          [attr.aria-activedescendant]="results().length ? 'platform-result-' + selected() : null"
+          placeholder="Buscar"
+          [value]="query()"
+          (input)="search($event.target.value)"
+          (keydown)="searchKey($event)"
+          autofocus
+        />
+      </div>
+      <div class="tw:console-search-panel__body">
+        <div
+          id="platform-search-results"
+          role="listbox"
+          aria-label="Resultados de búsqueda"
+          class="tw:console-search-panel__results"
+        >
+          @for (link of results(); track link.path; let i = $index) {
+            <button
+              type="button"
+              role="option"
+              [id]="'platform-result-' + i"
+              [attr.aria-selected]="selected() === i"
+              tabindex="-1"
+              class="tw:console-search-panel__result"
+              [class.is-active]="selected() === i"
+              (click)="openPage(link.path)"
+            >
+              <ds-icon [name]="link.icon" [size]="1" /><span
+                class="tw:console-search-panel__result-copy"
+                ><strong>{{ link.label }}</strong
+                ><small>Operaciones de plataforma</small></span
+              >
+            </button>
+          } @empty {
+            <p role="status" class="tw:console-search-panel__empty">No encontramos coincidencias</p>
+          }
+        </div>
+      </div>
+      <footer class="tw:console-search-panel__footer">
+        <button
+          type="button"
+          class="tw:console-search-panel__open"
+          [disabled]="!results().length"
+          (click)="results()[selected()] && openPage(results()[selected()].path)"
+        >
+          <span>Abrir</span><kbd>↵</kbd>
+        </button>
+      </footer>
+    </div>
+  </dialog>
+}

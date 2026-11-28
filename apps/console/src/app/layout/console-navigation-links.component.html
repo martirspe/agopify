@@ -1,0 +1,42 @@
+<nav
+  [attr.aria-label]="label()"
+  class="tw:relative tw:z-1 tw:grid tw:gap-0"
+  [class.tw:px-3]="!compact()"
+  [class.tw:px-0]="compact()"
+>
+  @for (group of groups(); track group.id; let first = $first) {
+    <div
+      class="tw:console-nav-group"
+      role="group"
+      [attr.aria-label]="group.label ?? 'Inicio'"
+      [attr.data-compact]="compact() || null"
+    >
+      @if (compact() && !first) {
+        <hr class="tw:console-nav-divider" aria-hidden="true" />
+      }
+      @if (group.label) {
+        <p class="tw:console-nav-section-label" [attr.aria-hidden]="compact() || null">{{ group.label }}</p>
+      }
+      <ul class="tw:m-0 tw:grid tw:list-none tw:gap-0 tw:p-0">
+        @for (item of group.items; track item.path) {
+          <li>
+            <a
+              class="tw:console-rail-link"
+              [routerLink]="item.path"
+              [attr.aria-current]="active()(item) ? 'page' : null"
+              [attr.aria-label]="item.label"
+              [consoleRailTooltip]="item.label"
+              [consoleRailTooltipWhen]="!!compact()"
+              (click)="navigated.emit()"
+              ><ds-icon [name]="item.icon" [size]="1" [strokeWidth]="1.75" /><span
+                class="tw:console-nav-label"
+                [attr.aria-hidden]="compact() || null"
+                >{{ item.label }}</span
+              ></a
+            >
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</nav>

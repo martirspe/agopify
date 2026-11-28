@@ -7,7 +7,7 @@ import { marketingRedirectGuard } from './core/marketing-redirect.guard';
 
 export const routes: Routes = [
   ...['legal', 'terminos', 'privacidad', 'cookies', 'planes-pagos-y-reembolsos', 'tratamiento-de-datos', 'uso-aceptable'].map(path => ({ path, canActivate: [marketingRedirectGuard], children: [] })),
-  { path: 'platform/login', loadComponent: () => import('./features/platform/platform-login.page').then(m => m.PlatformLoginPage) },
+  { path: 'platform/login', data: { authContext: 'platform' }, loadComponent: () => import('./features/auth/login.page').then(m => m.LoginPage) },
   { path: 'platform', canActivate: [platformGuard], canActivateChild: [platformGuard], loadComponent: () => import('./features/platform/platform-shell.layout').then(m => m.PlatformShellLayout), children: [
     { path: '', pathMatch: 'full', redirectTo: 'overview' },
     { path: 'tenants/:id', data: { section: 'tenants' }, loadComponent: () => import('./features/platform/platform.page').then(m => m.PlatformPage), canDeactivate: [(component: import('./features/platform/platform.page').PlatformPage) => component.canLeave()] },

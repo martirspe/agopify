@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, effect, inject, input } 
 import { Meta, Title } from '@angular/platform-browser';
 import { DsIconComponent } from '@agopify/ui';
 
-/** Shared responsive layout for business access, invitations and account recovery. */
+/** Shared authentication layout for business and platform access, invitations and account recovery. */
 @Component({
   selector: 'app-auth-shell',
   standalone: true,

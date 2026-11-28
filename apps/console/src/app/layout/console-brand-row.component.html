@@ -1,0 +1,78 @@
+<div
+  class="tw:relative tw:z-1 tw:console-rail-logo-row tw:flex tw:h-10 tw:items-center tw:gap-1"
+  [attr.data-compact]="compact() || null"
+  [class.tw:mb-1]="!compact()"
+  [class.tw:justify-between]="!compact()"
+  [class.tw:justify-center]="compact()"
+  [class.tw:px-3]="!compact()"
+  [class.tw:px-0]="compact()"
+>
+  @if (compact()) {
+    @if (contextLocked()) {
+      <!-- settings: removed; brand mark only while subnav is open. -->
+      <span
+        class="tw:console-rail-expand tw:pointer-events-none tw:cursor-default"
+        aria-hidden="true"
+      >
+        <span class="tw:console-rail-expand__brand"><ds-icon name="sparkles" [size]="1.05" /></span>
+      </span>
+    } @else {
+      <!-- condensed: brand mark + expand icon on hover (60×40 row, control 32×30). -->
+      <button
+        type="button"
+        class="tw:console-rail-expand"
+        data-nav-toggle
+        aria-label="Expandir navegación"
+        aria-controls="console-navigation"
+        [attr.aria-expanded]="!compact()"
+        consoleRailTooltip="Expandir navegación"
+        consoleRailTooltipKeys="CTRL,B"
+        (click)="toggled.emit()"
+      >
+        <span class="tw:console-rail-expand__brand" aria-hidden="true"
+          ><ds-icon name="sparkles" [size]="1.05"
+        /></span>
+        <span class="tw:console-rail-expand__icon" aria-hidden="true"
+          ><ds-icon name="panelRight" [size]="1"
+        /></span>
+      </button>
+    }
+  } @else {
+    <a
+      class="tw:flex tw:h-9 tw:min-w-0 tw:items-center tw:gap-2 tw:px-1 tw:text-[13px] tw:font-semibold tw:text-[color:var(--ds-console-nav-text-active)] tw:no-underline"
+      [class.tw:px-0.5]="!mobile()"
+      [routerLink]="home()"
+      aria-label="Agopify"
+      (click)="closed.emit()"
+      ><span
+        class="tw:grid tw:size-7 tw:shrink-0 tw:place-items-center tw:rounded-sm tw:bg-primary tw:text-ink"
+        aria-hidden="true"
+        ><ds-icon name="sparkles" [size]="1.05" /></span
+      ><span class="tw:console-nav-label">Agopify</span></a
+    >
+  }
+  @if (mobile()) {
+    <button
+      type="button"
+      class="tw:console-rail-button"
+      aria-label="Cerrar navegación"
+      (click)="closed.emit()"
+    >
+      <ds-icon name="x" />
+    </button>
+  } @else if (!compact()) {
+    <button
+      type="button"
+      class="tw:console-rail-button"
+      data-nav-toggle
+      aria-label="Contraer navegación"
+      aria-controls="console-navigation"
+      [attr.aria-expanded]="!compact()"
+      consoleRailTooltip="Contraer navegación"
+      consoleRailTooltipKeys="CTRL,B"
+      (click)="toggled.emit()"
+    >
+      <ds-icon name="panelLeft" [size]="1" />
+    </button>
+  }
+</div>

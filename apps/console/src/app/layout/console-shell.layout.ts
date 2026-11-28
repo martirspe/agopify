@@ -1,3 +1,6 @@
+import { ConsoleBrandRowComponent } from './console-brand-row.component';
+import { ConsoleWorkspaceComponent } from './console-workspace.component';
+import { ConsoleNavigationLinksComponent } from './console-navigation-links.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -75,6 +78,9 @@ type QuotaWarning = {
   standalone: true,
   imports: [
     RouterOutlet,
+    ConsoleWorkspaceComponent,
+    ConsoleBrandRowComponent,
+    ConsoleNavigationLinksComponent,
     RouterLink,
     RouterLinkActive,
     NgTemplateOutlet,
@@ -300,6 +306,8 @@ export class ConsoleShellLayout {
   });
 
   readonly contentHref = computed(() => `${this.currentUrl().split('#')[0]}#console-main`);
+
+  readonly navigationActive = (item: ConsoleNavItem) => this.isInSection(item);
 
   isInSection(item: ConsoleNavItem): boolean {
     const path = this.currentUrl().split(/[?#]/)[0];

@@ -1,0 +1,8 @@
+<div
+  class="tw:console-scope tw:flex tw:h-dvh tw:items-stretch tw:gap-0 tw:overflow-hidden tw:bg-navigation"
+  [attr.data-trial]="trial() ? '' : null"
+  [attr.data-rail-collapsed]="collapsed() ? '' : null"
+  [style.--ds-console-assistant-inset-start]="assistantInset()"
+>
+  <ng-content />
+</div>
