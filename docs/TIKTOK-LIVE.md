@@ -79,7 +79,7 @@ Configurar únicamente mediante los mecanismos de entorno existentes; ambos arch
 | `TIKTOK_CLIENT_KEY` | Client key de la aplicación oficial |
 | `TIKTOK_CLIENT_SECRET` | Secret de esa aplicación; solo backend |
 | `TIKTOK_REDIRECT_URI` | HTTPS exacto registrado, terminado en `/api/v1/integrations/tiktok-live/oauth/callback` |
-| `PAYMENT_CREDENTIALS_KEY` | Clave de cifrado existente, 32 bytes; mantenerla estable |
+| `TIKTOK_CREDENTIALS_KEY` | Cifra exclusivamente los tokens OAuth de TikTok; 32 bytes, distinta de la clave de pagos |
 | `CORS_ORIGINS` | Un único origen HTTPS de la consola cuando OAuth está configurado |
 | `PUBLIC_API_BASE_URL` | Base pública del API, incluido `/api/v1`, para mostrar el webhook |
 | `JWT_ACCESS_SECRET` | Secreto existente para JWT y enlaces firmados; no cambiarlo durante reservas activas |
@@ -87,6 +87,17 @@ Configurar únicamente mediante los mecanismos de entorno existentes; ambos arch
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | Configuración existente, opcional para aclaraciones |
 
 Dar de alta Login Kit, registrar el redirect y obtener aprobación para `user.info.basic`. Registrar el webhook HTTPS `/api/v1/webhooks/tiktok` en TikTok. El servidor puede validar firma/configuración, pero no puede confirmar por sí mismo que el endpoint fue registrado en el portal externo.
+
+### Corte de la clave de cifrado
+
+Las conexiones anteriores usan `PAYMENT_CREDENTIALS_KEY`. Antes de actualizar una instalación con cuentas TikTok conectadas, desde `/opt/agopify` en el VPS:
+
+1. Detén nuevas operaciones de TikTok y crea un backup de la base y `.env` con `bash scripts/backup.sh --no-media`. Anota el archivo generado antes del recifrado; `update` puede crear otro backup después.
+2. Actualiza el checkout con `git pull --ff-only`. Añade a `.env` una `TIKTOK_CREDENTIALS_KEY` aleatoria de 32 bytes (64 caracteres hexadecimales), distinta de `PAYMENT_CREDENTIALS_KEY`. Consérvala con el backup; no sustituyas la clave de pagos.
+3. Ejecuta `docker compose build api`, `docker compose stop api` y `docker compose run --rm --no-deps api node dist/live/rotate-tiktok-key.cli.js`. La operación bloquea y recifra los registros en una sola transacción; si falla, no deja cambios parciales. No muestra tokens ni claves.
+4. Comprueba con `docker compose run --rm --no-deps api node dist/live/rotate-tiktok-key.cli.js --check` y ejecuta `bash scripts/deploy.sh update`. `update` detiene brevemente el API anterior y repite la comprobación antes de iniciar el nuevo; si falla, intenta reiniciar el anterior.
+
+Mantén el API detenido entre el recifrado y `update`: el binario anterior no puede leer los tokens recifrados. Si necesitas volver al binario anterior, detén el API y ejecuta la utilidad del binario nuevo con `--reverse` **antes** de iniciarlo; comprueba primero que la imagen con la utilidad sigue disponible. Si no está disponible, restaura el backup de la base y `.env` siguiendo [la guía de recuperación](DEPLOY.md). Una recuperación automática de imágenes no revierte el cifrado de datos.
 
 La conexión genera `state` aleatorio con hash y TTL de 10 minutos. Una cookie HttpOnly/Secure/SameSite=Lax lo vincula al navegador; la llamada Angular usa `withCredentials`. El callback compara cookie/state, consume el estado una vez y cifra access/refresh tokens con el AES-256-GCM existente. No se devuelven tokens al frontend. Un intercambio fallido también consume ese intento. HTTPS es necesario para la cookie; usar dominios HTTPS de desarrollo registrados si se prueba OAuth local.
 

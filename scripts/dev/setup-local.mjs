@@ -8,6 +8,7 @@ const generators = {
   JWT_REFRESH_SECRET: () => randomBytes(48).toString('base64url'),
   META_VERIFY_TOKEN: () => randomBytes(48).toString('base64url'),
   PAYMENT_CREDENTIALS_KEY: () => randomBytes(32).toString('hex'),
+  TIKTOK_CREDENTIALS_KEY: () => randomBytes(32).toString('hex'),
   // Encrypts WhatsApp customer tokens for both Meta signup and customer-owned apps.
   CHANNEL_CREDENTIALS_KEY: () => randomBytes(32).toString('hex'),
   // Encrypts Magento / WooCommerce / future commerce connector credentials.
@@ -34,7 +35,15 @@ if (!existsSync(target)) {
   console.log(`Creado ${target} con secretos aleatorios para desarrollo.`);
 }
 
-const current = readFileSync(target, 'utf8');
+let current = readFileSync(target, 'utf8');
+for (const [key, generate] of Object.entries(generators)) {
+  if (!new RegExp(`^${key}=$`, 'm').test(current)) continue;
+  current = current.replace(new RegExp(`^${key}=$`, 'm'), `${key}=${generate()}`);
+}
+if (current !== readFileSync(target, 'utf8')) {
+  writeFileSync(target, current, { mode: 0o600 });
+  console.log(`Completadas las claves de desarrollo vacías en ${target}.`);
+}
 const present = presentKeys(current);
 
 // Secrets added after the file was created are appended, never overwritten.
@@ -47,19 +56,16 @@ if (missingSecrets.length) {
   console.log(`Añadido a ${target}: ${missingSecrets.join(', ')}.`);
 }
 
-// Append missing non-secret keys from .env.example (commented or set defaults).
+// Append only active non-secret defaults; optional features stay in the example.
 const exampleLines = readFileSync(examplePath, 'utf8').split(/\r?\n/);
 const currentAfter = readFileSync(target, 'utf8');
 const presentAfter = presentKeys(currentAfter);
-// Documented optional keys already exist even when commented out.
-for (const match of currentAfter.matchAll(/^\s*#\s*([A-Z][A-Z0-9_]*)=/gm)) presentAfter.add(match[1]);
 const toAppend = [];
 for (const line of exampleLines) {
   const active = line.match(/^\s*([A-Z][A-Z0-9_]*)=(.*)$/);
-  const commented = line.match(/^\s*#\s*([A-Z][A-Z0-9_]*)=/);
-  const key = active?.[1] ?? commented?.[1];
+  const key = active?.[1];
   if (!key || presentAfter.has(key) || generators[key]) continue;
-  toAppend.push(active ? `${key}=${active[2]}` : line.trim());
+  toAppend.push(`${key}=${active[2]}`);
   presentAfter.add(key);
 }
 if (toAppend.length) {

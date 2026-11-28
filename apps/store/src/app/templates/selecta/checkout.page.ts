@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import type {
   CouponPreviewResult,
   PublicOrder,
@@ -66,7 +66,6 @@ export class SelectaCheckoutPage {
   readonly conversion = inject(ConversionSession);
   readonly recommendationHandles = computed(() => this.items().map((item) => item.handle));
   private readonly api = inject(StoreApiService);
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
   private readonly catalog = inject(SelectaCatalog);

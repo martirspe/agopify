@@ -1,4 +1,9 @@
 <section [class.plans--renewal]="expired()" class="plans tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:gap-5">
+  @if (canManage()) {
+    <nav aria-label="Suscripción" class="tw:flex tw:justify-end">
+      <a routerLink="/billing" class="tw:console-action-secondary">Historial de facturación</a>
+    </nav>
+  }
   @if (expired()) {
     <header class="renewal-hero">
       <p class="renewal-hero__status">

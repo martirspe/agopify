@@ -41,6 +41,7 @@ import {
   resolvePlanState,
 } from './plan-catalog';
 import { PlanLimitsService } from './plan-limits.service';
+import type { BillingHistoryDto } from './dto/billing-history.dto';
 
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -136,6 +137,45 @@ export class BillingService {
         checkoutMode === 'unavailable'
           ? 'Por ahora no puedes pagar tu plan desde aquí. Escríbenos desde Ayuda y lo activamos por ti.'
           : `Pagas por mes o por adelantado (3, 6 o 12 meses con descuento), sin contratos ni cobros automáticos. Cada mes pagado suma ${PLAN_PERIOD_DAYS} días. Si pagas Inicia durante su prueba o renuevas el mismo plan antes de que termine, los días se suman. Si eliges otro plan, empieza el día del pago y reemplaza al actual.`,
+    };
+  }
+
+  /** Read-only flow A history; never returns provider payloads or checkout credentials. */
+  async getHistory(user: AuthUserPayload, query: BillingHistoryDto) {
+    if (!MANAGER_ROLES.includes(user.membershipRole)) {
+      throw new ForbiddenException('Solo el dueño o un administrador puede consultar la facturación.');
+    }
+    const pageSize = 25;
+    const where: Prisma.PaymentWhereInput = {
+      tenantId: user.tenantId,
+      flow: 'BILLING_SUBSCRIPTION',
+      ...(query.status ? { status: query.status } : {}),
+    };
+    const [total, payments] = await this.prisma.$transaction([
+      this.prisma.payment.count({ where }),
+      this.prisma.payment.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true, status: true, amountCents: true, currency: true,
+          planTier: true, planMonths: true, chatPackSize: true,
+          createdAt: true, provider: true,
+        },
+      }),
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return {
+      page: query.page,
+      pageSize,
+      total,
+      items: payments.map(({ provider, ...payment }) => ({
+        ...payment,
+        description: payment.planTier
+          ? `Plan ${getPlanDefinition(payment.planTier).name} · ${payment.planMonths ?? 1} mes(es)`
+          : payment.chatPackSize ? `${payment.chatPackSize} chats extra` : 'Pago de suscripción',
+        simulated: provider === 'mock',
+      })),
     };
   }
 

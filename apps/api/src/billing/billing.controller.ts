@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { PlanLimitsService } from './plan-limits.service';
 import { BillingService } from './billing.service';
 import { CreatePlanCheckoutDto, PayPlanDto } from './dto/plan-checkout.dto';
+import { BillingHistoryDto } from './dto/billing-history.dto';
 @ApiTags('billing')
 @ApiBearerAuth()
 @Controller('billing')
@@ -22,6 +23,11 @@ export class BillingController {
   @Get('usage')
   getUsage(@CurrentUser() user: AuthUserPayload) {
     return this.planLimits.getUsage(user.tenantId);
+  }
+
+  @Get('history')
+  history(@CurrentUser() user: AuthUserPayload, @Query() query: BillingHistoryDto) {
+    return this.billingService.getHistory(user, query);
   }
 
   /** Plans are only granted by a confirmed payment. */

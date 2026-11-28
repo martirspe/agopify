@@ -105,14 +105,6 @@ class EnvironmentVariables {
   @IsString()
   CORS_ORIGINS?: string;
 
-  @IsOptional()
-  @IsString()
-  JWT_ACCESS_EXPIRES_IN?: string;
-
-  @IsOptional()
-  @IsString()
-  JWT_REFRESH_EXPIRES_IN?: string;
-
   @IsOptional() @IsInt() @Min(1) @Max(90)
   JWT_REFRESH_EXPIRES_DAYS?: number;
 
@@ -184,6 +176,10 @@ class EnvironmentVariables {
   @IsOptional()
   @Matches(/^([0-9a-fA-F]{64}|[A-Za-z0-9+/_-]{43}=?)$/)
   PAYMENT_CREDENTIALS_KEY?: string;
+
+  /** 32 bytes encrypting TikTok OAuth tokens; distinct from merchant payment credentials. */
+  @ValidateIf((_env, value) => Boolean(value)) @Matches(/^([0-9a-fA-F]{64}|[A-Za-z0-9+/_-]{43}=?)$/)
+  TIKTOK_CREDENTIALS_KEY?: string;
 
   /** Agopify's own Mercado Pago account, charging plans to tenants (flow A). */
   @IsOptional()
@@ -275,6 +271,16 @@ class EnvironmentVariables {
 }
 
 export function validateEnv(config: Record<string, unknown>) {
+  const retiredNames = [
+    'CORS_ORIGIN', 'MARKETING_GA4_ID',
+    'MARKETING_META_PIXEL_ID', 'MARKETING_META_CAPI_ACCESS_TOKEN',
+    'MARKETING_META_APP_SECRET', 'MARKETING_META_GRAPH_VERSION',
+    'MARKETING_META_CAPI_TEST_EVENT_CODE', 'MARKETING_TIKTOK_PIXEL_ID',
+  ];
+  const presentRetiredNames = retiredNames.filter((name) => Object.hasOwn(config, name));
+  if (presentRetiredNames.length) {
+    throw new Error(`Retired environment variable names: ${presentRetiredNames.join(', ')}`);
+  }
   const validated = plainToInstance(EnvironmentVariables, config, {
     enableImplicitConversion: true,
   });
@@ -312,12 +318,19 @@ export function validateEnv(config: Record<string, unknown>) {
   if (validated.INTEGRATION_CREDENTIALS_KEY && !parseCredentialsKey(validated.INTEGRATION_CREDENTIALS_KEY)) {
     throw new Error('INTEGRATION_CREDENTIALS_KEY must be 32 bytes as 64 hex characters or base64');
   }
+  if (validated.TIKTOK_CREDENTIALS_KEY && !parseCredentialsKey(validated.TIKTOK_CREDENTIALS_KEY)) {
+    throw new Error('TIKTOK_CREDENTIALS_KEY must be 32 bytes as 64 hex characters or base64');
+  }
+  if (validated.TIKTOK_CREDENTIALS_KEY && validated.PAYMENT_CREDENTIALS_KEY &&
+      parseCredentialsKey(validated.TIKTOK_CREDENTIALS_KEY)?.equals(parseCredentialsKey(validated.PAYMENT_CREDENTIALS_KEY) ?? Buffer.alloc(0))) {
+    throw new Error('TIKTOK_CREDENTIALS_KEY must differ from PAYMENT_CREDENTIALS_KEY');
+  }
   if (validated.META_WHATSAPP_CONFIG_ID) {
     if (!validated.META_APP_ID || !validated.META_APP_SECRET || !validated.META_VERIFY_TOKEN || !validated.CHANNEL_CREDENTIALS_KEY) throw new Error('WhatsApp Embedded Signup requires META_APP_ID, META_APP_SECRET, META_VERIFY_TOKEN and CHANNEL_CREDENTIALS_KEY');
     if (!/^https:\/\//.test(validated.PUBLIC_API_BASE_URL || '')) throw new Error('WhatsApp Embedded Signup requires an HTTPS PUBLIC_API_BASE_URL');
   }
   if (validated.TIKTOK_CLIENT_KEY || validated.TIKTOK_CLIENT_SECRET || validated.TIKTOK_REDIRECT_URI) {
-    if (!validated.TIKTOK_CLIENT_KEY || !validated.TIKTOK_CLIENT_SECRET || !validated.PAYMENT_CREDENTIALS_KEY) throw new Error('TikTok OAuth requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REDIRECT_URI and PAYMENT_CREDENTIALS_KEY together');
+    if (!validated.TIKTOK_CLIENT_KEY || !validated.TIKTOK_CLIENT_SECRET || !validated.TIKTOK_CREDENTIALS_KEY) throw new Error('TikTok OAuth requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REDIRECT_URI and TIKTOK_CREDENTIALS_KEY together');
     if (!validated.CORS_ORIGINS || !/^https:\/\/[^,]+$/.test(validated.CORS_ORIGINS)) throw new Error('TikTok OAuth requires one HTTPS origin in CORS_ORIGINS for the callback redirect');
   }
   if (validated.NODE_ENV === 'production' && TURNSTILE_TEST_SECRET.test(validated.TURNSTILE_SECRET_KEY ?? '')) {

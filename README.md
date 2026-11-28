@@ -66,9 +66,15 @@ Antes de usar `dev:docker`, detén las apps locales con Ctrl+C.
 
 ### Configuración y cambios
 
+Contrato de archivos y variables: [`docs/ENVIRONMENT.md`](./docs/ENVIRONMENT.md).
+
 La configuración privada de desarrollo se mantiene en `apps/api/.env`; la raíz
 `.env` corresponde a Compose de producción. El lanzador fija APP_ENV/NODE_ENV en
 development, las URLs locales, CORS y DATABASE_URL sin reescribir credenciales.
+La raíz `.env` conserva la configuración privada de producción para Compose;
+`apps/api/.env` conserva la de desarrollo. Son instalaciones distintas y sus
+claves de cifrado no se comparten. La medición de la web principal se configura
+solo en el `.env` de producción, porque el servidor web local no la carga.
 `dev:redis` y `dev:all` fijan REDIS_URL en localhost; `dev:all` también fija QDRANT_URL.
 Para procesos individuales puedes pasar `-- --redis` o `-- --vector`.
 Con servicios personalizados, usa direcciones accesibles desde el host en las variables

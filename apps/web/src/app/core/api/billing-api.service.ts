@@ -43,6 +43,18 @@ export type ChatPack = {
 /** TRIAL: Inicia trial with Inicia limits. EXPIRED: no new conversations or products until paying. */
 export type PlanStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED';
 
+export type BillingPaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
+export type BillingHistoryItem = {
+  id: string;
+  status: BillingPaymentStatus;
+  amountCents: number;
+  currency: string;
+  description: string;
+  createdAt: string;
+  simulated: boolean;
+};
+export type BillingHistory = { items: BillingHistoryItem[]; page: number; pageSize: number; total: number };
+
 export type PlanUsage = {
   planTier: PlanDefinition['id'];
   planStatus: PlanStatus;
@@ -129,6 +141,12 @@ export class BillingApiService {
   private readonly http = inject(HttpClient);
   private readonly plansLoaded = new Subject<PlanUsage>();
   readonly planUsageUpdates = this.plansLoaded.asObservable();
+
+  getHistory(page = 1, status?: BillingPaymentStatus): Promise<BillingHistory> {
+    return firstValueFrom(this.http.get<BillingHistory>(`${environment.apiBaseUrl}/billing/history`, {
+      params: { page, ...(status ? { status } : {}) },
+    }));
+  }
 
   async getPlans(): Promise<BillingOverview> {
     const overview = await firstValueFrom(

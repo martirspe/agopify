@@ -1,0 +1,76 @@
+<section class="tw:grid tw:w-full tw:min-w-0 tw:gap-4">
+  <ds-page-header title="Facturación" icon="creditCard">
+    <div dsPageActions>
+      <a routerLink="/plans" class="tw:console-action-secondary">Ver planes</a>
+      @if (canManage()) {
+        <ds-button variant="secondary" [disabled]="loading()" (click)="load()">Actualizar</ds-button>
+        <ds-button [disabled]="loading() || error() || !history()?.items?.length" (click)="exportPage()">Exportar página CSV</ds-button>
+      }
+    </div>
+  </ds-page-header>
+  @if (!canManage()) {
+    <ds-empty-state title="Acceso a facturación" body="El historial está disponible para el dueño y los administradores del negocio." />
+  } @else {
+    <p class="tw:m-0 tw:text-body tw:text-muted">Consulta los pagos de tu plan y tus chats extra.</p>
+    <div class="tw:console-filter-bar">
+      <label for="billing-status">Estado</label>
+      <ds-select>
+        <select id="billing-status" class="tw:console-field" [value]="status()" (change)="filter($event)">
+          <option value="">Todos los estados</option>
+          @for (state of statuses; track state) { <option [value]="state">{{ labels[state] }}</option> }
+        </select>
+      </ds-select>
+    </div>
+    @if (exportError()) { <ds-banner tone="critical">No pudimos descargar el archivo. Vuelve a intentarlo.</ds-banner> }
+    @if (loading()) {
+      <div role="status" aria-busy="true" aria-label="Cargando historial de facturación" class="tw:console-list-skeleton">
+        @for (row of [1, 2, 3, 4]; track row) { <div aria-hidden="true"></div> }
+      </div>
+    } @else if (error()) {
+      <ds-empty-state title="No pudimos cargar tu facturación" body="Revisa tu conexión y vuelve a intentarlo.">
+        <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+      </ds-empty-state>
+    } @else if (history(); as data) {
+      @if (data.items.length === 0) {
+        <ds-empty-state [title]="status() || page() > 1 ? 'No hay pagos en esta vista' : 'Aún no tienes pagos registrados'" body="Los pagos de planes y chats extra aparecerán aquí cuando inicies una compra.">
+          @if (status() || page() > 1) { <ds-button variant="secondary" (click)="navigate(1, '')">Ver todo el historial</ds-button> }
+          @else { <a routerLink="/plans" class="tw:console-action-secondary">Explorar planes</a> }
+        </ds-empty-state>
+      } @else {
+        <div class="tw:console-list-panel">
+          <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:p-4">
+            <h2 class="tw:m-0 tw:text-heading-sm">Historial de pagos</h2>
+            <span class="tw:text-caption tw:text-muted" role="status">{{ data.total }} registros · Página {{ data.page }} de {{ pages() }}</span>
+          </div>
+          <ul class="tw:m-0 tw:list-none tw:p-0">
+            @for (item of data.items; track item.id) {
+              <li class="tw:console-data-row tw:border-0 tw:border-t tw:border-solid tw:border-divider">
+                <div class="tw:grid tw:min-w-0 tw:gap-2 tw:md:col-span-9">
+                  <strong>{{ item.description }}</strong>
+                  <span class="tw:text-caption tw:text-muted">Creado el {{ date(item.createdAt) }} (Lima)</span>
+                  <span class="tw:break-all tw:text-caption tw:text-muted">Referencia: {{ item.id }}</span>
+                  @if (item.simulated) { <span class="tw:text-caption tw:text-warning-text">Pago de prueba · Sin cargo real</span> }
+                </div>
+                <div class="tw:grid tw:gap-2 tw:text-right tw:md:col-span-3">
+                  <strong>{{ money(item.amountCents, item.currency) }}</strong>
+                  <span [class.tw:text-success-text]="item.status === 'SUCCEEDED'" [class.tw:text-warning-text]="item.status === 'PENDING'" [class.tw:text-danger-text]="item.status === 'FAILED'">{{ labels[item.status] }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      @if (data.total > data.pageSize || page() > 1) {
+        <nav class="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-3" aria-label="Paginación del historial">
+          <ds-button variant="secondary" [disabled]="page() <= 1" (click)="navigate(page() - 1)">Anterior</ds-button>
+          <ds-button variant="secondary" [disabled]="page() >= pages()" (click)="navigate(page() + 1)">Siguiente</ds-button>
+        </nav>
+      }
+    }
+    <ds-disclosure title="Comprobantes y estados de pago">
+      <p>Este historial registra tus pagos a Agopify. El CSV contiene los registros de la página visible y no sustituye un comprobante fiscal.</p>
+      <p>Un pago pendiente aún espera confirmación. Los intentos fallidos o cancelados se conservan para que puedas identificar cada operación.</p>
+      <a routerLink="/planes-pagos-y-reembolsos" class="tw:console-action-secondary">Cómo solicitar tu comprobante</a>
+    </ds-disclosure>
+  }
+</section>

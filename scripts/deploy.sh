@@ -86,6 +86,13 @@ preflight() {
   local name value duplicates
   duplicates="$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env | sort | uniq -d)"
   [[ -z "$duplicates" ]] || { err "Duplicate .env variable names: $duplicates"; return 1; }
+  local retired
+  retired="$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env | grep -E '^(CORS_ORIGIN|MARKETING_GA4_ID|MARKETING_META_PIXEL_ID|MARKETING_META_CAPI_ACCESS_TOKEN|MARKETING_META_APP_SECRET|MARKETING_META_GRAPH_VERSION|MARKETING_META_CAPI_TEST_EVENT_CODE|MARKETING_TIKTOK_PIXEL_ID)$' || true)"
+  [[ -z "$retired" ]] || { err "Retired .env variable names: $retired"; return 1; }
+  for name in APP_ENV NODE_ENV; do
+    value="$(read_env "$name")"
+    [[ -z "$value" || "$value" == production ]] || { err "${name} conflicts with the production runner."; return 1; }
+  done
   local domain_re='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$'
   for name in STORE_BASE_DOMAIN CONSOLE_HOST; do
     value="$(read_env "$name")"
@@ -176,6 +183,15 @@ if [[ -z "$(read_env PAYMENT_CREDENTIALS_KEY)" ]]; then
   set_env PAYMENT_CREDENTIALS_KEY "$(random_hex 32)"
   log "Generated PAYMENT_CREDENTIALS_KEY (never change it once stores connect Mercado Pago)."
 fi
+
+if [[ -z "$(read_env TIKTOK_CREDENTIALS_KEY)" ]]; then
+  set_env TIKTOK_CREDENTIALS_KEY "$(random_hex 32)"
+  log "Generated TIKTOK_CREDENTIALS_KEY (never change it once TikTok accounts are connected)."
+fi
+[[ "$(read_env TIKTOK_CREDENTIALS_KEY)" != "$(read_env PAYMENT_CREDENTIALS_KEY)" ]] || {
+  err "TIKTOK_CREDENTIALS_KEY must differ from PAYMENT_CREDENTIALS_KEY."
+  exit 1
+}
 
 # Encrypts WhatsApp tokens for Embedded Signup and customer-owned Cloud API credentials.
 # Safe to generate on an existing install when empty: nothing was sealed without this key.
@@ -337,6 +353,19 @@ log "Building images one at a time (parallel Angular builds OOM on 2 GB VPS)..."
 for service in migrate api web store; do
   COMPOSE_PARALLEL_LIMIT=1 "${COMPOSE[@]}" build "$service"
 done
+
+if [[ "$ACTION" == update ]]; then
+  "${COMPOSE[@]}" stop api || {
+    "${COMPOSE[@]}" start api || true
+    err "Could not stop the previous API safely."
+    exit 1
+  }
+  "${COMPOSE[@]}" run --rm --no-deps api node dist/live/rotate-tiktok-key.cli.js --check || {
+    "${COMPOSE[@]}" start api || err "Could not restart the previous API; inspect Compose."
+    err "TikTok credentials still use the payment key or cannot be decrypted. Follow docs/TIKTOK-LIVE.md before update."
+    exit 1
+  }
+fi
 
 log "Starting stack..."
 UPDATED_SERVICES=true

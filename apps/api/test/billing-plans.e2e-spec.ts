@@ -105,6 +105,42 @@ describe('Plan billing (e2e)', () => {
     expect(tenant.planTrial).toBe(true);
   });
 
+  it('isolates billing history by tenant and flow, paginates and omits private provider data', async () => {
+    const tenant = await prisma.tenant.create({ data: { name: 'History', slug: `history-${run}` } });
+    tenantIds.push(tenant.id);
+    const historyOwner = user(tenant.id, 'OWNER');
+    const createdAt = new Date('2026-01-01T00:00:00Z');
+    await prisma.payment.createMany({ data: Array.from({ length: 26 }, (_, i) => ({
+      tenantId: tenant.id, flow: 'BILLING_SUBSCRIPTION' as const,
+      amountCents: 15990, currency: 'PEN', status: i === 0 ? 'FAILED' as const : 'SUCCEEDED' as const,
+      planTier: 'GROW' as const, planMonths: 3, provider: 'mock',
+      idempotencyKey: `history-${run}-${i}`, createdAt,
+      rawPayload: { private: 'must not be returned' }, externalId: `provider-${i}`,
+    })) });
+    await prisma.payment.create({ data: {
+      tenantId: tenant.id, flow: 'COMMERCE_CHECKOUT', amountCents: 100,
+      idempotencyKey: `history-order-${run}`,
+    } });
+    const first = await billing.getHistory(historyOwner, { page: 1 });
+    const second = await billing.getHistory(historyOwner, { page: 2 });
+    expect(first.total).toBe(26);
+    expect(first.items).toHaveLength(25);
+    expect(second.items).toHaveLength(1);
+    expect(new Set([...first.items, ...second.items].map(item => item.id)).size).toBe(26);
+    expect(first.items[0]).toMatchObject({ amountCents: 15990, simulated: true });
+    for (const item of first.items) {
+      expect(item).not.toHaveProperty('rawPayload');
+      expect(item).not.toHaveProperty('externalId');
+      expect(item).not.toHaveProperty('idempotencyKey');
+    }
+    const failed = await billing.getHistory(historyOwner, { page: 1, status: 'FAILED' });
+    expect(failed.total).toBe(1);
+    expect(failed.items[0].status).toBe('FAILED');
+    const other = await billing.getHistory(otherOwner, { page: 1 });
+    expect(other.items.some(item => first.items.some(own => item.id === own.id))).toBe(false);
+    await expect(billing.getHistory(user(tenant.id, 'AGENT'), { page: 1 })).rejects.toThrow(ForbiddenException);
+  });
+
   it.each(['START', 'GROW'] as const)('shows an unpaid %s trial as Inicia and preserves its remaining days on payment', async (planTier) => {
     const planExpiresAt = new Date(Date.now() + 3 * DAY_MS);
     const tenant = await prisma.tenant.create({

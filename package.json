@@ -16,6 +16,7 @@
     "theme:test:store": "node --experimental-strip-types --test apps/store/test/theme-runtime.test.mjs",
     "test:meta-capi": "node --experimental-strip-types --test apps/web/test/meta-capi.test.mjs",
     "dev": "node scripts/dev/local.mjs",
+    "env:templates:check": "node scripts/qa/check-env-templates.mjs",
     "dev:store": "node scripts/dev/local.mjs store",
     "dev:redis": "node scripts/dev/local.mjs all --redis",
     "dev:all": "node scripts/dev/local.mjs all --redis --vector",

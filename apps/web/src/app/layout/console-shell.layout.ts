@@ -199,6 +199,7 @@ export class ConsoleShellLayout {
   readonly accountItems: ConsoleNavItem[] = [
     { label: 'Mi perfil', path: '/profile', icon: 'user' },
     { label: 'Tu plan', path: '/plans', icon: 'creditCard' },
+    { label: 'Facturación', path: '/billing', icon: 'creditCard' },
     { label: 'Centro de ayuda', path: '/help', icon: 'circleHelp' },
   ];
 
@@ -401,6 +402,13 @@ export class ConsoleShellLayout {
       icon: 'creditCard',
     },
     {
+      id: 'billing',
+      label: 'Facturación',
+      hint: 'Historial de pagos de tu plan y chats extra',
+      path: '/billing',
+      icon: 'creditCard',
+    },
+    {
       id: 'profile',
       label: 'Mi perfil',
       hint: 'Nombre, contraseña y sesiones',
@@ -446,7 +454,7 @@ export class ConsoleShellLayout {
   readonly searchResults = computed(() => {
     const filter = this.paletteFilter();
     const q = normalizeSearch(this.paletteQuery());
-    const sections = this.filteredPalette().filter(action => filter === 'todos' || filter === 'productos' && ['/products', '/inventory', '/coupons'].includes(action.path) || filter === 'vendedor' && action.path.startsWith('/seller') || filter === 'conexiones' && ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path) || filter === 'ajustes' && (action.id.startsWith('context-') || ['/profile', '/help', '/plans'].includes(action.path)));
+    const sections = this.filteredPalette().filter(action => filter === 'todos' || filter === 'productos' && ['/products', '/inventory', '/coupons'].includes(action.path) || filter === 'vendedor' && action.path.startsWith('/seller') || filter === 'conexiones' && ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path) || filter === 'ajustes' && (action.id.startsWith('context-') || ['/profile', '/help', '/plans', '/billing'].includes(action.path)));
     const unique = [...new Map(sections.map(action => [action.path, action])).values()];
  /* búsqueda: empty query shows centered prompt (or Recientes only). */
     if (!q && filter === 'todos') return this.paletteRecent().slice(0, 7);
@@ -520,7 +528,7 @@ export class ConsoleShellLayout {
         this.canReactivate() &&
         entryUrl === this.currentUrl() &&
         !this.router.currentNavigation() &&
-        !['/plans', '/help', '/profile'].includes(entryUrl.split(/[?#]/)[0])
+        !['/plans', '/billing', '/help', '/profile'].includes(entryUrl.split(/[?#]/)[0])
       ) {
         void this.router.navigateByUrl('/plans');
       }

@@ -394,7 +394,7 @@ export class TikTokIntegrationService {
   }
   private key(): Buffer {
     const key = parseCredentialsKey(
-      this.config.get<string>('PAYMENT_CREDENTIALS_KEY'),
+      this.config.get<string>('TIKTOK_CREDENTIALS_KEY'),
     );
     if (!key)
       throw new BadRequestException(

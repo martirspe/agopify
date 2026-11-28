@@ -56,5 +56,5 @@ Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") pl
 - Product/UX authority: `PROJECT CONSTITUTION.md` (read by section)
 - Marketing landing brief (commercial craft): `docs/MARKETING-LANDING-BRIEF.md`
 - Store integration plan (proposal; code wins): `docs/plan-tienda-web.md`
-- Ports, setup: `README.md` · Production deploy (automatic and manual): `docs/DEPLOY.md`
+- Ports, setup: `README.md` · Environment contract: `docs/ENVIRONMENT.md` · Production deploy (automatic and manual): `docs/DEPLOY.md`
 - User onboarding and access (business signup, team invites, platform operators, permissions): `docs/USUARIOS.md` · AWS infrastructure with Terraform: `docs/TERRAFORM.md`

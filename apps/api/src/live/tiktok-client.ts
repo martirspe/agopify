@@ -55,7 +55,7 @@ export class TikTokClient {
       this.config.get<string>('TIKTOK_CLIENT_KEY') &&
       this.config.get<string>('TIKTOK_CLIENT_SECRET') &&
       this.config.get<string>('TIKTOK_REDIRECT_URI') &&
-      this.config.get<string>('PAYMENT_CREDENTIALS_KEY'),
+      this.config.get<string>('TIKTOK_CREDENTIALS_KEY'),
     );
   }
   authorizationUrl(state: string): string {

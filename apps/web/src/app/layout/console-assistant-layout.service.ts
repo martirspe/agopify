@@ -40,15 +40,6 @@ export class ConsoleAssistantLayoutService {
 
   readonly plusItems = ASSISTANT_CHAT_MENU_ITEMS;
 
-  /** @deprecated Prefer `dockOpen` — kept for existing call sites during migration. */
-  setDockOpen(open: boolean): void {
-    if (!open && this.dockOpen()) this.close();
-    else if (open && !this.open()) {
-      this.mode.set('dock');
-      this.open.set(true);
-    }
-  }
-
   registerHistoryOpener(opener: (() => void) | null): void {
     this.openHistoryRequest = opener;
   }
@@ -201,52 +192,4 @@ export class ConsoleAssistantLayoutService {
     }
   }
 
-}
-
-function routeForPrompt(text: string): {
-  label: string;
-  link: string;
-  queryParams?: Record<string, string>;
-} {
-  const lower = text.toLocaleLowerCase('es');
-  if (/empezar|primeros pasos|configurar (mi |tu )?negocio|ayúdame a empezar/.test(lower)) {
-    return { label: 'Ir a Inicio', link: '/get-started' };
-  }
-  if (/producto|catálogo|catalogo|precio|foto|descripci/.test(lower)) {
-    return { label: 'Abrir productos', link: '/products' };
-  }
-  if (/tema|diseño|diseno|tienda web|personaliz|editor/.test(lower)) {
-    return { label: 'Abrir tienda web', link: '/store' };
-  }
-  if (/pago|mercadopago|yape|tarjeta|billetera/.test(lower)) {
-    return { label: 'Abrir pagos', link: '/payments' };
-  }
-  if (/dominio|url|dominio personalizado/.test(lower)) {
-    return { label: 'Abrir dominio', link: '/domain' };
-  }
-  if (/env[ií]o|tarifa|olva|shalom|pickup|recojo/.test(lower)) {
-    return { label: 'Abrir envíos', link: '/shipping' };
-  }
-  if (/whatsapp|canal|instagram|conectar/.test(lower)) {
-    return { label: 'Abrir canales', link: '/channels' };
-  }
-  if (/pedido|cobro/.test(lower)) {
-    return { label: 'Abrir pedidos', link: '/orders' };
-  }
-  if (/mensaje|conversaci|chat|cliente/.test(lower)) {
-    return { label: 'Abrir mensajes', link: '/messages' };
-  }
-  if (/probar|playground|atiende|responde/.test(lower)) {
-    return { label: 'Probar vendedor', link: '/seller/profile', queryParams: { playground: '1' } };
-  }
-  if (/vendedor|personalidad|faq|límite|limite/.test(lower)) {
-    return { label: 'Abrir vendedor IA', link: '/seller' };
-  }
-  if (/plan|suscrip|factur/.test(lower)) {
-    return { label: 'Abrir planes', link: '/plans' };
-  }
-  if (/ajuste|cuenta|equipo|permiso/.test(lower)) {
-    return { label: 'Abrir ajustes', link: '/settings' };
-  }
-  return { label: 'Ir a Inicio', link: '/get-started' };
 }

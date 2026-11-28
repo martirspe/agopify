@@ -14,6 +14,7 @@ const CONSOLE_ROOTS = new Set([
   'integrations',
   'commerce-integrations',
   'plans',
+  'billing',
   'domain',
   'instagram',
   'tracking',

@@ -67,6 +67,10 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client
   },
   {
+    path: 'billing/**',
+    renderMode: RenderMode.Client
+  },
+  {
     path: 'domain/**',
     renderMode: RenderMode.Client
   },

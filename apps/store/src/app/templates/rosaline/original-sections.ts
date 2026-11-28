@@ -15,7 +15,6 @@ import type { PublicCatalogCard } from "@agopify/contracts";
 import { STORE_EDITOR } from "../../core/store-editor";
 import { MoneyPipe } from "../../core/money.pipe";
 import { TemplateDemo } from "../../core/template-demo";
-import { ProductCardComponent } from "../../components/product-card.component";
 import { RosalineProductCard } from "./product-card";
 @Directive()
 export class RosalineOriginalSection {

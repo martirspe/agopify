@@ -165,6 +165,10 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/billing/plans.page').then((m) => m.PlansPage),
       },
+        {
+          path: 'billing',
+          loadComponent: () => import('./features/billing/billing-history.page').then((m) => m.BillingHistoryPage),
+        },
       {
         path: 'domain',
         loadComponent: () =>

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Facturación: añade historial de pagos de planes y chats extra para propietarios y administradores, con estados, referencias, filtros, paginación y exportación CSV de la página visible. Conserva el acceso al historial con el plan vencido y distingue pagos de prueba y comprobantes fiscales.
+
+- TikTok LIVE: separa el cifrado de tokens OAuth de la clave de pagos y añade un corte transaccional para conexiones existentes antes de actualizar el API.
+
 - Correos: añade «Powered by MARRSO» con enlace a marrso.com en el pie compartido.
 
 - Registro: permite retomar la verificación en la misma pestaña, informa fallos de envío y aclara que la cuenta se crea únicamente al verificar el correo.

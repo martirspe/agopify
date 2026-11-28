@@ -60,6 +60,8 @@ services:
     image: agopify-migrate:latest
     container_name: agopify-migrate
     environment:
+      NODE_ENV: production
+      APP_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:-agopify}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-agopify}?schema=public
     depends_on:
       postgres: {condition: service_healthy}
@@ -112,6 +114,7 @@ services:
     environment:
       TZ: ${TZ:-America/Lima}
       NODE_ENV: production
+      APP_ENV: production
       PORT: '4000'
       NG_ALLOWED_HOSTS: ${CONSOLE_HOST},${STORE_BASE_DOMAIN}
       NG_TRUST_PROXY_HEADERS: x-forwarded-host,x-forwarded-proto
@@ -148,6 +151,7 @@ services:
     environment:
       TZ: ${TZ:-America/Lima}
       NODE_ENV: production
+      APP_ENV: production
       PORT: '4300'
       STORE_API_URL: http://api:3000/api/v1
       STORE_ALLOWED_HOSTS: '*.${STORE_BASE_DOMAIN}'

@@ -8,6 +8,15 @@ const BASE = {
 };
 
 describe('environment modes', () => {
+  it('rejects retired names even when the canonical key is also present, without exposing values', () => {
+    expect(() => validateEnv({ ...BASE, CORS_ORIGINS: 'https://example.test', CORS_ORIGIN: 'private-sentinel' }))
+      .toThrow('Retired environment variable names: CORS_ORIGIN');
+    try {
+      validateEnv({ ...BASE, MARKETING_GA4_ID: 'private-sentinel' });
+    } catch (error) {
+      expect(String(error)).not.toContain('private-sentinel');
+    }
+  });
   it('accepts staging with the production runtime mode', () => {
     expect(() => validateEnv({ ...BASE, APP_ENV: 'staging', NODE_ENV: 'production' })).not.toThrow();
   });
