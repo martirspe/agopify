@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { PlatformRole } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
+import { verifyPassword } from '../auth/password-hash';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { LoginDto } from '../auth/dto/auth.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,7 +33,7 @@ export class PlatformAuthService {
       where: { email: dto.email.toLowerCase() },
       select: { id: true, email: true, passwordHash: true, platformRole: true },
     });
-    const valid = await bcrypt.compare(
+    const valid = await verifyPassword(
       dto.password,
       user?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );

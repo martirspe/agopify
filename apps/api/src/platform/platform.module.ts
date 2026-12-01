@@ -1,4 +1,5 @@
 import { AuthBrowser } from '../auth/auth-browser';
+import { AuthModule } from '../auth/auth.module';
 import { BillingModule } from '../billing/billing.module';
 import { PlatformOperationsController } from './platform-operations.controller';
 import { PlatformOperationsService } from './platform-operations.service';
@@ -14,7 +15,7 @@ import {
 } from './platform.controller';
 
 @Module({
-  imports: [BillingModule, PassportModule, JwtModule.register({})],
+  imports: [AuthModule, BillingModule, PassportModule, JwtModule.register({})],
   controllers: [PlatformOperationsController, PlatformAuthController, PlatformController],
   providers: [AuthBrowser, PlatformOperationsService, PlatformAuthService, PlatformAuditService, PlatformJwtStrategy],
   exports: [PlatformAuditService],

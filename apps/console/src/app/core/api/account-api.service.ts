@@ -37,13 +37,18 @@ export class AccountApiService {
   }
 
   /** This device stays signed in; every other session is closed. */
-  changePassword(currentPassword: string, newPassword: string): Promise<{ revokedSessions: number }> {
+  changePassword(currentPassword: string | undefined, newPassword: string, verification?: { challengeId: string; code: string }): Promise<{ revokedSessions: number; notificationSent?: boolean }> {
     return firstValueFrom(
       this.http.post<{ revokedSessions: number }>(`${this.base}/password`, {
         currentPassword,
         newPassword,
+        ...verification,
       }),
     );
+  }
+
+  requestPasswordCode(): Promise<{ challengeId: string; expiresIn: number; resendAfter: number }> {
+    return firstValueFrom(this.http.post<{ challengeId: string; expiresIn: number; resendAfter: number }>(`${this.base}/password/code`, {}));
   }
 
   revokeOtherSessions(): Promise<{ revokedSessions: number }> {

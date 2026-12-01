@@ -2,10 +2,14 @@ import {
   BadRequestException,
   Injectable,
   ServiceUnavailableException,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
 } from '@nestjs/common';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import * as bcrypt from 'bcryptjs';
+import { hashPassword } from './password-hash';
+import { assertPasswordPolicy } from './password-policy';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthEmailService } from './auth-email.service';
 
@@ -35,6 +39,7 @@ export class AuthActionsService {
   private async requestMail(
     email: string,
     purpose: 'reset' | 'verify',
+    administrative?: { userId: string; tenantId: string },
   ): Promise<{ message: string }> {
     if (!this.email.available)
       throw new ServiceUnavailableException(
@@ -50,15 +55,20 @@ export class AuthActionsService {
         id: true,
         email: true,
         emailVerifiedAt: true,
-        memberships: { take: 1, select: { id: true } },
+        passwordLoginEnabled: true,
+        platformRole: true,
+        memberships: { ...(administrative ? { where: { tenantId: administrative.tenantId } } : {}), take: 1, select: { id: true } },
       },
     });
     if (
       !user ||
       !user.memberships.length ||
-      (purpose === 'verify' && user.emailVerifiedAt)
-    )
+      (purpose === 'verify' && user.emailVerifiedAt) ||
+      (administrative && (user.id !== administrative.userId || user.platformRole))
+    ) {
+      if (administrative) throw new NotFoundException('La cuenta no admite esta operación en este negocio.');
       return { message };
+    }
     const token = randomBytes(48).toString('hex');
     const action = await this.prisma.$transaction(async (tx) => {
       // Serialize per-account issuance: IP throttling alone cannot prevent mailbox flooding.
@@ -70,7 +80,11 @@ export class AuthActionsService {
           createdAt: { gt: new Date(Date.now() - 60_000) },
         },
       });
-      if (recent) return null;
+      const hourly = await tx.authAction.count({ where: { userId: user.id, purpose, createdAt: { gt: new Date(Date.now() - 3600_000) } } });
+      if (recent || hourly >= 5) {
+        if (administrative) throw new HttpException('Ya se solicitó un enlace recientemente. Espera antes de reenviarlo.', HttpStatus.TOO_MANY_REQUESTS);
+        return null;
+      }
       await tx.authAction.updateMany({
         where: { userId: user.id, purpose, consumedAt: null },
         data: { consumedAt: new Date() },
@@ -88,17 +102,25 @@ export class AuthActionsService {
     });
     if (action) {
       // Do not let provider latency reveal whether an email has an account.
-      void this.email
-        .send(user.email, purpose, token)
+      const delivery = this.email
+        .send(user.email, purpose, token, purpose === 'reset' && !user.passwordLoginEnabled)
         .catch(async () => {
           await this.prisma.authAction.updateMany({
             where: { id: action.id, consumedAt: null },
             data: { consumedAt: new Date() },
           });
-        })
-        .catch(() => undefined);
+          throw new ServiceUnavailableException('No pudimos enviar el enlace. Inténtalo más tarde.');
+        });
+      if (administrative) await delivery;
+      else void delivery.catch(() => undefined);
     }
     return { message };
+  }
+
+  /** Caller must authorize the member and record the support action before requesting delivery. */
+  async administrativeReset(email: string, member: { userId: string; tenantId: string }) {
+    await this.requestMail(email, 'reset', member);
+    return { message: 'Enlace enviado al correo de la cuenta. Vence en 20 minutos y se puede usar una sola vez.' };
   }
 
   async consume(
@@ -106,10 +128,9 @@ export class AuthActionsService {
     purpose: 'reset' | 'verify',
     password?: string,
   ): Promise<{ message: string }> {
-    if (password && Buffer.byteLength(password, 'utf8') > 72)
-      throw new BadRequestException('Usa una contraseña de hasta 72 bytes.');
-    const passwordHash = password ? await bcrypt.hash(password, 12) : undefined;
-    await this.prisma.$transaction(async (tx) => {
+    if (purpose === 'reset') assertPasswordPolicy(password ?? '');
+    const passwordHash = password ? await hashPassword(password) : undefined;
+    const recipient = await this.prisma.$transaction(async (tx) => {
       const action = await tx.authAction.findUnique({
         where: { tokenHash: hashAuthToken(token) },
       });
@@ -130,7 +151,7 @@ export class AuthActionsService {
         data: { consumedAt: new Date() },
       });
       if (claim.count !== 1) throw new BadRequestException(INVALID_LINK);
-      await tx.user.update({
+      const changed = await tx.user.update({
         where: { id: action.userId },
         data:
           purpose === 'verify'
@@ -145,13 +166,15 @@ export class AuthActionsService {
         await tx.authAction.updateMany({
           where: {
             userId: action.userId,
-            purpose: { in: ['reset', 'google'] },
+            purpose: { in: ['reset', 'google', 'account-password', 'login-code', 'signup-code', 'verify-code'] },
             consumedAt: null,
           },
           data: { consumedAt: new Date() },
         });
       }
+      return changed.email;
     });
+    if (purpose === 'reset') await this.email.passwordChanged(recipient);
     return {
       message:
         purpose === 'reset'

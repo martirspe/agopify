@@ -36,6 +36,7 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 | Docker / deploy | `Dockerfile`, `docker-compose.yml` (prod), `docker-compose.dev.yml`, `docker/nginx/`, `scripts/dev/docker.mjs`, `scripts/{deploy,bootstrap-host,backup,restore-backup}.sh`, `.env.production.example`, guide `docs/DEPLOY.md` | — | — |
 
 ## Discrepancies
+- Account password setup/change/reset and password registration now use versioned native scrypt to support 15–128 Unicode characters without bcrypt truncation; legacy bcrypt (including invitation/operator creation) remains verifiable. The data skill’s bcrypt-only guidance predates this compatibility path.
 
 - Frontends are now independent: apps/web owns marketing/legal; apps/console owns business/auth/platform operations. Older console paths under apps/web refer to apps/console. Platform roles can also be managed by an authenticated Superadmin via the audited API; create-admin remains bootstrap/recovery.
 

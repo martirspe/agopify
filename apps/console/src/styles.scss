@@ -130,7 +130,9 @@ html:has(app-marketing-home) {
 /* consola: html/body do not scroll while the console shell is mounted
  (shell is position:fixed; equivalent owns vertical overflow). */
 html:has(app-console-shell),
-body:has(app-console-shell) {
+body:has(app-console-shell),
+html:has(app-platform-shell),
+body:has(app-platform-shell) {
   height: 100%;
   max-height: 100%;
   overflow: hidden;

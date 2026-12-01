@@ -1,0 +1,14 @@
+<aside id="console-navigation"
+  class="tw:console-navigation tw:sticky tw:top-0 tw:hidden tw:h-dvh tw:shrink-0 tw:flex-col tw:gap-0 tw:overflow-y-auto tw:overflow-x-hidden tw:px-0 tw:pt-3 tw:pb-2 tw:text-navigation-foreground tw:console:flex"
+  [class.tw:w-sidebar]="!collapsed()" [class.tw:w-rail]="collapsed()"
+  [attr.data-collapsed]="collapsed() || null" [attr.data-context-locked]="contextLocked() ? '' : null"
+  [attr.data-trial]="trial() ? '' : null" aria-label="Navegación de consola">
+  <ng-container [ngTemplateOutlet]="navigation()"
+    [ngTemplateOutletContext]="{ compact: collapsed(), contextLocked: contextLocked(), mobile: false }" />
+</aside>
+@if (mobileOpen()) {
+  <dialog dsModal (dsModalClose)="closed.emit()" aria-label="Navegación de consola"
+    class="tw:console-scope tw:fixed tw:inset-y-0 tw:left-0 tw:right-auto tw:m-0 tw:flex tw:h-dvh tw:max-h-none tw:w-context-sidebar tw:max-w-full tw:flex-col tw:gap-2 tw:overflow-y-auto tw:border-0 tw:bg-navigation tw:p-2 tw:text-navigation-foreground tw:shadow-dropdown tw:backdrop:bg-overlay">
+    <ng-container [ngTemplateOutlet]="navigation()" [ngTemplateOutletContext]="{ mobile: true, compact: false }" />
+  </dialog>
+}

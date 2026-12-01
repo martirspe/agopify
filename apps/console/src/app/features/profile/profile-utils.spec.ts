@@ -6,11 +6,11 @@ describe('passwordStrength', () => {
     expect(passwordStrength('Ab1!').score).toBe(1);
   });
 
-  it('rewards variety and length', () => {
+  it('rewards long phrases without imposing composition rules', () => {
     expect(passwordStrength('solominusculas').score).toBe(1);
-    expect(passwordStrength('clave2026').score).toBe(2);
-    expect(passwordStrength('Clave2026').score).toBe(3);
-    expect(passwordStrength('MiClave-2026!').score).toBe(4);
+    expect(passwordStrength('una frase única').score).toBe(2);
+    expect(passwordStrength('una frase todavía más larga').score).toBe(3);
+    expect(passwordStrength('una frase muy larga para mi cuenta').score).toBe(4);
   });
 
   it('treats a repeated character as weak', () => {

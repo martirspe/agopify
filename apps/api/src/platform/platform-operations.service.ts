@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
+import { AuthActionsService } from '../auth/auth-actions.service';
+import { PlatformAuditService } from './platform-audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import {
@@ -51,6 +53,8 @@ export class PlatformOperationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly limits: PlanLimitsService,
+    private readonly actions: AuthActionsService,
+    private readonly auditLog: PlatformAuditService,
   ) {}
 
   async overview() {
@@ -161,6 +165,32 @@ export class PlatformOperationsService {
       })),
       periods: PREPAY_OPTIONS,
     };
+  }
+
+  async members(tenantId: string) {
+    return this.prisma.membership.findMany({
+      where: { tenantId, user: { platformRole: null } },
+      select: { role: true, user: { select: { id: true, fullName: true, email: true, passwordLoginEnabled: true, emailVerifiedAt: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async recoverMember(actorUserId: string, tenantId: string, userId: string, reason: string) {
+    const member = await this.prisma.membership.findFirst({
+      where: { tenantId, userId, user: { platformRole: null } },
+      select: { user: { select: { email: true } } },
+    });
+    if (!member) throw new NotFoundException('La cuenta no pertenece a este negocio o no admite esta operación.');
+    const entry = { actorUserId, targetTenantId: tenantId, targetUserId: userId };
+    await this.auditLog.record({ ...entry, action: 'account.recovery.requested', metadata: { reasonHash: createHash('sha256').update(reason).digest('hex') } });
+    try {
+      const result = await this.actions.administrativeReset(member.user.email, { userId, tenantId });
+      await this.auditLog.record({ ...entry, action: 'account.recovery.sent' });
+      return result;
+    } catch (error) {
+      await this.auditLog.record({ ...entry, action: 'account.recovery.failed' });
+      throw error;
+    }
   }
 
   async payments(query: PlatformListDto, tenantId?: string) {

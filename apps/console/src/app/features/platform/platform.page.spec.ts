@@ -44,7 +44,9 @@ async function setup() {
     .fn()
     .mockImplementation((path: string) =>
       Promise.resolve(
-        path.includes('/payments')
+        path.endsWith('/members')
+          ? [{ role: 'OWNER', user: { id: 'member', email: 'member@example.test', fullName: 'Member', passwordLoginEnabled: false } }]
+          : path.endsWith('/recovery') ? { message: 'Enlace enviado.' } : path.includes('/payments')
           ? { items: [], total: 0 }
           : path.endsWith('/activation')
             ? { duplicate: false }
@@ -71,11 +73,33 @@ async function setup() {
   const fixture = TestBed.createComponent(PlatformPage);
   fixture.detectChanges();
   await fixture.whenStable();
+  await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false));
   fixture.detectChanges();
   return { fixture, page: fixture.componentInstance, request, confirm };
 }
 
 describe('Platform activation review', () => {
+  it('sends recovery only for the selected tenant member after review without sending a password', async () => {
+    const { page, request, confirm } = await setup();
+    page.recovery.patchValue({ userId: 'member', reason: 'Solicitud del cliente' });
+    await page.sendRecovery();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Enviar enlace' }));
+    expect(request).toHaveBeenCalledWith('tenants/tenant/members/member/recovery', { reason: 'Solicitud del cliente' });
+    expect(page.success()).toBe('Enlace enviado.');
+    expect(page.recovery.dirty).toBe(false);
+  });
+  it('preserves the recovery request when cancelled and rejects an unknown member', async () => {
+    const { page, request, confirm } = await setup();
+    page.recovery.patchValue({ userId: 'member', reason: 'Solicitud del cliente' });
+    confirm.mockResolvedValue(false);
+    await page.sendRecovery();
+    expect(request.mock.calls.some(([path]) => path.endsWith('/recovery'))).toBe(false);
+    expect(page.recovery.controls.userId.value).toBe('member');
+    page.recovery.controls.userId.setValue('foreign-member');
+    confirm.mockClear();
+    await page.sendRecovery();
+    expect(confirm).not.toHaveBeenCalled();
+  });
   it('requires valid payment details before asking for confirmation', async () => {
     const { page, request, confirm } = await setup();
     await page.activate();

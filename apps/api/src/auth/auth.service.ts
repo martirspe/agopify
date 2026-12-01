@@ -5,11 +5,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcryptjs';
+import { hashPassword, verifyPassword } from './password-hash';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { assertPasswordPolicy } from './password-policy';
 import { LEGAL_TERMS_VERSION } from './legal-terms';
 import { TRIAL_PLAN } from '../billing/plan-catalog';
 
@@ -26,6 +27,7 @@ export class AuthService {
     identity?: { subject: string } | { emailCode: true },
     transaction?: Prisma.TransactionClient,
   ) {
+    if (!identity) assertPasswordPolicy(dto.password);
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
     });
@@ -33,7 +35,7 @@ export class AuthService {
       throw new ConflictException('Ya existe una cuenta con este correo.');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const passwordHash = await hashPassword(dto.password);
     const slug = this.buildSlug(dto.businessName);
 
     const createAccount = async (tx: Prisma.TransactionClient) => {
@@ -121,7 +123,7 @@ export class AuthService {
     });
 
     // Always perform the expensive comparison, including unknown or passwordless accounts.
-    const valid = await bcrypt.compare(
+    const valid = await verifyPassword(
       dto.password,
       user?.passwordHash ??
         '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW',

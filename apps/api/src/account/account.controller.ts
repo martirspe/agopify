@@ -31,6 +31,13 @@ export class AccountController {
     return this.account.changePassword(user, { ...dto, refreshToken: this.browser.refreshToken(req, dto.refreshToken) });
   }
 
+  @Post('password/code')
+  @RateLimit('account-password-code', 5)
+  requestPasswordCode(@CurrentUser() user: AuthUserPayload, @Req() req: FastifyRequest) {
+    this.browser.refreshToken(req);
+    return this.account.requestPasswordCode(user);
+  }
+
   @Post('sessions/revoke-others')
   @RateLimit('account-revoke-others', 5)
   revokeOtherSessions(@CurrentUser() user: AuthUserPayload, @Body() dto: RevokeSessionsDto, @Req() req: FastifyRequest) {

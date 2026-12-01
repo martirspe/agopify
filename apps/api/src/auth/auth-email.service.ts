@@ -32,6 +32,7 @@ export class AuthEmailService {
     to: string,
     purpose: 'reset' | 'verify',
     token: string,
+    firstPassword = false,
   ): Promise<void> {
     if (!this.available)
       throw new ServiceUnavailableException(
@@ -42,7 +43,7 @@ export class AuthEmailService {
       .split(',')[0]
       .trim();
     const title =
-      purpose === 'reset' ? 'Restablece tu contraseña' : 'Confirma tu correo';
+      purpose === 'reset' ? firstPassword ? 'Establece tu contraseña' : 'Restablece tu contraseña' : 'Confirma tu correo';
     const description =
       purpose === 'reset'
         ? 'El enlace vence en 20 minutos y se puede usar una sola vez. Si no lo solicitaste, ignora este correo.'
@@ -57,10 +58,10 @@ export class AuthEmailService {
 
   async sendCode(
     to: string,
-    purpose: 'login-code' | 'signup-code' | 'verify-code',
+    purpose: 'login-code' | 'signup-code' | 'verify-code' | 'account-password',
     code: string,
   ): Promise<void> {
-    const title = purpose === 'login-code' ? 'Código de acceso' : 'Verifica tu correo';
+    const title = purpose === 'account-password' ? 'Confirma la creación de tu contraseña' : purpose === 'login-code' ? 'Código de acceso' : 'Verifica tu correo';
     const description =
       'Este código vence en 10 minutos y se puede usar una sola vez. Si no lo solicitaste, ignora este correo.';
     await this.deliver(
@@ -72,6 +73,21 @@ export class AuthEmailService {
         `<p style="margin:0 0 16px">Ingresa este código para continuar:</p><p style="margin:0 0 22px;padding:18px;background:#F7F8FA;border:1px solid #e5e8ee;border-radius:10px;font-family:monospace;font-size:30px;font-weight:700;letter-spacing:6px;text-align:center">${escapeHtml(code)}</p><p style="margin:0">${description}</p>`,
         'Agopify nunca te pedirá este código por mensaje o llamada.', description),
     );
+  }
+
+  /** The credential change is already committed; delivery failure must not undo or misreport it. */
+  async passwordChanged(to: string): Promise<boolean> {
+    const title = 'La contraseña de tu cuenta cambió';
+    const origin = this.config.get<string>('CORS_ORIGINS', 'http://localhost:4200').split(',')[0].trim();
+    const description = 'Se estableció una nueva contraseña para tu cuenta de Agopify. Si no fuiste tú, recupera el acceso y revisa tus sesiones abiertas.';
+    try {
+      await this.deliver(to, 'password-changed', title,
+        `${description}\n\n${origin}/auth/forgot-password`,
+        emailLayout('Agopify', 'Seguridad de tu cuenta', title,
+          `<p style="margin:0 0 16px">${description}</p>${emailButton('Recuperar mi cuenta', `${origin}/auth/forgot-password`)}`,
+          'Nunca compartas tu contraseña ni tus códigos de acceso.', description));
+      return true;
+    } catch { return false; }
   }
 
   private async deliver(

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Consola: muestra el logotipo de Google a color en el botón de inicio de sesión y registro.
+- Consola: retira el enlace a Operaciones del inicio de sesión de clientes.
+
+- Cuenta: añade Seguridad con creación de contraseña mediante código de un solo uso vinculado a la sesión, cambio con contraseña actual, contraseñas de 15–128 caracteres Unicode compatibles con bcrypt existente, avisos por correo y gestión de sesiones. Superadmin puede enviar un enlace al miembro del negocio mediante permiso específico y auditoría, sin asignarle una contraseña ni cambiar sus permisos.
+
+- Plataforma: comparte el mismo componente de sidebar de la consola, incluido el drawer móvil; pule el resumen con seguimiento de suscripciones, métricas y accesos por permiso, y alinea filtros, listas y ancho de contenido con el sistema de diseño.
+
 - Consola: unifica el acceso de negocios y Operaciones en el mismo módulo de autenticación y componente de login. Operaciones reutiliza el marco, marca, navegación y patrones visuales de la consola; elimina su login y estilos independientes.
 
 - Plataforma: incorpora consola independiente para Admin/Superadmin con negocios, suscripciones, transferencias, cortesías, operadores y auditoría; activaciones transaccionales, referencias únicas, suspensión y sesiones propias.

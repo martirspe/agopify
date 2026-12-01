@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  DsIconComponent,
   DsBannerComponent,
   DsButtonComponent,
   DsConfirmService,
@@ -18,6 +19,7 @@ import {
   PlatformApiService,
   PlatformAudit,
   PlatformDetail,
+  PlatformMember,
   PlatformOverview,
   PlatformPage as Page,
   PlatformPayment,
@@ -50,6 +52,7 @@ const PLAN_NAMES: Record<string, string> = {
     JsonPipe,
     ReactiveFormsModule,
     RouterLink,
+    DsIconComponent,
     DsBannerComponent,
     DsButtonComponent,
     DsDisclosureComponent,
@@ -85,6 +88,9 @@ export class PlatformPage {
   readonly audit = signal<PlatformAudit[]>([]);
   readonly operators = signal<PlatformUser[]>([]);
   readonly detail = signal<PlatformDetail | null>(null);
+  readonly members = signal<PlatformMember[]>([]);
+  readonly membersError = signal(false);
+  readonly recovery = this.fb.nonNullable.group({ userId: ['', Validators.required], reason: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(300)]] });
   readonly names = PLAN_NAMES;
   private version = 0;
   readonly search = this.fb.nonNullable.group({ q: [''], state: [''] });
@@ -132,6 +138,23 @@ export class PlatformPage {
     });
   }
 
+  async sendRecovery() {
+    if (this.busy() || this.loading() || !this.detail() || !this.api.can('accounts.recover')) return;
+    if (this.recovery.invalid) { this.recovery.markAllAsTouched(); this.focusInvalid('platform-recovery'); return; }
+    const { userId, reason } = this.recovery.getRawValue();
+    const tenantId = this.detail()!.id;
+    const member = this.members().find(member => member.user.id === userId);
+    if (!member) return;
+    if (!await this.confirm.confirm({ title: 'Enviar enlace de contraseña', message: `Se enviará un enlace de un solo uso a ${member.user.email}. La persona elegirá su contraseña. Sus sesiones se cerrarán cuando la guarde.`, confirmLabel: 'Enviar enlace' })) return;
+    if (this.busy() || this.loading() || this.detail()?.id !== tenantId) return;
+    this.busy.set(true); this.error.set(''); this.success.set('');
+    try {
+      const result = await this.api.request<{ message: string }>(`tenants/${encodeURIComponent(tenantId)}/members/${encodeURIComponent(userId)}/recovery`, { reason });
+      this.recovery.reset(); this.success.set(result.message);
+    } catch (error) { this.error.set(platformError(error)); }
+    finally { this.busy.set(false); }
+  }
+
   private focusInvalid(id: string) {
     queueMicrotask(() =>
       this.host.nativeElement
@@ -146,11 +169,12 @@ export class PlatformPage {
     this.activation.markAsPristine();
     this.operator.markAsPristine();
     this.suspension.markAsPristine();
+    this.recovery.markAsPristine();
   }
 
   async canLeave() {
     if (this.busy()) return false;
-    if (!this.activation.dirty && !this.operator.dirty && !this.suspension.dirty) return true;
+    if (!this.activation.dirty && !this.operator.dirty && !this.suspension.dirty && !this.recovery.dirty) return true;
     return this.confirm.confirm({
       title: 'Salir sin guardar',
       message: 'Los datos de esta operación todavía no se han registrado.',
@@ -180,6 +204,15 @@ export class PlatformPage {
         ]);
         if (version !== this.version) return;
         this.detail.set(detail);
+        this.members.set([]); this.membersError.set(false);
+        if (this.api.can('accounts.recover')) {
+          try {
+            const members = await this.api.request<PlatformMember[]>(`tenants/${encodeURIComponent(id)}/members`);
+            if (version !== this.version) return;
+            this.members.set(members);
+          } catch { if (version === this.version) this.membersError.set(true); }
+        }
+        if (version !== this.version) return;
         this.title.set(detail.name);
         this.payments.set(payments.items);
         this.total.set(payments.total);
@@ -286,6 +319,8 @@ export class PlatformPage {
     );
   }
   auditAction(action: string) {
+    const recoveryActions: Record<string, string> = { 'account.recovery.requested': 'Enlace de contraseña solicitado', 'account.recovery.sent': 'Enlace de contraseña enviado', 'account.recovery.failed': 'Envío de enlace de contraseña fallido' };
+    if (recoveryActions[action]) return recoveryActions[action];
     return (
       (
         {

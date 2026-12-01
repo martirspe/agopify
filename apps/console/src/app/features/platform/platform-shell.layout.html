@@ -4,19 +4,7 @@
     class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50 tw:console-action-link"
     >Saltar al contenido</a
   >
-  <aside
-    id="console-navigation"
-    class="tw:console-navigation tw:sticky tw:top-0 tw:hidden tw:h-dvh tw:shrink-0 tw:flex-col tw:gap-0 tw:overflow-y-auto tw:overflow-x-hidden tw:px-0 tw:pt-3 tw:pb-2 tw:text-navigation-foreground tw:console:flex"
-    [class.tw:w-sidebar]="!collapsed()"
-    [class.tw:w-rail]="collapsed()"
-    [attr.data-collapsed]="collapsed() || null"
-    aria-label="Navegación de consola"
-  >
-    <ng-container
-      [ngTemplateOutlet]="navigation"
-      [ngTemplateOutletContext]="{ compact: collapsed(), mobile: false }"
-    />
-  </aside>
+  <app-console-sidebar [navigation]="navigation" [collapsed]="collapsed()" [mobileOpen]="mobileNavOpen()" (closed)="mobileNavOpen.set(false)" />
   <div class="tw:console-frame tw:relative">
     <header
       class="tw:flex tw:min-h-12 tw:shrink-0 tw:items-center tw:justify-between tw:gap-3 tw:px-gutter tw:py-2 tw:console:hidden"
@@ -139,19 +127,6 @@
   </div>
 </ng-template>
 
-@if (mobileNavOpen()) {
-  <dialog
-    dsModal
-    (dsModalClose)="mobileNavOpen.set(false)"
-    aria-label="Navegación de consola"
-    class="tw:console-scope tw:fixed tw:inset-y-0 tw:left-0 tw:right-auto tw:m-0 tw:flex tw:h-dvh tw:max-h-none tw:w-context-sidebar tw:max-w-full tw:flex-col tw:gap-2 tw:overflow-y-auto tw:border-0 tw:bg-navigation tw:p-2 tw:text-navigation-foreground tw:shadow-dropdown tw:backdrop:bg-overlay"
-  >
-    <ng-container
-      [ngTemplateOutlet]="navigation"
-      [ngTemplateOutletContext]="{ compact: false, mobile: true }"
-    />
-  </dialog>
-}
 @if (paletteOpen()) {
   <dialog
     dsModal

@@ -36,6 +36,8 @@ export class PlatformSuspensionDto extends PlatformReasonDto {
   @IsBoolean() suspended!: boolean;
 }
 
+export class PlatformRecoveryDto extends PlatformReasonDto {}
+
 export class PlatformActivationDto extends PlatformReasonDto {
   @IsIn(['transfer', 'courtesy']) kind!: 'transfer' | 'courtesy';
   @IsIn(['START', 'GROW', 'SCALE', 'LEAD', 'ENTERPRISE']) planTier!:

@@ -164,7 +164,7 @@
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
               autocomplete="new-password"
-              maxlength="72"
+              maxlength="256"
               [attr.aria-invalid]="!!field('password')"
               aria-describedby="reset-password-help" /><button
               type="button"
@@ -181,14 +181,14 @@
           >
             {{
               field('password') ||
-                'Usa al menos 8 caracteres. Una frase larga y única es una buena opción.'
+                'Usa al menos 15 caracteres. Una frase larga y única es una buena opción.'
             }}
           </p>
           <p
             class="auth-requirement"
-            [class.auth-requirement--met]="form.controls.password.value.length >= 8"
+            [class.auth-requirement--met]="form.controls.password.value.length >= 15"
           >
-            <ds-icon name="check" [size]="0.9" />8 caracteres o más
+            <ds-icon name="check" [size]="0.9" />15 caracteres o más
           </p>
         </div>
         <div class="auth-field">
@@ -200,7 +200,7 @@
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="confirm"
               autocomplete="new-password"
-              maxlength="72"
+              maxlength="256"
               [attr.aria-invalid]="!!field('confirm')"
               [attr.aria-describedby]="field('confirm') ? 'reset-confirm-error' : null"
           /></span>

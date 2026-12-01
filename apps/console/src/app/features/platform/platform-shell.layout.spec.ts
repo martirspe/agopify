@@ -74,6 +74,7 @@ describe('Shared console navigation in platform context', () => {
       fixture.detectChanges();
       const host: HTMLElement = fixture.nativeElement;
       expect(host.querySelector('app-console-workspace')).not.toBeNull();
+      expect(host.querySelector('app-console-sidebar #console-navigation')).not.toBeNull();
       expect(host.querySelector('#console-navigation app-console-brand-row')).not.toBeNull();
       expect(host.querySelector('#console-navigation app-console-navigation-links')).not.toBeNull();
       expect(host.querySelector('main .console-workspace-scroll')).not.toBeNull();
@@ -86,6 +87,17 @@ describe('Shared console navigation in platform context', () => {
       fixture.componentInstance.toggleNavigation();
       fixture.detectChanges();
       expect(host.querySelector('#console-navigation')?.hasAttribute('data-collapsed')).toBe(true);
+      fixture.componentInstance.mobileNavOpen.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const drawer = host.querySelector('app-console-sidebar dialog') as HTMLDialogElement;
+      expect(drawer).not.toBeNull();
+      expect(drawer.querySelector('a[href="/platform/tenants"]')).not.toBeNull();
+      expect(drawer.querySelector('a[href="/platform/operators"]')).toBeNull();
+      drawer.dispatchEvent(new Event('cancel', { cancelable: true }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.mobileNavOpen()).toBe(false);
+      expect(host.querySelector('app-console-sidebar dialog')).toBeNull();
       fixture.componentInstance.openSearch();
       fixture.componentInstance.search('pagos');
       expect(fixture.componentInstance.results().map((item) => item.path)).toEqual([

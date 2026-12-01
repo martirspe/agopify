@@ -38,6 +38,6 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
       useClass: JwtAuthGuard,
     },
   ],
-  exports: [AuthService, AuthBrowser],
+  exports: [AuthService, AuthBrowser, AuthEmailService, AuthActionsService],
 })
 export class AuthModule {}

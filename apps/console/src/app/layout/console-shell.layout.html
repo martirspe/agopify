@@ -1,8 +1,6 @@
 <app-console-workspace [trial]="!!trialLabel()" [collapsed]="railCollapsed()" [assistantInset]="assistantInsetStart()">
   <a [href]="contentHref()" class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50 tw:console-action-link">Saltar al contenido</a>
-  <aside id="console-navigation" class="tw:console-navigation tw:sticky tw:top-0 tw:hidden tw:h-dvh tw:shrink-0 tw:flex-col tw:gap-0 tw:overflow-y-auto tw:overflow-x-hidden tw:px-0 tw:pt-3 tw:pb-2 tw:text-navigation-foreground tw:console:flex" [class.tw:w-sidebar]="!railCollapsed()" [class.tw:w-rail]="railCollapsed()" [attr.data-collapsed]="railCollapsed() || null" [attr.data-context-locked]="context() ? '' : null" [attr.data-trial]="trialLabel() ? '' : null" aria-label="Navegación de consola">
-    <ng-container [ngTemplateOutlet]="navigation" [ngTemplateOutletContext]="{ compact: railCollapsed(), contextLocked: !!context() }" />
-  </aside>
+  <app-console-sidebar [navigation]="navigation" [collapsed]="railCollapsed()" [mobileOpen]="mobileNavOpen()" [contextLocked]="!!context()" [trial]="!!trialLabel()" (closed)="closeNavigation()" />
   @if (context(); as c) {
     <aside class="tw:console-context-sidebar tw:shrink-0 tw:text-navigation-foreground" aria-label="Ajustes de sección">
       <a
@@ -279,11 +277,6 @@
   </div>
 </ng-template>
 
-@if (mobileNavOpen()) {
-  <dialog dsModal (dsModalClose)="closeNavigation()" aria-label="Navegación de consola" class="tw:console-scope tw:fixed tw:inset-y-0 tw:left-0 tw:right-auto tw:m-0 tw:flex tw:h-dvh tw:max-h-none tw:w-context-sidebar tw:max-w-full tw:flex-col tw:gap-2 tw:overflow-y-auto tw:border-0 tw:bg-navigation tw:p-2 tw:text-navigation-foreground tw:shadow-dropdown tw:backdrop:bg-overlay">
-    <ng-container [ngTemplateOutlet]="navigation" [ngTemplateOutletContext]="{ mobile: true, compact: false }" />
-  </dialog>
-}
 @if (paletteOpen()) {
   <dialog dsModal (dsModalClose)="closePalette()" aria-labelledby="palette-title" class="tw:console-scope tw:console-search-overlay" (click)="closePalette()">
     <div class="tw:console-search-panel" role="document" (click)="$event.stopPropagation()">

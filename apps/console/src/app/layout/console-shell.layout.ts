@@ -1,3 +1,4 @@
+import { ConsoleSidebarComponent } from './console-sidebar.component';
 import { ConsoleBrandRowComponent } from './console-brand-row.component';
 import { ConsoleWorkspaceComponent } from './console-workspace.component';
 import { ConsoleNavigationLinksComponent } from './console-navigation-links.component';
@@ -18,7 +19,6 @@ import {
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NgTemplateOutlet } from '@angular/common';
 import { filter, map } from 'rxjs';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { AccountApiService } from '../core/api/account-api.service';
@@ -79,11 +79,11 @@ type QuotaWarning = {
   imports: [
     RouterOutlet,
     ConsoleWorkspaceComponent,
+    ConsoleSidebarComponent,
     ConsoleBrandRowComponent,
     ConsoleNavigationLinksComponent,
     RouterLink,
     RouterLinkActive,
-    NgTemplateOutlet,
     DsIconComponent,
     DsBannerComponent,
     DsModalDirective,
@@ -203,7 +203,8 @@ export class ConsoleShellLayout {
     { label: 'Ajustes', path: '/settings', icon: 'settings' },
   ];
   readonly accountItems: ConsoleNavItem[] = [
-    { label: 'Mi perfil', path: '/profile', icon: 'user' },
+    { label: 'Mi cuenta', path: '/profile', icon: 'user' },
+    { label: 'Seguridad', path: '/profile/security', icon: 'shieldCheck' },
     { label: 'Tu plan', path: '/plans', icon: 'creditCard' },
     { label: 'Facturación', path: '/billing', icon: 'creditCard' },
     { label: 'Centro de ayuda', path: '/help', icon: 'circleHelp' },

@@ -16,6 +16,7 @@ describe('operatorCan', () => {
     for (const permission of [
       'billing.grant',
       'operators.manage',
+      'accounts.recover',
       'integrations.manage',
       'tenants.delete',
     ] as const) {

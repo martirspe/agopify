@@ -54,6 +54,7 @@ export type PlatformOverview = {
   suspended: number;
   expiring: number;
 };
+export type PlatformMember = { role: 'OWNER' | 'ADMIN' | 'AGENT'; user: { id: string; fullName: string | null; email: string; passwordLoginEnabled: boolean; emailVerifiedAt: string | null } };
 export type PlatformDetail = PlatformTenant & {
   channels: { id: string; type: string; healthStatus: string }[];
   usage: {

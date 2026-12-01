@@ -11,9 +11,15 @@
   "
 >
   @if (googleAvailable() && phase() !== 'code') {
-    <ds-button variant="secondary" [block]="true" [disabled]="submitting()" (click)="google()"
-      >Continuar con Google</ds-button
+    <ds-button
+      variant="secondary"
+      [block]="true"
+      [disabled]="submitting()"
+      (click)="google()"
     >
+      <ds-icon name="google" [size]="1.125" />
+      Continuar con Google
+    </ds-button>
     <p class="auth-divider">o continúa con tu correo</p>
   }
   @if (errorMessage(); as error) {
@@ -94,7 +100,7 @@
               formControlName="password"
               [type]="showPassword() ? 'text' : 'password'"
               autocomplete="current-password"
-              maxlength="128"
+              maxlength="256"
               [attr.aria-invalid]="!!passwordError()"
               [attr.aria-describedby]="passwordError() ? 'login-password-error' : null" /><button
               type="button"
@@ -162,7 +168,11 @@
     />
   }
   <div authFooter>
-    @if (!isPlatform) {
+    @if (isPlatform) {
+      <p class="auth-switch">
+        <a routerLink="/auth/login">Acceso a mi negocio</a>
+      </p>
+    } @else {
       <p class="auth-switch">
         ¿Aún no tienes cuenta?
         <a routerLink="/auth/register" [queryParams]="{ redirect: redirectTarget() }"
@@ -170,10 +180,5 @@
         >
       </p>
     }
-    <p class="auth-switch">
-      <a [routerLink]="isPlatform ? '/auth/login' : '/platform/login'">{{
-        isPlatform ? 'Acceso a mi negocio' : 'Acceso de Operaciones'
-      }}</a>
-    </p>
   </div>
 </app-auth-shell>

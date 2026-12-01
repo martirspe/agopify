@@ -8,7 +8,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { AuthResponseInterceptor } from '../auth/auth-browser';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { RateLimit } from '../rate-limit/rate-limit.decorator';
 import {
   CurrentOperator,
   PlatformPermissions,
@@ -20,9 +21,11 @@ import {
   PlatformListDto,
   PlatformOperatorDto,
   PlatformSuspensionDto,
+  PlatformRecoveryDto,
 } from './platform-operations.dto';
 
 @ApiTags('platform-operations')
+@ApiBearerAuth()
 @PlatformPermissions()
 @UseInterceptors(AuthResponseInterceptor)
 @Controller('platform')
@@ -45,6 +48,16 @@ export class PlatformOperationsController {
   @PlatformPermissions('billing.read')
   tenantPayments(@Param('id') id: string, @Query() query: PlatformListDto) {
     return this.operations.payments(query, id);
+  }
+  @Get('tenants/:id/members')
+  @PlatformPermissions('accounts.recover')
+  members(@Param('id') id: string) { return this.operations.members(id); }
+
+  @Post('tenants/:id/members/:userId/recovery')
+  @PlatformPermissions('accounts.recover')
+  @RateLimit('platform-account-recovery', 5)
+  recoverMember(@CurrentOperator() operator: PlatformOperator, @Param('id') id: string, @Param('userId') userId: string, @Body() dto: PlatformRecoveryDto) {
+    return this.operations.recoverMember(operator.userId, id, userId, dto.reason);
   }
   @Post('tenants/:id/activation')
   @PlatformPermissions('billing.grant')

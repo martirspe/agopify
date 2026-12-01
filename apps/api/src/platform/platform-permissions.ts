@@ -23,6 +23,8 @@ export const PLATFORM_PERMISSIONS = [
   'audit.read',
   /** Grant, change or revoke operators from the console. */
   'operators.manage',
+  /** Send a recovery link to a business member; never set or read their password. */
+  'accounts.recover',
 ] as const;
 
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];

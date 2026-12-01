@@ -184,7 +184,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'profile/security',
+        data: { security: true },
+        canDeactivate: [(component: import('./features/profile/profile.page').ProfilePage) => component.canLeave()],
+        loadComponent: () => import('./features/profile/profile.page').then((m) => m.ProfilePage),
+      },
+      {
         path: 'profile',
+        canDeactivate: [(component: import('./features/profile/profile.page').ProfilePage) => component.canLeave()],
         loadComponent: () =>
           import('./features/profile/profile.page').then((m) => m.ProfilePage),
       },

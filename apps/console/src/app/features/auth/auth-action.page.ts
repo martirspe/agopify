@@ -22,7 +22,7 @@ import { AuthApiService } from '../../core/auth/auth-api.service';
 import { authRedirect } from '../../core/auth/auth-redirect';
 import { AuthShellComponent } from './auth-shell.component';
 import { authErrorMessage, CHALLENGE_PENDING } from './auth-errors';
-import { fieldError, focusFirstInvalid, passwordBytesValidator } from './auth-form';
+import { accountPasswordValidator, fieldError, focusFirstInvalid } from './auth-form';
 import { AuthCodeEntryComponent } from './auth-code-entry.component';
 import { AuthCodeCooldown } from './auth-code-cooldown';
 
@@ -121,8 +121,7 @@ export class AuthActionPage {
     if (this.mode === 'reset') {
       this.form.controls.password.setValidators([
         Validators.required,
-        Validators.minLength(8),
-        passwordBytesValidator,
+        accountPasswordValidator,
       ]);
       this.form.controls.confirm.setValidators([Validators.required]);
     }
@@ -150,7 +149,7 @@ export class AuthActionPage {
     return fieldError(this.form.controls[name], {
       required: 'Completa este campo.',
       email: 'Escribe un correo válido.',
-      minlength: 'Usa al menos 8 caracteres.',
+      minlength: 'Usa al menos 15 caracteres.',
     });
   }
 

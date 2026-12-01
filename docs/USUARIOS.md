@@ -36,9 +36,19 @@ La persona entra a `/auth/register` y completa su nombre, correo y nombre del ne
 - El mensaje de solicitud no revela si existe una cuenta. Los códigos de una acción no permiten completar otra.
 - API: `POST /api/v1/auth/login-code/request` y `/login-code/verify`.
 
+### Seguridad de la cuenta
+
+- **Mi cuenta → Seguridad** (`/profile/security`) permite establecer la primera contraseña sin pedir una anterior. Se solicita un código al correo de la cuenta, vinculado a la sesión actual: dura 10 minutos, admite cinco intentos y se consume una sola vez. Reenvío tras 60 segundos y máximo de cinco solicitudes por cuenta por hora.
+- Para cambiar una contraseña existente se comprueba la actual. Crear, cambiar y recuperar comparten una política de 15 a 128 caracteres Unicode, frases y espacios permitidos, sin reglas de composición ni caducidad periódica. Se rechazan contraseñas de la lista local de valores comunes; no se consulta una base externa de filtraciones.
+- Las nuevas contraseñas se almacenan con scrypt versionado; las existentes en bcrypt siguen siendo válidas. No cambia el esquema de datos. El inicio de sesión continúa aceptando las contraseñas anteriores.
+- Crear o cambiar cierra las otras sesiones de la cuenta, incluidas las de plataforma si las hubiera, y mantiene la sesión actual. Recuperar cierra todas. Se invalidan los enlaces de recuperación y los códigos pendientes de acceso y verificación; se intenta enviar un aviso por correo sin revertir el cambio si falla la entrega. Los tokens de acceso emitidos con identificador de sesión dejan de autorizar al revocarla.
+- La pantalla muestra la sesión actual y las otras sesiones de negocio, permite cerrarlas individualmente o cerrar las demás, y distingue errores de actualización de una lista vacía.
+- En **Plataforma → Negocios → detalle → Acceso de los miembros**, Superadmin puede enviar al miembro elegido un enlace de creación/restablecimiento. Requiere `accounts.recover`, motivo y confirmación; no permite escribir ni consultar contraseñas ni cambiar roles. Excluye cuentas con rol de plataforma.
+- Los envíos administrativos comparten el límite por cuenta de recuperación (60 segundos entre solicitudes, cinco por hora), tienen límite por IP y registran solicitud, envío o fallo en auditoría. Solo se guarda el hash del motivo, sin correo, contraseña, código ni enlace.
+
 ### Google, verificación y recuperación
 
-- Google usa autorización del lado del servidor, PKCE y un estado de un solo uso vinculado al navegador. Un correo ya registrado no se vincula automáticamente: el usuario inicia sesión y elige **Vincular mi cuenta de Google** desde Mi perfil, usando el mismo correo.
+- Google usa autorización del lado del servidor, PKCE y un estado de un solo uso vinculado al navegador. Un correo ya registrado no se vincula automáticamente: el usuario inicia sesión y elige **Vincular mi cuenta de Google** desde Mi cuenta → Seguridad, usando el mismo correo.
 - Las cuentas nuevas de Google también requieren nombre, negocio y aceptación de términos. Un acceso no crea negocios de forma implícita.
 - `/auth/verify-email` permite confirmar por código; los enlaces enviados al correo siguen funcionando. Las cuentas existentes conservan acceso mientras verifican su dirección.
 - `/auth/forgot-password` solicita el enlace de recuperación; `/auth/reset-password` define la nueva contraseña. El enlace vence a los 20 minutos, se usa una vez y revoca todas las sesiones al consumirse. La nueva contraseña no inicia sesión automáticamente.

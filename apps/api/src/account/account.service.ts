@@ -1,6 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { MembershipRole } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
+import { hashPassword, verifyPassword } from '../auth/password-hash';
+import { assertPasswordPolicy } from '../auth/password-policy';
+import { AuthEmailService } from '../auth/auth-email.service';
 import { AuthService } from '../auth/auth.service';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { PrismaService } from '../prisma/prisma.service';
@@ -25,6 +29,8 @@ export class AccountService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
+    private readonly email: AuthEmailService,
+    private readonly config: ConfigService,
   ) {}
 
   async profile(user: AuthUserPayload): Promise<AccountProfile> {
@@ -67,30 +73,75 @@ export class AccountService {
     return this.profile(user);
   }
 
-  /** Other devices are signed out; access tokens they already hold expire within 15 minutes. */
-  async changePassword(user: AuthUserPayload, dto: ChangePasswordDto): Promise<{ revokedSessions: number }> {
+  private codeDigest(challenge: string, code: string): string {
+    return createHmac('sha256', this.config.getOrThrow<string>('JWT_REFRESH_SECRET')).update(`account-password:${challenge}:${code}`).digest('hex');
+  }
+
+  async requestPasswordCode(user: AuthUserPayload) {
+    if (!user.sessionId) throw new UnauthorizedException('Vuelve a iniciar sesión para establecer tu contraseña.');
+    const challengeId = randomBytes(48).toString('hex');
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const action = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.userId} FOR UPDATE`;
+      const account = await tx.user.findUnique({ where: { id: user.userId }, select: { passwordLoginEnabled: true, email: true } });
+      if (!account || account.passwordLoginEnabled) throw new BadRequestException('Tu cuenta ya tiene contraseña. Usa Cambiar contraseña.');
+      const active = await tx.refreshToken.findFirst({ where: { userId: user.userId, sessionId: user.sessionId, platform: false, revokedAt: null, expiresAt: { gt: new Date() } } });
+      if (!active) throw new UnauthorizedException('La sesión terminó. Vuelve a iniciar sesión.');
+      const recent = await tx.authAction.findFirst({ where: { userId: user.userId, purpose: 'account-password', createdAt: { gt: new Date(Date.now() - 60_000) } } });
+      const hourly = await tx.authAction.count({ where: { userId: user.userId, purpose: 'account-password', createdAt: { gt: new Date(Date.now() - 3600_000) } } });
+      if (recent || hourly >= 5) throw new HttpException('Espera antes de solicitar otro código.', HttpStatus.TOO_MANY_REQUESTS);
+      await tx.authAction.updateMany({ where: { userId: user.userId, purpose: 'account-password', consumedAt: null }, data: { consumedAt: new Date() } });
+      const created = await tx.authAction.create({ data: { userId: user.userId, purpose: 'account-password', tokenHash: hashAuthToken(challengeId), codeHash: this.codeDigest(challengeId, code), context: { sessionId: user.sessionId }, expiresAt: new Date(Date.now() + 10 * 60_000) } });
+      return { id: created.id, email: account.email };
+    });
+    try { await this.email.sendCode(action.email, 'account-password', code); }
+    catch (error) {
+      await this.prisma.authAction.updateMany({ where: { id: action.id, consumedAt: null }, data: { consumedAt: new Date() } });
+      throw error;
+    }
+    return { challengeId, expiresIn: 600, resendAfter: 60 };
+  }
+
+  /** Verification and credential mutation share a transaction; failed guesses commit their counter. */
+  async changePassword(user: AuthUserPayload, dto: ChangePasswordDto) {
+    assertPasswordPolicy(dto.newPassword);
     const account = await this.prisma.user.findUnique({
       where: { id: user.userId },
-      select: { passwordHash: true },
+      select: { passwordHash: true, passwordLoginEnabled: true, email: true },
     });
-    if (!account || !(await bcrypt.compare(dto.currentPassword, account.passwordHash))) {
+    if (!account) throw new NotFoundException('No encontramos tu cuenta.');
+    if (account.passwordLoginEnabled && (!dto.currentPassword || !(await verifyPassword(dto.currentPassword, account.passwordHash)))) {
       throw new BadRequestException('Tu contraseña actual no es correcta.');
     }
     if (dto.currentPassword === dto.newPassword) {
       throw new BadRequestException('La nueva contraseña debe ser distinta de la actual.');
     }
-    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
-    return this.prisma.$transaction(async (tx) => {
+    const passwordHash = await hashPassword(dto.newPassword);
+    const result = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.userId} FOR UPDATE`;
-      const current = await tx.user.findUnique({ where: { id: user.userId }, select: { passwordHash: true } });
-      if (!current || current.passwordHash !== account.passwordHash) throw new BadRequestException('Tu contraseña cambió. Vuelve a intentarlo.');
+      const current = await tx.user.findUnique({ where: { id: user.userId }, select: { passwordHash: true, passwordLoginEnabled: true } });
+      if (!current || current.passwordHash !== account.passwordHash || current.passwordLoginEnabled !== account.passwordLoginEnabled) throw new BadRequestException('Tu contraseña cambió. Vuelve a intentarlo.');
       const currentToken = dto.refreshToken ? await tx.refreshToken.findFirst({ where: { userId: user.userId, tokenHash: hashAuthToken(dto.refreshToken), platform: false }, select: { sessionId: true } }) : null;
       const keepSession = user.sessionId ?? currentToken?.sessionId;
-      await tx.user.update({ where: { id: user.userId }, data: { passwordHash, passwordLoginEnabled: true } });
-      const revoked = await tx.refreshToken.updateMany({ where: { userId: user.userId, platform: false, revokedAt: null, ...(keepSession ? { sessionId: { not: keepSession } } : {}) }, data: { revokedAt: new Date() } });
-      await tx.authAction.updateMany({ where: { userId: user.userId, purpose: { in: ['reset', 'google'] }, consumedAt: null }, data: { consumedAt: new Date() } });
+      if (!keepSession) throw new UnauthorizedException('Vuelve a iniciar sesión para continuar.');
+      const active = await tx.refreshToken.findFirst({ where: { userId: user.userId, sessionId: keepSession, platform: false, revokedAt: null, expiresAt: { gt: new Date() } } });
+      if (!active) throw new UnauthorizedException('La sesión terminó. Vuelve a iniciar sesión.');
+      if (!account.passwordLoginEnabled) {
+        if (!dto.challengeId || !dto.code) return null;
+        const action = await tx.authAction.findUnique({ where: { tokenHash: hashAuthToken(dto.challengeId) } });
+        const context = action?.context as { sessionId?: string } | null;
+        if (!action || action.userId !== user.userId || action.purpose !== 'account-password' || context?.sessionId !== keepSession || action.consumedAt || action.expiresAt <= new Date() || action.attempts >= 5 || !action.codeHash) return null;
+        const valid = timingSafeEqual(Buffer.from(this.codeDigest(dto.challengeId, dto.code), 'hex'), Buffer.from(action.codeHash, 'hex'));
+        await tx.authAction.update({ where: { id: action.id }, data: { attempts: { increment: 1 }, ...(valid || action.attempts >= 4 ? { consumedAt: new Date() } : {}) } });
+        if (!valid) return null;
+      }
+      await tx.user.update({ where: { id: user.userId }, data: { passwordHash, passwordLoginEnabled: true, ...(!account.passwordLoginEnabled ? { emailVerifiedAt: new Date() } : {}) } });
+      const revoked = await tx.refreshToken.updateMany({ where: { userId: user.userId, revokedAt: null, ...(keepSession ? { sessionId: { not: keepSession } } : {}) }, data: { revokedAt: new Date() } });
+      await tx.authAction.updateMany({ where: { userId: user.userId, purpose: { in: ['reset', 'google', 'account-password', 'login-code', 'signup-code', 'verify-code'] }, consumedAt: null }, data: { consumedAt: new Date() } });
       return { revokedSessions: revoked.count };
     });
+    if (!result) throw new BadRequestException('El código no es válido o venció. Solicita otro código si agotaste los cinco intentos.');
+    return { ...result, notificationSent: await this.email.passwordChanged(account.email) };
   }
 
   async revokeOtherSessions(user: AuthUserPayload, refreshToken: string): Promise<{ revokedSessions: number }> {

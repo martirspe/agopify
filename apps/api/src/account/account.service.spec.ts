@@ -1,3 +1,5 @@
+import { ConfigService } from '@nestjs/config';
+import type { AuthEmailService } from '../auth/auth-email.service';
 import { BadRequestException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import type { AuthService } from '../auth/auth.service';
@@ -15,7 +17,7 @@ const user: AuthUserPayload = {
 function setup(passwordHash = '') {
   const prisma = {
     user: {
-      findUnique: jest.fn().mockResolvedValue({ passwordHash }),
+      findUnique: jest.fn().mockResolvedValue({ passwordHash, passwordLoginEnabled: true, email: 'fixture@example.test' }),
       update: jest.fn().mockResolvedValue({}),
     },
     membership: {
@@ -31,7 +33,7 @@ function setup(passwordHash = '') {
   };
   const transactional = { ...prisma, $transaction: async <T>(callback: (tx: typeof prisma) => Promise<T>) => callback(prisma) };
   const auth = { revokeOtherSessions: jest.fn().mockResolvedValue(1) };
-  const service = new AccountService(transactional as unknown as PrismaService, auth as unknown as AuthService);
+  const service = new AccountService(transactional as unknown as PrismaService, auth as unknown as AuthService, { passwordChanged: jest.fn().mockResolvedValue(true) } as unknown as AuthEmailService, new ConfigService({ JWT_REFRESH_SECRET: 'synthetic-test-secret' }));
   return { prisma, auth, service };
 }
 
@@ -56,7 +58,7 @@ describe('AccountService', () => {
     const { prisma, auth, service } = setup(await bcrypt.hash('actual-123', 4));
 
     await expect(
-      service.changePassword(user, { currentPassword: 'otra-clave', newPassword: 'nueva-clave-1' }),
+      service.changePassword(user, { currentPassword: 'otra-clave', newPassword: 'nueva-clave-larga-1' }),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
       service.changePassword(user, { currentPassword: 'actual-123', newPassword: 'actual-123' }),
@@ -65,12 +67,12 @@ describe('AccountService', () => {
 
     const result = await service.changePassword(user, {
       currentPassword: 'actual-123',
-      newPassword: 'nueva-clave-1',
+      newPassword: 'nueva-clave-larga-1',
       refreshToken: 'this-device',
     });
     expect(prisma.user.update).toHaveBeenCalledTimes(1);
     expect(auth.revokeOtherSessions).not.toHaveBeenCalled();
-    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'user-1', platform: false, revokedAt: null, sessionId: { not: 'current-session' } } }));
-    expect(result).toEqual({ revokedSessions: 1 });
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'user-1', revokedAt: null, sessionId: { not: 'current-session' } } }));
+    expect(result).toMatchObject({ revokedSessions: 1 });
   });
 });

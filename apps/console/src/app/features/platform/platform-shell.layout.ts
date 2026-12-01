@@ -1,3 +1,4 @@
+import { ConsoleSidebarComponent } from '../../layout/console-sidebar.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,7 +8,6 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { NgTemplateOutlet } from '@angular/common';
 import { ConsoleWorkspaceComponent } from '../../layout/console-workspace.component';
 import { ConsoleBrandRowComponent } from '../../layout/console-brand-row.component';
 import {
@@ -24,8 +24,8 @@ import type { PlatformPage } from './platform.page';
   standalone: true,
   imports: [
     RouterOutlet,
-    NgTemplateOutlet,
     ConsoleWorkspaceComponent,
+    ConsoleSidebarComponent,
     ConsoleBrandRowComponent,
     ConsoleNavigationLinksComponent,
     ConsoleRailTooltipDirective,

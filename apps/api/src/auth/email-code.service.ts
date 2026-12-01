@@ -145,9 +145,12 @@ export class EmailCodeService {
   }
 
   async verify(dto: VerifyEmailCodeDto, purpose: Purpose) {
+    const tokenHash = hashAuthToken(dto.challengeId);
+    const owner = await this.prisma.authAction.findUnique({ where: { tokenHash }, select: { userId: true } });
     const result = await this.prisma.$transaction(async (tx) => {
+      // Credential changes revoke pending codes under this same user lock, before action locks.
+      if (owner?.userId) await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${owner.userId} FOR UPDATE`;
       // Serialize every guess for this challenge; a failed guess must commit its attempt counter.
-      const tokenHash = hashAuthToken(dto.challengeId);
       await tx.$queryRaw`SELECT id FROM "AuthAction" WHERE "tokenHash" = ${tokenHash} FOR UPDATE`;
       const action = await tx.authAction.findUnique({ where: { tokenHash } });
       if (

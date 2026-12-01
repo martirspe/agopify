@@ -18,6 +18,17 @@ export function passwordBytesValidator(control: AbstractControl): ValidationErro
   return typeof control.value === 'string' && new TextEncoder().encode(control.value).length > 72 ? { passwordBytes: true } : null;
 }
 
+/** Account credentials count Unicode code points; legacy invite forms retain their byte limit. */
+export function accountPasswordValidator(control: AbstractControl): ValidationErrors | null {
+  const length = typeof control.value === 'string' ? [...control.value].length : 0;
+  if (!length) return null;
+  return length < 15 ? { minlength: true } : length > 128 ? { maxlength: true } : null;
+}
+
+export function accountPasswordMaxLengthValidator(control: AbstractControl): ValidationErrors | null {
+  return typeof control.value === 'string' && [...control.value].length > 128 ? { maxlength: true } : null;
+}
+
 export function focusFirstInvalid(host: ElementRef<HTMLElement>): void {
   host.nativeElement.querySelector<HTMLElement>('input.ng-invalid')?.focus();
 }

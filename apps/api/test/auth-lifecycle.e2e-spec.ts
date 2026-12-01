@@ -18,7 +18,7 @@ describe('Business auth lifecycle (isolated database)', () => {
   const users: string[] = [];
   const tenants: string[] = [];
   const deliveries: Array<{ to: string; purpose: string; token: string }> = [];
-  const mail = { available: true, send: jest.fn(async (to: string, purpose: string, token: string) => { deliveries.push({ to, purpose, token }); }) };
+  const mail = { available: true, passwordChanged: jest.fn().mockResolvedValue(true), send: jest.fn(async (to: string, purpose: string, token: string) => { deliveries.push({ to, purpose, token }); }) };
   const browser = () => ({ origin, 'x-requested-with': 'AgopifyConsole' });
   const password = 'initial-password-123';
   const cookieOf = (response: { cookies: Array<{ name: string; value: string }> }) => response.cookies.find((c) => c.name === 'agopify_refresh')?.value ?? '';

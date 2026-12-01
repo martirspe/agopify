@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsButtonComponent, DsConfirmService, DsIconComponent, DsFormSectionComponent, DsDisclosureComponent, DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent, DsEmptyStateComponent } from '@agopify/ui';
 import { AccountApiService, AccountSession } from '../../core/api/account-api.service';
-import { passwordBytesValidator } from '../auth/auth-form';
+
 import { messageFrom } from '../../core/api/api-error';
 import { AuthApiService, type MembershipRole } from '../../core/auth/auth-api.service';
 import { initialsOf, passwordStrength } from './profile-utils';
+import { accountPasswordMaxLengthValidator, accountPasswordValidator } from '../auth/auth-form';
 
 type Notice = { tone: 'success' | 'danger'; text: string };
 type PasswordField = 'current' | 'next' | 'confirm';
@@ -28,7 +29,14 @@ const MONTH_YEAR = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'nume
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfilePage {
+  readonly securityPage = inject(ActivatedRoute).snapshot.data['security'] === true;
   private readonly account = inject(AccountApiService);
+  readonly challengeId = signal('');
+  readonly code = signal('');
+  readonly requestingCode = signal(false);
+  readonly resendSeconds = signal(0);
+  private cooldown?: ReturnType<typeof setInterval>;
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthApiService);
   private readonly fb = inject(FormBuilder);
   private readonly confirmDialog = inject(DsConfirmService);
@@ -47,7 +55,7 @@ export class ProfilePage {
   readonly loggingOut = signal(false);
   readonly refreshingSessions = signal(false);
   readonly sessionsStale = signal(false);
-  readonly busy = computed(() => this.loading() || this.savingName() || this.savingPassword() || this.revoking() || this.loggingOut() || this.refreshingSessions());
+  readonly busy = computed(() => this.loading() || this.savingName() || this.savingPassword() || this.revoking() || this.loggingOut() || this.refreshingSessions() || this.securityBusy() || this.requestingCode());
   private loadInFlight = false;
   readonly nameNotice = signal<Notice | null>(null);
   readonly passwordNotice = signal<Notice | null>(null);
@@ -58,10 +66,11 @@ export class ProfilePage {
   readonly nameForm = this.fb.nonNullable.group({
     fullName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
   });
+  private readonly nameValues = toSignal(this.nameForm.valueChanges, { initialValue: this.nameForm.getRawValue() });
 
   readonly passwordForm = this.fb.nonNullable.group({
-    currentPassword: ['', [Validators.required, Validators.maxLength(128)]],
-    newPassword: ['', [Validators.required, Validators.minLength(8), passwordBytesValidator]],
+    currentPassword: ['', [Validators.required, accountPasswordMaxLengthValidator]],
+    newPassword: ['', [Validators.required, accountPasswordValidator]],
     confirmPassword: ['', [Validators.required]],
   });
 
@@ -89,18 +98,21 @@ export class ProfilePage {
   readonly otherSessions = computed(() => Math.max((this.profile()?.activeSessions ?? 1) - 1, 0));
 
   constructor() {
+    this.destroyRef.onDestroy(() => { if (this.cooldown) clearInterval(this.cooldown); this.passwordForm.reset(); this.code.set(''); this.challengeId.set(''); });
     void this.load();
     void this.auth.config().then((config) => { this.googleAvailable.set(config.google); this.emailAvailable.set(config.email); }).catch(() => undefined);
   }
 
   async load(): Promise<void> {
-    if (this.loadInFlight || this.savingName() || this.savingPassword() || this.revoking() || this.loggingOut() || this.refreshingSessions()) return;
+    if (this.loadInFlight || this.savingName() || this.savingPassword() || this.revoking() || this.loggingOut() || this.refreshingSessions() || this.securityBusy() || this.requestingCode()) return;
     this.loadInFlight = true;
     this.loading.set(true);
     this.loadError.set(false);
     try {
       const profile = await this.account.load();
       this.nameForm.reset({ fullName: profile.fullName ?? '' });
+      this.passwordForm.controls.currentPassword.setValidators(profile.passwordLoginEnabled ? [Validators.required, accountPasswordMaxLengthValidator] : []);
+      this.passwordForm.controls.currentPassword.updateValueAndValidity();
       this.sessionsStale.set(false);
       try { this.sessions.set(await this.account.sessions()); } catch { this.sessionsStale.set(true); }
     } catch {
@@ -109,6 +121,12 @@ export class ProfilePage {
       this.loading.set(false);
       this.loadInFlight = false;
     }
+  }
+
+  async canLeave(): Promise<boolean> {
+    if (this.busy()) return false;
+    if (!this.hasNameChanges() && !this.passwordForm.dirty && !this.code()) return true;
+    return this.confirmDialog.confirm({ title: '¿Salir sin guardar?', message: 'Los cambios de tu cuenta todavía no se han guardado.', confirmLabel: 'Salir sin guardar', cancelLabel: 'Seguir editando' });
   }
 
   async saveName(): Promise<void> {
@@ -135,6 +153,10 @@ export class ProfilePage {
 
   async changePassword(): Promise<void> {
     if (this.busy() || this.loadError() || !this.profile()) return;
+    if (!this.profile()?.passwordLoginEnabled && (!this.challengeId() || !/^\d{6}$/.test(this.code()))) {
+      this.passwordNotice.set({ tone: 'danger', text: 'Solicita e ingresa el código de 6 dígitos enviado a tu correo.' });
+      return;
+    }
     if (this.passwordForm.invalid || this.mismatch()) {
       this.passwordForm.markAllAsTouched();
       this.passwordNotice.set({ tone: 'danger', text: 'Revisa los campos de contraseña antes de continuar.' });
@@ -144,14 +166,18 @@ export class ProfilePage {
     this.savingPassword.set(true);
     this.passwordNotice.set(null);
     try {
-      const { revokedSessions } = await this.account.changePassword(currentPassword, newPassword);
+      const wasEnabled = this.profile()?.passwordLoginEnabled;
+      const { revokedSessions, notificationSent } = await this.account.changePassword(this.profile()?.passwordLoginEnabled ? currentPassword : undefined, newPassword,
+        this.profile()?.passwordLoginEnabled ? undefined : { challengeId: this.challengeId(), code: this.code() });
       this.passwordForm.reset();
+      this.challengeId.set(''); this.code.set('');
+      this.profile.update(profile => profile ? { ...profile, passwordLoginEnabled: true } : profile);
+      this.passwordForm.controls.currentPassword.setValidators([Validators.required, accountPasswordMaxLengthValidator]);
+      this.passwordForm.controls.currentPassword.updateValueAndValidity();
       this.visible.set({ current: false, next: false, confirm: false });
       this.passwordNotice.set({
         tone: 'success',
-        text: revokedSessions
-          ? `Contraseña actualizada. Cerramos ${this.sessionsLabel(revokedSessions)} en otros dispositivos.`
-          : 'Contraseña actualizada.',
+        text: `${wasEnabled ? 'Contraseña actualizada.' : 'Contraseña establecida. Ya puedes usarla para iniciar sesión.'}${revokedSessions ? ' Cerramos las demás sesiones.' : ''}${notificationSent === false ? ' No pudimos enviarte el aviso por correo.' : ''}`,
       });
       await this.refreshSessions();
     } catch (error) {
@@ -159,6 +185,20 @@ export class ProfilePage {
     } finally {
       this.savingPassword.set(false);
     }
+  }
+
+  async requestPasswordCode(): Promise<void> {
+    if (this.busy() || this.loadError() || this.resendSeconds() > 0) return;
+    this.requestingCode.set(true); this.passwordNotice.set(null);
+    try {
+      const challenge = await this.account.requestPasswordCode();
+      this.challengeId.set(challenge.challengeId); this.code.set('');
+      this.resendSeconds.set(challenge.resendAfter);
+      if (this.cooldown) clearInterval(this.cooldown);
+      this.cooldown = setInterval(() => { this.resendSeconds.update(n => Math.max(0, n - 1)); if (!this.resendSeconds() && this.cooldown) clearInterval(this.cooldown); }, 1000);
+      this.passwordNotice.set({ tone: 'success', text: 'Enviamos un código a tu correo. Vence en 10 minutos y admite hasta cinco intentos.' });
+    } catch (error) { this.passwordNotice.set({ tone: 'danger', text: messageFrom(error, 'No pudimos enviar el código. Vuelve a intentarlo.') }); }
+    finally { this.requestingCode.set(false); }
   }
 
   async revokeOtherSessions(): Promise<void> {
@@ -209,6 +249,7 @@ export class ProfilePage {
   }
 
   hasNameChanges(): boolean {
+    this.nameValues();
     return !!this.profile() && this.nameForm.controls.fullName.value !== (this.profile()?.fullName ?? '');
   }
 
@@ -216,9 +257,8 @@ export class ProfilePage {
     const field = this.passwordForm.controls[control];
     if (control === 'confirmPassword' && this.mismatch()) return 'Las contraseñas no coinciden.';
     if (!field.touched || !field.invalid) return null;
-    if (field.hasError('passwordBytes')) return 'La nueva contraseña puede tener hasta 72 bytes.';
     if (field.hasError('maxlength')) return 'Usa un máximo de 128 caracteres.';
-    if (field.hasError('minlength')) return 'Usa al menos 8 caracteres.';
+    if (field.hasError('minlength')) return 'Usa al menos 15 caracteres.';
     return control === 'currentPassword' ? 'Escribe tu contraseña actual.' : control === 'newPassword' ? 'Escribe la nueva contraseña.' : 'Repite la nueva contraseña.';
   }
 
@@ -261,6 +301,7 @@ export class ProfilePage {
   async revokeSession(session: AccountSession): Promise<void> {
     if (this.busy() || this.securityBusy() || session.current) return;
     if (!await this.confirmDialog.confirm({ title: '¿Cerrar esta sesión?', message: 'Este dispositivo tendrá que iniciar sesión de nuevo.', confirmLabel: 'Cerrar sesión', cancelLabel: 'Cancelar', tone: 'danger' })) return;
+    if (this.busy() || this.loadError()) return;
     this.securityBusy.set(true);
     try { await this.account.revokeSession(session.sessionId); await this.refreshSessions(); this.sessionNotice.set({ tone: 'success', text: 'Sesión cerrada.' }); }
     catch (error) { this.sessionNotice.set({ tone: 'danger', text: messageFrom(error, 'No pudimos cerrar esa sesión.') }); }

@@ -286,7 +286,7 @@ export class AuthController {
             result.tokens.refreshExpiresAt,
           );
           destination = '/auth/google/callback';
-        } else if ('linked' in result) destination = '/profile?google=linked';
+        } else if ('linked' in result) destination = '/profile/security?google=linked';
         else if ('linkRequired' in result)
           destination = '/auth/login?google=link-required';
         else destination = '/auth/register?google=signup';

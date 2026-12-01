@@ -8,7 +8,7 @@ import {
   Matches,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { PasswordByteLimit } from '../password-policy';
+import { AccountPassword } from '../password-policy';
 import { ApiProperty, OmitType } from '@nestjs/swagger';
 
 export const TERMS_REQUIRED =
@@ -23,11 +23,10 @@ export class RegisterDto {
   )
   email!: string;
 
-  @ApiProperty({ minLength: 8 })
+  @ApiProperty({ minLength: 15, maxLength: 128 })
   @IsString()
-  @MinLength(8)
-  @MaxLength(72)
-  @PasswordByteLimit()
+  @MaxLength(256)
+  @AccountPassword()
   password!: string;
 
   @ApiProperty({ example: 'María Pérez' })
@@ -121,11 +120,10 @@ export class ActionTokenDto {
 }
 
 export class ResetPasswordDto extends ActionTokenDto {
-  @ApiProperty({ minLength: 8, maxLength: 72 })
+  @ApiProperty({ minLength: 15, maxLength: 128 })
   @IsString()
-  @MinLength(8)
-  @MaxLength(72)
-  @PasswordByteLimit()
+  @MaxLength(256)
+  @AccountPassword()
   password!: string;
 }
 
