@@ -2,7 +2,7 @@
 
 Implemented behaviour lives in the sales engine. See:
 
-- `docs/AI-SALES-ENGINE.md` → Datos y memoria / Redis
+- `docs/ai-core/AI-SALES-ENGINE.md` → Datos y memoria / Redis
 - Code: `sales-memory.service.ts`, `memory-policy.ts`, `sales-state.ts`, `sales-context.ts`
 - Models: `Conversation.salesState`, `SalesCustomerMemory`
 

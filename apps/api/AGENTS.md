@@ -15,7 +15,7 @@ Global rules live in the root `AGENTS.md`. Data work: `agopify-data` skill. Auth
 - Controllers carry `@ApiTags`; authenticated ones `@ApiBearerAuth()`. Swagger is the public API contract.
 - New env vars: add to `src/config/env.validation.ts`, `.env.example` and `.env.production.example` with placeholder values only.
 - Payment providers implement `payments/payment-provider.port.ts`; orders and billing never call a vendor directly. Mock provider is used when Mercado Pago credentials are empty.
-- Sales agent / AI Core: `agent-runtime/` (durable path via `conversations/sales-gateway.service.ts`). LLM access goes through `AiModelsModule` in `ai-models/` (`AiModelRouter` + OpenAI adapter), shared with Ago; tools read catalog truth through `sales-agent-tools.service.ts`; deterministic fallback when the model is unavailable. Docs: `docs/ai-core/`, `docs/AI-SALES-ENGINE.md`. Ago runs in `console-assistant/` with separate permissions.
+- Sales agent / AI Core: `agent-runtime/` (durable path via `conversations/sales-gateway.service.ts`). LLM access goes through `AiModelsModule` in `ai-models/` (`AiModelRouter` + OpenAI adapter), shared with Ago; tools read catalog truth through `sales-agent-tools.service.ts`; deterministic fallback when the model is unavailable. Docs: `docs/ai-core/`, `docs/ai-core/AI-SALES-ENGINE.md`. Ago runs in `console-assistant/` with separate permissions.
 - Public store payloads are typed in `packages/contracts`; change the contract and `storefront-mapper.ts` together.
 
 ## Tests

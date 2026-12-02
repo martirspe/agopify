@@ -58,8 +58,6 @@ export type ChatPackDefinition = {
   priceCents: number;
 };
 
-/** Days granted by each paid month. */
-export const PLAN_PERIOD_DAYS = 30;
 /** Trial length; the database default of `Tenant.planExpiresAt` uses the same value. */
 export const PLAN_TRIAL_DAYS = 7;
 export const PLAN_CURRENCY = 'PEN';

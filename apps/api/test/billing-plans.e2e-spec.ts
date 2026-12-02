@@ -15,6 +15,7 @@ import { BillingService } from '../src/billing/billing.service';
 import { currentPeriodStart } from '../src/billing/plan-catalog';
 import { CouponsService } from '../src/coupons/coupons.service';
 import { PlanLimitsService } from '../src/billing/plan-limits.service';
+import { addPlanMonths } from '../src/billing/plan-period';
 import type { AuthUserPayload } from '../src/common/types/auth-user';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -158,7 +159,7 @@ describe('Plan billing (e2e)', () => {
     await billing.simulatePayment(trialOwner, checkout.paymentId);
     const paid = await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } });
     expect(paid).toMatchObject({ planTier: 'START', planTrial: false });
-    expect(paid.planExpiresAt?.getTime()).toBe(planExpiresAt.getTime() + 30 * DAY_MS);
+    expect(paid.planExpiresAt).toEqual(addPlanMonths(planExpiresAt, 1));
     await billing.simulatePayment(trialOwner, checkout.paymentId);
     expect((await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } })).planExpiresAt).toEqual(paid.planExpiresAt);
   });
@@ -197,7 +198,7 @@ describe('Plan billing (e2e)', () => {
     expect(first).toMatchObject({ planTier: 'GROW', planTrial: false });
     // Upgrading from the Inicia trial to Crece starts the paid period immediately.
     expect(first.planExpiresAt?.getTime()).toBeGreaterThan(trial.planExpiresAt?.getTime() ?? 0);
-    expect(Math.abs((first.planExpiresAt?.getTime() ?? 0) - (Date.now() + 30 * DAY_MS))).toBeLessThan(60_000);
+    expect(Math.abs((first.planExpiresAt?.getTime() ?? 0) - addPlanMonths(new Date(), 1).getTime())).toBeLessThan(60_000);
     expect(await limits.getUsage(owner.tenantId)).toMatchObject({
       planStatus: 'ACTIVE',
       conversationQuota: 400,
@@ -217,14 +218,30 @@ describe('Plan billing (e2e)', () => {
     expect(other.planTrial).toBe(true);
   });
 
-  it('charges a prepaid period with its discount and adds all its days', async () => {
+  it('charges a prepaid period with its discount and adds calendar months', async () => {
     const before = await prisma.tenant.findUniqueOrThrow({ where: { id: owner.tenantId } });
     const renewal = await billing.createCheckout(owner, { planTier: 'GROW', months: 3 });
     const payment = await prisma.payment.findUniqueOrThrow({ where: { id: renewal.paymentId } });
     expect(payment).toMatchObject({ planMonths: 3, amountCents: 22_500 });
     await billing.simulatePayment(owner, renewal.paymentId);
     const after = await prisma.tenant.findUniqueOrThrow({ where: { id: owner.tenantId } });
-    expect(after.planExpiresAt?.getTime()).toBe((before.planExpiresAt?.getTime() ?? 0) + 90 * DAY_MS);
+    expect(after.planExpiresAt).toEqual(addPlanMonths(before.planExpiresAt!, 3));
+  });
+
+  it('quotes and applies an annual renewal on the expiry anniversary', async () => {
+    const year = new Date().getUTCFullYear() + 1;
+    const end = new Date(Date.UTC(year, 11, 2, 15));
+    const tenant = await prisma.tenant.create({
+      data: { name: 'Annual renewal', slug: `annual-${run}`, planTier: 'START', planTrial: false, planExpiresAt: end },
+    });
+    tenantIds.push(tenant.id);
+    const annualOwner = user(tenant.id, 'OWNER');
+    const checkout = await billing.createCheckout(annualOwner, { planTier: 'START', months: 12 });
+    const expected = new Date(Date.UTC(year + 1, 11, 2, 15));
+    expect(checkout.estimatedPeriodEnd).toEqual(expected);
+    expect((await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } })).planExpiresAt).toEqual(end);
+    await billing.simulatePayment(annualOwner, checkout.paymentId);
+    expect((await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } })).planExpiresAt).toEqual(expected);
   });
 
   it('adds paid chat packs to this month only, with their AI replies', async () => {

@@ -1,5 +1,5 @@
 import { combineLatest } from 'rxjs';
-import { DatePipe, JsonPipe } from '@angular/common';
+import { DatePipe, JsonPipe, formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -29,6 +29,7 @@ import {
 } from '../../core/api/platform-api.service';
 
 type Section = 'overview' | 'tenants' | 'payments' | 'operators' | 'audit';
+type ActivationKind = 'transfer' | 'courtesy' | 'trial';
 const TITLES: Record<Section, string> = {
   overview: 'Resumen operativo',
   tenants: 'Negocios',
@@ -98,20 +99,12 @@ export class PlatformPage {
     reason: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(300)]],
   });
   readonly activation = this.fb.nonNullable.group({
-    kind: ['transfer', Validators.required],
+    kind: this.fb.nonNullable.control<ActivationKind>('transfer', Validators.required),
     planTier: ['START', Validators.required],
     months: [1, Validators.required],
     amount: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
     reference: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9][A-Za-z0-9/_-]{5,99}$/)]],
-    paidAt: [
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Lima',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(new Date()),
-      Validators.required,
-    ],
+    paidAt: [formatDate(new Date(), 'yyyy-MM-dd', 'en-US', '-0500'), Validators.required],
     reason: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(300)]],
   });
   readonly operator = this.fb.nonNullable.group({
@@ -133,8 +126,12 @@ export class PlatformPage {
         void this.load();
       });
     this.activation.controls.kind.valueChanges.pipe(takeUntilDestroyed()).subscribe((kind) => {
-      if (kind === 'courtesy') this.activation.controls.amount.setValue('0');
-      else this.activation.controls.amount.setValue('');
+      const { amount, reference, paidAt, planTier, months } = this.activation.controls;
+      for (const control of [amount, reference, paidAt, planTier, months]) {
+        if (kind === 'trial') control.disable({ emitEvent: false });
+        else control.enable({ emitEvent: false });
+      }
+      amount.setValue(kind === 'courtesy' ? '0' : '');
     });
   }
 
@@ -329,6 +326,7 @@ export class PlatformPage {
           'tenant.reactivated': 'Negocio reactivado',
           'billing.transfer_recorded': 'Transferencia registrada',
           'billing.courtesy_granted': 'Cortesía otorgada',
+          'billing.trial_granted': 'Prueba habilitada',
           'operator.created': 'Operador creado',
           'operator.granted': 'Acceso de operador habilitado',
           'operator.role_changed': 'Rol de operador actualizado',
@@ -352,13 +350,22 @@ export class PlatformPage {
       )[provider] ?? provider
     );
   }
-  expiresAt(): Date {
-    const tenant = this.detail();
-    const now = new Date();
-    const end = tenant?.planExpiresAt ? new Date(tenant.planExpiresAt) : null;
-    const start =
-      tenant?.planTier === this.activation.controls.planTier.value && end && end > now ? end : now;
-    return new Date(start.getTime() + this.activation.controls.months.value * 30 * 86400000);
+  trialAvailable(tenant: PlatformDetail): boolean {
+    return tenant.planTrial || (!!tenant.planExpiresAt && Date.parse(tenant.planExpiresAt) <= Date.now());
+  }
+
+  activationPlan(tenant: PlatformDetail) {
+    return tenant.plans.find(({ id }) => id === this.activation.controls.planTier.value);
+  }
+
+  activationPeriod(tenant: PlatformDetail) {
+    return this.activationPlan(tenant)?.periods.find(
+      ({ months }) => months === this.activation.controls.months.value,
+    );
+  }
+
+  monthsLabel(months: number) {
+    return months === 1 ? '1 mes' : `${months} meses`;
   }
   invalid(form: 'activation' | 'operator' | 'suspension', field: string) {
     const control = (this[form] as FormGroup).get(field);
@@ -375,6 +382,16 @@ export class PlatformPage {
     const tenant = this.detail();
     if (!tenant) return;
     const value = this.activation.getRawValue();
+    const trial = value.kind === 'trial';
+    const plan = this.activationPlan(tenant);
+    const period = this.activationPeriod(tenant);
+    const planName = trial ? tenant.trial.planName : plan?.name;
+    const expiresAt = trial ? tenant.trial.expiresAt : period?.expiresAt;
+    const duration = trial ? `${tenant.trial.days} días` : period && this.monthsLabel(period.months);
+    if (!planName || !expiresAt || !duration || (trial && !this.trialAvailable(tenant))) {
+      this.error.set('Revisa el plan y el periodo antes de continuar.');
+      return;
+    }
     const amountCents =
       Number(value.amount.split('.')[0]) * 100 +
       Number((value.amount.split('.')[1] ?? '').padEnd(2, '0'));
@@ -382,32 +399,41 @@ export class PlatformPage {
       this.error.set('Ingresa el importe recibido, mayor que cero.');
       return;
     }
+    const operation = trial
+      ? 'Prueba gratuita.'
+      : value.kind === 'transfer'
+        ? `Pago recibido de ${this.money(amountCents, 'PEN')}. Referencia ${value.reference}.`
+        : 'Cortesía por S/ 0.';
+    const replacesCurrent = !trial && plan?.replacesCurrent;
     this.busy.set(true);
     try {
       const confirmed = await this.confirm.confirm({
-        title: value.kind === 'transfer' ? 'Registrar pago y activar plan' : 'Otorgar cortesía',
-        message: `${tenant.name}: ${PLAN_NAMES[value.planTier]}, ${value.months * 30} días. ${value.kind === 'transfer' ? `Pago recibido: S/ ${(amountCents / 100).toFixed(2)}. Referencia: ${value.reference}.` : 'Sin ingresos registrados.'} Vigencia resultante: ${this.expiresAt().toLocaleDateString('es-PE', { timeZone: 'America/Lima' })}.${tenant.planTier !== value.planTier ? ' El cambio sustituye la vigencia del plan anterior y comienza hoy.' : ''}`,
-        confirmLabel: 'Confirmar activación',
+        title: trial ? 'Habilitar prueba' : value.kind === 'transfer' ? 'Registrar pago y activar plan' : 'Otorgar cortesía',
+        message: `${tenant.name} · ${planName} · ${duration}. ${operation} Vencimiento previsto el ${formatDate(expiresAt, 'dd/MM/yyyy', 'en-US', '-0500')}.${replacesCurrent ? ' El nuevo plan sustituye la vigencia anterior y empieza al confirmar.' : ''}`,
+        confirmLabel: trial ? 'Confirmar prueba' : 'Confirmar activación',
       });
       if (!confirmed) return;
-      const result = await this.api.request<{ duplicate: boolean }>(
-        `tenants/${tenant.id}/activation`,
-        {
+      const reviewed = { reason: value.reason.trim(), expectedUpdatedAt: tenant.updatedAt };
+      const result = await this.api.request<{ duplicate?: boolean; expiresAt?: string }>(
+        `tenants/${tenant.id}/${trial ? 'trial' : 'activation'}`,
+        trial ? reviewed : {
+          ...reviewed,
           kind: value.kind,
           planTier: value.planTier,
           months: value.months,
           amountCents,
           currency: 'PEN',
           reference: value.reference,
-          reason: value.reason.trim(),
           paidAt: `${value.paidAt}T00:00:00-05:00`,
-          expectedUpdatedAt: tenant.updatedAt,
         },
       );
+      const end = result.expiresAt
+        ? ` Vence el ${formatDate(result.expiresAt, 'dd/MM/yyyy HH:mm', 'en-US', '-0500')}.`
+        : '';
       this.success.set(
         result.duplicate
           ? 'La operación ya estaba registrada. No se añadió otro periodo.'
-          : 'Plan habilitado. La operación quedó registrada.',
+          : `${trial ? 'Prueba habilitada por S/ 0.' : 'Plan habilitado. La operación quedó registrada.'}${end}`,
       );
       this.activation.reset({
         kind: 'transfer',
@@ -415,7 +441,7 @@ export class PlatformPage {
         months: 1,
         amount: '',
         reference: '',
-        paidAt: new Date().toISOString().slice(0, 10),
+        paidAt: formatDate(new Date(), 'yyyy-MM-dd', 'en-US', '-0500'),
         reason: '',
       });
       await this.load();

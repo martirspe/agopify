@@ -12,18 +12,25 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import {
   PLAN_CATALOG,
-  PLAN_PERIOD_DAYS,
+  PLAN_TRIAL_DAYS,
   PREPAY_OPTIONS,
+  TRIAL_PLAN,
+  getPlanDefinition,
+  isPurchasable,
+  prepayTotalCents,
   resolvePlanState,
 } from '../billing/plan-catalog';
+import { addPlanMonths, planPeriodStart } from '../billing/plan-period';
 import { applyOperatorChange } from './platform-operators';
 import {
   PlatformActivationDto,
   PlatformListDto,
   PlatformOperatorDto,
   PlatformSuspensionDto,
+  PlatformTrialDto,
 } from './platform-operations.dto';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const tenantSelect = {
   id: true,
   name: true,
@@ -155,15 +162,32 @@ export class PlatformOperationsService {
       },
     });
     if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+    const now = new Date();
+    const currentPlan = tenant.planTrial ? TRIAL_PLAN : tenant.planTier;
     return {
       ...tenant,
       usage: await this.limits.getUsage(id),
-      plans: PLAN_CATALOG.map(({ id, name, priceCents }) => ({
-        id,
-        name,
-        priceCents,
-      })),
+      plans: PLAN_CATALOG.map((plan) => {
+        const start = planPeriodStart(tenant, plan.id, now);
+        return {
+          id: plan.id,
+          name: plan.name,
+          priceCents: plan.priceCents,
+          extendsCurrent: start !== now,
+          replacesCurrent: plan.id !== currentPlan && (!tenant.planExpiresAt || tenant.planExpiresAt > now),
+          periods: PREPAY_OPTIONS.map((option) => ({
+            ...option,
+            expiresAt: addPlanMonths(start, option.months),
+            totalCents: isPurchasable(plan) ? prepayTotalCents(plan.priceCents, option) : null,
+          })),
+        };
+      }),
       periods: PREPAY_OPTIONS,
+      trial: {
+        planName: getPlanDefinition(TRIAL_PLAN).name,
+        days: PLAN_TRIAL_DAYS,
+        ...this.trialPeriod(tenant, now),
+      },
     };
   }
 
@@ -256,29 +280,10 @@ export class PlatformOperationsService {
           'Esta referencia ya se registró con otros datos. Revisa el historial.',
         );
       }
-      const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
-      if (!tenant) throw new NotFoundException('Negocio no encontrado.');
-      if (
-        tenant.updatedAt.toISOString() !==
-        new Date(dto.expectedUpdatedAt).toISOString()
-      )
-        throw new ConflictException(
-          'La suscripción cambió. Actualiza y revisa la operación antes de confirmar.',
-        );
-      if (tenant.suspendedAt)
-        throw new ConflictException(
-          'Reactiva el negocio antes de habilitar su plan.',
-        );
+      const tenant = await this.activationTenant(tx, tenantId, dto.expectedUpdatedAt);
       const now = new Date();
-      const start =
-        tenant.planTier === dto.planTier &&
-        tenant.planExpiresAt &&
-        tenant.planExpiresAt > now
-          ? tenant.planExpiresAt
-          : now;
-      const expiresAt = new Date(
-        start.getTime() + dto.months * PLAN_PERIOD_DAYS * 86400000,
-      );
+      const start = planPeriodStart(tenant, dto.planTier, now);
+      const expiresAt = addPlanMonths(start, dto.months);
       const payment = await tx.payment.create({
         data: {
           tenantId,
@@ -324,6 +329,58 @@ export class PlatformOperationsService {
       });
       return { payment, expiresAt, duplicate: false };
     });
+  }
+
+  async activateTrial(actorUserId: string, tenantId: string, dto: PlatformTrialDto) {
+    return this.serial(async (tx) => {
+      const tenant = await this.activationTenant(tx, tenantId, dto.expectedUpdatedAt);
+      const now = new Date();
+      if (resolvePlanState(tenant, now).status === 'ACTIVE') {
+        throw new ConflictException('El negocio ya tiene un plan activo.');
+      }
+
+      const { expiresAt } = this.trialPeriod(tenant, now);
+      await tx.tenant.update({
+        where: { id: tenantId },
+        data: { planTier: TRIAL_PLAN, planTrial: true, planExpiresAt: expiresAt },
+      });
+      await tx.platformAuditLog.create({
+        data: {
+          actorUserId,
+          targetTenantId: tenantId,
+          action: 'billing.trial_granted',
+          metadata: { days: PLAN_TRIAL_DAYS, expiresAt: expiresAt.toISOString(), reason: dto.reason },
+        },
+      });
+      return { expiresAt };
+    });
+  }
+
+  private trialPeriod(tenant: { planTrial: boolean; planExpiresAt: Date | null }, now: Date) {
+    const end = tenant.planExpiresAt;
+    const start = tenant.planTrial && end && end > now ? end : now;
+    return {
+      extendsCurrent: start !== now,
+      expiresAt: new Date(start.getTime() + PLAN_TRIAL_DAYS * DAY_MS),
+    };
+  }
+
+  private async activationTenant(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    expectedUpdatedAt: string,
+  ) {
+    const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+    if (tenant.updatedAt.toISOString() !== new Date(expectedUpdatedAt).toISOString()) {
+      throw new ConflictException(
+        'La suscripción cambió. Actualiza y revisa la operación antes de confirmar.',
+      );
+    }
+    if (tenant.suspendedAt) {
+      throw new ConflictException('Reactiva el negocio antes de habilitar su plan.');
+    }
+    return tenant;
   }
 
   async suspend(

@@ -602,7 +602,7 @@ Solo añade `SES_REGION=...` si `ses_region` difiere de `aws_region`. `AWS_ACCES
 
 ### 11.2 Variables completas de la API
 
-Validadas al arrancar por `apps/api/src/config/env.validation.ts`; si falta algo, la API no arranca y dice qué variable. En el servidor van en el `.env` de la raíz del repo, que `docker-compose.yml` carga con `env_file: .env`.
+Configura las variables en `/opt/agopify/.env`. Compose carga ese archivo y la API valida los grupos aplicables al arrancar. Consulta el [contrato de entorno](../ENVIRONMENT.md).
 
 | Variable | Valor | Origen | Notas |
 |---|---|---|---|
@@ -637,7 +637,7 @@ EMAIL_FROM=Agopify Staging <pedidos@staging.agopify.com>
 SES_CONFIGURATION_SET=agopify-staging-transactional
 ```
 
-Aplica los cambios recreando la API: `bash scripts/deploy.sh` o `docker compose up -d --force-recreate api` (ver [DEPLOY.md](DEPLOY.md)).
+Aplica los cambios en el VPS con `bash scripts/deploy.sh update`. Sigue [la guía operativa](../OPERATIONS.md#actualización-y-diagnóstico).
 
 Rollback de la app sin tocar infraestructura: `MEDIA_STORAGE=local` y/o `EMAIL_MODE=preview` y recrear la API. Las fotos ya subidas a S3 siguen funcionando por CloudFront.
 
@@ -1298,7 +1298,7 @@ flowchart TD
 ## Referencias
 
 - Detalle técnico y checklist de AWS: `.agents/skills/agopify-aws/` (`SKILL.md`, `reference.md`, `scripts/check-aws.mjs`).
-- Despliegue de la app: [DEPLOY.md](DEPLOY.md).
+- Despliegue de la app: [Guía operativa](../OPERATIONS.md#producción).
 - Terraform S3 backend: https://developer.hashicorp.com/terraform/language/backend/s3
 - `for_each`: https://developer.hashicorp.com/terraform/language/meta-arguments/for_each
 - Provider AWS: https://registry.terraform.io/providers/hashicorp/aws/latest/docs

@@ -27,6 +27,9 @@
         <p class="checkout__total-label">Total a pagar</p>
         @if (planMonths(); as months) {
           <p class="checkout__period">Pago único por {{ months }} {{ months === 1 ? 'mes' : 'meses' }}</p>
+          @if (session().estimatedPeriodEnd; as end) {
+            <p class="checkout__period">Vencimiento previsto el {{ end | date: 'dd/MM/yyyy' : '-0500' }}</p>
+          }
         } @else {
           <p class="checkout__period">Pago único</p>
         }

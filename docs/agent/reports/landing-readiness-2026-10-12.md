@@ -10,7 +10,7 @@ Veredicto: GO con condiciones para la landing. Implementación y compilación de
 - Enlaces nativos con estilos compartidos (`a[dsLink]`), botones de demo con `aria-pressed`, FAQ con `ds-disclosure`, menú móvil nativo y retorno de foco con Escape.
 - Tokens de marketing centralizados y estilos de botones compartidos. Sin nuevas dependencias.
 - Metadata prerenderizada: título, descripción, canonical, Open Graph, Twitter y SoftwareApplication con las mismas ofertas mostradas en los planes. Hidratación sin duplicados y limpieza al navegar a condiciones.
-- Robots y sitemap para `https://agopify.com`, el origen comercial documentado en `docs/DEPLOY.md`. Las rutas de autenticación, consola, invitaciones, pagos y API se excluyen del rastreo.
+- Robots y sitemap para `https://agopify.com`, el origen comercial documentado en `docs/OPERATIONS.md`. Las rutas de autenticación, consola, invitaciones, pagos y API se excluyen del rastreo.
 
 ## Textos comerciales
 

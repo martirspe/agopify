@@ -34,17 +34,16 @@ import {
   PLAN_CATALOG,
   PLAN_CURRENCY,
   PLAN_NOTES,
-  PLAN_PERIOD_DAYS,
   PLAN_TRIAL_DAYS,
   PREPAY_OPTIONS,
   prepayTotalCents,
   resolvePlanState,
 } from './plan-catalog';
 import { PlanLimitsService } from './plan-limits.service';
+import { addPlanMonths, planPeriodStart } from './plan-period';
 import type { BillingHistoryDto } from './dto/billing-history.dto';
 
 const MANAGER_ROLES = ['OWNER', 'ADMIN'];
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** A pending checkout is reused for the same purchase instead of opening a new one. */
 const CHECKOUT_REUSE_MS = 6 * 60 * 60 * 1000;
 
@@ -64,6 +63,7 @@ export type PlanCheckout = {
   /** Platform public key; null when the payment is simulated. */
   publicKey: string | null;
   payerEmail: string;
+  estimatedPeriodEnd: Date | null;
 };
 
 export type PlanPurchase = {
@@ -78,6 +78,7 @@ type ResolvedPurchase = {
   chatPackSize: number | null;
   amountCents: number;
   title: string;
+  estimatedPeriodEnd: Date | null;
 };
 
 /** Flow A: the tenant pays Agopify for its plan, on the platform's own Mercado Pago account. */
@@ -136,7 +137,7 @@ export class BillingService {
       checkoutHint:
         checkoutMode === 'unavailable'
           ? 'Por ahora no puedes pagar tu plan desde aquí. Escríbenos desde Ayuda y lo activamos por ti.'
-          : `Pagas por mes o por adelantado (3, 6 o 12 meses con descuento), sin contratos ni cobros automáticos. Cada mes pagado suma ${PLAN_PERIOD_DAYS} días. Si pagas Inicia durante su prueba o renuevas el mismo plan antes de que termine, los días se suman. Si eliges otro plan, empieza el día del pago y reemplaza al actual.`,
+          : 'Pagas 1, 3, 6 o 12 meses calendario, sin cobros automáticos. Al pagar Inicia durante la prueba o renovar el mismo plan vigente, el nuevo periodo empieza al vencimiento. Si eliges otro plan, empieza al confirmarse el pago y reemplaza al actual.',
     };
   }
 
@@ -201,6 +202,7 @@ export class BillingService {
       simulated: !credentials,
       publicKey: credentials?.publicKey ?? null,
       payerEmail: user.email,
+      estimatedPeriodEnd: resolved.estimatedPeriodEnd,
     });
 
     // Only payments never sent to Mercado Pago are reused: each one is a single charge attempt.
@@ -455,18 +457,13 @@ export class BillingService {
         return;
       }
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: payment.tenantId } });
-      const state = resolvePlanState(tenant, now);
-      // Same plan still running (including the Inicia trial): the new days are added at the end.
-      const renewing =
-        state.plan.id === planTier && tenant.planExpiresAt && tenant.planExpiresAt > now;
-      const start = renewing && tenant.planExpiresAt ? tenant.planExpiresAt : now;
-      const days = (payment.planMonths ?? 1) * PLAN_PERIOD_DAYS;
+      const start = planPeriodStart(tenant, planTier, now);
       await tx.tenant.update({
         where: { id: tenant.id },
         data: {
           planTier,
           planTrial: false,
-          planExpiresAt: new Date(start.getTime() + days * DAY_MS),
+          planExpiresAt: addPlanMonths(start, payment.planMonths ?? 1),
         },
       });
     });
@@ -496,6 +493,7 @@ export class BillingService {
         chatPackSize: pack.chats,
         amountCents: pack.priceCents,
         title: `${pack.chats} chats extra Agopify · este mes`,
+        estimatedPeriodEnd: null,
       };
     }
     if (!purchase.planTier) {
@@ -509,15 +507,19 @@ export class BillingService {
     if (!option) {
       throw new BadRequestException('Elige pagar 1, 3, 6 o 12 meses.');
     }
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { planTier: true, planTrial: true, planExpiresAt: true },
+    });
+    if (!tenant) throw new NotFoundException('Negocio no encontrado.');
+    const start = planPeriodStart(tenant, plan.id, new Date());
     return {
       planTier: plan.id,
       planMonths: option.months,
       chatPackSize: null,
       amountCents: prepayTotalCents(plan.priceCents, option),
-      title:
-        option.months === 1
-          ? `Plan ${plan.name} Agopify · ${PLAN_PERIOD_DAYS} días`
-          : `Plan ${plan.name} Agopify · ${option.months} meses`,
+      title: `Plan ${plan.name} Agopify · ${option.months} ${option.months === 1 ? 'mes' : 'meses'}`,
+      estimatedPeriodEnd: addPlanMonths(start, option.months),
     };
   }
 

@@ -2,7 +2,7 @@
 
 Prompt y criterios de aceptación para llevar `apps/web` → `features/marketing` a una experiencia web comercial de élite (nivel de craft de Shopify.com), sin clonar Shopify ni competidores de categoría.
 
-Usar con el skill `agopify-ui` y el workflow `agopify-implement`. Autoridad de producto: `PROJECT CONSTITUTION.md` (secciones de tesis, identidad visual, SEO, performance). Tokens y contratos: `docs/DESIGN-SYSTEM.md`.
+Usar con el skill `agopify-ui` y el workflow `agopify-implement`. Autoridad de producto: `PROJECT CONSTITUTION.md` (secciones de tesis, identidad visual, SEO, performance). Tokens y contratos: `docs/design/DESIGN-SYSTEM.md`.
 
 ---
 

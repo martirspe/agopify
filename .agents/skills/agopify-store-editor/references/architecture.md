@@ -17,7 +17,7 @@ Read this when changing schemas, bridge, draft/publish or inspector wiring. Code
 | Shared block render | `apps/store/src/app/components/home-block.component.ts` |
 | Frame CSP / editor origin | `apps/store/src/server.ts` (`STORE_EDITOR_ORIGIN`, `?editor=` token) |
 | Shared types | `packages/contracts` — `StoreEditor*`, `StoreLayoutItem`, template content |
-| Themes (presentation) | `packages/themes/`, `docs/THEMES.md` |
+| Themes (presentation) | `packages/themes/`, `docs/themes/THEMES.md` |
 
 ## Document model
 

@@ -13,6 +13,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { PREPAY_OPTIONS } from '../billing/plan-catalog';
 
 export class PlatformListDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) page = 1;
@@ -38,11 +39,17 @@ export class PlatformSuspensionDto extends PlatformReasonDto {
 
 export class PlatformRecoveryDto extends PlatformReasonDto {}
 
-export class PlatformActivationDto extends PlatformReasonDto {
+export class PlatformTrialDto extends PlatformReasonDto {
+  /** Prevent applying an activation after the reviewed subscription changed. */
+  @IsISO8601({ strict: true, strictSeparator: true })
+  expectedUpdatedAt!: string;
+}
+
+export class PlatformActivationDto extends PlatformTrialDto {
   @IsIn(['transfer', 'courtesy']) kind!: 'transfer' | 'courtesy';
   @IsIn(['START', 'GROW', 'SCALE', 'LEAD', 'ENTERPRISE']) planTier!:
     'START' | 'GROW' | 'SCALE' | 'LEAD' | 'ENTERPRISE';
-  @IsIn([1, 3, 6, 12]) months!: number;
+  @IsIn(PREPAY_OPTIONS.map(({ months }) => months)) months!: number;
   @IsInt() @Min(0) @Max(2147483647) amountCents!: number;
   @IsIn(['PEN']) currency!: 'PEN';
   @Transform(({ value }: { value: unknown }) =>
@@ -52,9 +59,6 @@ export class PlatformActivationDto extends PlatformReasonDto {
   @Matches(/^[A-Z0-9][A-Z0-9/_-]{5,99}$/)
   reference!: string;
   @IsISO8601({ strict: true, strictSeparator: true }) paidAt!: string;
-  /** Prevent applying a payment after the reviewed subscription changed. */
-  @IsISO8601({ strict: true, strictSeparator: true })
-  expectedUpdatedAt!: string;
 }
 
 export class PlatformOperatorDto extends PlatformReasonDto {

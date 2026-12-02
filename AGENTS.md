@@ -33,16 +33,16 @@ Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") pl
 - AI Core conversation training / understanding gaps (multinicho: ordinals, confirmations, pack vs unit, sold-out, continuity): `.agents/skills/agopify-ai-core-training`. Gate: `npm run train:ai-core` (curriculum `docs/agent/evals/ai-core-training.json`)
 - Prisma schema, migrations, tenant-scoped queries, test DB: `agopify-data`
 - Auth, webhooks, payments, Meta channel, public store endpoints: `agopify-security`
-- Console/store UI, design system, UX states: `agopify-ui`. First consult `docs/DESIGN-SYSTEM.md` (DSM); apply `docs/UX-UI-MASTER-SYSTEM.md` §75. Search → reuse → compose → extend before adding shared UI. Brand tokens and component contracts belong in packages, not features.
+- Console/store UI, design system, UX states: `agopify-ui`. First consult `docs/design/DESIGN-SYSTEM.md` (DSM); apply `docs/design/UX-UI-MASTER-SYSTEM.md` §75. Search → reuse → compose → extend before adding shared UI. Brand tokens and component contracts belong in packages, not features.
 - Premium tenant-store templates (art direction, ecommerce DS matrix, Tailwind storefront, catalog/PDP/cart/checkout presentation): `agopify-storefront-premium`. Complements `agopify-ui`; does not replace the theme engine or commerce rules.
 - Visual store editor (Structure | Preview | Inspector, draft/publish, section schemas, preview bridge, AI copilot for texts/sections/pages/images): `agopify-store-editor`. Complements `agopify-ui` and `agopify-storefront-premium`; never a free-form page builder.
 - S3/CloudFront media, SES email, AWS IAM, deliverability and Terraform (`infra/terraform/`): `agopify-aws`
 - Reviewing a diff or PR: `agopify-review`
 - Full release pass (cleanup + security + copy + prod config): `agopify-production-readiness`, which runs `agopify-dead-code-cleanup`, `agopify-security-audit` and `agopify-copy-audit` (each also usable alone)
-- Docker/deploy: `docker-compose*.yml`, `Dockerfile`, `docker/nginx/`, `scripts/dev/docker.mjs`, `scripts/deploy.sh`, `docs/DEPLOY.md`. Índice de scripts: `scripts/README.md`.
+- Docker/deploy: `docker-compose*.yml`, `Dockerfile`, `docker/nginx/`, `scripts/dev/docker.mjs`, `scripts/deploy.sh`, `docs/OPERATIONS.md`. Índice de scripts: `scripts/README.md`.
 
 ## Canonical commands (repo root)
-- Dev Docker: see `README.md` → Desarrollo. Canonical: `npm run dev` (postgres in Docker; api + console + store on host). Full Docker: `npm run dev:docker`. Optional: `dev:redis` / `dev:all`.
+- Local and Docker development, ports and setup: `docs/OPERATIONS.md` → Desarrollo y pruebas.
 - `npm run test:docker` (api unit + e2e on isolated `agopify_test`; uses temporary API, PostgreSQL, Redis and Qdrant containers on an isolated network without host ports)
 - `npm run build:api` · `npm run build:web` · `npm run build:console` · `npm run build:store`
 - `npm run lint` (api eslint with `--fix` + web dev build; it rewrites files)
@@ -55,7 +55,7 @@ Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") pl
 
 ## Documentation
 - Product/UX authority: `PROJECT CONSTITUTION.md` (read by section)
-- Marketing landing brief (commercial craft): `docs/MARKETING-LANDING-BRIEF.md`
-- Store integration plan (proposal; code wins): `docs/plan-tienda-web.md`
-- Ports, setup: `README.md` · Environment contract: `docs/ENVIRONMENT.md` · Production deploy (automatic and manual): `docs/DEPLOY.md`
-- User onboarding and access (business signup, team invites, platform operators, permissions): `docs/USUARIOS.md` · AWS infrastructure with Terraform: `docs/TERRAFORM.md`
+- Marketing landing brief (commercial craft): `docs/product/MARKETING-LANDING-BRIEF.md`
+- Store integration plan (proposal; code wins): `docs/commerce/plan-tienda-web.md`
+- Documentation index: `docs/README.md` · Development, tests, deployment and recovery: `docs/OPERATIONS.md` · Environment contract: `docs/ENVIRONMENT.md`
+- User onboarding and access (business signup, team invites, platform operators, permissions): `docs/operations/USUARIOS.md` · AWS infrastructure with Terraform: `docs/operations/TERRAFORM.md`

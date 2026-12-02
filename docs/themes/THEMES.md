@@ -1,6 +1,6 @@
 # Themes de Agopify: contrato y guía de desarrollo
 
-Contrato v1 · 2026-10-05. Fuente ejecutable: `packages/themes/manifest.schema.json`, `packages/themes/index.js`, `packages/themes/sections.json` y `packages/contracts/index.d.ts`. La [auditoría previa](THEMES-AUDIT.md) explica las decisiones; el [informe de entrega](THEMES-REPORT.md) registra resultados y límites.
+Contrato v1 · 2026-10-05. Fuente ejecutable: `packages/themes/manifest.schema.json`, `packages/themes/index.js`, `packages/themes/sections.json` y `packages/contracts/index.d.ts`. La [auditoría previa](../reviews/THEMES-AUDIT.md) explica las decisiones.
 
 ## 1. Arquitectura y responsabilidades
 

@@ -13,7 +13,7 @@
 | Tenant store | `apps/store` | Public SSR storefront by host |
 | Packages | `packages/{ui,design-tokens,contracts,themes}` | Shared UI, tokens, store contracts, themes |
 | Infra | `docker-compose*.yml`, `infra/terraform/` | Dev/prod Docker, AWS IaC |
-| Sales ops docs | `docs/AI-SALES-ENGINE.md` | Durable engine behaviour |
+| Sales ops docs | `docs/ai-core/AI-SALES-ENGINE.md` | Durable engine behaviour |
 
 Backend modules live under `apps/api/src/<domain>/` (controller → service → Prisma). No separate domain/repository layer.
 

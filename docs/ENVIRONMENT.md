@@ -25,10 +25,25 @@ Compose deriva `DATABASE_URL`, `CORS_ORIGINS`, `PUBLIC_API_BASE_URL` y `STOREFRO
 
 ## Proveedores y nombres
 
-Las claves `PAYMENT_CREDENTIALS_KEY`, `CHANNEL_CREDENTIALS_KEY`, `INTEGRATION_CREDENTIALS_KEY` y `TIKTOK_CREDENTIALS_KEY` protegen datos distintos. La activación de TikTok OAuth requiere sus tres claves de cliente y la clave de cifrado propia; consulta [el corte de cuentas existentes](TIKTOK-LIVE.md#corte-de-la-clave-de-cifrado). `PLATFORM_MERCADOPAGO_*` cobra planes de Agopify; los cobros del comercio usan credenciales cifradas por negocio. `SES_REGION` puede diferir de `AWS_REGION`. `CORS_ORIGINS` admite una lista; `PUBLIC_API_BASE_URL` incluye `/api/v1`. Estos nombres conservan conceptos distintos del catálogo MARRSO.
+Las claves `PAYMENT_CREDENTIALS_KEY`, `CHANNEL_CREDENTIALS_KEY`, `INTEGRATION_CREDENTIALS_KEY` y `TIKTOK_CREDENTIALS_KEY` protegen datos distintos. La activación de TikTok OAuth requiere sus tres claves de cliente y la clave de cifrado propia; consulta [el corte de cuentas existentes](operations/TIKTOK-LIVE.md#corte-de-la-clave-de-cifrado). `PLATFORM_MERCADOPAGO_*` cobra planes de Agopify; los cobros del comercio usan credenciales cifradas por negocio. `SES_REGION` puede diferir de `AWS_REGION`. `CORS_ORIGINS` admite una lista; `PUBLIC_API_BASE_URL` incluye `/api/v1`. Estos nombres conservan conceptos distintos del catálogo MARRSO.
 
 La web principal lee `GA4_MEASUREMENT_ID`, `META_PIXEL_ID`, `META_CAPI_*` y `TIKTOK_PIXEL_ID` solo desde el servicio SSR web en producción. `META_CAPI_ACCESS_TOKEN` y `META_CAPI_APP_SECRET` nunca se entregan al navegador. El desarrollo local no carga esas claves de `.env.example`; las pruebas de la web usan fixtures sintéticos. Los ajustes `SALES_*` de las plantillas muestran los valores predeterminados de sus consumidores y permiten reproducir pruebas locales; un valor privado explícito se conserva cuando se usa para una prueba.
 
 ## Corte remoto pendiente
 
-Antes de actualizar cada VPS, compara solo los **nombres** de `/opt/agopify/.env` con `.env.production.example`, comprueba que no haya duplicados ni `CORS_ORIGIN` o prefijos `MARKETING_*` retirados, conserva cada valor al renombrar y ejecuta `bash scripts/deploy.sh check`. Verifica allí las claves de cifrado y el backup de la base antes de `update`. La configuración remota, Docker Engine, restauración y salud posterior no quedan verificados por las pruebas locales.
+En el VPS, compara los nombres de `/opt/agopify/.env` con la plantilla de producción antes de actualizar. Si el archivo usa nombres retirados, renombra cada clave conservando su valor y elimina duplicados.
+
+| Nombre retirado | Nombre actual |
+| --- | --- |
+| `CORS_ORIGIN` | `CORS_ORIGINS` |
+| `MARKETING_GA4_ID` | `GA4_MEASUREMENT_ID` |
+| `MARKETING_META_PIXEL_ID` | `META_PIXEL_ID` |
+| `MARKETING_META_CAPI_ACCESS_TOKEN` | `META_CAPI_ACCESS_TOKEN` |
+| `MARKETING_META_APP_SECRET` | `META_CAPI_APP_SECRET` |
+| `MARKETING_META_GRAPH_VERSION` | `META_CAPI_GRAPH_VERSION` |
+| `MARKETING_META_CAPI_TEST_EVENT_CODE` | `META_CAPI_TEST_EVENT_CODE` |
+| `MARKETING_TIKTOK_PIXEL_ID` | `TIKTOK_PIXEL_ID` |
+
+`PUBLIC_API_URL` representa un origen. `PUBLIC_API_BASE_URL` incluye `/api/v1`. Conserva el nombre que corresponda al consumidor.
+
+Desde `/opt/agopify`, ejecuta `bash scripts/deploy.sh check`. Verifica las claves de cifrado y el respaldo de la base antes de seguir la [actualización en el VPS](OPERATIONS.md#actualización-y-diagnóstico).

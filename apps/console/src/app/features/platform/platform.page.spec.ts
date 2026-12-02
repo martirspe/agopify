@@ -24,8 +24,17 @@ const detail = {
     seatsUsed: 1,
     seatQuota: 1,
   },
-  plans: [{ id: 'START', name: 'Inicia', priceCents: 4900 }],
-  periods: [{ months: 1 }],
+  plans: [
+    { id: 'START', name: 'Inicia', extendsCurrent: true, replacesCurrent: false, periods: [
+      { months: 1, label: 'Mensual', expiresAt: '2027-02-01T00:00:00Z', totalCents: 2900 },
+      { months: 3, label: 'Trimestral', expiresAt: '2027-04-01T00:00:00Z', totalCents: 8300 },
+    ] },
+    { id: 'GROW', name: 'Crece', extendsCurrent: false, replacesCurrent: true, periods: [
+      { months: 1, label: 'Mensual', expiresAt: '2027-01-02T16:00:00Z', totalCents: 7900 },
+      { months: 3, label: 'Trimestral', expiresAt: '2027-03-02T16:00:00Z', totalCents: 22500 },
+    ] },
+  ],
+  trial: { planName: 'Inicia', days: 7, extendsCurrent: true, expiresAt: '2027-01-08T00:00:00Z' },
 };
 beforeEach(() =>
   vi.stubGlobal('matchMedia', () => ({
@@ -39,7 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup() {
+async function setup(tenant = detail) {
   const request = vi
     .fn()
     .mockImplementation((path: string) =>
@@ -50,7 +59,9 @@ async function setup() {
           ? { items: [], total: 0 }
           : path.endsWith('/activation')
             ? { duplicate: false }
-            : detail,
+            : path.endsWith('/trial')
+              ? { expiresAt: '2027-01-08T00:00:00Z' }
+              : tenant,
       ),
     );
   const confirm = vi.fn().mockResolvedValue(true);
@@ -126,6 +137,53 @@ describe('Platform activation review', () => {
       }),
     );
     expect(page.success()).toContain('Plan habilitado');
+  });
+
+  it('updates the reference price and confirms the selected plan and period', async () => {
+    const { fixture, page, confirm, request } = await setup();
+    const choose = (id: string, index: number) => {
+      const select: HTMLSelectElement = fixture.nativeElement.querySelector(id);
+      select.selectedIndex = index;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    choose('#activation-plan', 1);
+    choose('#activation-months', 1);
+    expect(fixture.nativeElement.querySelector('#activation-months option:checked').textContent)
+      .toContain('Trimestral · 3 meses');
+    expect(fixture.nativeElement.querySelector('#platform-activation').textContent)
+      .toContain(page.money(22500, 'PEN'));
+    page.activation.patchValue({ amount: '224.50', reference: 'BCP-123456', reason: 'Transferencia verificada' });
+    await page.activate();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('Crece · 3 meses'),
+    }));
+    expect(confirm.mock.calls[0][0].message).toContain('Vencimiento previsto el 02/03/2027');
+    expect(request).toHaveBeenCalledWith('tenants/tenant/activation', expect.objectContaining({
+      planTier: 'GROW', months: 3, amountCents: 22450,
+    }));
+  });
+
+  it('shows the free trial and submits no payment information', async () => {
+    const { fixture, page, confirm, request } = await setup({ ...detail, planTrial: true });
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#activation-kind');
+    select.value = 'trial';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#platform-activation').textContent)
+      .toContain('Prueba gratuita por S/ 0');
+    expect(fixture.nativeElement.querySelector('#activation-amount')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#activation-months')).toBeNull();
+    page.activation.controls.reason.setValue('Solicitud de prueba');
+    await page.activate();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('Inicia · 7 días. Prueba gratuita'),
+    }));
+    expect(request).toHaveBeenCalledWith('tenants/tenant/trial', {
+      reason: 'Solicitud de prueba', expectedUpdatedAt: detail.updatedAt,
+    });
+    expect(request.mock.calls.some(([path]) => path.endsWith('/activation'))).toBe(false);
+    expect(page.success()).toContain('Prueba habilitada por S/ 0.');
   });
 
   it('preserves the form when the operator cancels the review', async () => {

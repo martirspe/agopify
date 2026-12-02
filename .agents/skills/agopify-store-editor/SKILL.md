@@ -13,7 +13,7 @@ El editor es un producto guiado por IA, pero la edición manual de cada campo si
 
 ## Autoridad y límites
 
-- Leer `apps/web/AGENTS.md`, `apps/store/AGENTS.md` y solo las secciones pertinentes de `PROJECT CONSTITUTION.md`, `docs/UX-UI-MASTER-SYSTEM.md` (§37–40, §44, §49, §54) y `docs/DESIGN-SYSTEM.md`. El código verificable prevalece sobre referencias obsoletas; registrar discrepancias en `docs/agent/context-map.md`.
+- Leer `apps/web/AGENTS.md`, `apps/store/AGENTS.md` y solo las secciones pertinentes de `PROJECT CONSTITUTION.md`, `docs/design/UX-UI-MASTER-SYSTEM.md` (§37–40, §44, §49, §54) y `docs/design/DESIGN-SYSTEM.md`. El código verificable prevalece sobre referencias obsoletas; registrar discrepancias en `docs/agent/context-map.md`.
 - Mantener el modelo declarativo de Agopify: `TEMPLATE_SECTIONS`, `HOME_BLOCKS`, layouts, temas/versiones y opciones acotadas. No introducir HTML/CSS/JS arbitrario, posicionamiento libre ni ejecutables de terceros para el comercio.
 - Vista previa = storefront SSR real dentro del iframe autorizado con `?editor=`. El bridge tipado y las claves `section.field` conectan selección, cambios y navegación. No crear un renderer paralelo.
 - Separar contenido, composición y presentación. IA y controles manuales producen cambios estructurados, validados, reversibles y aplicados al borrador; publicar es otra acción.

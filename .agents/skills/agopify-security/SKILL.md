@@ -30,7 +30,7 @@ Do NOT inspect console UI unless the task changes how a payment/channel state is
 - Webhooks: verify HMAC with `timingSafeEqual` on the raw signature (`x-hub-signature-256` for Meta with `META_APP_SECRET`, `x-signature` for Mercado Pago with `MERCADOPAGO_WEBHOOK_SECRET`) before any side effect; reject when a configured secret does not match. Today verification is skipped when the secret env var is empty (local dev only): production must set both secrets, and new webhook handlers must follow the same pattern.
 - Idempotency: repeated deliveries must not double-apply state, stock or credits. Rely on DB unique keys (`Payment.idempotencyKey`) and state-transition guards (only move forward from the expected status).
 - Payment providers stay behind `payment-provider.port.ts`; flow A code lives in `billing/`, flow B in `orders/` + `payments/`.
-- `MERCADOPAGO_ACCESS_TOKEN` is a single platform token today; per-tenant credentials are a known blocker before real buyer payments (`docs/plan-tienda-web.md` §2). Do not ship features that route tenant buyers' money to the platform account without the user's decision.
+- Platform billing uses `PLATFORM_MERCADOPAGO_*`. Buyer payments use per-tenant encrypted merchant credentials. See `docs/operations/PRODUCTION-INTEGRATIONS.md`.
 - Store: tenant slug comes from the request host on the server, never from browser input; proxy stays GET-only and allow-listed; preview tokens are HMAC-signed and time-limited.
 - Outbound outside the Meta 24h window only through approved templates.
 - Never log raw webhook bodies; never echo secrets in error messages.

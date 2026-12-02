@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { AppModule } from '../src/app.module';
+import { addPlanMonths } from '../src/billing/plan-period';
 import { applyOperatorChange } from '../src/platform/platform-operators';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -182,23 +183,60 @@ describe('Platform operators (e2e)', () => {
     expect((await get('/platform/tenants?state=invalid', admin.accessToken)).statusCode).toBe(400);
   });
 
+  it('extends a trial once without creating a payment', async () => {
+    const operator = await platformLogin(superEmail);
+    const admin = await platformLogin(adminEmail);
+    const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const dto = { reason: 'Solicitud de prueba', expectedUpdatedAt: tenant.updatedAt.toISOString() };
+    const send = (accessToken: string) => app.inject({
+      method: 'POST',
+      url: `/platform/tenants/${tenantId}/trial`,
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: dto,
+    });
+
+    expect((await send(admin.accessToken)).statusCode).toBe(403);
+    const results = await Promise.all([send(operator.accessToken), send(operator.accessToken)]);
+    expect(results.map(({ statusCode }) => statusCode).sort()).toEqual([201, 409]);
+    const updated = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    expect(updated.planTier).toBe('START');
+    expect(updated.planTrial).toBe(true);
+    expect(updated.planExpiresAt!.getTime() - tenant.planExpiresAt!.getTime()).toBe(7 * 86400000);
+    expect(await prisma.payment.count({ where: { tenantId } })).toBe(0);
+    expect(await prisma.platformAuditLog.count({
+      where: { targetTenantId: tenantId, action: 'billing.trial_granted' },
+    })).toBe(1);
+  });
+
   it('records a transfer once under concurrent retries, rejects reused references and stale reviews', async () => {
     const operator = await platformLogin(superEmail);
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
     const dto = { kind: 'transfer', planTier: 'START', months: 1, amountCents: 4900, currency: 'PEN', reference: `BANK-${run}`, reason: 'Pago confirmado en banco', paidAt: new Date(Date.now() - 60000).toISOString(), expectedUpdatedAt: tenant.updatedAt.toISOString() };
+    const detail = await get(`/platform/tenants/${tenantId}`, operator.accessToken);
+    const { plans } = detail.json<{ plans: { id: string; periods: { months: number; expiresAt: string }[] }[] }>();
+    const preview = plans.find(({ id }) => id === 'START')?.periods.find(({ months }) => months === 1);
+    const expected = addPlanMonths(tenant.planExpiresAt!, 1);
+    expect(preview?.expiresAt).toBe(expected.toISOString());
     const send = (payload: object) => app.inject({ method: 'POST', url: `/platform/tenants/${tenantId}/activation`, headers: { authorization: `Bearer ${operator.accessToken}` }, payload });
     const results = await Promise.all([send(dto), send(dto)]);
     expect(results.map(response => response.statusCode)).toEqual([201, 201]);
     expect(results.map(response => response.json<{ duplicate: boolean }>().duplicate).sort()).toEqual([false, true]);
     const updated = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
     expect(updated.planTrial).toBe(false);
-    expect(updated.planExpiresAt!.getTime() - tenant.planExpiresAt!.getTime()).toBe(30 * 86400000);
+    expect(updated.planExpiresAt).toEqual(expected);
     expect(await prisma.payment.count({ where: { tenantId, provider: 'bank_transfer' } })).toBe(1);
     expect(await prisma.platformAuditLog.count({ where: { targetTenantId: tenantId, action: 'billing.transfer_recorded' } })).toBe(1);
     expect((await send({ ...dto, amountCents: 5900 })).statusCode).toBe(409);
     expect((await send({ ...dto, reference: `OTHER-${run}` })).statusCode).toBe(409);
     expect((await send({ ...dto, amountCents: -1 })).statusCode).toBe(400);
     expect((await send({ ...dto, kind: 'courtesy' })).statusCode).toBe(400);
+    const trial = await app.inject({
+      method: 'POST',
+      url: `/platform/tenants/${tenantId}/trial`,
+      headers: { authorization: `Bearer ${operator.accessToken}` },
+      payload: { reason: 'Solicitud de prueba', expectedUpdatedAt: updated.updatedAt.toISOString() },
+    });
+    expect(trial.statusCode).toBe(409);
     const business = await session('/auth/login', { email: ownerEmail, password });
     const history = await get('/billing/history', business.accessToken);
     expect(history.statusCode).toBe(200);

@@ -184,7 +184,8 @@ export class PlansPage {
       const checkout = await this.api.createCheckout(purchase);
       if (checkout.simulated) {
         this.pendingSimulation.set(checkout.paymentId);
-        this.infoMessage.set(simulatedMessage);
+        const end = this.periodEndLabel(checkout.estimatedPeriodEnd);
+        this.infoMessage.set(end ? `${simulatedMessage} Vencimiento previsto el ${end}.` : simulatedMessage);
         this.focusPaymentFeedback();
         return;
       }
@@ -290,7 +291,7 @@ export class PlansPage {
 
   private periodEndLabel(value: string | null): string | null {
     if (!value) return null;
-    return new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' }).format(new Date(value));
+    return new Intl.DateTimeFormat('es-PE', { dateStyle: 'long', timeZone: 'America/Lima' }).format(new Date(value));
   }
 
   /** "12 de 300"; without a limit (or with an expired plan) only the amount used. */

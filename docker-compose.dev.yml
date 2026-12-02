@@ -1,7 +1,7 @@
 # Agopify — desarrollo local con recarga en caliente.
-# Instrucciones: README.md → «Desarrollo local».
+# Instrucciones: docs/OPERATIONS.md → «Desarrollo y pruebas».
 #
-# Por defecto: postgres. Perfil apps: api + consola + tienda; opcionales: redis | recommendations-vector.
+# Por defecto: postgres. Perfil apps: API, web comercial, consola y tienda; opcionales: redis | recommendations-vector.
 # Uso: npm run dev | dev:redis | docker:down | docker:logs | test:docker
 
 name: agopify-dev

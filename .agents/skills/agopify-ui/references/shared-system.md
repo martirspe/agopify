@@ -1,6 +1,6 @@
 # Shared system workflow
 
-Use for a reusable component, token, icon or action pattern. The component inventory and numeric values live in `docs/DESIGN-SYSTEM.md`; this reference explains how to extend them.
+Use for a reusable component, token, icon or action pattern. The component inventory and numeric values live in `docs/design/DESIGN-SYSTEM.md`; this reference explains how to extend them.
 
 ## Audit before adding
 

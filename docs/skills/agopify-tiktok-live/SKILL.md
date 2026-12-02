@@ -5,7 +5,7 @@ description: Implement, maintain or troubleshoot Agopify's TikTok LIVE integrati
 
 # Agopify — TikTok LIVE
 
-Work inside the Agopify checkout. Paths below are relative to its repository root. Read the applicable `AGENTS.md` and only the affected domain. Use `docs/TIKTOK-LIVE.md` for configuration, exact endpoints and operational limitations; use `docs/TIKTOK-LIVE-VALIDATION.md` for recorded verification. The executable code remains authoritative.
+Work inside the Agopify checkout. Paths below are relative to its repository root. Read the applicable `AGENTS.md` and only the affected domain. Use `docs/operations/TIKTOK-LIVE.md` for configuration, exact endpoints and operational limitations; use `docs/reviews/TIKTOK-LIVE-VALIDATION.md` for recorded verification. The executable code remains authoritative.
 
 ## Route the task
 

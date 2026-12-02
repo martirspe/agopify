@@ -11,7 +11,7 @@
 
 ## Pre-existing notes (not introduced by this work)
 
-- Full `npm run test:docker` and `eval:sales` were not re-run in this session; last documented green full suite was 2026-10-05 in `docs/AI-SALES-ENGINE.md` (328 unit + 94 e2e). Re-run before production canary if persistence or gateway contracts change.
+- Full `npm run test:docker` and `eval:sales` were not re-run in this session; last documented green full suite was 2026-10-05 in `docs/ai-core/AI-SALES-ENGINE.md` (328 unit + 94 e2e). Re-run before production canary if persistence or gateway contracts change.
 - Console/store bundle budget warnings may appear on web/store builds; unrelated to agent-runtime.
 - Facebook Messenger channel and inbound media remain unimplemented (product scope).
 

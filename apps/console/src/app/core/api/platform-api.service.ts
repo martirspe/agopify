@@ -65,8 +65,14 @@ export type PlatformDetail = PlatformTenant & {
     seatsUsed: number;
     seatQuota: number | null;
   };
-  plans: { id: string; name: string; priceCents: number | null }[];
-  periods: { months: number; label: string; discountPercent: number }[];
+  plans: {
+    id: string;
+    name: string;
+    extendsCurrent: boolean;
+    replacesCurrent: boolean;
+    periods: { months: number; label: string; expiresAt: string; totalCents: number | null }[];
+  }[];
+  trial: { planName: string; days: number; expiresAt: string; extendsCurrent: boolean };
 };
 
 /** Uses its own transport: merchant interceptors must never attach or refresh business credentials. */

@@ -3,7 +3,7 @@
 Agopify tiene dos mundos de usuarios que nunca se mezclan:
 
 - **Usuarios de un negocio**: entran a la consola (`app.agopify.com`) y solo ven los datos de su negocio.
-- **Operadores de la plataforma**: el equipo de Agopify. Tienen una sesión aparte para la futura consola de operaciones y no usan los roles de los negocios.
+- **Operadores de la plataforma**: el equipo de Agopify. Tienen una sesión aparte para la consola de operaciones y no usan los roles de los negocios.
 
 Los compradores de las tiendas no tienen cuenta: compran como invitados.
 
@@ -12,10 +12,12 @@ Los compradores de las tiendas no tienen cuenta: compran como invitados.
 | Dueño del negocio | `OWNER` | Registro público en la consola | Todo en su negocio: plan, integraciones, equipo, catálogo, ventas |
 | Administrador del negocio | `ADMIN` (membresía) | Invitación del dueño o de otro administrador | Igual que el dueño, salvo que no puede quitar ni cambiar al dueño |
 | Asesor | `AGENT` | Invitación | El día a día (chats y pedidos); no gestiona plan, integraciones, canales ni equipo |
-| Superadmin de plataforma | `SUPERADMIN` | CLI en el servidor | Todo en la plataforma, incluida la gestión de operadores |
-| Admin de plataforma | `ADMIN` (plataforma) | CLI en el servidor | Operación global sin dinero, operadores, credenciales ni borrado |
+| Superadmin de plataforma | `SUPERADMIN` | CLI para el primer operador o consola de plataforma | Gestión de la plataforma, incluidos operadores y activaciones de planes |
+| Admin de plataforma | `ADMIN` (plataforma) | Consola de plataforma o CLI | Consulta, suspensión, reactivación y auditoría |
 
 El `ADMIN` de un negocio y el `ADMIN` de plataforma son roles distintos: el primero vive en `Membership.role` y el segundo en `User.platformRole`. Ser administrador de un negocio no da ningún acceso a la plataforma.
+
+En desarrollo, `npm run seed:dev` crea un negocio con un propietario y dos operadores de plataforma, uno por cada rol. Consulta los correos, la contraseña y los comandos para host y Docker en [Cuentas de prueba locales](../OPERATIONS.md#cuentas-de-prueba-locales).
 
 ## 1. Negocios: registro público
 
@@ -100,7 +102,7 @@ API: `GET|PATCH /api/v1/account/me`, `POST /api/v1/account/password`, `POST /api
 
 ## 3. Operadores de la plataforma: CLI
 
-El rol de plataforma solo se da con el script `create-admin`, ejecutado en el servidor. El registro público, las invitaciones de equipo y la API no pueden asignarlo.
+El primer Superadmin se crea con `create-admin`. Los Superadmin pueden gestionar otros operadores desde la consola de plataforma.
 
 ### Primer superadmin
 
@@ -110,11 +112,14 @@ Después del primer deploy, crea al menos un SUPERADMIN (lo ideal son dos person
 docker compose exec api npm run create-admin
 ```
 
-En desarrollo:
+Para desarrollo en el host, compila la API y ejecuta el CLI desde la raíz con PostgreSQL local activo.
 
 ```bash
-docker compose -f docker-compose.dev.yml exec api npm run create-admin
+npm run build:api
+npm run create-admin -w @agopify/api
 ```
+
+Si usas el stack completo en Docker, ejecuta `docker compose -f docker-compose.dev.yml exec api npm run create-admin`.
 
 El modo interactivo pide correo, rol, nombre y contraseña (oculta, con confirmación).
 
@@ -165,12 +170,4 @@ Las rutas de plataforma piden permisos (definidos en `apps/api/src/platform/plat
 
 Si se pierde la contraseña de un operador o no queda ningún SUPERADMIN con acceso, alguien con acceso al servidor usa la CLI: `--reset-password` para la contraseña o `--role=SUPERADMIN` para promover a otra persona. Es la vía de emergencia y se mantiene aunque exista la consola.
 
-## 4. Próximamente: operadores desde la consola de operaciones
-
-Cuando se lance la consola de operaciones, el día a día de los operadores pasará al navegador; la CLI queda para el primer SUPERADMIN y las emergencias. Requisito previo: MFA obligatorio para operadores.
-
-- Un SUPERADMIN (`operators.manage`) invita por correo y rol, confirmando con su contraseña o un código MFA.
-- El invitado recibe un enlace de un solo uso válido 48 horas, define su propia contraseña y activa su MFA. Nadie elige la contraseña de otra persona.
-- Cambiar el rol o revocar a un operador se hace desde la consola, con la misma auditoría, cierre de sesiones y protección del último SUPERADMIN que la CLI.
-
-Nunca se habilitará un "primer usuario registrado es admin", un asistente público de configuración ni un correo de superadmin definido por variable de entorno.
+Consulta la [guía de plataforma](PLATFORM-OPERATIONS.md) para la operación diaria y la gestión de roles.

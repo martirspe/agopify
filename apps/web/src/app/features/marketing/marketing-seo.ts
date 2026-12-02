@@ -2,7 +2,7 @@ import { DOCUMENT, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { MARKETING_PLANS } from './marketing-content';
 
-/** Public marketing origin documented in docs/DEPLOY.md; auth redirects to the console. */
+/** Public marketing origin documented in docs/OPERATIONS.md; auth redirects to the console. */
 export const MARKETING_ORIGIN = 'https://agopify.com';
 export const MARKETING_TITLE = 'Ventas con IA para WhatsApp e Instagram — Agopify';
 export const MARKETING_DESCRIPTION =

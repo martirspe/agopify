@@ -4,8 +4,8 @@
 # Uso en /opt/agopify:
 #   bash scripts/deploy.sh check|first|update|status|logs
 # Compatibilidad temporal con operadores existentes:
-#   bash scripts/deploy.sh                 # despliegue existente
-#   bash scripts/deploy.sh --pull          # actualiza código y despliega
+#   bash scripts/deploy.sh update          # actualización de un despliegue existente
+#   bash scripts/deploy.sh --pull          # compatibilidad histórica
 #   bash scripts/deploy.sh --skip-nginx    # solo Docker (no toca nginx / firewall / certbot del host)
 #   bash scripts/deploy.sh --skip-tls      # nginx del host + firewall, sin Let's Encrypt
 #   bash scripts/deploy.sh --skip-backup   # sin backup de la base y .env antes de recrear
@@ -64,7 +64,7 @@ fi
   exit 2
 }
 
-command -v docker >/dev/null 2>&1 || { err "Docker not found. See README → Producción."; exit 1; }
+command -v docker >/dev/null 2>&1 || { err "Docker not found. See docs/OPERATIONS.md."; exit 1; }
 docker compose version >/dev/null 2>&1 || { err "Docker Compose v2 plugin not found."; exit 1; }
 command -v curl >/dev/null 2>&1 || { err "curl not found (sudo apt-get install -y curl)."; exit 1; }
 [[ -f .env ]] || { err "Missing .env — cp .env.production.example .env and fill it in."; exit 1; }
@@ -367,7 +367,7 @@ if [[ "$ACTION" == update ]]; then
   }
   "${COMPOSE[@]}" run --rm --no-deps api node dist/live/rotate-tiktok-key.cli.js --check || {
     "${COMPOSE[@]}" start api || err "Could not restart the previous API; inspect Compose."
-    err "TikTok credentials still use the payment key or cannot be decrypted. Follow docs/TIKTOK-LIVE.md before update."
+    err "TikTok credentials still use the payment key or cannot be decrypted. Follow docs/operations/TIKTOK-LIVE.md before update."
     exit 1
   }
 fi

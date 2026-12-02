@@ -10,7 +10,7 @@ AI Core is **not** a greenfield rewrite. The durable sales engine (`sales-engine
 ## Read first
 
 1. `docs/ai-core/REPOSITORY_AUDIT.md` and `ARCHITECTURE.md` (mapping table).
-2. `docs/AI-SALES-ENGINE.md` for operational invariants.
+2. `docs/ai-core/AI-SALES-ENGINE.md` for operational invariants.
 3. Personal skill `agopify-ai-sales-engine` for lock/memory/tool/guardrail rules.
 4. Implement via `agopify-implement`; schema via `agopify-data`; webhooks/money via `agopify-security`.
 

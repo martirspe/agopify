@@ -1,5 +1,7 @@
 # Hoja técnica de Agopify
 
+Esta ficha documenta el corte de código indicado abajo. Para los comandos, la configuración y el estado operativo actuales, consulta la [guía operativa](../OPERATIONS.md) y el [mapa de código](../agent/context-map.md).
+
 | Identificación | Especificación |
 | --- | --- |
 | Producto | Agopify |
@@ -653,15 +655,7 @@ El nginx de Docker publica un puerto en loopback del host y el nginx del servido
 
 ### 26.2 Desarrollo
 
-| Servicio | Dirección de desarrollo documentada |
-| --- | --- |
-| Consola | `http://localhost:4201` |
-| API | `http://localhost:3100/api/v1` |
-| Swagger | `http://localhost:3100/docs` |
-| Tienda | `http://{slug}.localhost:4300` |
-| PostgreSQL | Puerto local `5432` |
-
-El desarrollo principal es Docker con recarga de API, consola y tienda. Los puertos locales se publican en loopback. Las pruebas integradas utilizan la base aislada `agopify_test`.
+Consulta los procesos y puertos vigentes en [Desarrollo y pruebas](../OPERATIONS.md#desarrollo-y-pruebas).
 
 ### 26.3 Salud y degradación
 
@@ -679,22 +673,7 @@ El desarrollo principal es Docker con recarga de API, consola y tienda. Los puer
 
 ## 27 Verificación automatizada disponible
 
-| Área | Comandos o mecanismo |
-| --- | --- |
-| Cliente ORM | `npm run prisma:generate` |
-| Compilación API | `npm run build:api` |
-| Compilación consola | `npm run build:web` |
-| Compilación tienda | `npm run build:store` |
-| Compilación completa | `npm run build` |
-| Unitarias y e2e API | `npm run test:docker` en base aislada |
-| Pruebas de consola | `npm run test -w @agopify/web` |
-| Validación de temas | `npm run theme:check` |
-| Pruebas de manifiestos | `npm run theme:test` |
-| Contrato de runtime de tienda | `npm run theme:test:store` |
-| Evaluación del vendedor | `npm run eval:sales -w @agopify/api` con API compilada |
-| Medición de recomendaciones | `scripts/ai/benchmark-recommendations.mjs` |
-
-CI genera Prisma, compila las tres aplicaciones, construye y valida el catálogo de temas y ejecuta pruebas de temas, runtime de tienda y consola. La suite API de base aislada pertenece al flujo Docker local.
+Los comandos locales y la cobertura de CI vigentes se mantienen en [Desarrollo y pruebas](../OPERATIONS.md#desarrollo-y-pruebas).
 
 El dataset del vendedor contiene veinte escenarios, con diecisiete de runtime determinista y tres de gateway e2e. Su reporte usa fixtures y no es un benchmark de calidad de un modelo real. La guía del motor registra una verificación del 5 de octubre de 2026 con 46 suites unitarias y 328 pruebas, 16 suites e2e y 94 pruebas, builds de las tres aplicaciones y evaluación de escenarios. Ese registro corresponde a la ejecución documentada en la guía, no a una nueva ejecución realizada al redactar esta hoja.
 

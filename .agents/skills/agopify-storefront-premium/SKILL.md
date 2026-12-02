@@ -29,8 +29,8 @@ Not for: NestJS commerce logic, payments/webhooks, Prisma, console DSM work, or 
 
 1. Executable store, theme, token and contract code.
 2. [master-prompt.md](master-prompt.md) (product/UX standard for this skill).
-3. `docs/DESIGN-SYSTEM.md` store rows and `packages/design-tokens/storefront.scss`.
-4. `apps/store/AGENTS.md`, `packages/AGENTS.md`, `docs/THEMES.md` (by heading).
+3. `docs/design/DESIGN-SYSTEM.md` store rows and `packages/design-tokens/storefront.scss`.
+4. `apps/store/AGENTS.md`, `packages/AGENTS.md`, `docs/themes/THEMES.md` (by heading).
 
 Priority from the brief: **Brand Identity → Customer Experience → Visual Hierarchy → Conversion → Accessibility → Performance → Maintainability**.
 

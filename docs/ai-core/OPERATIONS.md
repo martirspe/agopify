@@ -1,6 +1,6 @@
 # Operations
 
-Env: `SALES_*`, `OPENAI_*`, `REDIS_URL`, `QDRANT_URL` — see `.env.example` and `docs/AI-SALES-ENGINE.md` → Operación.
+Env: `SALES_*`, `OPENAI_*`, `REDIS_URL`, `QDRANT_URL` — see `.env.example` and `docs/ai-core/AI-SALES-ENGINE.md` → Operación.
 
 Endpoints (JWT tenant): `/api/v1/agent-engine/backfill`, `.../conversations/:id`, `.../metrics`, `GET /api/v1/agents/:id/analytics`.
 

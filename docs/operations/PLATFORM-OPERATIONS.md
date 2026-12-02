@@ -12,18 +12,9 @@
 
 Los enlaces comerciales de registro/acceso apuntan directamente al origen de consola. Nginx dirige `CONSOLE_HOST` al servicio `console:4001` y el dominio raíz a `web:4000`; la API sigue disponible únicamente en el origen de consola. Las rutas privadas antiguas del dominio comercial conservan query al redirigir. Los enlaces legales de consola van al sitio comercial. Los orígenes de producción se definen en los entornos Angular, coherentes con los hosts de Compose.
 
-## Primer operador
+## Acceso y roles
 
-Compilar API y ejecutar el bootstrap interactivo desde la raíz:
-
-```sh
-npm run build:api
-npm run create-admin -w @agopify/api
-```
-
-Producción: `docker compose exec api npm run create-admin`. Usar el prompt de contraseña oculto; nunca colocar contraseñas en argumentos ni historial del shell. El CLI continúa siendo la vía de recuperación. El primer operador debe ser Superadmin.
-
-Acceso local: `http://localhost:4201/platform/login`. Producción: `https://app.agopify.com/platform/login`.
+Para el bootstrap, el acceso y la recuperación de operadores, sigue la [guía de usuarios](USUARIOS.md#3-operadores-de-la-plataforma-cli).
 
 Admin consulta negocios, pagos, métricas y auditoría, y puede suspender/reactivar negocios. Superadmin además acredita pagos, otorga cortesías y gestiona operadores. Los permisos se verifican en API en cada petición; las sesiones de negocio no sirven en plataforma y viceversa. El último Superadmin no puede ser degradado ni revocado.
 
@@ -39,7 +30,13 @@ La sesión de plataforma usa un access token en memoria y una cookie HttpOnly in
 
 La referencia normalizada es única en plataforma: repetir la misma operación devuelve el registro existente sin añadir otro periodo. Reutilizarla con otro negocio, plan o importe se rechaza. Si la ficha cambió desde su revisión, se exige actualizarla antes de acreditar otro pago. Los importes se almacenan en céntimos; esta versión acepta PEN.
 
-Cada mes concede 30 días, siguiendo el catálogo existente. Mismo plan vigente: se añade al vencimiento actual, incluida la prueba. Plan vencido o cambio de plan: comienza al confirmar. El cambio de plan sustituye el periodo anterior, sin prorrateo automático; la revisión lo explica. La fecha del abono se conserva como evidencia y no retrocede la fecha de activación. Las cortesías exigen importe cero y una referencia propia; se identifican como cortesías en el historial y no representan ingresos.
+Los periodos son de 1, 3, 6 o 12 meses calendario en hora de Lima. Si el mes de vencimiento tiene menos días, se usa su último día. Al renovar el mismo plan vigente, el nuevo periodo empieza al vencimiento actual. Esto también aplica al activar Inicia durante la prueba. Con un plan vencido o al cambiar de plan, el nuevo periodo empieza al confirmar. El cambio de plan sustituye el periodo anterior, sin prorrateo automático. La fecha del abono queda como evidencia. Las cortesías exigen importe cero y una referencia propia y se identifican en el historial.
+
+El formulario muestra el importe de referencia del catálogo para el plan y periodo seleccionados. Para A medida se usa el importe cotizado.
+
+## Habilitar una prueba gratuita
+
+Superadmin puede elegir **Prueba gratuita** desde la ficha de un negocio en prueba o con el plan vencido. La prueba de Inicia cuesta S/ 0 y dura 7 días. Si está vigente, se añaden al vencimiento actual. Al confirmar, el motivo y la nueva vigencia quedan en auditoría.
 
 El cliente consulta el plan activo y sus pagos desde su panel habitual. No se realiza otro cobro ni se activa renovación automática. Esta entrega no envía correos de confirmación, no emite comprobantes fiscales y no incorpora carga de archivos bancarios.
 
@@ -51,9 +48,7 @@ Auditoría conserva operador, acción, destino, fecha, motivo y datos mínimos d
 
 ## Despliegue
 
-La migración `20261128000100_platform_suspension` agrega una columna nullable; el servicio `migrate` la aplica mediante `prisma migrate deploy`. No requiere reset ni elimina datos. Construir y desplegar el nuevo servicio `console` junto con API/web; CI compila las cuatro aplicaciones. Los límites opcionales de memoria/proceso de consola son `CONSOLE_MEMORY_LIMIT` y `CONSOLE_NODE_OPTIONS`.
-
-`deploy.sh` incluye consola en construcción secuencial, salud y recuperación de imágenes. En la primera separación puede usar la imagen anterior combinada de web como imagen de recuperación de consola. Las migraciones no se revierten al recuperar imágenes. DNS, TLS y proveedores mantienen el origen existente `app.agopify.com`; no se crean credenciales de producción automáticamente.
+Consulta la [guía operativa](../OPERATIONS.md#producción) para actualizar la aplicación y verificar los servicios.
 
 ## Verificación realizada — 28 de noviembre de 2026
 

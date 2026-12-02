@@ -1,6 +1,6 @@
 # infra/terraform
 
-Infraestructura de AWS (fotos en S3 + CloudFront, correo con SES, usuario IAM de la API) y sus registros DNS en Cloudflare. Guía completa: [docs/TERRAFORM.md](../../docs/TERRAFORM.md).
+Infraestructura de AWS (fotos en S3 + CloudFront, correo con SES, usuario IAM de la API) y sus registros DNS en Cloudflare. Guía completa: [docs/operations/TERRAFORM.md](../../docs/operations/TERRAFORM.md).
 
 ```text
 bootstrap/          bucket S3 del state (una vez por cuenta, state local)

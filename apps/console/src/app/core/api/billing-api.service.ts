@@ -117,6 +117,7 @@ export type PlanCheckout = {
   simulated: boolean;
   publicKey: string | null;
   payerEmail: string;
+  estimatedPeriodEnd: string | null;
 };
 
 export type PlanPaymentResult = {

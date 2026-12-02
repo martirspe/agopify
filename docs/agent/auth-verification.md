@@ -43,4 +43,4 @@ Las migraciones son aditivas y fueron aplicadas a desarrollo y a `agopify_test`.
 
 ## Configuración pendiente fuera del código
 
-La API de desarrollo informa `google=false` y `email=false`. El correo real y Google siguen desactivados; no se leyeron archivos de secretos ni se trasladaron credenciales desde los proyectos de referencia. Para usarlos hay que completar la configuración descrita en `docs/USUARIOS.md`. Las pruebas validan el contrato y las medidas de seguridad con proveedores simulados; no sustituyen la comprobación de entrega real ni el callback real de Google. No se desplegó a producción.
+La API de desarrollo informa `google=false` y `email=false`. El correo real y Google siguen desactivados; no se leyeron archivos de secretos ni se trasladaron credenciales desde los proyectos de referencia. Para usarlos hay que completar la configuración descrita en `docs/operations/USUARIOS.md`. Las pruebas validan el contrato y las medidas de seguridad con proveedores simulados; no sustituyen la comprobación de entrega real ni el callback real de Google. No se desplegó a producción.

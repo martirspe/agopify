@@ -12,7 +12,7 @@ Read this when evolving Selecta in this repository. These are the user's accepte
 
 ## Width and art direction
 
-Read `docs/SELECTA-DESIGN-SYSTEM.md` before styling Selecta. Identity tokens belong in `packages/design-tokens/selecta.scss`; shared component roles belong in `_selecta-system.scss`. Keep `_selecta-layout.scss` and `_selecta-editorial.scss` for composition. Extend a common role before adding route-specific visual exceptions; compare the same product in home and shop when changing cards.
+Read `docs/design/SELECTA-DESIGN-SYSTEM.md` before styling Selecta. Identity tokens belong in `packages/design-tokens/selecta.scss`; shared component roles belong in `_selecta-system.scss`. Keep `_selecta-layout.scss` and `_selecta-editorial.scss` for composition. Extend a common role before adding route-specific visual exceptions; compare the same product in home and shop when changing cards.
 
 - Selecta's beauty identity is editorial, refined and image-led. Preserve merchant colors, typography settings, copy and imagery.
 - Hero and editorial campaign span the screen. Header/footer backgrounds span the screen while their content aligns to the shop container.
@@ -26,7 +26,7 @@ Read `docs/SELECTA-DESIGN-SYSTEM.md` before styling Selecta. Identity tokens bel
 - `apps/store/src/app/features/catalog/`: shared full shop and query-state behavior.
 - `apps/store/src/app/core/template-demo.interceptor.ts`: demo HTTP interception; use `request.urlWithParams` so fixtures receive category/search/sort/page parameters.
 - `apps/store/src/app/demos/template-demo-data.ts`: isolated fixture data and filtering; never fall through to tenant APIs for a demo.
-- `docs/DESIGN-SYSTEM.md`: current storefront composition and width contracts.
+- `docs/design/DESIGN-SYSTEM.md`: current storefront composition and width contracts.
 
 ## Verification that matters
 

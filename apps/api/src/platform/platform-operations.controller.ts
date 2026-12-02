@@ -22,6 +22,7 @@ import {
   PlatformOperatorDto,
   PlatformSuspensionDto,
   PlatformRecoveryDto,
+  PlatformTrialDto,
 } from './platform-operations.dto';
 
 @ApiTags('platform-operations')
@@ -67,6 +68,15 @@ export class PlatformOperationsController {
     @Body() dto: PlatformActivationDto,
   ) {
     return this.operations.activate(operator.userId, id, dto);
+  }
+  @Post('tenants/:id/trial')
+  @PlatformPermissions('billing.grant')
+  activateTrial(
+    @CurrentOperator() operator: PlatformOperator,
+    @Param('id') id: string,
+    @Body() dto: PlatformTrialDto,
+  ) {
+    return this.operations.activateTrial(operator.userId, id, dto);
   }
   @Post('tenants/:id/suspension')
   @PlatformPermissions('tenants.suspend')

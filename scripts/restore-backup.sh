@@ -8,7 +8,7 @@
 #   bash scripts/restore-backup.sh backups/agopify-….tar.gz --skip-env
 #
 # Moving to a new VPS: clone the repo (same commit), copy the archive, run this script,
-# then bash scripts/deploy.sh. Photos on S3 stay there: keep the same AWS_* values.
+# then verify the restored stack using docs/OPERATIONS.md. S3 photos stay in S3.
 
 set -euo pipefail
 
@@ -123,5 +123,5 @@ fi
 log "Starting stack (the migrate service applies pending migrations)..."
 "${COMPOSE[@]}" up -d --remove-orphans
 
-log "Restore complete. Next: bash scripts/deploy.sh (or check the health endpoint)."
+log "Restore command finished. Verify the stack and data as described in docs/OPERATIONS.md."
 if [[ -f "${WORK}/manifest.json" ]]; then cat "${WORK}/manifest.json"; fi

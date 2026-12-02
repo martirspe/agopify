@@ -97,7 +97,7 @@ Las conexiones anteriores usan `PAYMENT_CREDENTIALS_KEY`. Antes de actualizar un
 3. Ejecuta `docker compose build api`, `docker compose stop api` y `docker compose run --rm --no-deps api node dist/live/rotate-tiktok-key.cli.js`. La operación bloquea y recifra los registros en una sola transacción; si falla, no deja cambios parciales. No muestra tokens ni claves.
 4. Comprueba con `docker compose run --rm --no-deps api node dist/live/rotate-tiktok-key.cli.js --check` y ejecuta `bash scripts/deploy.sh update`. `update` detiene brevemente el API anterior y repite la comprobación antes de iniciar el nuevo; si falla, intenta reiniciar el anterior.
 
-Mantén el API detenido entre el recifrado y `update`: el binario anterior no puede leer los tokens recifrados. Si necesitas volver al binario anterior, detén el API y ejecuta la utilidad del binario nuevo con `--reverse` **antes** de iniciarlo; comprueba primero que la imagen con la utilidad sigue disponible. Si no está disponible, restaura el backup de la base y `.env` siguiendo [la guía de recuperación](DEPLOY.md). Una recuperación automática de imágenes no revierte el cifrado de datos.
+Mantén el API detenido entre el recifrado y `update`: el binario anterior no puede leer los tokens recifrados. Si necesitas volver al binario anterior, detén el API y ejecuta la utilidad del binario nuevo con `--reverse` **antes** de iniciarlo; comprueba primero que la imagen con la utilidad sigue disponible. Si no está disponible, restaura el backup de la base y `.env` siguiendo [la guía de recuperación](../OPERATIONS.md#datos-y-recuperación). Una recuperación automática de imágenes no revierte el cifrado de datos.
 
 La conexión genera `state` aleatorio con hash y TTL de 10 minutos. Una cookie HttpOnly/Secure/SameSite=Lax lo vincula al navegador; la llamada Angular usa `withCredentials`. El callback compara cookie/state, consume el estado una vez y cifra access/refresh tokens con el AES-256-GCM existente. No se devuelven tokens al frontend. Un intercambio fallido también consume ese intento. HTTPS es necesario para la cookie; usar dominios HTTPS de desarrollo registrados si se prueba OAuth local.
 
@@ -159,7 +159,7 @@ Los cambios previos de conversión, diseño y demos no forman parte de esta impl
 
 ## Verificación y troubleshooting
 
-Ver [informe de validación](TIKTOK-LIVE-VALIDATION.md) para resultados finales. Comandos repetibles:
+Ver [informe de validación](../reviews/TIKTOK-LIVE-VALIDATION.md) para resultados finales. Comandos repetibles:
 
 ```sh
 npm run build:api

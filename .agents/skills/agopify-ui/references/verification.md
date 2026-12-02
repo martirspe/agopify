@@ -22,4 +22,4 @@ If browser access or another check is unavailable, continue independent permitte
 
 ## Completion record
 
-Record the concrete change, affected consumers, commands/results and material warnings. Separate rendered observations, interaction-test results and source-only conclusions. Update `docs/DESIGN-SYSTEM.md` for changed shared APIs/tokens and `CHANGELOG.md` for product-relevant behavior. Keep any existing section audit or progress record current when the task uses it.
+Record the concrete change, affected consumers, commands/results and material warnings. Separate rendered observations, interaction-test results and source-only conclusions. Update `docs/design/DESIGN-SYSTEM.md` for changed shared APIs/tokens and `CHANGELOG.md` for product-relevant behavior. Keep any existing section audit or progress record current when the task uses it.

@@ -62,7 +62,6 @@
               >
                 <span class="avatar" aria-hidden="true">
                   {{ initials(item) }}
-                  <span class="avatar__channel"><ds-icon [name]="channelIcon(item.channel.type)" [size]="0.8" /></span>
                 </span>
                 <span class="thread-item__body">
                   <span class="thread-item__top">
@@ -71,7 +70,10 @@
                   </span>
                   <span class="thread-item__preview">{{ preview(item) }}</span>
                   <span class="thread-item__flags">
-                    <span class="thread-item__channel">{{ channelLabel(item.channel.type) }}</span>
+                    <span class="thread-item__channel channel-identity">
+                      <ds-icon [name]="channelIcon(item.channel.type)" [size]="1" />
+                      {{ channelLabel(item.channel.type) }}
+                    </span>
                     @if (item.markedUnattended) {
                       <span class="flag flag--alert">Sin atender</span>
                     }
@@ -114,11 +116,18 @@
           <div class="thread-head__identity">
             <span class="avatar avatar--lg" aria-hidden="true">
               {{ initials(thread) }}
-              <span class="avatar__channel"><ds-icon [name]="channelIcon(thread.channel.type)" [size]="0.8" /></span>
             </span>
             <div class="thread-head__contact">
               <h2 #threadTitle tabindex="-1">{{ thread.contactName || thread.contactPhone || 'Cliente sin nombre' }}</h2>
-              <p>{{ channelLabel(thread.channel.type) }}@if (thread.contactName && thread.contactPhone) { · {{ thread.contactPhone }} }</p>
+              <p>
+                <span class="channel-identity">
+                  <ds-icon [name]="channelIcon(thread.channel.type)" [size]="1" />
+                  {{ channelLabel(thread.channel.type) }}
+                </span>
+                @if (thread.contactName && thread.contactPhone) {
+                  <span> · {{ thread.contactPhone }}</span>
+                }
+              </p>
             </div>
           </div>
           <div class="thread-head__actions">

@@ -10,8 +10,8 @@ Improve the requested surface with a coherent, production-ready interface. Exten
 ## Context and authority
 
 - Read the nearest `AGENTS.md` and identify the surface: console (light, dense), marketing (brand presentation), or buyer store (tenant identity).
-- Consult the affected rows in `docs/DESIGN-SYSTEM.md`. Executable tokens and components define actual values and APIs; `PROJECT CONSTITUTION.md` defines product/brand constraints. Follow repository conflict handling when documentation disagrees with code.
-- `docs/UX-UI-MASTER-SYSTEM.md` preserves the user's full UX/UI brief. Read only the relevant headings; section 75 supplies the Design System Matrix protocol. Do not load the complete prompt for a local change.
+- Consult the affected rows in `docs/design/DESIGN-SYSTEM.md`. Executable tokens and components define actual values and APIs; `PROJECT CONSTITUTION.md` defines product/brand constraints. Follow repository conflict handling when documentation disagrees with code.
+- `docs/design/UX-UI-MASTER-SYSTEM.md` preserves the user's full UX/UI brief. Read only the relevant headings; section 75 supplies the Design System Matrix protocol. Do not load the complete prompt for a local change.
 - Inspect the affected feature, one comparable view, `packages/ui/index.ts`, relevant tokens and global styles. Read API implementation only when frontend contracts cannot resolve the data shape.
 
 ## Choose the workflow

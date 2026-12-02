@@ -4,8 +4,9 @@ Ejecuta los comandos desde la raíz del repositorio. Los scripts de producción 
 
 | Ruta | Responsabilidad |
 |---|---|
-| `deploy.sh`, `backup.sh`, `restore-backup.sh`, `bootstrap-host.sh` | Despliegue y recuperación; ver [guía](../docs/DEPLOY.md) |
+| `deploy.sh`, `backup.sh`, `restore-backup.sh`, `bootstrap-host.sh` | Despliegue y recuperación; ver [guía](../docs/OPERATIONS.md) |
 | `dev/` | `local.mjs`: apps en el host; `docker.mjs`: infraestructura, alternativa completa y pruebas aisladas; preparación de plantillas `.env` |
+| [`apps/api/scripts/seed-dev.mjs`](../apps/api/scripts/seed-dev.mjs) | `npm run seed:dev`: crea el negocio y las [cuentas de prueba locales](../docs/OPERATIONS.md#cuentas-de-prueba-locales) |
 | `themes/` | Creación, catálogo, validación y referencias visuales de temas |
 | `ai/` | Evaluaciones, entrenamiento y medición de recomendaciones |
 | `data/` | Taxonomía y preparación de la migración inicial |

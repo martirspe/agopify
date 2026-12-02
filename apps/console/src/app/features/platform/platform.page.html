@@ -89,7 +89,9 @@
             </div>
             <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
               <dt class="tw:text-muted">Plan</dt>
-              <dd class="tw:m-0 tw:break-words">{{ names[tenant.planTier] }}</dd>
+              <dd class="tw:m-0 tw:break-words">
+                {{ tenant.planTrial ? tenant.trial.planName + ' · Prueba gratuita' : names[tenant.planTier] }}
+              </dd>
             </div>
             <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-4">
               <dt class="tw:text-muted">Vencimiento</dt>
@@ -136,7 +138,7 @@
       @if (api.can('billing.grant') && !tenant.suspendedAt) {
         <ds-form-section
           title="Habilitar un plan"
-          description="Registra un pago recibido o una cortesía. No se realiza un cobro automático."
+          description="Registra una transferencia, una cortesía o una prueba gratuita."
         >
           <form
             id="platform-activation"
@@ -156,77 +158,84 @@
                     ><select id="activation-kind" formControlName="kind">
                       <option value="transfer">Transferencia recibida</option>
                       <option value="courtesy">Cortesía</option>
-                    </select></ds-select
-                  >
-                </div>
-                <div class="tw:grid tw:content-start tw:gap-2">
-                  <label class="tw:text-caption tw:font-medium" for="activation-plan">Plan</label
-                  ><ds-select
-                    ><select id="activation-plan" formControlName="planTier">
-                      @for (plan of tenant.plans; track plan.id) {
-                        <option [value]="plan.id">{{ plan.name }}</option>
+                      @if (trialAvailable(tenant)) {
+                        <option value="trial">Prueba gratuita</option>
                       }
                     </select></ds-select
                   >
                 </div>
-                <div class="tw:grid tw:content-start tw:gap-2">
-                  <label class="tw:text-caption tw:font-medium" for="activation-months"
-                    >Periodo</label
-                  ><ds-select
-                    ><select id="activation-months" formControlName="months">
-                      @for (period of tenant.periods; track period.months) {
-                        <option [ngValue]="period.months">{{ period.months * 30 }} días</option>
-                      }
-                    </select></ds-select
-                  >
-                </div>
-                <div class="tw:grid tw:content-start tw:gap-2">
-                  <label class="tw:text-caption tw:font-medium" for="activation-amount"
-                    >Importe recibido (S/)</label
-                  ><input
-                    id="activation-amount"
-                    class="tw:console-field"
-                    inputmode="decimal"
-                    formControlName="amount"
-                    required
-                    [readonly]="activation.controls.kind.value === 'courtesy'"
-                    [attr.aria-invalid]="invalid('activation', 'amount')"
-                    aria-describedby="amount-help"
-                  /><small class="tw:text-caption tw:text-muted" id="amount-help">{{
-                    invalid('activation', 'amount')
-                      ? 'Ingresa un importe con hasta dos decimales.'
-                      : 'Registra el importe efectivamente recibido. Las cortesías tienen importe cero.'
-                  }}</small>
-                </div>
-                <div class="tw:grid tw:content-start tw:gap-2">
-                  <label class="tw:text-caption tw:font-medium" for="activation-reference">{{
-                    activation.controls.kind.value === 'courtesy'
-                      ? 'Referencia de cortesía'
-                      : 'Banco y número de operación'
-                  }}</label
-                  ><input
-                    id="activation-reference"
-                    class="tw:console-field"
-                    formControlName="reference"
-                    required
-                    [attr.aria-invalid]="invalid('activation', 'reference')"
-                    aria-describedby="reference-help"
-                  /><small class="tw:text-caption tw:text-muted" id="reference-help"
-                    >Entre 6 y 100 caracteres; letras, números, guion, barra o guion bajo. Ejemplo:
-                    BCP-12345678.</small
-                  >
-                </div>
-                <div class="tw:grid tw:content-start tw:gap-2">
-                  <label class="tw:text-caption tw:font-medium" for="activation-date"
-                    >Fecha del pago o cortesía</label
-                  ><input
-                    id="activation-date"
-                    class="tw:console-field"
-                    type="date"
-                    formControlName="paidAt"
-                    required
-                  />
-                </div>
+                @if (activation.controls.kind.value !== 'trial') {
+                  <div class="tw:grid tw:content-start tw:gap-2">
+                    <label class="tw:text-caption tw:font-medium" for="activation-plan">Plan</label
+                    ><ds-select
+                      ><select id="activation-plan" formControlName="planTier">
+                        @for (plan of tenant.plans; track plan.id) {
+                          <option [value]="plan.id">{{ plan.name }}</option>
+                        }
+                      </select></ds-select
+                    >
+                  </div>
+                  <div class="tw:grid tw:content-start tw:gap-2">
+                    <label class="tw:text-caption tw:font-medium" for="activation-months"
+                      >Periodo</label
+                    ><ds-select
+                      ><select id="activation-months" formControlName="months">
+                        @for (period of activationPlan(tenant)?.periods; track period.months) {
+                          <option [ngValue]="period.months">{{ period.label }} · {{ monthsLabel(period.months) }}</option>
+                        }
+                      </select></ds-select
+                    >
+                  </div>
+                  <div class="tw:grid tw:content-start tw:gap-2">
+                    <label class="tw:text-caption tw:font-medium" for="activation-amount"
+                      >Importe recibido (S/)</label
+                    ><input
+                      id="activation-amount"
+                      class="tw:console-field"
+                      inputmode="decimal"
+                      formControlName="amount"
+                      required
+                      [readonly]="activation.controls.kind.value === 'courtesy'"
+                      [attr.aria-invalid]="invalid('activation', 'amount')"
+                      aria-describedby="amount-help"
+                    /><small class="tw:text-caption tw:text-muted" id="amount-help">{{
+                      invalid('activation', 'amount')
+                        ? 'Ingresa un importe con hasta dos decimales.'
+                        : activation.controls.kind.value === 'courtesy'
+                          ? 'La cortesía se registra por S/ 0.'
+                          : 'Ingresa el importe efectivamente recibido.'
+                    }}</small>
+                  </div>
+                  <div class="tw:grid tw:content-start tw:gap-2">
+                    <label class="tw:text-caption tw:font-medium" for="activation-reference">{{
+                      activation.controls.kind.value === 'courtesy'
+                        ? 'Referencia de cortesía'
+                        : 'Banco y número de operación'
+                    }}</label
+                    ><input
+                      id="activation-reference"
+                      class="tw:console-field"
+                      formControlName="reference"
+                      required
+                      [attr.aria-invalid]="invalid('activation', 'reference')"
+                      aria-describedby="reference-help"
+                    /><small class="tw:text-caption tw:text-muted" id="reference-help"
+                      >Entre 6 y 100 caracteres; letras, números, guion, barra o guion bajo. Ejemplo:
+                      BCP-12345678.</small
+                    >
+                  </div>
+                  <div class="tw:grid tw:content-start tw:gap-2">
+                    <label class="tw:text-caption tw:font-medium" for="activation-date"
+                      >Fecha del pago o cortesía</label
+                    ><input
+                      id="activation-date"
+                      class="tw:console-field"
+                      type="date"
+                      formControlName="paidAt"
+                      required
+                    />
+                  </div>
+                }
               </div>
               <label class="tw:text-caption tw:font-medium" for="activation-reason"
                 >Motivo o detalle de la operación</label
@@ -245,15 +254,34 @@
                 >Entre 8 y 300 caracteres. No incluyas datos bancarios completos ni información
                 personal.</small
               >
-              <p class="tw:m-0 tw:rounded-sm tw:bg-canvas tw:p-4 tw:text-body">
-                Vigencia resultante: <strong>{{ expiresAt() | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</strong
-                >.
-                {{
-                  tenant.planTier === activation.controls.planTier.value
-                    ? 'El periodo se añade al vencimiento vigente; si venció, comienza hoy.'
-                    : 'El nuevo plan comienza hoy y sustituye la vigencia anterior.'
-                }}
-              </p>
+              @let trial = activation.controls.kind.value === 'trial';
+              @let plan = activationPlan(tenant);
+              @let period = activationPeriod(tenant);
+              @if ((trial ? tenant.trial.expiresAt : period?.expiresAt); as expiresAt) {
+                <div class="tw:grid tw:gap-2 tw:rounded-sm tw:bg-canvas tw:p-4 tw:text-body" aria-live="polite">
+                  @if (trial) {
+                    <p class="tw:m-0"><strong>{{ tenant.trial.planName }} · Prueba gratuita por S/ 0</strong> · {{ tenant.trial.days }} días.</p>
+                  } @else if (activation.controls.kind.value === 'transfer' && period) {
+                    <p class="tw:m-0">
+                      @if (period.totalCents !== null) {
+                        Importe de referencia <strong>{{ money(period.totalCents, 'PEN') }}</strong>
+                      } @else {
+                        Importe según cotización.
+                      }
+                    </p>
+                  }
+                  <p class="tw:m-0">
+                    Vencimiento previsto el <strong>{{ expiresAt | date: 'dd/MM/yyyy' : '-0500' }}</strong>.
+                    @if (trial ? tenant.trial.extendsCurrent : plan?.extendsCurrent) {
+                      El periodo se añade al vencimiento vigente.
+                    } @else if (!trial && plan?.replacesCurrent) {
+                      El nuevo plan empieza al confirmar y sustituye la vigencia anterior.
+                    } @else {
+                      El periodo empieza al confirmar.
+                    }
+                  </p>
+                </div>
+              }
               @if (activation.touched && activation.invalid) {
                 <p role="alert">Revisa los campos antes de continuar.</p>
               }
@@ -262,7 +290,9 @@
                   ? 'Procesando…'
                   : activation.controls.kind.value === 'transfer'
                     ? 'Revisar pago y activación'
-                    : 'Revisar cortesía'
+                    : trial
+                      ? 'Revisar prueba'
+                      : 'Revisar cortesía'
               }}</ds-button>
             </fieldset>
           </form>
@@ -588,6 +618,9 @@
             </div>
             <div class="tw:grid tw:gap-2 tw:md:col-span-3">
               {{ payment.planTier ? names[payment.planTier] : 'Chats extra' }}
+              @if (payment.planMonths) {
+                <span class="tw:text-caption tw:text-muted">{{ monthsLabel(payment.planMonths) }}</span>
+              }
               <p class="tw:m-0 tw:text-caption tw:text-muted">{{ provider(payment.provider) }} · {{ paymentState(payment.status) }}</p>
             </div>
             <strong class="tw:md:col-span-3 tw:md:text-right">{{

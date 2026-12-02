@@ -40,7 +40,7 @@
 | `marketing-content.ts` | FAQ expansions grounded in product; keep plan numbers |
 | `marketing-seo.ts` | Title/description aligned to platform framing |
 | `marketing-home.page.spec.ts` / demo spec | Update selectors/copy assertions |
-| `docs/MARKETING-LANDING-BRIEF.md` | Sync section arc |
+| `docs/product/MARKETING-LANDING-BRIEF.md` | Sync section arc |
 | `CHANGELOG.md` | Unreleased entry |
 
 ## Verification

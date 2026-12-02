@@ -9,7 +9,7 @@ Evolve the existing buyer-facing runtime incrementally. The LLM reasons and writ
 
 ## Locate the implementation
 
-Resolve the Agopify repository from the current workspace; do not assume a machine-specific path. Read root/API AGENTS instructions and only relevant constitution sections through `agopify-implement` routing. Read `docs/AI-SALES-ENGINE.md` for architecture/operations, then affected source and direct tests. Executable code wins over proposals. Preserve unrelated local changes.
+Resolve the Agopify repository from the current workspace; do not assume a machine-specific path. Read root/API AGENTS instructions and only relevant constitution sections through `agopify-implement` routing. Read `docs/ai-core/AI-SALES-ENGINE.md` for architecture/operations, then affected source and direct tests. Executable code wins over proposals. Preserve unrelated local changes.
 
 For a fresh implementation or a requirements audit, read only the relevant headings in [references/mission.md](references/mission.md), which preserves the original user specification. Do not rerun the entire mission for a narrow maintenance request.
 

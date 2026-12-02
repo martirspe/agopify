@@ -14,7 +14,7 @@ const overview: BillingOverview = {
   usage: { planTier: 'GROW', planStatus: 'ACTIVE', planExpiresAt: null, conversationsUsed: 20, conversationQuota: 100, extraChats: 0, aiRepliesUsed: 20, aiReplyQuota: 1000, aiTextsUsed: 0, aiTextQuota: 0, aiImagesUsed: 0, aiImageQuota: 0, productsUsed: 5, productQuota: 100, couponsActive: 0, couponQuota: 0, seatsUsed: 1, seatQuota: 2, conversationAtLimit: false, aiAtLimit: false, aiTextAtLimit: false, aiImageAtLimit: false, productAtLimit: false, couponAtLimit: false, seatAtLimit: false, integrations: [], periodStart: '2026-10-01T00:00:00Z' },
   plans: [plan], chatPacks: [{ chats: 100, priceCents: 1000, aiReplies: 1000 }], chatPacksAvailable: true, includedInAllPlans: ['Catálogo'], notes: ['Sin renovación automática'], checkoutEnabled: true, checkoutSimulated: false, checkoutHint: 'Paga tu suscripción.',
 };
-const checkout: PlanCheckout = { paymentId: 'test-payment', title: 'Plan de prueba', amountCents: 10000, currency: 'PEN', simulated: false, publicKey: null, payerEmail: 'payer@example.test' };
+const checkout: PlanCheckout = { paymentId: 'test-payment', title: 'Plan de prueba', amountCents: 10000, currency: 'PEN', simulated: false, publicKey: null, payerEmail: 'payer@example.test', estimatedPeriodEnd: '2027-01-03T03:00:00Z' };
 async function setup(data = overview, isManager = true) {
   const api = {
     getPlans: vi.fn<() => Promise<BillingOverview>>().mockResolvedValue(data),
@@ -73,6 +73,7 @@ describe('Plan comparison and checkout recovery', () => {
   });
   it('keeps simulated payment confirmation available after failure', async () => {
     const { page, fixture, api } = await setup(); api.createCheckout.mockResolvedValueOnce({ ...checkout, simulated: true }); await page.selectPlan(plan);
+    expect(page.infoMessage()).toContain('Vencimiento previsto el 2 de enero de 2027');
     api.simulatePayment.mockRejectedValueOnce(new Error('Offline')); await page.confirmSimulation(); fixture.detectChanges();
     expect(page.pendingSimulation()).toBe(checkout.paymentId); expect(fixture.nativeElement.textContent).toContain('Confirmar pago de prueba'); expect(page.canSelect(plan, overview)).toBe(false);
     await page.confirmSimulation(); expect(page.pendingSimulation()).toBeNull();

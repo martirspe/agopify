@@ -65,7 +65,7 @@ It reads `AWS_REGION`, `SES_REGION`, `MEDIA_S3_BUCKET`, `MEDIA_CDN_URL`, `EMAIL_
 - `docs/agent/context-map.md` → Discrepancies updated if planned items (image pipeline, SNS bounce processing) change.
 
 ## References
-- Operator guide in Spanish (requirements, first deploy, day-to-day, upgrades, rollback, troubleshooting, imports): `docs/TERRAFORM.md`. Keep it in sync with `infra/terraform/` when variables, outputs or manual steps change.
+- Operator guide in Spanish (requirements, first deploy, day-to-day, upgrades, rollback, troubleshooting, imports): `docs/operations/TERRAFORM.md`. Keep it in sync with `infra/terraform/` when variables, outputs or manual steps change.
 - Generic Terraform workflow (preflight script, upgrades, imports, CloudFormation migration, CI): user-level skill `terraform-aws-cloudflare` if available.
 - Cross-project decision matrix, AWS CLI setup and generic audit: user-level skill `aws-s3-cloudfront-ses` if available. This skill wins where Agopify's code and rules differ.
 

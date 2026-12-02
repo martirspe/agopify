@@ -41,7 +41,7 @@ Dynamic usage to rule out before deleting: string-based maps (`DS_ICONS`, templa
 - Console pages/components superseded by newer pages (e.g. generic placeholder pages no longer routed).
 - Old store features kept after a template replaced them: classic `features/*` is still the default template, so it is **not** legacy.
 - Leftovers of replaced libraries (icon sets, UI kits) in `package.json`, styles or docs.
-- Docs in `docs/plans/` and `docs/plan-tienda-web.md`: proposals, code wins; update or mark obsolete sections, do not delete without asking.
+- Docs in `docs/agent/plans/` and `docs/commerce/plan-tienda-web.md`: proposals, code wins; update or mark obsolete sections, do not delete without asking.
 
 ## Safe-delete checklist per file
 

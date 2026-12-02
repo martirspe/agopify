@@ -29,7 +29,7 @@ Do NOT open frontend apps unless an API response shape changes.
 - External event idempotency is enforced by a DB unique key (e.g. `Payment.idempotencyKey`, `Channel @@unique([tenantId, type, externalId])`, `Conversation @@unique([channelId, externalThreadId])`), not by in-memory checks.
 - Refresh tokens are stored hashed (`RefreshToken.tokenHash`); passwords with bcrypt. Never store raw secrets or tokens in new columns without encryption decision from the user.
 - Never edit or renumber an applied migration. History starts with a single first-deploy `0001_init` (Prisma schema SQL + `prisma/sql/custom.sql`). New changes go in **new additive migrations after it** — never re-edit `0001_init` for features.
-- Rebuild `0001_init` only when intentionally resetting migration history on empty DBs: `node scripts/data/prisma-build-init.mjs` (schema diff + append `sql/custom.sql`). Production/dev with data that must match first-deploy: `DROP SCHEMA public CASCADE` then `migrate deploy` (see `docs/DEPLOY.md`). No baseline/ensure scripts.
+- Keep the applied migration history intact and use additive migrations for existing installations. Follow `docs/OPERATIONS.md` for deployment and recovery.
 - `prisma migrate diff` does **not** emit custom Postgres objects — they live only in `apps/api/prisma/sql/custom.sql` and are part of `0001_init`.
 
 ## Procedure

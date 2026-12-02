@@ -16,11 +16,11 @@ Scope: API storefront, console store/editor, store renderers, contracts, shared 
 
 ## Execution
 
-1. Record initial audit and official-source benchmark in `docs/THEMES-AUDIT.md`.
+1. Record initial audit and official-source benchmark in `docs/reviews/THEMES-AUDIT.md`.
 2. Shared catalog/contracts/validator and starter.
 3. Additive persistence migration and server lifecycle gates.
 4. Registry-driven console and renderers; theme selection/update/import/recovery UX.
 5. Isolated lifecycle E2E, unit regression, all builds, frontend tests, rendered responsive checks.
-6. Permanent `docs/THEMES.md`, changelog and verification evidence; remove this temporary plan when complete.
+6. Permanent `docs/themes/THEMES.md`, changelog and verification evidence; remove this temporary plan when complete.
 
 No commits, deployment, production access or merchant data deletion are part of this request.

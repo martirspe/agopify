@@ -11,6 +11,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DsButtonComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
@@ -51,7 +52,7 @@ const REJECTION_MESSAGES: Record<string, string> = {
 @Component({
   selector: 'app-plan-checkout',
   standalone: true,
-  imports: [ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsModalDirective],
+  imports: [DatePipe, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsModalDirective],
   templateUrl: './plan-checkout.component.html',
   styleUrl: './plan-checkout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
