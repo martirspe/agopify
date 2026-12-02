@@ -142,10 +142,15 @@ export class DsTurnstileComponent {
       return;
     }
     if (this.destroyed || this.widgetId) return;
+    const preference = this.theme();
+    const pageTheme = this.doc.documentElement.dataset['theme'];
+    const theme = preference === 'auto' && (pageTheme === 'light' || pageTheme === 'dark')
+      ? pageTheme
+      : preference;
     this.widgetId = this.api.render(this.widget().nativeElement, {
       sitekey: this.siteKey(),
       action: this.action(),
-      theme: this.theme(),
+      theme,
       size: 'flexible',
       appearance: 'interaction-only',
       language: 'es',

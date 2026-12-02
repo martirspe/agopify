@@ -2,7 +2,14 @@
   display: block;
 }
 
+:host-context(html[data-theme='dark']) {
+  --ds-button-disabled-opacity: 0.72;
+  --ds-button-secondary-border: var(--ds-color-field-border);
+  --ds-appearance-border: var(--ds-color-field-border);
+}
+
 .auth-shell {
+  color: var(--ds-color-text-primary);
   display: flex;
   flex-direction: column;
   min-height: 100svh;
@@ -57,7 +64,7 @@
   height: 2rem;
   border-radius: var(--ds-radius-sm);
   background: var(--ds-color-primary);
-  color: var(--ds-color-ink);
+  color: var(--ds-color-primary-contrast);
   box-shadow: var(--ds-shadow-sm);
 }
 
@@ -111,6 +118,15 @@
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-sm);
   line-height: 1.5;
+}
+
+.auth-card__actions {
+  padding-block-start: var(--ds-space-3);
+  border-block-start: var(--ds-border-width) solid var(--ds-color-divider);
+
+  &:empty {
+    display: none;
+  }
 }
 
 .auth-shell__footer {

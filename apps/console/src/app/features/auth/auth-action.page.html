@@ -3,7 +3,7 @@
   [lead]="viewLead()"
   [centered]="!!success() || invalidLink() || mode === 'google'"
 >
-  @if (success(); as message) {
+  @if (success()) {
     <div class="auth-status" role="status">
       <span class="auth-status__icon" [class.auth-status__icon--success]="mode !== 'forgot'"
         ><ds-icon [name]="mode === 'forgot' ? 'mail' : 'shieldCheck'" [size]="1.5"
@@ -14,10 +14,8 @@
           >, recibirás un enlace para cambiar la contraseña.
         </p>
         <p class="auth-help">
-          Revisa tu bandeja de entrada y la carpeta de spam. El enlace es de un solo uso.
+          Si el correo no aparece, revisa la carpeta de spam.
         </p>
-      } @else {
-        <p>{{ message }}</p>
       }
       <div class="auth-status__actions">
         @if (mode === 'verify') {
@@ -50,8 +48,7 @@
         ><ds-icon name="circleAlert" [size]="1.5"
       /></span>
       <p>
-        El enlace está incompleto, venció o ya fue utilizado. Puedes solicitar uno nuevo para
-        continuar.
+        El enlace está incompleto, venció o ya fue utilizado.
       </p>
       <div class="auth-status__actions">
         @if (mode === 'reset') {
@@ -103,15 +100,14 @@
         <div class="auth-recipient">
           <ds-icon name="mail" [size]="1.1" />
           <p>
-            Recibirás un código de 6 dígitos en el correo de tu cuenta. Si ya recibiste un enlace,
-            también puedes abrirlo desde tu bandeja.
+            Si ya recibiste un enlace de verificación, puedes usarlo.
           </p>
         </div>
         <ds-button
           [block]="true"
           [disabled]="busy() || !ready()"
           (click)="requestVerificationCode()"
-          >{{ busy() ? 'Enviando código…' : 'Enviar código de verificación' }}</ds-button
+          >{{ busy() ? 'Enviando código…' : 'Enviar código' }}</ds-button
         >
         <ds-button variant="ghost" [block]="true" [disabled]="busy()" (click)="goToProfile()"
           >Volver a Mi perfil</ds-button
@@ -128,7 +124,7 @@
     >
       @if (mode === 'forgot') {
         <div class="auth-field">
-          <label for="recovery-email">Correo electrónico</label>
+          <label for="recovery-email">Correo de tu cuenta</label>
           <span class="auth-input"
             ><span class="auth-input__icon" aria-hidden="true"><ds-icon name="mail" /></span
             ><input
@@ -143,15 +139,12 @@
               placeholder="tu@negocio.com"
               [attr.aria-invalid]="!!field('email')"
               [attr.aria-describedby]="
-                field('email') ? 'recovery-email-error' : 'recovery-email-help'
+                field('email') ? 'recovery-email-error' : null
               "
           /></span>
           @if (field('email'); as message) {
             <p id="recovery-email-error" class="auth-field__error">{{ message }}</p>
           }
-          <p id="recovery-email-help" class="auth-field__hint">
-            Usa el correo con el que accedes a Agopify.
-          </p>
         </div>
       }
       @if (mode === 'reset') {
@@ -175,21 +168,20 @@
             >
               <ds-icon [name]="showPassword() ? 'eyeOff' : 'eye'" /></button
           ></span>
-          <p
-            id="reset-password-help"
-            [class]="field('password') ? 'auth-field__error' : 'auth-field__hint'"
-          >
-            {{
-              field('password') ||
-                'Usa al menos 15 caracteres. Una frase larga y única es una buena opción.'
-            }}
-          </p>
-          <p
-            class="auth-requirement"
-            [class.auth-requirement--met]="form.controls.password.value.length >= 15"
-          >
-            <ds-icon name="check" [size]="0.9" />15 caracteres o más
-          </p>
+          @if (field('password'); as message) {
+            <p id="reset-password-help" class="auth-field__error">{{ message }}</p>
+          } @else {
+            <p
+              id="reset-password-help"
+              class="auth-requirement"
+              [class.auth-requirement--met]="form.controls.password.valid"
+            >
+              @if (form.controls.password.valid) {
+                <ds-icon name="check" [size]="0.9" />
+              }
+              Mínimo 15 caracteres.
+            </p>
+          }
         </div>
         <div class="auth-field">
           <label for="reset-confirm">Confirma la nueva contraseña</label>
@@ -209,20 +201,10 @@
           }
         </div>
       }
-      @if (mode === 'verify') {
-        <div class="auth-recipient">
-          <ds-icon name="mail" [size]="1.1" />
-          <p>
-            Este enlace confirma el correo asociado a tu cuenta. Selecciona continuar para
-            verificarlo.
-          </p>
-        </div>
-      }
       @if (siteKey(); as key) {
         <ds-turnstile
           [siteKey]="key"
           [action]="mode === 'forgot' ? 'forgot_password' : 'reset_password'"
-          theme="light"
         />
       }
       @if (error(); as message) {

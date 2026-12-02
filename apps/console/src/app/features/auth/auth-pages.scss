@@ -167,7 +167,7 @@
 }
 
 .auth-field__error {
-  color: var(--ds-color-danger);
+  color: var(--ds-color-danger-text);
 }
 
 .auth-input {
@@ -200,6 +200,7 @@
 
   &::placeholder {
     color: var(--ds-color-text-secondary);
+    opacity: 1;
   }
 
   &:hover {
@@ -207,7 +208,8 @@
   }
 
   &:focus {
-    outline: none;
+    outline: 2px solid var(--ds-color-focus-ring);
+    outline-offset: 2px;
     border-color: var(--ds-color-focus-ring);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-color-focus-ring) 22%, transparent);
   }
@@ -218,6 +220,15 @@
 
   &[aria-invalid='true']:focus {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-color-danger) 18%, transparent);
+  }
+
+  &:-webkit-autofill {
+    -webkit-text-fill-color: var(--ds-color-text-primary);
+    box-shadow: inset 0 0 0 1000px var(--ds-color-surface);
+  }
+
+  &[aria-invalid='true']:-webkit-autofill:focus {
+    box-shadow: inset 0 0 0 1000px var(--ds-color-surface);
   }
 }
 .auth-input input[readonly] {
@@ -283,7 +294,12 @@
     accent-color: var(--ds-color-selected, var(--ds-color-ink));
   }
 
-  input[aria-invalid='true'] {
+  input:focus-visible {
+    outline: 2px solid var(--ds-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  input[aria-invalid='true']:not(:focus-visible) {
     outline: 2px solid var(--ds-color-danger);
     outline-offset: 2px;
   }
@@ -329,6 +345,7 @@
   a {
     display: inline-flex;
     align-items: center;
+    gap: var(--ds-space-2);
     min-height: var(--ds-touch-target);
     padding-inline: var(--ds-space-1);
     border-radius: var(--ds-radius-sm);
@@ -375,6 +392,7 @@
 }
 .auth-progress [aria-current='step'] span {
   background: var(--ds-color-primary);
+  color: var(--ds-color-primary-contrast);
 }
 :host {
   display: block;

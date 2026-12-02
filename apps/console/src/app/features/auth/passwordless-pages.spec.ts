@@ -29,6 +29,10 @@ describe('Passwordless entry pages', () => {
     expect(page.phase()).toBe('email');
     expect(fixture.nativeElement.querySelector('#login-password')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Enviar código de acceso');
+    const card = fixture.nativeElement.querySelector('.auth-card');
+    expect(fixture.nativeElement.querySelector('.auth-card ds-appearance')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.auth-shell__header ds-appearance button')).not.toBeNull();
+    expect(card.querySelector('.auth-card__actions a')?.textContent.trim()).toBe('Regístrate');
     page.changePhase('password'); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#login-password')).not.toBeNull();
   });
@@ -42,6 +46,31 @@ describe('Passwordless entry pages', () => {
     await page.verifyCode('123456');
     expect(auth.verifyLoginCode).toHaveBeenCalledWith('a'.repeat(96), '123456', undefined);
     expect(navigate).toHaveBeenCalledWith('/orders?status=PAID');
+  });
+  it('resumes registration only for the matching email and preserves the destination', async () => {
+    savePendingRegistration({
+      registration: { fullName: 'Test Owner', businessName: 'Test Business', email: 'owner@example.test', acceptTerms: true },
+      challengeId: 'b'.repeat(96),
+      resendAt: Date.now(),
+      expiresAt: Date.now() + 600000,
+      discardAt: Date.now() + 86400000,
+    });
+    const { fixture, auth } = await setup(LoginPage);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const page = fixture.componentInstance;
+    expect(fixture.nativeElement.textContent).not.toContain('Retomar registro');
+    page.form.controls.email.setValue('another@example.test');
+    await page.requestCode();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(auth.requestLoginCode).toHaveBeenCalledWith('another@example.test', undefined);
+
+    page.changePhase('email');
+    page.form.controls.email.setValue(' Owner@Example.test ');
+    await page.requestCode();
+    expect(navigate).toHaveBeenCalledWith(['/auth/register'], {
+      queryParams: { redirect: '/orders?status=PAID' },
+    });
+    expect(auth.requestLoginCode).toHaveBeenCalledTimes(1);
   });
   it('creates no account session until the signup code has been verified', async () => {
     const { fixture, auth, navigate } = await setup(RegisterPage); const page = fixture.componentInstance as unknown as RegisterPage;

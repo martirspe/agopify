@@ -27,25 +27,22 @@ import { AuthCodeEntryComponent } from './auth-code-entry.component';
 import { AuthCodeCooldown } from './auth-code-cooldown';
 
 type Mode = 'forgot' | 'reset' | 'verify' | 'google';
-const COPY: Record<Mode, { title: string; lead: string; action: string }> = {
+const COPY: Record<Mode, { title: string; lead?: string; action: string }> = {
   forgot: {
     title: 'Recuperar contraseña',
-    lead: 'Escribe el correo de tu cuenta para recibir las instrucciones.',
     action: 'Enviar enlace',
   },
   reset: {
-    title: 'Crea una nueva contraseña',
-    lead: 'Elige una contraseña que no uses en otros sitios. Se cerrarán tus sesiones abiertas.',
+    title: 'Cambiar contraseña',
+    lead: 'Al guardarla se cerrarán tus sesiones abiertas.',
     action: 'Guardar contraseña',
   },
   verify: {
     title: 'Verificar correo',
-    lead: 'Confirma que este correo te pertenece para proteger tu cuenta.',
     action: 'Confirmar mi correo',
   },
   google: {
-    title: 'Preparando tu sesión',
-    lead: 'Estamos comprobando tu acceso con Google.',
+    title: 'Acceso con Google',
     action: 'Volver a intentar',
   },
 };
@@ -102,7 +99,7 @@ export class AuthActionPage {
         : 'Correo verificado';
   });
   readonly viewLead = computed(() =>
-    this.success() || this.invalidLink() ? null : this.copy.lead,
+    this.success() || this.invalidLink() ? null : this.copy.lead ?? null,
   );
   readonly form = inject(FormBuilder).nonNullable.group({
     email: [''],
@@ -221,7 +218,7 @@ export class AuthActionPage {
       sessionStorage.removeItem('agopify.authReturn');
       await this.router.navigateByUrl(target, { replaceUrl: true });
     } catch {
-      this.error.set('No pudimos completar tu sesión. Vuelve a iniciar sesión.');
+      this.error.set('Intenta de nuevo desde el inicio de sesión.');
     } finally {
       this.busy.set(false);
     }

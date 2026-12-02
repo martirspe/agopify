@@ -20,6 +20,7 @@ import { AuthShellComponent } from './auth-shell.component';
 import { authRedirect } from '../../core/auth/auth-redirect';
 import { AuthCodeEntryComponent } from './auth-code-entry.component';
 import { AuthCodeCooldown } from './auth-code-cooldown';
+import { readPendingRegistration } from './pending-registration';
 
 @Component({
   selector: 'app-login-page',
@@ -97,15 +98,15 @@ export class LoginPage {
 
   emailError(): string | null {
     return fieldError(this.form.controls.email, {
-      required: 'Ingresa tu email.',
-      email: 'Revisa el formato del email (ej. tu@negocio.com).',
+      required: 'Ingresa tu correo.',
+      email: 'Ingresa un correo válido.',
     });
   }
 
   passwordError(): string | null {
     return fieldError(this.form.controls.password, {
       required: 'Ingresa tu contraseña.',
-      minlength: 'La contraseña tiene al menos 8 caracteres.',
+      minlength: 'Usa al menos 8 caracteres.',
     });
   }
 
@@ -141,7 +142,7 @@ export class LoginPage {
       this.errorMessage.set(
         authErrorMessage(error) ??
           (error instanceof HttpErrorResponse && error.status === 401
-            ? 'Email o contraseña incorrectos.'
+            ? 'Correo o contraseña incorrectos.'
             : 'No pudimos iniciar sesión. Inténtalo de nuevo.'),
       );
     } finally {
@@ -160,17 +161,25 @@ export class LoginPage {
   async requestCode(): Promise<void> {
     if (this.isPlatform || this.submitting()) return;
     const email = this.form.controls.email;
+    const value = email.value.trim().toLowerCase();
+    email.setValue(value);
     email.markAsTouched();
     if (email.invalid) {
       focusFirstInvalid(this.host);
       return;
     }
-    const value = email.value.trim().toLowerCase();
     if (this.cooldown.remaining() && value === this.sentEmail()) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
     const widget = this.turnstile();
     try {
+      if (readPendingRegistration()?.registration.email === value) {
+        await this.router.navigate(['/auth/register'], {
+          queryParams: { redirect: this.redirectTarget() },
+        });
+        return;
+      }
+
       const token = widget ? await widget.waitForToken() : undefined;
       if (token === null) {
         this.errorMessage.set(CHALLENGE_PENDING);

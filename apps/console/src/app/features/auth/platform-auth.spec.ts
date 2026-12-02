@@ -85,7 +85,7 @@ describe('Shared auth module in platform context', () => {
     page.form.setValue({ email: 'operator@example.test', password: 'fixture-password-123' });
     platform.login.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
     await page.submit();
-    expect(page.errorMessage()).toBe('Email o contraseña incorrectos.');
+    expect(page.errorMessage()).toBe('Correo o contraseña incorrectos.');
     expect(page.submitting()).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });

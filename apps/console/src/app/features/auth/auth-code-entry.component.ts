@@ -24,7 +24,7 @@ export class AuthCodeEntryComponent implements OnChanges {
   readonly email = input('');
   readonly busy = input(false);
   readonly resendIn = input(0);
-  readonly actionLabel = input('Entrar con el código');
+  readonly actionLabel = input('Iniciar sesión');
   readonly changeLabel = input('Cambiar correo');
   readonly resetKey = input<string | number>(0);
   readonly verifyCode = output<string>();

@@ -39,7 +39,7 @@ button:not([role="menuitem"]):focus-visible {
   border-radius: var(--ds-appearance-radius, var(--ds-radius-sm));
   inline-size: var(--ds-touch-target);
   block-size: var(--ds-touch-target);
-  border-color: color-mix(in srgb, currentColor 25%, transparent);
+  border-color: var(--ds-appearance-border, color-mix(in srgb, currentColor 25%, transparent));
   background: transparent;
   color: inherit;
 }

@@ -18,12 +18,11 @@
         }
       </header>
       <ng-content />
+      <div class="auth-card__actions"><ng-content select="[authFooter]" /></div>
     </section>
-
-    <ng-content select="[authFooter]" />
   </div>
 
   <footer class="auth-shell__footer">
-    <p>© {{ year }} Agopify · Powered by <a href="https://marrso.com/" target="_blank" rel="noopener noreferrer">MARRSO</a></p>
+    <p>© {{ year }} Agopify · Por <a href="https://marrso.com/" target="_blank" rel="noopener noreferrer">MARRSO</a></p>
   </footer>
 </main>

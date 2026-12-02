@@ -27,11 +27,11 @@ const FIELD_MESSAGES: Record<RegisterField, FieldMessages> = {
   fullName: { required: 'Ingresa tu nombre completo.', minlength: 'Ingresa tu nombre completo.' },
   businessName: {
     required: 'Ingresa el nombre de tu negocio.',
-    minlength: 'El nombre del negocio debe tener al menos 2 caracteres.',
+    minlength: 'Usa al menos 2 caracteres.',
   },
   email: {
-    required: 'Ingresa tu email.',
-    email: 'Revisa el formato del email (ej. tu@negocio.com).',
+    required: 'Ingresa tu correo.',
+    email: 'Ingresa un correo válido.',
   },
   acceptTerms: { required: TERMS_REQUIRED },
 };
@@ -90,7 +90,7 @@ export class RegisterPage {
         this.challengeId = pending.challengeId;
         this.phase.set('code');
       } else {
-        this.errorMessage.set('El código anterior venció. Tus datos están listos para solicitar uno nuevo.');
+        this.errorMessage.set('El código venció. Solicita uno nuevo.');
       }
     });
     afterNextRender(async () => this.turnstileSiteKey.set(await this.authApi.turnstileSiteKey()));

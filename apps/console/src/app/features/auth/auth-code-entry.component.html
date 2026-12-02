@@ -8,7 +8,7 @@
   <div class="auth-recipient" role="status">
     <ds-icon name="mail" [size]="1.1" />
     <p>
-      Busca tu código en<strong>{{ email() || 'el correo de tu cuenta' }}</strong>
+      Código enviado a <strong>{{ email() || 'tu correo' }}</strong>
     </p>
   </div>
   <div class="auth-field">
@@ -36,8 +36,8 @@
     >
       {{
         form.controls.code.touched && form.controls.code.invalid
-          ? 'Escribe los 6 dígitos del último código que recibiste.'
-          : 'Válido por 10 minutos. Puedes pegar los 6 dígitos completos.'
+          ? 'Ingresa los 6 dígitos del código.'
+          : 'El código vence en 10 minutos.'
       }}
     </p>
   </div>
@@ -48,7 +48,7 @@
     }
   </ds-button>
   <p class="auth-help">
-    ¿No encuentras el correo? Revisa la carpeta de spam o solicita un nuevo código.
+    Si el correo no aparece, revisa la carpeta de spam.
   </p>
   <div class="auth-code-actions">
     <ds-button

@@ -2,10 +2,8 @@
   [title]="phase() === 'code' ? 'Verifica tu correo' : 'Crear cuenta'"
   [lead]="
     phase() === 'code'
-      ? 'Tu cuenta se creará únicamente cuando verifiques tu correo.'
-      : googleAvailable()
-        ? 'Elige Google o confirma tu correo. No necesitas una contraseña.'
-        : 'Confirma tu correo y empieza a configurar tu negocio.'
+      ? 'Tu cuenta se creará al confirmar el código.'
+      : 'Crea tu cuenta y verifica tu correo. Sin contraseña.'
   "
 >
   <ol class="auth-progress" aria-label="Pasos para crear tu cuenta">
@@ -13,7 +11,7 @@
       <span aria-hidden="true">1</span>Tus datos
     </li>
     <li [attr.aria-current]="phase() === 'code' ? 'step' : null">
-      <span aria-hidden="true">2</span>Verifica tu correo
+      <span aria-hidden="true">2</span>Verificación
     </li>
   </ol>
   @if (errorMessage(); as message) {
@@ -27,7 +25,7 @@
       [resetKey]="codeVersion()"
       [busy]="submitting()"
       [resendIn]="cooldown.remaining()"
-      actionLabel="Verificar y continuar"
+      actionLabel="Crear cuenta"
       (verifyCode)="verifyCode($event)"
       (resendCode)="resendCode()"
       (changeEmail)="editDetails()"
@@ -153,7 +151,7 @@
     </form>
   }
   @if (turnstileSiteKey(); as siteKey) {
-    <ds-turnstile [siteKey]="siteKey" action="register" theme="light" />
+    <ds-turnstile [siteKey]="siteKey" action="register" />
   }
   <p class="auth-switch" authFooter>
     ¿Ya tienes cuenta?

@@ -2,12 +2,10 @@
   [title]="phase() === 'code' ? 'Revisa tu correo' : 'Iniciar sesión'"
   [lead]="
     isPlatform
-      ? 'Accede a Operaciones con tu cuenta del equipo de Agopify.'
-      : phase() === 'code'
-        ? 'Ingresa el código para acceder a tu negocio.'
-        : phase() === 'password'
-          ? 'Accede con el correo y la contraseña de tu cuenta.'
-          : 'Accede con un código por correo, sin recordar contraseñas.'
+      ? 'Acceso para el equipo de Agopify.'
+      : phase() === 'email'
+        ? 'Accede con un código por correo, sin recordar contraseñas.'
+        : null
   "
 >
   @if (googleAvailable() && phase() !== 'code') {
@@ -27,14 +25,6 @@
       <ds-icon name="circleAlert" /><span>{{ error }}</span>
     </p>
   }
-  @if (!isPlatform) {
-    <p class="auth-help">
-      Si no verificaste tu correo al registrarte, tu cuenta aún no está creada.
-      <a routerLink="/auth/register" [queryParams]="{ redirect: redirectTarget() }"
-        >Retomar registro</a
-      >
-    </p>
-  }
   @if (phase() === 'code') {
     <app-auth-code-entry
       [email]="sentEmail()"
@@ -50,7 +40,7 @@
       [block]="true"
       [disabled]="submitting()"
       (click)="changePhase('password')"
-      >Usar mi contraseña</ds-button
+      >Usar contraseña</ds-button
     >
   } @else {
     <form
@@ -139,7 +129,6 @@
         }}</ds-button
       >
       @if (phase() === 'email') {
-        <p class="auth-field__hint">El código es personal, de un solo uso y vence en 10 minutos.</p>
         <ds-button
           type="button"
           variant="ghost"
@@ -155,7 +144,7 @@
           [block]="true"
           [disabled]="submitting()"
           (click)="changePhase('email')"
-          >Entrar sin contraseña</ds-button
+          >Usar código por correo</ds-button
         >
       }
     </form>
@@ -164,7 +153,6 @@
     <ds-turnstile
       [siteKey]="siteKey"
       [action]="isPlatform ? 'platform-login' : 'login'"
-      theme="light"
     />
   }
   <div authFooter>
@@ -174,9 +162,9 @@
       </p>
     } @else {
       <p class="auth-switch">
-        ¿Aún no tienes cuenta?
+        ¿No tienes cuenta?
         <a routerLink="/auth/register" [queryParams]="{ redirect: redirectTarget() }"
-          >Crear cuenta</a
+          >Regístrate</a
         >
       </p>
     }

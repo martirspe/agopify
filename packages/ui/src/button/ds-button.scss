@@ -25,10 +25,6 @@
     background-color var(--ds-motion-fast) var(--ds-ease-out),
     border-color var(--ds-motion-fast) var(--ds-ease-out);
 }
-.ds-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 .ds-button--primary,
 :host(.ds-button--primary) {
   background: var(--ds-color-primary);
@@ -48,6 +44,10 @@
 .ds-button--danger {
   background: var(--ds-color-danger);
   color: var(--ds-color-danger-contrast, var(--ds-color-surface));
+}
+.ds-button:disabled {
+  opacity: var(--ds-button-disabled-opacity, 0.5);
+  cursor: not-allowed;
 }
 .ds-button:focus-visible,
 :host(.ds-button:focus-visible) {

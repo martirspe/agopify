@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Consola: integra las acciones secundarias dentro de la tarjeta de autenticación.
+
+- Consola: mejora el contraste en modo oscuro de los formularios, indicadores de pasos, controles de acceso y verificación de seguridad de autenticación.
+
+- Consola: simplifica los textos de acceso, registro, invitaciones, verificación y recuperación de contraseña.
+
+- Consola: al ingresar el correo de un registro pendiente en la misma pestaña, se retoma la verificación desde el inicio de sesión.
+
 - Ago web usa hasta 40 mensajes recientes como contexto y reutiliza datos previos del catálogo al orientar sobre configuración y planes.
 
 - Ago web conserva la conversación al recargar la pestaña y permite empezar una nueva desde la cabecera.

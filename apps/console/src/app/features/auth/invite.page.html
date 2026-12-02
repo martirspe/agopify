@@ -8,7 +8,7 @@
   "
   [lead]="
     preview()
-      ? 'Te invitaron como ' + roleLabels[preview()!.role] + '. Completa tus datos para unirte.'
+      ? 'Rol asignado: ' + roleLabels[preview()!.role]
       : null
   "
   [centered]="invalid() || loadError()"
@@ -27,7 +27,7 @@
       /></span>
       <p>La invitación venció o ya fue utilizada. Pide a tu equipo que te envíe un nuevo enlace.</p>
       <div class="auth-status__actions">
-        <a dsLink routerLink="/auth/login">Ir a iniciar sesión</a>
+        <a dsLink routerLink="/auth/login">Iniciar sesión</a>
       </div>
     </div>
   } @else if (loadError()) {
@@ -35,7 +35,7 @@
       <span class="auth-status__icon auth-status__icon--error"
         ><ds-icon name="circleAlert" [size]="1.5"
       /></span>
-      <p>No pudimos cargar la invitación. Comprueba tu conexión e inténtalo de nuevo.</p>
+      <p>No pudimos cargar la invitación. Revisa tu conexión.</p>
       <div class="auth-status__actions">
         <ds-button type="button" [block]="true" (click)="load()">Volver a intentarlo</ds-button>
       </div>
@@ -59,12 +59,8 @@
             type="email"
             [value]="invite.email"
             readonly
-            aria-describedby="invite-email-help"
           />
         </span>
-        <p id="invite-email-help" class="auth-field__hint">
-          Esta invitación está vinculada a este correo.
-        </p>
       </div>
 
       <div class="auth-field">
@@ -114,7 +110,7 @@
           <p id="invite-password-help" class="auth-field__error">{{ message }}</p>
         } @else {
           <p id="invite-password-help" class="auth-field__hint">
-            Crea una contraseña de al menos 8 caracteres para tu cuenta.
+            Usa al menos 8 caracteres.
           </p>
         }
       </div>
@@ -139,7 +135,7 @@
       </div>
 
       @if (turnstileSiteKey(); as siteKey) {
-        <ds-turnstile [siteKey]="siteKey" action="register" theme="light" />
+        <ds-turnstile [siteKey]="siteKey" action="register" />
       }
 
       @if (errorMessage(); as message) {
@@ -159,7 +155,6 @@
   }
 
   <p class="auth-switch" authFooter>
-    ¿Ya tienes cuenta?
-    <a routerLink="/auth/login">Inicia sesión</a>
+    <a routerLink="/auth/login">Iniciar sesión</a>
   </p>
 </app-auth-shell>
