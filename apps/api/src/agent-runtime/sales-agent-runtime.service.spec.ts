@@ -45,7 +45,7 @@ describe('sales agent buyer replies', () => {
     const reply = await runtime.generateReply({
       tenantId: 'tenant-1', inboundText: 'Hola, ¿qué productos tienes?', salesState: initialSalesState(),
     });
-    expect(reply.replyText).toBe('¡Hola! ¿Buscas algo en particular o prefieres que te muestre algunas opciones?');
+    expect(reply.replyText).toBe('¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. ¿Buscas algo en particular o prefieres que te muestre algunas opciones?');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(showProducts).not.toHaveBeenCalled();
 
@@ -169,15 +169,22 @@ describe('sales agent buyer replies', () => {
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
   });
 
-  it('honors the configured initial message without exposing discovery instructions', async () => {
-    const initialMessage = '¡Hola! ¿Buscas algo para ti o para regalar?';
-    findAgent.mockResolvedValue({ initialMessage });
+  it('uses the saved identity and emoji setting instead of copying an old greeting', async () => {
+    findAgent.mockResolvedValue({
+      name: 'Ago', companyName: 'Puro Perú', useEmojis: false,
+      initialMessage: '¡Hola! Soy el vendedor IA de la tienda anterior. 👋',
+    });
     const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: '¡Hola!' });
-    expect(reply.replyText).toBe(initialMessage);
-    findAgent.mockResolvedValue(null);
-    const defaultReply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: 'Buenos días' });
-    expect(defaultReply.replyText).toContain('¿En qué te puedo ayudar?');
-    expect(defaultReply.replyText).not.toContain(discoverScript);
+    expect(reply.replyText).toBe('¡Hola! Soy Ago, el asistente virtual de Puro Perú. ¿Buscas algo en particular o prefieres que te recomiende opciones?');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps an active conversation from restarting when its recent history is empty', async () => {
+    const state = initialSalesState();
+    state.turns = 4;
+    const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: 'Hola', salesState: state });
+    expect(reply.replyText).toBe('¡Hola de nuevo! ¿En qué te ayudo?');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('asks prepare before district when the buyer names a SKU to buy', async () => {
@@ -374,6 +381,7 @@ describe('sales agent buyer replies', () => {
     const cancel = jest.spyOn(tools, 'cancelUnpaidChatOrder');
     const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: message, salesState: state });
     expect(reply.replyText).toContain(expected);
+    expect(reply.replyText.startsWith('✅')).toBe(status === 'PAID');
     expect(reply.escalate).toBe(escalate);
     expect(reply.checkoutUrl).toBe(checkoutUrl);
     expect(reply.salesState?.orderId).toBe('order-1');

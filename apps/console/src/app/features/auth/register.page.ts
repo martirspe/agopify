@@ -212,7 +212,7 @@ export class RegisterPage {
 
   nextTarget(): string {
     const target = this.route.snapshot.queryParamMap.get('redirect');
-    return target ? authRedirect(target) : '/get-started';
+    return target ? authRedirect(target) : '/';
   }
 
   requestCooldown(): number {

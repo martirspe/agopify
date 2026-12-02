@@ -15,7 +15,7 @@ export class ConsoleBrandRowComponent {
   readonly compact = input(false);
   readonly mobile = input(false);
   readonly contextLocked = input(false);
-  readonly home = input('/get-started');
+  readonly home = input('/');
   readonly toggled = output<void>();
   readonly closed = output<void>();
 }

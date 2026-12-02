@@ -3,7 +3,6 @@ Allow: /
 Disallow: /products
 Disallow: /shipping
 Disallow: /store
-Disallow: /get-started
 Disallow: /seller
 Disallow: /channels
 Disallow: /messages

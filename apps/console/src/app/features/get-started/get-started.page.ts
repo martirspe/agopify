@@ -16,6 +16,7 @@ import { DsButtonComponent } from '@agopify/ui';
 import { DsIconComponent, type DsIconName } from '@agopify/ui';
 import { AccountApiService } from '../../core/api/account-api.service';
 import { AgentsApiService } from '../../core/api/agents-api.service';
+import { BillingApiService, type PlanUsage } from '../../core/api/billing-api.service';
 import { CatalogApiService } from '../../core/api/catalog-api.service';
 import { IntegrationsApiService } from '../../core/api/integrations-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
@@ -58,11 +59,9 @@ type AssistantSuggestion = {
 };
 
 const PLACEHOLDERS = [
-  'Trabaja con tu asistente',
+  'Pregúntale a Ago',
   'Ayúdame a empezar',
-  'Agregar mi primer producto',
-  'Ayúdame a configurar mi vendedor',
-  'Conectar WhatsApp de mi negocio',
+  'Ayúdame a configurar Ago Atención',
   'Escribir una descripción de producto',
 ] as const;
 
@@ -76,16 +75,20 @@ const PLACEHOLDERS = [
 })
 export class GetStartedPage implements OnInit {
   private readonly agoSource = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('ago');
-  readonly agoStart = [
+  private readonly startOptions = [
     { source: 'integration', label: 'Conectar mi tienda e importar productos', link: '/commerce-integrations' },
     { source: 'import', label: 'Preparar mi carpeta de importación', link: '/products/import' },
     { source: 'manual', label: 'Añadir mi primer producto', link: '/products' },
-  ].find(step => step.source === this.agoSource);
+  ];
+  readonly agoStart = computed(() =>
+    this.canAddProduct() ? this.startOptions.find(step => step.source === this.agoSource) : undefined,
+  );
   private readonly agents = inject(AgentsApiService);
   private readonly catalog = inject(CatalogApiService);
   private readonly messaging = inject(MessagingApiService);
   private readonly orders = inject(OrdersApiService);
   private readonly account = inject(AccountApiService);
+  private readonly billing = inject(BillingApiService);
   private readonly storeApi = inject(StoreApiService);
   private readonly paymentsApi = inject(PaymentsApiService);
   private readonly shippingApi = inject(ShippingApiService);
@@ -93,6 +96,15 @@ export class GetStartedPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly assistant = inject(ConsoleAssistantLayoutService);
   private readonly homeDictation = new ConsoleDictationSession();
+  private readonly usage = signal<PlanUsage | null>(null);
+  readonly canStartConversation = computed(() => {
+    const usage = this.usage();
+    return !!usage && usage.planStatus !== 'EXPIRED' && !usage.conversationAtLimit;
+  });
+  private readonly canAddProduct = computed(() => {
+    const usage = this.usage();
+    return !!usage && usage.planStatus !== 'EXPIRED' && !usage.productAtLimit;
+  });
 
   readonly homeDictating = this.homeDictation.active;
   readonly homeDictationSupported = this.homeDictation.supported;
@@ -122,6 +134,7 @@ export class GetStartedPage implements OnInit {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.homeDictation.destroy());
+    this.billing.planUsageUpdates.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(usage => this.usage.set(usage));
   }
 
   startHomeDictation(): void {
@@ -146,16 +159,19 @@ export class GetStartedPage implements OnInit {
     () => this.account.profile()?.business.name?.trim() || 'Tu negocio',
   );
 
-  readonly placeholder = computed(
-    () => PLACEHOLDERS[this.placeholderIndex() % PLACEHOLDERS.length],
-  );
+  readonly placeholder = computed(() => {
+    const prompts = this.canStartConversation()
+      ? [...PLACEHOLDERS, 'Conectar WhatsApp de mi negocio']
+      : PLACEHOLDERS;
+    return prompts[this.placeholderIndex() % prompts.length];
+  });
 
   /**
  * Home onboarding order : product → theme → payments →
  * domain → shipping, then Agopify channel proof (seller → WhatsApp → chat →
  * order). Optimiza stays last in the template. Completed cards drop out.
  */
-  readonly items = computed<ChecklistItem[]>(() => [
+  readonly items = computed<ChecklistItem[]>(() => ([
     {
       id: 'product',
       title: 'Agrega tu primer producto',
@@ -203,17 +219,17 @@ export class GetStartedPage implements OnInit {
     },
     {
       id: 'seller',
-      title: 'Configura tu vendedor IA',
-      body: 'Define su personalidad, preguntas frecuentes y límites, y pruébalo antes de activarlo.',
+      title: 'Configura Ago Atención',
+      body: 'Personaliza cómo responde Ago y pruébalo antes de que atienda a tus clientes.',
       done: this.agentReady(),
-      cta: 'Configurar vendedor',
+      cta: 'Configurar Ago',
       link: '/seller',
       icon: 'bot',
     },
     {
       id: 'channel',
       title: 'Conecta WhatsApp',
-      body: 'Conecta el número de tu negocio para que los clientes te escriban y tu vendedor responda.',
+      body: 'Conecta el número de tu negocio para que Ago pueda responder a tus clientes.',
       done: this.channelReady(),
       cta: 'Conectar WhatsApp',
       link: '/channels',
@@ -222,7 +238,7 @@ export class GetStartedPage implements OnInit {
     {
       id: 'chat',
       title: 'Recibe tu primera conversación',
-      body: 'Escribe al WhatsApp de tu negocio y revisa cómo responde tu vendedor IA.',
+      body: 'Escribe al WhatsApp de tu negocio y revisa cómo responde Ago Atención.',
       done: this.hasConversation(),
       cta: 'Ver mensajes',
       link: '/messages',
@@ -237,7 +253,17 @@ export class GetStartedPage implements OnInit {
       link: '/orders',
       icon: 'shoppingBag',
     },
-  ]);
+  ] satisfies ChecklistItem[]).filter(item => {
+    const usage = this.usage();
+    switch (item.id) {
+      case 'theme': return usage?.integrations.includes('store') === true;
+      case 'domain': return usage?.integrations.includes('store') === true && usage.integrations.includes('custom_domain');
+      case 'product': return item.done || this.canAddProduct();
+      case 'channel':
+      case 'chat': return item.done || this.canStartConversation();
+      default: return true;
+    }
+  }));
 
   /** Up to 5 incomplete cards (console grid) + Optimiza in the template. */
   readonly featuredCards = computed(() =>
@@ -263,14 +289,8 @@ export class GetStartedPage implements OnInit {
       {
         id: 'start',
         label: 'Ayúdame a empezar',
-        link: '/get-started',
+        link: '/',
         fillPrompt: 'Ayúdame a empezar',
-      },
-      {
-        id: 'product-images',
-        label: 'Generar imágenes de productos',
-        link: '/products',
-        fillPrompt: 'Ayúdame a generar imágenes de productos',
       },
       {
         id: 'product-desc',
@@ -285,14 +305,14 @@ export class GetStartedPage implements OnInit {
         fillPrompt: 'Ayúdame a encontrar una idea de negocio',
       },
     ];
-    if (!pending.length) {
+    if (!pending.length && this.canStartConversation()) {
       return [
         {
           id: 'playground',
-          label: 'Probar cómo responde mi vendedor',
+          label: 'Probar cómo responde Ago',
           link: '/seller/profile',
           queryParams: { playground: '1' },
-          fillPrompt: 'Probar cómo responde mi vendedor',
+          fillPrompt: 'Probar cómo responde Ago',
         },
         ...catalog.slice(2),
       ].slice(0, 6);
@@ -320,7 +340,9 @@ export class GetStartedPage implements OnInit {
 
   readonly nextStepId = computed(() => this.items().find((item) => !item.done)?.id);
   readonly nextItem = computed(() => this.items().find((item) => !item.done));
-  readonly readyToSell = computed(() => this.agentReady() && this.hasProduct() && this.channelReady());
+  readonly readyToSell = computed(() =>
+    this.canStartConversation() && this.agentReady() && this.hasProduct() && this.channelReady(),
+  );
 
   ngOnInit(): void {
     interval(4200)
@@ -337,6 +359,7 @@ export class GetStartedPage implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
+      const usage = await this.billing.getUsage();
       const [agent, products, channels, conversations, orders, store, payments, shipping, domain] =
         await Promise.all([
           this.agents.getPrimary().catch((error: unknown) => {
@@ -347,18 +370,19 @@ export class GetStartedPage implements OnInit {
           this.messaging.listChannels(),
           this.messaging.listConversations(),
           this.orders.list({ tab: 'all' }),
-          this.storeApi.get().catch(() => null),
+          usage.integrations.includes('store') ? this.storeApi.get().catch(() => null) : null,
           this.paymentsApi.get().catch(() => null),
           this.shippingApi.get().catch(() => null),
-          this.integrationsApi.getCustomDomain().catch(() => null),
+          usage.integrations.includes('store') && usage.integrations.includes('custom_domain')
+            ? this.integrationsApi.getCustomDomain().catch(() => null) : null,
           this.account.profile() ? Promise.resolve(null) : this.account.load().catch(() => null),
         ]);
 
+      this.usage.set(usage);
       this.agentScore.set(agent?.quality.score ?? 0);
       this.agentMaxScore.set(agent?.quality.max ?? 0);
       this.agentReady.set(
-        Boolean(agent?.isActive && agent.quality.score >= 80 &&
-          agent.initialMessage?.trim() && agent.handoffMessage?.trim()),
+        Boolean(agent?.isActive && agent.quality.score >= 80 && agent.handoffMessage?.trim()),
       );
       this.hasProduct.set(products.some((product) => product.isAvailable));
       this.themeReady.set(

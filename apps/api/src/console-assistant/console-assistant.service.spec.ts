@@ -73,6 +73,10 @@ describe('ConsoleAssistantService', () => {
 
     await service.reply(userId, tenantId, { ...dto, currentModule: 'orders' });
     const [publicRequest, workspaceRequest] = models.generate.mock.calls.map(([request]) => request);
+    expect(publicRequest).toMatchObject({ task: 'public_guide_reply', totalTimeoutMs: 13000 });
+    expect(workspaceRequest).toMatchObject({ task: 'merchant_coach_reply', totalTimeoutMs: 13000 });
+    expect(publicRequest.tools).toBeUndefined();
+    expect(workspaceRequest.tools).toBeUndefined();
     expect(publicRequest.messages[0]).toEqual(workspaceRequest.messages[0]);
     expect(publicRequest.messages[0].content).toContain('Eres Ago');
     const publicKnowledge = JSON.parse(publicRequest.messages[2].content);
@@ -95,6 +99,7 @@ describe('ConsoleAssistantService', () => {
     ['Tengo 80 productos y necesito una tienda web', firstPlanWith('store')!.name],
     ['Tengo 9000 chats al mes', 'a medida'],
     ['¿Cómo funciona el Vendedor IA de Agopify?', 'WhatsApp e Instagram'],
+    ['¿Cómo funciona Ago Atención?', 'WhatsApp e Instagram'],
     ['¿Cómo puedo crear mi tienda web con Agopify?', firstPlanWith('store')!.name],
     ['¿Cómo puedo automatizar mis ventas con Agopify?', 'variantes, precios y stock'],
     ['¿Qué planes tiene Agopify y en qué se diferencian?', PLAN_CATALOG[0]!.priceLabel],
@@ -130,9 +135,12 @@ describe('ConsoleAssistantService', () => {
     const { service } = setup();
     const demo = await service.publicReply({ prompt: 'Vendo zapatillas, ¿cómo me ayudaría?' });
     expect(demo.text).toContain('zapatillas en mi talla');
+    expect(demo.text).toContain('catálogo ficticio');
+    expect(demo.text).toMatch(/Ago: ¿Qué talla usas\?\nCliente: La 40\.\nAgo: La Urbana en talla 40 está disponible/);
+    expect(demo.text).toMatch(/S\/ 189\.00 con retiro en tienda\?\nCliente: Sí, confirmo\.\nAgo: Aquí tienes el enlace de pago de demostración/);
     expect(demo.actions[0]?.link).toBe('/#demo');
     const guide = await service.publicReply({ prompt: 'Tengo WooCommerce y quiero vender por WhatsApp' });
-    expect(guide.actions[0]?.link).toBe('/auth/register?redirect=%2Fget-started%3Fago%3Dintegration');
+    expect(guide.actions[0]?.link).toBe('/auth/register?redirect=%2F%3Fago%3Dintegration');
   });
 
   it('continues the sales example when the visitor asks if that is all', async () => {

@@ -14,108 +14,277 @@
     </ds-save-bar>
   }
   <ds-page-header [title]="securityPage ? 'Seguridad' : 'Mi cuenta'" [icon]="securityPage ? 'shieldCheck' : 'user'" />
-  <nav class="tw:flex tw:gap-2 tw:px-4 tw:py-3" aria-label="Mi cuenta"><a routerLink="/profile" class="tw:console-nav-link" [attr.aria-current]="!securityPage ? 'page' : null">Datos personales</a><a routerLink="/profile/security" class="tw:console-nav-link" [attr.aria-current]="securityPage ? 'page' : null">Seguridad</a></nav>
-  <div class="ds-page-frame__body tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
-  @if (loading() && !profile()) {
-    <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando perfil"><div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1,2,3]; track row) { <div></div> }</div></div>
-  } @else if (loadError() && !profile()) {
-    <ds-empty-state title="No pudimos cargar tu perfil" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
-  } @else if (profile(); as p) {
-    @if (loadError()) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>No pudimos actualizar tu perfil. Reintenta antes de editar tus datos.</span><ds-button variant="secondary" [disabled]="busy()" (click)="load()">Reintentar</ds-button></div> }
-    <ds-form-section [title]="p.fullName || 'Tu cuenta'" [description]="p.email" icon="user">
-      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
-        <span class="tw:flex tw:h-touch tw:w-touch tw:shrink-0 tw:items-center tw:justify-center tw:rounded-md tw:bg-canvas tw:font-semibold" aria-hidden="true">{{ initials() }}</span>
-        <dl class="tw:m-0 tw:flex tw:flex-wrap tw:gap-5 tw:text-sm"><div><dt class="tw:text-caption tw:text-muted">Rol</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ role()?.label }}</dd></div><div><dt class="tw:text-caption tw:text-muted">Negocio</dt><dd class="tw:m-0 tw:mt-1 tw:wrap-anywhere tw:font-semibold">{{ p.business.name }}</dd></div><div><dt class="tw:text-caption tw:text-muted">Miembro desde</dt><dd class="tw:m-0 tw:mt-1">{{ memberSince() }}</dd></div></dl>
-      </div>
-    </ds-form-section>
-    <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-5">
-      <div class="tw:grid tw:min-w-0 tw:gap-5">
-        @if (!securityPage) {
-        <form id="profile-name-form" class="tw:grid tw:min-w-0 tw:gap-4" [formGroup]="nameForm" (ngSubmit)="saveName()" novalidate>
-          <ds-form-section title="Datos personales" description="Así te identifica tu equipo en la consola." icon="user">
-            <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0" [disabled]="busy() || loadError()">
-              <legend class="tw:sr-only">Datos personales</legend>
-              <div class="tw:grid tw:gap-2"><label for="profile-fullName" class="tw:text-sm tw:font-semibold">Nombre completo</label><input id="profile-fullName" class="tw:console-field" formControlName="fullName" maxlength="120" autocomplete="name" [attr.aria-invalid]="invalid('fullName')" [attr.aria-describedby]="invalid('fullName') ? 'fullName-error' : null" />@if (invalid('fullName')) { <p id="fullName-error" class="tw:m-0 tw:text-caption tw:text-danger-text">Escribe tu nombre con entre 2 y 120 caracteres.</p> }</div>
-              <div class="tw:grid tw:gap-2"><label for="profile-email" class="tw:text-sm tw:font-semibold">Correo de acceso</label><input id="profile-email" class="tw:console-field" [value]="p.email" type="email" readonly aria-describedby="email-hint" /><p id="email-hint" class="tw:m-0 tw:text-caption tw:text-muted">Es el correo con el que inicias sesión. Se muestra solo para consulta.</p></div>
-            </fieldset>
-            @if (nameNotice(); as notice) { <div class="tw:feedback" [class.tw:feedback-danger]="notice.tone === 'danger'" [class.tw:feedback-success]="notice.tone === 'success'" [attr.role]="notice.tone === 'danger' ? 'alert' : 'status'"><ds-icon [name]="notice.tone === 'danger' ? 'alert' : 'check'" /><span>{{ notice.text }}</span></div> }
-          </ds-form-section>
-        </form>
-        }
-        @if (securityPage) {
-        <form class="tw:grid tw:min-w-0 tw:gap-4" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
-          <ds-form-section [title]="p.passwordLoginEnabled ? 'Cambiar contraseña' : 'Establecer contraseña'" description="Este dispositivo seguirá conectado. Se cerrarán las demás sesiones. Podrás seguir entrando con código." icon="lock">
-            <input class="tw:sr-only" type="email" autocomplete="username" [value]="p.email" tabindex="-1" aria-hidden="true" readonly />
-            <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0" [disabled]="busy() || loadError()"><legend class="tw:sr-only">Contraseña</legend>
-@if (!p.passwordLoginEnabled) {
-  <p class="tw:m-0 tw:text-body tw:text-muted">Tu cuenta todavía no tiene contraseña. Confirma tu identidad con un código enviado a {{ p.email }}.</p>
-  <ds-button type="button" variant="secondary" [disabled]="busy() || !emailAvailable() || resendSeconds() > 0" (click)="requestPasswordCode()">{{ requestingCode() ? 'Enviando…' : resendSeconds() ? 'Reenviar en ' + resendSeconds() + ' s' : challengeId() ? 'Reenviar código' : 'Enviar código de verificación' }}</ds-button>
-  @if (!emailAvailable()) { <p class="tw:m-0 tw:text-caption tw:text-muted">El envío de códigos no está disponible en este momento. Inténtalo más tarde.</p> }
-  @if (challengeId()) { <div class="tw:grid tw:gap-2"><label for="password-code" class="tw:text-body tw:font-medium">Código de verificación</label><input id="password-code" class="tw:console-field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" [value]="code()" (input)="code.set($event.target.value)" aria-describedby="password-code-help" /><p id="password-code-help" class="tw:m-0 tw:text-caption tw:text-muted">Ingresa el último código recibido. Es válido durante 10 minutos.</p></div> }
-}
-@if (p.passwordLoginEnabled) {
-<div class="tw:grid tw:gap-2">
-<label for="profile-currentPassword" class="tw:text-sm tw:font-semibold">Contraseña actual</label>
-<div class="tw:flex tw:min-w-0 tw:gap-2"><input id="profile-currentPassword" class="tw:console-field tw:min-w-0 tw:flex-1" formControlName="currentPassword" [type]="visible().current ? 'text' : 'password'" autocomplete="current-password" maxlength="256" [attr.aria-invalid]="!!passwordError('currentPassword')" [attr.aria-describedby]="passwordError('currentPassword') ? 'profile-currentPassword-error' : null" />
-<ds-button type="button" variant="secondary" [disabled]="busy() || loadError()" [label]="visible().current ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'" (click)="toggle('current')"><ds-icon [name]="visible().current ? 'eyeOff' : 'eye'" /></ds-button></div>
-<a routerLink="/auth/forgot-password" class="tw:text-caption tw:text-muted tw:underline">¿No recuerdas tu contraseña?</a>
-@if (passwordError('currentPassword'); as error) { <p id="profile-currentPassword-error" class="tw:m-0 tw:text-caption tw:text-danger-text">{{ error }}</p> }
-
-</div>
-}
-<div class="tw:grid tw:gap-2">
-<label for="profile-newPassword" class="tw:text-sm tw:font-semibold">Nueva contraseña</label>
-<div class="tw:flex tw:min-w-0 tw:gap-2"><input id="profile-newPassword" class="tw:console-field tw:min-w-0 tw:flex-1" formControlName="newPassword" [type]="visible().next ? 'text' : 'password'" autocomplete="new-password" maxlength="256" [attr.aria-invalid]="!!passwordError('newPassword')" [attr.aria-describedby]="passwordError('newPassword') ? 'profile-newPassword-error profile-password-help' : 'profile-password-help'" />
-<ds-button type="button" variant="secondary" [disabled]="busy() || loadError()" [label]="visible().next ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'" (click)="toggle('next')"><ds-icon [name]="visible().next ? 'eyeOff' : 'eye'" /></ds-button></div>
-@if (passwordError('newPassword'); as error) { <p id="profile-newPassword-error" class="tw:m-0 tw:text-caption tw:text-danger-text">{{ error }}</p> }
-<p id="profile-password-help" class="tw:m-0 tw:text-caption tw:text-muted">Entre 15 y 128 caracteres. Puedes usar espacios y tu gestor de contraseñas. {{ strength().score ? 'Orientación de fortaleza: ' + strength().label + '.' : 'Usa una frase larga y única.' }}</p>
-</div>
-<div class="tw:grid tw:gap-2">
-<label for="profile-confirmPassword" class="tw:text-sm tw:font-semibold">Repite la nueva contraseña</label>
-<div class="tw:flex tw:min-w-0 tw:gap-2"><input id="profile-confirmPassword" class="tw:console-field tw:min-w-0 tw:flex-1" formControlName="confirmPassword" [type]="visible().confirm ? 'text' : 'password'" autocomplete="new-password" maxlength="256" [attr.aria-invalid]="!!passwordError('confirmPassword')" [attr.aria-describedby]="passwordError('confirmPassword') ? 'profile-confirmPassword-error' : null" />
-<ds-button type="button" variant="secondary" [disabled]="busy() || loadError()" [label]="visible().confirm ? 'Ocultar repite la nueva contraseña' : 'Mostrar repite la nueva contraseña'" (click)="toggle('confirm')"><ds-icon [name]="visible().confirm ? 'eyeOff' : 'eye'" /></ds-button></div>
-@if (passwordError('confirmPassword'); as error) { <p id="profile-confirmPassword-error" class="tw:m-0 tw:text-caption tw:text-danger-text">{{ error }}</p> }
-
-</div></fieldset>
-            @if (passwordNotice(); as notice) { <div class="tw:feedback" [class.tw:feedback-danger]="notice.tone === 'danger'" [class.tw:feedback-success]="notice.tone === 'success'" [attr.role]="notice.tone === 'danger' ? 'alert' : 'status'"><ds-icon [name]="notice.tone === 'danger' ? 'alert' : 'check'" /><span>{{ notice.text }}</span></div> }
-            <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-3">
-              @if (savingPassword()) { <span class="tw:text-caption tw:text-muted" role="status">Actualizando contraseña…</span> }
-              <ds-button type="submit" variant="secondary" [disabled]="busy() || loadError() || passwordForm.invalid || mismatch() || (!p.passwordLoginEnabled && (!challengeId() || code().length !== 6))">{{ savingPassword() ? 'Guardando…' : p.passwordLoginEnabled ? 'Cambiar contraseña' : 'Establecer contraseña' }}</ds-button>
-            </div>
-          </ds-form-section>
-        </form>
-        }
-      </div>
+  <nav class="tw:mx-auto tw:flex tw:w-full tw:max-w-5xl tw:flex-wrap tw:gap-2 tw:pb-4" aria-label="Mi cuenta">
+    <a routerLink="/profile" class="tw:console-nav-link" [attr.aria-current]="!securityPage ? 'page' : null">Datos personales</a>
+    <a routerLink="/profile/security" class="tw:console-nav-link" [attr.aria-current]="securityPage ? 'page' : null">Seguridad</a>
+  </nav>
+  <div class="ds-page-frame__body tw:@container tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-5xl tw:gap-4">
+    @if (loading() && !profile()) {
+      <div class="tw:console-list-panel" role="status" aria-busy="true" [attr.aria-label]="securityPage ? 'Cargando seguridad de la cuenta' : 'Cargando perfil'"><div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1,2,3]; track row) { <div></div> }</div></div>
+    } @else if (loadError() && !profile()) {
+      <ds-empty-state [title]="securityPage ? 'No pudimos cargar la seguridad de tu cuenta' : 'No pudimos cargar tu perfil'" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+    } @else if (profile(); as p) {
+      @if (loadError()) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ securityPage ? 'No pudimos actualizar la seguridad de tu cuenta. Reintenta para continuar.' : 'No pudimos actualizar tu perfil. Reintenta antes de editar tus datos.' }}</span><ds-button variant="secondary" [disabled]="busy()" (click)="load()">Reintentar</ds-button></div> }
       @if (securityPage) {
-      <aside class="tw:grid tw:min-w-0 tw:gap-4" aria-label="Sesiones y acceso al negocio">
-        <ds-form-section title="Seguridad de tu cuenta" description="Protege tu correo y elige cómo entrar." icon="shieldCheck">
-          <p class="tw:m-0 tw:text-sm">{{ p.emailVerifiedAt ? 'Correo confirmado' : 'Tu correo está pendiente de confirmación' }}</p>
-          @if (!p.emailVerifiedAt && emailAvailable()) { <ds-button variant="secondary" [block]="true" [disabled]="securityBusy()" (click)="verifyEmail()">Enviar enlace de verificación</ds-button> }
-          @if (!p.emailVerifiedAt) { <a routerLink="/auth/verify-email" class="tw:console-action-secondary">Verificar con un código</a> }
-          @if (p.googleLinked) { <p class="tw:m-0 tw:text-sm">Google está vinculado a tu cuenta.</p> }
-          @else if (googleAvailable()) { <ds-button variant="secondary" [block]="true" [disabled]="securityBusy()" (click)="linkGoogle()">Vincular mi cuenta de Google</ds-button><p class="tw:m-0 tw:text-caption tw:text-muted">Elige en Google el mismo correo que usas aquí.</p> }
-<p class="tw:m-0 tw:text-sm">{{ p.passwordLoginEnabled ? 'Contraseña habilitada' : 'Contraseña sin establecer' }}</p>
-          @if (securityNotice(); as notice) { <div class="tw:feedback" [class.tw:feedback-danger]="notice.tone === 'danger'" [class.tw:feedback-success]="notice.tone === 'success'" [attr.role]="notice.tone === 'danger' ? 'alert' : 'status'">{{ notice.text }}</div> }
+        <ds-form-section title="Métodos de acceso" icon="shieldCheck">
+          <div class="tw:grid tw:min-w-0 tw:gap-4" [class.tw:@xl:grid-cols-2]="p.googleLinked || googleAvailable()">
+            <section class="tw:grid tw:min-w-0 tw:content-start tw:gap-3 tw:rounded-md tw:bg-canvas tw:p-3" aria-labelledby="profile-email-access">
+              <div class="tw:flex tw:min-w-0 tw:items-start tw:gap-3">
+                <ds-icon name="mail" [size]="1.125" class="tw:shrink-0 tw:text-muted" />
+                <div class="tw:grid tw:min-w-0 tw:gap-1">
+                  <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+                    <h3 id="profile-email-access" class="tw:m-0 tw:text-body tw:font-semibold">Correo electrónico</h3>
+                    <span class="tw:rounded-sm tw:px-2 tw:py-1 tw:text-caption tw:font-medium"
+                      [class.tw:bg-success/10]="p.emailVerifiedAt" [class.tw:text-success-text]="p.emailVerifiedAt"
+                      [class.tw:bg-warning/10]="!p.emailVerifiedAt" [class.tw:text-warning-text]="!p.emailVerifiedAt">
+                      {{ p.emailVerifiedAt ? 'Confirmado' : 'Por confirmar' }}
+                    </span>
+                  </div>
+                  <p class="tw:m-0 tw:wrap-anywhere tw:text-body tw:text-muted">{{ p.email }}</p>
+                </div>
+              </div>
+              @if (!p.emailVerifiedAt) {
+                <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                  @if (emailAvailable()) {
+                    <ds-button variant="secondary" [disabled]="busy() || loadError()" (click)="verifyEmail()">Enviar enlace de verificación</ds-button>
+                  }
+                  <a routerLink="/auth/verify-email" class="tw:console-action-secondary">Verificar con código</a>
+                </div>
+              }
+            </section>
+            @if (p.googleLinked || googleAvailable()) {
+              <section class="tw:grid tw:min-w-0 tw:content-start tw:gap-3 tw:rounded-md tw:bg-canvas tw:p-3" aria-labelledby="profile-google-access">
+                <div class="tw:flex tw:min-w-0 tw:items-start tw:gap-3">
+                  <ds-icon name="google" [size]="1.125" class="tw:shrink-0" />
+                  <div class="tw:grid tw:min-w-0 tw:gap-1">
+                    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+                      <h3 id="profile-google-access" class="tw:m-0 tw:text-body tw:font-semibold">Google</h3>
+                      <span class="tw:rounded-sm tw:px-2 tw:py-1 tw:text-caption tw:font-medium"
+                        [class.tw:bg-success/10]="p.googleLinked" [class.tw:text-success-text]="p.googleLinked"
+                        [class.tw:bg-surface]="!p.googleLinked" [class.tw:text-muted]="!p.googleLinked">
+                        {{ p.googleLinked ? 'Vinculado' : 'Sin vincular' }}
+                      </span>
+                    </div>
+                    <p class="tw:m-0 tw:text-body tw:text-muted">
+                      {{ p.googleLinked ? 'Puedes usar Google para iniciar sesión.' : 'Elige en Google el correo de tu cuenta de Agopify.' }}
+                    </p>
+                  </div>
+                </div>
+                @if (!p.googleLinked && googleAvailable()) {
+                  <div><ds-button variant="secondary" [disabled]="busy() || loadError()" (click)="linkGoogle()">Vincular Google</ds-button></div>
+                }
+              </section>
+            }
+          </div>
+          @if (securityNotice(); as notice) {
+            <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+          }
         </ds-form-section>
-        <ds-form-section title="Sesiones abiertas" description="Consulta las sesiones de tu cuenta." icon="monitor">
-          @for (session of sessions(); track session.sessionId) {
-            <div class="tw:grid tw:gap-2 tw:border-b tw:border-border tw:pb-3"><p class="tw:m-0 tw:text-sm tw:font-semibold">{{ session.device }}{{ session.current ? ' · Esta sesión' : '' }}</p><p class="tw:m-0 tw:text-caption tw:text-muted">Última renovación: {{ sessionDate(session.createdAt) }}</p>
-              @if (!session.current) { <ds-button variant="ghost" [disabled]="busy() || securityBusy()" (click)="revokeSession(session)">Cerrar esta sesión</ds-button> }
+
+        <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:@3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <form class="tw:min-w-0" [formGroup]="passwordForm" (ngSubmit)="changePassword()" [attr.aria-busy]="savingPassword() || requestingCode()" novalidate>
+            <ds-form-section title="Contraseña" icon="lock"
+              [description]="p.passwordLoginEnabled ? 'Actualiza la contraseña con la que inicias sesión.' : 'Agrega una contraseña como otra forma de iniciar sesión.'">
+              <input class="tw:sr-only" type="email" autocomplete="username" [value]="p.email" tabindex="-1" aria-hidden="true" readonly />
+              <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0" [disabled]="busy() || loadError()">
+                <legend class="tw:sr-only">Contraseña</legend>
+                @if (!p.passwordLoginEnabled) {
+                  <div class="tw:grid tw:gap-3 tw:rounded-md tw:bg-canvas tw:p-3">
+                    <p class="tw:m-0 tw:text-body">Confirma tu identidad con un código enviado a <strong class="tw:wrap-anywhere">{{ p.email }}</strong>.</p>
+                    @if (emailAvailable()) {
+                      <div>
+                        <ds-button type="button" variant="secondary" [disabled]="busy() || resendSeconds() > 0" (click)="requestPasswordCode()">
+                          {{ requestingCode() ? 'Enviando…' : resendSeconds() ? 'Reenviar en ' + resendSeconds() + ' s' : challengeId() ? 'Reenviar código' : 'Enviar código' }}
+                        </ds-button>
+                      </div>
+                    } @else {
+                      <p class="tw:m-0 tw:text-caption tw:text-muted">El envío de códigos no está disponible en este momento.</p>
+                    }
+                    @if (challengeId()) {
+                      <div class="tw:grid tw:gap-1">
+                        <label for="password-code" class="tw:text-body tw:font-semibold">Código de verificación</label>
+                        <input #passwordCode id="password-code" class="tw:console-field" type="text" inputmode="numeric" autocomplete="one-time-code"
+                          maxlength="6" pattern="[0-9]{6}" [value]="code()" (input)="code.set($event.target.value)" aria-describedby="password-code-help" />
+                        <p id="password-code-help" class="tw:m-0 tw:text-caption tw:text-muted">Ingresa los 6 dígitos del último código. Vence en 10 minutos.</p>
+                      </div>
+                    }
+                  </div>
+                }
+                @for (field of passwordFields; track field.control) {
+                  @if (field.visibility !== 'current' || p.passwordLoginEnabled) {
+                    @let error = passwordError(field.control);
+                    @let id = 'profile-' + field.control;
+                    <div class="tw:grid tw:min-w-0 tw:gap-1">
+                      <label [for]="id" class="tw:text-body tw:font-semibold">{{ field.label }}</label>
+                      <div class="tw:flex tw:min-w-0 tw:gap-2">
+                        <input [id]="id" class="tw:console-field tw:min-w-0 tw:flex-1" [formControlName]="field.control"
+                          [type]="visible()[field.visibility] ? 'text' : 'password'" [attr.autocomplete]="field.autocomplete" maxlength="256"
+                          [attr.aria-invalid]="error ? 'true' : null"
+                          [attr.aria-describedby]="field.visibility === 'next' ? id + '-help' + (error ? ' ' + id + '-error' : '') : error ? id + '-error' : null" />
+                        <ds-button type="button" variant="secondary" class="tw:shrink-0" [disabled]="busy() || loadError()"
+                          [label]="(visible()[field.visibility] ? 'Ocultar ' : 'Mostrar ') + (field.visibility === 'confirm' ? 'confirmación de contraseña' : field.label.toLowerCase())"
+                          (click)="toggle(field.visibility)">
+                          <ds-icon [name]="visible()[field.visibility] ? 'eyeOff' : 'eye'" />
+                        </ds-button>
+                      </div>
+                      @if (error) {
+                        <p [id]="id + '-error'" class="tw:m-0 tw:text-caption tw:text-danger-text">{{ error }}</p>
+                      }
+                      @if (field.visibility === 'current') {
+                        <a routerLink="/auth/forgot-password" class="tw:inline-flex tw:min-h-touch tw:w-fit tw:items-center tw:text-caption tw:underline">¿Olvidaste tu contraseña?</a>
+                      }
+                      @if (field.visibility === 'next') {
+                        <p [id]="id + '-help'" class="tw:m-0 tw:text-caption tw:text-muted">Usa entre 15 y 128 caracteres. Puedes usar espacios.</p>
+                        @if (strength().score) {
+                          <p class="tw:m-0 tw:text-caption tw:text-muted">Fortaleza estimada <strong>{{ strength().label }}</strong></p>
+                        }
+                      }
+                    </div>
+                  }
+                }
+              </fieldset>
+              @if (passwordNotice(); as notice) {
+                <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+              }
+              <div class="tw:grid tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:pt-3">
+                <p class="tw:m-0 tw:text-caption tw:text-muted">
+                  Al guardar, se cierran las demás sesiones. Esta sesión seguirá abierta.
+                  @if (emailAvailable()) { Podrás seguir entrando con código. }
+                </p>
+                <ds-button type="submit" class="tw:justify-self-end"
+                  [disabled]="busy() || loadError() || passwordForm.invalid || mismatch() || (!p.passwordLoginEnabled && (!challengeId() || code().length !== 6))">
+                  {{ savingPassword() ? 'Guardando…' : p.passwordLoginEnabled ? 'Cambiar contraseña' : 'Establecer contraseña' }}
+                </ds-button>
+              </div>
+            </ds-form-section>
+          </form>
+
+          <div class="tw:grid tw:min-w-0 tw:gap-4">
+            <ds-form-section title="Sesiones abiertas" icon="monitor">
+              @if (sessionsStale()) {
+                <ds-banner tone="warning" title="No pudimos actualizar las sesiones">
+                  {{ orderedSessions().length ? 'Se muestra la última lista disponible.' : 'Reintenta para consultar las sesiones abiertas.' }}
+                  <ds-button dsBannerAction variant="secondary" [disabled]="busy() || loadError()" (click)="refreshSessions()">Reintentar</ds-button>
+                </ds-banner>
+              }
+              @if (sessionNotice(); as notice) {
+                <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+              }
+              @if (orderedSessions().length) {
+                <ul class="tw:m-0 tw:min-w-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                  @for (session of orderedSessions(); track session.sessionId) {
+                    <li class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-3 tw:first:pt-0">
+                      <div class="tw:grid tw:min-w-0 tw:gap-1">
+                        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+                          <strong class="tw:wrap-anywhere tw:text-body">{{ session.device }}</strong>
+                          @if (session.current) {
+                            <span class="tw:rounded-sm tw:bg-success/10 tw:px-2 tw:py-1 tw:text-caption tw:font-medium tw:text-success-text">Esta sesión</span>
+                          }
+                        </div>
+                        <span class="tw:text-caption tw:text-muted">Última renovación <time [attr.datetime]="session.createdAt">{{ sessionDate(session.createdAt) }}</time></span>
+                      </div>
+                      @if (!session.current) {
+                        <ds-button variant="ghost" [disabled]="busy() || loadError()" [label]="'Cerrar sesión en ' + session.device"
+                          (click)="revokeSession(session)">Cerrar sesión</ds-button>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else if (loading() || refreshingSessions()) {
+                <div class="tw:console-list-skeleton tw:p-0" role="status" aria-busy="true" aria-label="Cargando sesiones">
+                  <div aria-hidden="true"></div>
+                </div>
+              } @else if (!sessionsStale() && !loadError()) {
+                <p class="tw:m-0 tw:text-body tw:text-muted">No hay sesiones para mostrar.</p>
+              }
+              <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:pt-3">
+                @if (otherSessions() > 0) {
+                  <ds-button variant="secondary" [disabled]="busy() || loadError()" (click)="revokeOtherSessions()">
+                    {{ revoking() ? 'Cerrando…' : 'Cerrar las demás sesiones' }}
+                  </ds-button>
+                }
+                <ds-button variant="ghost" [disabled]="busy()" (click)="logout()">
+                  <ds-icon name="logOut" />{{ loggingOut() ? 'Cerrando sesión…' : 'Cerrar sesión aquí' }}
+                </ds-button>
+              </div>
+            </ds-form-section>
+
+            <ds-form-section title="Acceso al negocio" icon="user">
+              <div class="tw:grid tw:min-w-0 tw:gap-1">
+                <p class="tw:m-0 tw:wrap-anywhere tw:text-body tw:font-semibold">{{ p.business.name }} · {{ role()?.label }}</p>
+                <p class="tw:m-0 tw:text-body tw:text-muted">{{ role()?.description }}</p>
+              </div>
+              @if (isManager) {
+                <nav class="tw:flex tw:flex-wrap tw:gap-2" aria-label="Accesos del negocio">
+                  <a routerLink="/settings" class="tw:console-action-secondary">Ajustes del negocio</a>
+                  <a routerLink="/team" class="tw:console-action-secondary">Equipo</a>
+                </nav>
+              }
+            </ds-form-section>
+          </div>
+        </div>
+      } @else {
+        <ds-form-section>
+          <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+            <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
+              <span class="tw:grid tw:size-12 tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-canvas tw:text-section tw:font-semibold"
+                aria-hidden="true">{{ initials() }}</span>
+              <div class="tw:grid tw:min-w-0 tw:gap-1">
+                <h2 class="tw:m-0 tw:wrap-anywhere tw:text-(length:--ds-console-detail-title-size) tw:font-semibold">
+                  {{ p.fullName || 'Tu cuenta' }}
+                </h2>
+                <p class="tw:m-0 tw:wrap-anywhere tw:text-body tw:text-muted">{{ p.email }}</p>
+                <p class="tw:m-0 tw:text-caption tw:text-muted">Cuenta creada en {{ memberSince() }}</p>
+              </div>
             </div>
-          } @empty { <p class="tw:m-0 tw:text-caption tw:text-muted">{{ sessionsStale() ? 'Las sesiones no están disponibles.' : 'No hay sesiones para mostrar.' }}</p> }
-          <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-sm"><div><dt class="tw:text-caption tw:text-muted">Este dispositivo</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">Sesión activa</dd></div><div><dt class="tw:text-caption tw:text-muted">Otras sesiones</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ otherSessions() }}</dd></div></dl>
-          @if (sessionsStale()) { <div class="tw:feedback tw:feedback-warning" role="status"><ds-icon name="alert" /><span>No pudimos actualizar la lista de sesiones. Reintenta para ver su estado actual.</span></div><ds-button variant="secondary" [disabled]="busy()" (click)="refreshSessions()">Actualizar sesiones</ds-button> }
-          @if (sessionNotice(); as notice) { <div class="tw:feedback" [class.tw:feedback-danger]="notice.tone === 'danger'" [class.tw:feedback-success]="notice.tone === 'success'" [attr.role]="notice.tone === 'danger' ? 'alert' : 'status'"><ds-icon [name]="notice.tone === 'danger' ? 'alert' : 'check'" /><span>{{ notice.text }}</span></div> }
-          <ds-button variant="secondary" [block]="true" [disabled]="busy() || loadError() || otherSessions() === 0" (click)="revokeOtherSessions()">{{ revoking() ? 'Cerrando…' : 'Cerrar las demás sesiones' }}</ds-button>
-          <ds-button variant="ghost" [block]="true" [disabled]="busy()" (click)="logout()"><ds-icon name="logOut" />{{ loggingOut() ? 'Cerrando sesión…' : 'Cerrar sesión aquí' }}</ds-button>
+            <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+              <span class="tw:inline-flex tw:items-center tw:gap-1 tw:rounded-sm tw:px-2 tw:py-1 tw:text-caption tw:font-medium"
+                [class.tw:bg-success/10]="p.emailVerifiedAt" [class.tw:text-success-text]="p.emailVerifiedAt"
+                [class.tw:bg-warning/10]="!p.emailVerifiedAt" [class.tw:text-warning-text]="!p.emailVerifiedAt">
+                <ds-icon [name]="p.emailVerifiedAt ? 'circleCheck' : 'mail'" [size]="0.875" />
+                {{ p.emailVerifiedAt ? 'Correo confirmado' : 'Correo por confirmar' }}
+              </span>
+              @if (!p.emailVerifiedAt) {
+                <a routerLink="/profile/security" class="tw:console-action-secondary">Verificar correo</a>
+              }
+            </div>
+          </div>
         </ds-form-section>
-        <ds-form-section title="Tu acceso" [description]="role()?.description || ''" icon="shieldCheck">
-          @if (isManager) { <nav class="tw:grid tw:gap-2" aria-label="Accesos del negocio"><a routerLink="/settings" class="tw:console-action-secondary">Ajustes del negocio</a><a routerLink="/team" class="tw:console-action-secondary">Equipo</a></nav> }
-        </ds-form-section>
-        <ds-disclosure title="¿Qué ocurre al cerrar las demás sesiones?"><p class="tw:m-0 tw:text-sm tw:text-muted">Se revocan las otras sesiones de tu cuenta. Para volver a entrar desde ellas tendrás que iniciar sesión de nuevo. Este dispositivo permanece conectado.</p></ds-disclosure>
-      </aside>
+        <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:@3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <form #nameEditor id="profile-name-form" class="tw:min-w-0" aria-label="Datos personales" tabindex="-1"
+            [formGroup]="nameForm" (ngSubmit)="saveName()" [attr.aria-busy]="savingName()" novalidate>
+            <ds-form-section title="Datos personales" icon="user">
+              <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-1 tw:border-0 tw:p-0" [disabled]="busy() || loadError()">
+                <legend class="tw:sr-only">Nombre de la cuenta</legend>
+                <label for="profile-fullName" class="tw:text-body tw:font-semibold">Nombre completo</label>
+                <input id="profile-fullName" class="tw:console-field" formControlName="fullName"
+                  maxlength="120" autocomplete="name" required (input)="nameNotice.set(null)"
+                  [attr.aria-invalid]="invalid('fullName') ? 'true' : null"
+                  [attr.aria-describedby]="invalid('fullName') ? 'fullName-hint fullName-error' : 'fullName-hint'" />
+                <p id="fullName-hint" class="tw:m-0 tw:text-caption tw:text-muted">Así te identifica tu equipo en la consola.</p>
+                @if (invalid('fullName')) {
+                  <p id="fullName-error" class="tw:m-0 tw:text-caption tw:text-danger-text">Escribe tu nombre con entre 2 y 120 caracteres.</p>
+                }
+              </fieldset>
+              @if (nameNotice(); as notice) {
+                <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+              }
+            </ds-form-section>
+          </form>
+          <ds-form-section title="Tu acceso al negocio" icon="store">
+            <dl class="tw:m-0 tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] tw:gap-3">
+              <div>
+                <dt class="tw:text-caption tw:text-muted">Negocio</dt>
+                <dd class="tw:m-0 tw:mt-1 tw:wrap-anywhere tw:text-body tw:font-semibold">{{ p.business.name }}</dd>
+              </div>
+              <div>
+                <dt class="tw:text-caption tw:text-muted">Rol</dt>
+                <dd class="tw:m-0 tw:mt-1 tw:wrap-anywhere tw:text-body">{{ role()?.label }}</dd>
+              </div>
+            </dl>
+          </ds-form-section>
+        </div>
       }
-    </div>
-  }
+    }
   </div>
 </ds-page-frame>

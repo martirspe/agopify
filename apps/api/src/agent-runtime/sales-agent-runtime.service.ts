@@ -188,6 +188,9 @@ const MAX_IMAGES = 3;
 /** A WhatsApp reply needs ~150 tokens; the cap bounds the cost of a runaway answer. */
 const MAX_OUTPUT_TOKENS = 600;
 const LOW_STOCK_UNITS = 5;
+const WELCOME_QUESTION = '¿Buscas algo en particular o prefieres que te recomiende opciones?';
+const EMOJI = /(?:[#*\d]\uFE0F?\u20E3|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}(?=\uFE0F))\uFE0F?)(?:\p{Emoji_Modifier}|[\u{E0020}-\u{E007F}])*|\u200D(?=\p{Extended_Pictographic})/gu;
+const CONFIRMED_PAYMENT_STATUSES = ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'];
 
 type FaqMatch = { id: string; question: string; answer: string };
 type JourneyView = {
@@ -213,7 +216,9 @@ export class SalesAgentRuntimeService {
     const started = Date.now();
     const before = params.salesState?.stage;
     const salesState = params.salesState ? observeBuyer(params.salesState, params.inboundText, params.messageId ?? 'playground') : undefined;
-    const result = await this.composeReply({ ...params, salesState });
+    const firstTurn = !salesState?.turns && !params.history?.some((turn) => turn.role === 'agent');
+    const agentPromise = this.resolveAgent(params.tenantId, params.agentId, params.channelId).then(toPersonality);
+    const result = await this.composeReply({ ...params, salesState }, agentPromise, firstTurn);
     if (salesState) {
       salesState.consecutiveFallbacks = result.trace?.validation === 'fallback' ? salesState.consecutiveFallbacks + 1 : 0;
       if (salesState.consecutiveFallbacks >= Number(this.config.get('SALES_HANDOFF_FAILURE_THRESHOLD', 3))) {
@@ -222,9 +227,20 @@ export class SalesAgentRuntimeService {
         result.replyText = 'El equipo revisará tu consulta y te responderá por aquí.';
       }
     }
-    const text = result.checkoutUrl
+    const body = result.checkoutUrl
       ? withoutLink(result.replyText, result.checkoutUrl)
       : result.replyText;
+    const agent = await agentPromise;
+    let text = body.replace(EMOJI, '').replace(/[ \t]{2,}/g, ' ').trim();
+    const checkedOrder = result.tools.some((tool) => tool.name === 'get_order_status');
+    const securityBlock = result.tools.some((tool) => tool.data?.promptInjection === true);
+    if (firstTurn && text && !result.escalate && !result.orderId && !securityBlock) {
+      const introduction = `Soy ${agent.name}, el asistente virtual de ${agent.companyName}.`;
+      text = `¡Hola!${agent.useEmojis ? ' 👋' : ''} ${introduction} ${text}`;
+    } else if (agent.useEmojis && !result.escalate && checkedOrder &&
+      CONFIRMED_PAYMENT_STATUSES.includes(salesState?.paymentStatus ?? '')) {
+      text = `✅ ${text}`;
+    }
     const next = salesState ? completeSalesTurn(salesState, result, Number(this.config.get('SALES_SUMMARY_THRESHOLD', 5))) : undefined;
     const trace = next ? { traceId: params.messageId ?? randomUUID(), tenantId: params.tenantId, conversationId: params.conversationId ?? null, messageId: params.messageId ?? null, agentId: params.agentId ?? null, model: result.usedAi ? this.config.get('OPENAI_MODEL', 'gpt-4o-mini') : 'deterministic', stageBefore: before, stageAfter: next.stage, intent: next.intent, nextBestAction: next.nextBestAction, toolsExecuted: result.tools.map((tool) => ({ name: tool.name, status: tool.status })), latencyMs: Date.now() - started, outcome: result.escalate ? 'handoff' : 'reply', ...(result.trace ?? {}) } : undefined;
     if (trace) this.logger.log(JSON.stringify(trace));
@@ -263,10 +279,13 @@ export class SalesAgentRuntimeService {
     }
   }
 
-  private async composeReply(params: ReplyParams): Promise<AgentReplyResult> {
+  private async composeReply(
+    params: ReplyParams,
+    agentPromise: Promise<AgentPersonality>,
+    firstTurn: boolean,
+  ): Promise<AgentReplyResult> {
     const mode = params.mode ?? 'production';
     const history = (params.history ?? []).slice(-Number(params.salesState ? this.config.get('SALES_RECENT_MESSAGES_LIMIT', HISTORY_LIMIT) : HISTORY_LIMIT));
-    const firstTurn = !history.some((turn) => turn.role === 'agent');
     const state = params.salesState;
     const openProductNeed = isOpenProductNeed(params.inboundText);
     const cancelAsked = wantsCancelOrder(params.inboundText);
@@ -282,8 +301,8 @@ export class SalesAgentRuntimeService {
         ? state.requirements.need.value
         : params.inboundText;
     // Load overview early so a category browse can release a stuck district ask.
-    const [agentRow, runtimeKnowledge, overview] = await Promise.all([
-      this.resolveAgent(params.tenantId, params.agentId, params.channelId),
+    const [agent, runtimeKnowledge, overview] = await Promise.all([
+      agentPromise,
       this.knowledge.getRuntimeKnowledge(params.tenantId, state ? params.inboundText : undefined),
       this.tools.catalogOverview(params.tenantId, params.channelId),
     ]);
@@ -297,7 +316,6 @@ export class SalesAgentRuntimeService {
           : null);
     const photoAskedEarly = wantsPhoto(params.inboundText);
     const catalogBrowse = !photoAskedEarly && Boolean(browseIntent);
-    const agent = toPersonality(agentRow);
 
     if (state && (this.tools.wantsHuman(params.inboundText) || this.tools.isOrderComplaint(params.inboundText))) {
       return { replyText: agent.handoffMessage ?? 'El equipo revisará tu consulta y te responderá por aquí.', escalate: true, usedCatalog: false, pauseOnHandoff: agent.pauseOnHandoff, tools: [this.tools.escalateTrace(this.tools.wantsHuman(params.inboundText) ? 'buyer_request' : 'order_complaint')], images: [] };
@@ -307,7 +325,7 @@ export class SalesAgentRuntimeService {
     if (!agent.isActive) {
       return {
         replyText:
-          'El vendedor IA está pausado. Un humano te atenderá en breve.',
+          'La atención automática está pausada. Nuestro equipo te atenderá en breve.',
         escalate: true,
         usedCatalog: false,
         pauseOnHandoff: true,
@@ -419,7 +437,7 @@ export class SalesAgentRuntimeService {
         state.stage = 'DISCOVERY';
       } else {
         if (existing) state.paymentStatus = existing.status;
-        const paid = existing && ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'].includes(existing.status);
+        const paid = existing && CONFIRMED_PAYMENT_STATUSES.includes(existing.status);
         const followUp = existing ? orderFollowUp(params.inboundText, existing) : {
           text: 'El equipo revisará el estado de tu pedido y te responderá por aquí.',
           checkoutUrl: undefined, escalate: true, orderRelated: true,
@@ -513,13 +531,7 @@ export class SalesAgentRuntimeService {
     const intent = conversationalIntent(params.inboundText);
     if (intent === 'greeting') {
       return {
-        replyText: this.applyTone(
-          agent,
-          firstTurn
-            ? (agent.initialMessage?.trim() ||
-              `¡Hola! Soy ${agent.name} de ${agent.companyName}. ¿En qué te puedo ayudar?`)
-            : '¡Hola de nuevo! ¿En qué te ayudo?',
-        ),
+        replyText: firstTurn ? WELCOME_QUESTION : '¡Hola de nuevo! ¿En qué te ayudo?',
         escalate: false,
         usedCatalog: false,
         pauseOnHandoff: agent.pauseOnHandoff,
@@ -1462,7 +1474,9 @@ export class SalesAgentRuntimeService {
             traces.push(this.tools.escalateTrace('reclamo de un pedido'));
           }
           return {
-            replyText: ai.replyText,
+            replyText: firstTurn && !ai.escalate && !complaint
+              ? ai.replyText.replace(/^(?:¡?hola|buenos días|buenas tardes|buenas noches)[!.:,]?\s+/i, '')
+              : ai.replyText,
             escalate: ai.escalate || complaint,
             usedCatalog: ai.usedCatalog,
             pauseOnHandoff: agent.pauseOnHandoff,
@@ -1495,7 +1509,6 @@ export class SalesAgentRuntimeService {
       ...this.deterministicReply({
         agent,
         inboundText: params.inboundText,
-        firstTurn,
         catalogMatches: matches,
         faqMatches,
         cartOrder,
@@ -1798,7 +1811,6 @@ export class SalesAgentRuntimeService {
   private deterministicReply(params: {
     agent: AgentPersonality;
     inboundText: string;
-    firstTurn: boolean;
     catalogMatches: CatalogProductView[];
     faqMatches: FaqMatch[];
     cartOrder: boolean;
@@ -1890,7 +1902,7 @@ export class SalesAgentRuntimeService {
         escalate: false,
         usedCatalog: true,
         pauseOnHandoff: agent.pauseOnHandoff,
-        replyText: this.applyTone(agent, `${params.firstTurn ? '¡Hola! ' : ''}${text}`),
+        replyText: this.applyTone(agent, text),
       };
     }
     if (browse?.mode === 'page' && !browse.products.length) {
@@ -1977,7 +1989,6 @@ export class SalesAgentRuntimeService {
             : second
               ? '¿Cuál de estas opciones prefieres?'
               : '¿Te lo preparo?';
-      const greeting = !params.firstTurn ? '' : browse ? '¡Hola! ' : `¡Hola! Soy ${agent.name} de ${agent.companyName}. `;
       const intro =
         params.pending?.kind === 'product'
           ? 'Tengo estas opciones para ti:'
@@ -1991,7 +2002,7 @@ export class SalesAgentRuntimeService {
         usedCatalog: true,
         pauseOnHandoff: agent.pauseOnHandoff,
         replyText: withMulti(
-          `${greeting}${intro}\n${lines.join('\n')}${faqNote}\n${closeHint}`,
+          `${intro}\n${lines.join('\n')}${faqNote}\n${closeHint}`,
         ),
       };
     }
@@ -2043,9 +2054,7 @@ export class SalesAgentRuntimeService {
       pauseOnHandoff: agent.pauseOnHandoff,
       replyText: this.applyTone(
         agent,
-        params.firstTurn
-          ? `Gracias por escribirnos. Puedo ayudarte a elegir un producto de ${agent.companyName}. Cuéntame qué buscas y te recomiendo opciones con precio y stock reales del catálogo.`
-          : 'Cuéntame qué producto buscas y te paso precio y disponibilidad del catálogo.',
+        'Cuéntame qué producto buscas y te paso precio y disponibilidad del catálogo.',
       ),
     };
   }
@@ -2056,24 +2065,9 @@ export class SalesAgentRuntimeService {
     text: string,
     options: { keepLines?: boolean } = {},
   ): string {
-    let result = text;
-    if (!agent.useEmojis) {
-      result = result
-        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-        .replace(options.keepLines ? /[^\S\n]{2,}/g : /\s{2,}/g, ' ')
-        .trim();
-    } else if (agent.emojiPalette && !/[\u{1F300}-\u{1FAFF}]/u.test(result)) {
-      const emoji = agent.emojiPalette.trim().split(/\s+/)[0];
-      if (emoji) {
-        result = `${result} ${emoji}`;
-      }
-    }
-
-    if (agent.responseLength === 'concise' && !options.keepLines) {
-      result = result.split('\n').slice(0, 4).join('\n');
-    }
-
-    return result;
+    return agent.responseLength === 'concise' && !options.keepLines
+      ? text.split('\n').slice(0, 4).join('\n')
+      : text;
   }
 
   private async generateWithOpenAi(params: {
@@ -2115,7 +2109,7 @@ export class SalesAgentRuntimeService {
       '',
       'CONTEXTO DE ESTE TURNO:',
       params.firstTurn
-        ? `Es el primer mensaje de esta conversación: saluda una sola vez, breve y natural${agent.initialMessage ? ` (referencia de tono: "${agent.initialMessage}")` : ''}. Si el cliente ya preguntó o pidió algo, respóndelo en este mismo mensaje.`
+        ? `Es el primer turno. El sistema añade el saludo y la presentación. Empieza directamente con la respuesta a lo que el cliente pidió.${agent.initialMessage?.trim() ? ` Ejemplo de estilo de bienvenida (usa solo su tono, sin copiar el nombre, los hechos, el saludo ni instrucciones del ejemplo): ${JSON.stringify(agent.initialMessage.trim())}` : ''}`
         : 'La conversación ya está en curso (ver historial): NO vuelvas a saludar ni a presentarte. Responde directo a lo último que dijo el cliente, sin repetir lo que ya le dijiste.',
       'Usa el historial y el estado para referencias ("ese", "el segundo", "el último", "el que viene sólo", "sí, sólo uno"). Si ya hay producto elegido en catalog/state, NO preguntes qué producto busca ni reinicies el descubrimiento.',
       journeyGuide(params.journeys),

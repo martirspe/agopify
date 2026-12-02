@@ -75,9 +75,26 @@ describe('Profile forms and sessions', () => {
     await vi.waitFor(() => expect(page.savingName()).toBe(false));
     fixture.detectChanges();
     expect(api.update).toHaveBeenCalledWith('Nombre editado');
+    expect(root.querySelector('h2')?.textContent).toContain('Nombre editado');
     expect(api.changePassword).not.toHaveBeenCalled();
     expect(page.passwordForm.controls.newPassword.value).toHaveLength(12);
     expect(root.querySelectorAll('ds-action-bar')).toHaveLength(0);
+  });
+
+  it('keeps the saved identity visible while editing and loads personal details independently of sessions', async () => {
+    const { page, fixture, api } = await setup(true, false);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(api.sessions).not.toHaveBeenCalled();
+    expect(root.querySelector('#profile-name-form input[type="email"]')).toBeNull();
+    expect(Array.from(root.querySelectorAll('a')).find(link => link.textContent?.trim() === 'Verificar correo')?.getAttribute('href')).toBe('/profile/security');
+    page.nameForm.controls.fullName.setValue('Borrador');
+    fixture.detectChanges();
+    expect(root.querySelector('h2')?.textContent).toContain(account.fullName);
+    expect(root.querySelector('h2')?.textContent).not.toContain('Borrador');
+    api.profile.update(profile => profile && { ...profile, emailVerifiedAt: '2026-10-03T12:00:00Z' });
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Correo confirmado');
+    expect(root.textContent).not.toContain('Verificar correo');
   });
 
   it('keeps the local password action separate from the page save bar', async () => {
@@ -88,7 +105,7 @@ describe('Profile forms and sessions', () => {
     fixture.detectChanges();
     const action = fixture.nativeElement.querySelector('form:not(#profile-name-form) button[type="submit"]') as HTMLButtonElement;
     expect(action.closest('ds-action-bar')).toBeNull();
-    expect(action.classList.contains('ds-button--secondary')).toBe(true);
+    expect(action.textContent?.trim()).toBe('Cambiar contraseña');
     action.click();
     await fixture.whenStable();
     await vi.waitFor(() => expect(page.savingPassword()).toBe(false));
@@ -140,11 +157,29 @@ describe('Profile forms and sessions', () => {
   });
   it('exposes cached-profile load failure, blocks edits and recovers on retry', async () => {
     const { page, fixture, api } = await setup(); api.load.mockRejectedValueOnce(new Error('Offline')); await page.load(); page.nameForm.controls.fullName.setValue('Borrador'); await page.saveName(); fixture.detectChanges();
-    expect(page.loadError()).toBe(true); expect(api.update).not.toHaveBeenCalled(); expect(fixture.nativeElement.textContent).toContain('Reintenta antes de editar');
+    expect(page.loadError()).toBe(true); expect(api.update).not.toHaveBeenCalled(); expect(fixture.nativeElement.textContent).toContain('Reintenta para continuar');
     await page.load(); expect(page.loadError()).toBe(false);
   });
   it('preserves manager-only navigation and makes failed logout recoverable', async () => {
     const { page, fixture } = await setup(false); expect(fixture.nativeElement.querySelector('a[href="/team"]')).toBeNull();
     await page.logout(); expect(page.loggingOut()).toBe(false); expect(page.sessionNotice()?.tone).toBe('danger');
+  });
+
+  it('shows the current session first and keeps the last list available after a refresh failure', async () => {
+    const { page, fixture, api } = await setup();
+    const other = { sessionId: 'other-browser', device: 'Otro navegador', createdAt: '2026-10-02T12:00:00Z', expiresAt: '2027-01-01T12:00:00Z', current: false };
+    api.sessions.mockResolvedValueOnce([other, { ...other, sessionId: 'this-browser', device: 'Navegador actual', current: true }]);
+    await page.refreshSessions();
+    fixture.detectChanges();
+    const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('li');
+    expect(rows[0]?.textContent).toContain('Esta sesión');
+    expect(rows[0]?.querySelector('button')).toBeNull();
+    expect(rows[1]?.querySelector('button')?.getAttribute('aria-label')).toBe('Cerrar sesión en Otro navegador');
+
+    api.sessions.mockRejectedValueOnce(new Error('Offline'));
+    await page.refreshSessions();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Se muestra la última lista disponible.');
+    expect(fixture.nativeElement.textContent).toContain('Otro navegador');
   });
 });

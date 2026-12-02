@@ -8,7 +8,7 @@ const replyUrl = '/api/v1/console-assistant/public/reply';
 
 afterEach(() => TestBed.resetTestingModule());
 
-describe('Ago web', () => {
+describe('Ago Guía', () => {
   it('restores a rate-limited question and retries once with the keyboard', async () => {
     await TestBed.configureTestingModule({
       imports: [MarketingFloatingActionsComponent],
@@ -20,8 +20,10 @@ describe('Ago web', () => {
     component.advisorOpen.set(true);
     fixture.detectChanges();
     const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('#ago-heading')?.textContent).toBe('Ago Guía');
+    expect(host.querySelector('[aria-controls="ago-marketing-panel"]')?.textContent).toContain('Ago Guía');
     const composer = host.querySelector('textarea')!;
-    const question = 'Muéstrame un ejemplo de venta con el Vendedor IA.';
+    const question = 'Muéstrame un ejemplo de venta con Ago Atención.';
     host.querySelector<HTMLButtonElement>('.ago-suggestions button')!.click();
     fixture.detectChanges();
     expect(host.querySelector('[role="status"]')?.textContent).toContain('Ago está pensando…');
@@ -37,7 +39,7 @@ describe('Ago web', () => {
     composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
     const retry = http.expectOne(replyUrl);
     expect(retry.request.body).toEqual({ prompt: question, history: [] });
-    retry.flush({ text: 'Puedes probar el vendedor antes de activarlo.' });
+    retry.flush({ text: 'Puedes probar Ago Atención antes de activarlo.' });
     await fixture.whenStable();
     fixture.detectChanges();
     expect(host.querySelector('[role="log"]')?.textContent).toContain('Puedes probar');

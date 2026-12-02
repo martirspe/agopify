@@ -28,7 +28,7 @@ const assistantStore = {
   clearLocal: vi.fn(),
 };
 
-async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true) {
+async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry = '/products') {
   const getUsage = vi.fn(async () => ({ planStatus }));
   const planUsageUpdates = new Subject<{ planStatus: PlanStatus }>();
   TestBed.configureTestingModule({
@@ -43,10 +43,12 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true) {
       { provide: ConsoleAssistantApiService, useValue: assistantStore },
     ],
   });
+  const router = TestBed.inject(Router);
+  await router.navigateByUrl(entry);
   const fixture = TestBed.createComponent(ConsoleShellLayout);
   fixture.detectChanges();
   await fixture.whenStable();
-  return { fixture, router: TestBed.inject(Router), planUsageUpdates };
+  return { fixture, router, planUsageUpdates };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -68,6 +70,7 @@ describe('console navigation', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.assistant.open()).toBe(true);
     expect(fixture.componentInstance.assistant.mode()).toBe('full');
+    expect(fixture.nativeElement.querySelector('#assistant-panel-title')?.textContent).toBe('Ago Asistente');
   });
 
   it('closes the compact chat menu after an outside click or Escape', async () => {
@@ -94,12 +97,13 @@ describe('console navigation', () => {
     expect(fixture.componentInstance.quotaWarning()).toBeNull();
     planUsageUpdates.next({ planStatus: 'ACTIVE' });
     expect(fixture.componentInstance.canReactivate()).toBe(false);
-    await router.navigateByUrl('/get-started');
-    expect(router.url).toBe('/get-started');
+    await router.navigateByUrl('/');
+    expect(router.url).toBe('/');
+    expect(fixture.componentInstance.isHome()).toBe(true);
   });
 
   it('explains how an agent can request reactivation without redirecting', async () => {
-    const { fixture, router } = await setup('EXPIRED', false);
+    const { fixture, router } = await setup('EXPIRED', false, '/');
     expect(router.url).toBe('/');
     expect(fixture.componentInstance.quotaWarning()?.message).toContain('propietario');
     expect(fixture.componentInstance.canReactivate()).toBe(false);
@@ -187,16 +191,17 @@ describe('console navigation', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Contraer navegación');
   });
 
-  it('groups sales, commerce, connections and results, replacing headings with dividers in the rail', async () => {
+  it('groups sales, commerce, business, connections and results and uses dividers in the rail', async () => {
     const { fixture } = await setup();
     const nav = fixture.nativeElement.querySelector('#console-navigation nav') as HTMLElement;
     const groups = Array.from(nav.children);
-    expect(groups).toHaveLength(5);
+    expect(groups).toHaveLength(6);
     for (const [index, label, routes] of [
       [1, 'Ventas', ['/seller', '/messages', '/orders', '/shipping']],
       [2, 'Catálogo y tienda', ['/products', '/inventory', '/coupons', '/store']],
-      [3, 'Conexiones', ['/channels', '/payments', '/integrations']],
-      [4, 'Resultados', ['/metrics']],
+      [3, 'Negocio', ['/knowledge']],
+      [4, 'Conexiones', ['/channels', '/payments', '/integrations']],
+      [5, 'Resultados', ['/metrics']],
     ] as const) {
       expect(groups[index].querySelector('p')?.textContent).toBe(label);
       for (const route of routes) expect(groups[index].querySelector(`a[href="${route}"]`)).not.toBeNull();
@@ -223,8 +228,9 @@ describe('console navigation', () => {
     for (const [route, destination, label] of [
       ['/inventory', '/inventory', 'Inventario'],
       ['/products/import', '/products', 'Importar catálogo'],
-      ['/seller/personality', '/seller', 'Personalidad'],
-      ['/seller/rules?agent=sample', '/seller', 'Reglas y derivación'],
+      ['/knowledge', '/knowledge', 'Conocimiento'],
+      ['/seller/profile', '/seller', 'Perfil y canales'],
+      ['/seller/advanced?agent=sample', '/seller', 'Actividad'],
     ]) {
       await router.navigateByUrl(route);
       fixture.detectChanges();

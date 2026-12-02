@@ -1,4 +1,15 @@
-import { DsModalDirective, DsSelectComponent } from '@agopify/ui';
+import {
+  DsButtonComponent,
+  DsCheckboxComponent,
+  DsEmptyStateComponent,
+  DsIconComponent,
+  type DsIconName,
+  DsLinkComponent,
+  DsMenuComponent,
+  DsModalDirective,
+  DsPageHeaderComponent,
+  DsSelectComponent,
+} from '@agopify/ui';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,10 +28,6 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { auditTime, tap } from 'rxjs';
-import { DsButtonComponent } from '@agopify/ui';
-import { DsEmptyStateComponent } from '@agopify/ui';
-import { DsIconComponent } from '@agopify/ui';
-import { DsPageHeaderComponent } from '@agopify/ui';
 import { InboxStreamService } from '../../core/api/inbox-stream.service';
 import {
   ConversationDetail,
@@ -29,26 +36,33 @@ import {
   MessageTemplate,
 } from '../../core/api/messaging-api.service';
 
-/** Distance from the bottom (px) under which a refreshed thread keeps following new messages. */
-const FOLLOW_THRESHOLD_PX = 120;
-/** Bursts of events (agent text + photos) collapse into one refetch. */
-const REFRESH_WINDOW_MS = 300;
 import {
   OrdersApiService,
   ProductOption,
 } from '../../core/api/orders-api.service';
 
+/** Distance from the bottom (px) under which a refreshed thread keeps following new messages. */
+const FOLLOW_THRESHOLD_PX = 120;
+/** Bursts of events (agent text + photos) collapse into one refetch. */
+const REFRESH_WINDOW_MS = 300;
+const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
+
 @Component({
   selector: 'app-messages-page',
   standalone: true,
-  imports: [DsModalDirective, DsSelectComponent,
+  imports: [
     ReactiveFormsModule,
     DatePipe,
     RouterLink,
     DsButtonComponent,
+    DsCheckboxComponent,
     DsEmptyStateComponent,
     DsIconComponent,
+    DsLinkComponent,
+    DsMenuComponent,
+    DsModalDirective,
     DsPageHeaderComponent,
+    DsSelectComponent,
   ],
   templateUrl: './messages.page.html',
   styleUrl: './messages.page.scss',
@@ -64,12 +78,25 @@ export class MessagesPage {
   private readonly destroyRef = inject(DestroyRef);
   private readonly inboxStream = inject(InboxStreamService);
   private readonly messageList = viewChild<ElementRef<HTMLElement>>('messageList');
+  private readonly inboxSearch = viewChild<ElementRef<HTMLInputElement>>('inboxSearch');
+  private readonly threadTitle = viewChild<ElementRef<HTMLElement>>('threadTitle');
   private threadStale = false;
   private listRequest = 0;
   private threadRequest = 0;
+  private readonly replyDrafts = new Map<string, string>();
 
   readonly conversations = signal<ConversationListItem[]>([]);
   readonly selected = signal<ConversationDetail | null>(null);
+  readonly messageTimeline = computed(() => {
+    let previousDay: string | undefined;
+    const messages: readonly ConversationDetail['messages'][number][] = this.selected()?.messages ?? [];
+    return messages.map(message => {
+      const day = MESSAGE_DATE.format(new Date(message.createdAt));
+      const dateLabel = day !== previousDay ? day : null;
+      previousDay = day;
+      return { message, dateLabel };
+    });
+  });
   readonly products = signal<ProductOption[]>([]);
   readonly loadingList = signal(true);
   readonly loadingThread = signal(false);
@@ -159,7 +186,7 @@ export class MessagesPage {
       const follow =
         !list || list.scrollHeight - list.scrollTop - list.clientHeight < FOLLOW_THRESHOLD_PX;
       const thread = await this.api.getConversation(id);
-      if (this.selected()?.id !== id) return;
+      if (this.openedConversationId() !== id || this.selected()?.id !== id) return;
       this.selected.set(thread);
       if (follow) this.scrollToLatest();
     } catch {
@@ -233,10 +260,10 @@ export class MessagesPage {
     }
   }
 
-  async openConversation(id: string): Promise<void> {
+  async openConversation(id: string, focusTitle = false): Promise<void> {
     if (this.destroyRef.destroyed) return;
     const request = ++this.threadRequest;
-    this.openedConversationId.set(id);
+    this.switchConversation(id);
     this.loadingThread.set(true);
     this.threadError.set(false);
     this.notice.set(null);
@@ -253,6 +280,11 @@ export class MessagesPage {
       void this.loadTemplates();
       this.syncFiltersToUrl(id);
       this.scrollToLatest();
+      if (focusTitle) {
+        afterNextRender(() => this.threadTitle()?.nativeElement.focus({ preventScroll: true }), {
+          injector: this.injector,
+        });
+      }
     } catch {
       if (request === this.threadRequest) {
         this.threadError.set(true);
@@ -266,11 +298,25 @@ export class MessagesPage {
   closeConversation(): void {
     this.threadRequest++;
     this.selected.set(null);
-    this.openedConversationId.set(null);
+    this.switchConversation(null);
     this.loadingThread.set(false);
     this.threadError.set(false);
     this.errorMessage.set(null);
     this.syncFiltersToUrl();
+    afterNextRender(() => this.inboxSearch()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  private switchConversation(id: string | null): void {
+    const previous = this.openedConversationId();
+    if (previous === id) return;
+    const text = this.composer.controls.text.value;
+    if (previous && text) this.replyDrafts.set(previous, text);
+    if (previous && !text) this.replyDrafts.delete(previous);
+    this.composer.reset({ text: id ? this.replyDrafts.get(id) ?? '' : '' });
+    this.lastOrderId.set(null);
+    this.openedConversationId.set(id);
   }
 
   async toggleAgent(): Promise<void> {
@@ -308,11 +354,13 @@ export class MessagesPage {
     this.errorMessage.set(null);
     try {
       await this.api.updateConversation(thread.id, changes);
-      if (this.openedConversationId() === thread.id) await this.openConversation(thread.id);
+      if (this.openedConversationId() === thread.id) await this.refreshThread(thread.id);
       await this.loadList(true);
-      this.notice.set('Conversación actualizada.');
+      if (this.openedConversationId() === thread.id) this.notice.set('Conversación actualizada.');
     } catch {
-      this.errorMessage.set('No pudimos actualizar la conversación. Inténtalo de nuevo.');
+      if (this.openedConversationId() === thread.id) {
+        this.errorMessage.set('No pudimos actualizar la conversación. Inténtalo de nuevo.');
+      }
     } finally {
       this.updatingThread.set(false);
     }
@@ -368,15 +416,20 @@ export class MessagesPage {
         createPaymentLink: values.createPaymentLink,
         sendLinkToChat: values.sendLinkToChat,
       });
-      this.lastOrderId.set(order.id);
       this.orderModalOpen.set(false);
-      if (this.openedConversationId() === thread.id) await this.openConversation(thread.id);
+      if (this.openedConversationId() === thread.id) {
+        this.lastOrderId.set(order.id);
+        await this.openConversation(thread.id);
+      }
       await this.loadList();
+      if (this.openedConversationId() !== thread.id) return;
       this.notice.set(values.createPaymentLink
         ? (values.sendLinkToChat ? 'Pedido creado y enlace de pago enviado al chat.' : 'Pedido creado con enlace de pago.')
         : 'Pedido creado desde la conversación.');
     } catch {
-      this.errorMessage.set('No se pudo crear el pedido desde el chat.');
+      if (this.openedConversationId() === thread.id) {
+        this.errorMessage.set('No se pudo crear el pedido desde el chat.');
+      }
     } finally {
       this.creatingOrder.set(false);
     }
@@ -403,14 +456,19 @@ export class MessagesPage {
         thread.id,
         this.composer.controls.text.value.trim(),
       );
-      this.composer.reset({ text: '' });
-      if (this.openedConversationId() === thread.id) await this.openConversation(thread.id);
+      this.replyDrafts.delete(thread.id);
+      if (this.openedConversationId() === thread.id) {
+        this.composer.reset({ text: '' });
+        await this.openConversation(thread.id);
+      }
       await this.loadList();
-      this.notice.set(result.notice);
+      if (this.openedConversationId() === thread.id) this.notice.set(result.notice);
     } catch {
-      this.errorMessage.set(
-        'No se pudo enviar. Revisa la ventana de 24h de Meta o el estado del canal.',
-      );
+      if (this.openedConversationId() === thread.id) {
+        this.errorMessage.set(
+          'No se pudo enviar. Revisa la ventana de 24h de Meta o el estado del canal.',
+        );
+      }
     } finally {
       this.sending.set(false);
     }
@@ -444,11 +502,13 @@ export class MessagesPage {
       });
       if (this.openedConversationId() === thread.id) await this.openConversation(thread.id);
       await this.loadList();
-      this.notice.set(result.notice);
+      if (this.openedConversationId() === thread.id) this.notice.set(result.notice);
     } catch (error) {
-      this.errorMessage.set(
-        this.apiError(error, 'No se pudo enviar la plantilla. Revisa el canal WhatsApp.'),
-      );
+      if (this.openedConversationId() === thread.id) {
+        this.errorMessage.set(
+          this.apiError(error, 'No se pudo enviar la plantilla. Revisa el canal WhatsApp.'),
+        );
+      }
     } finally {
       this.sending.set(false);
     }
@@ -486,6 +546,15 @@ export class MessagesPage {
       case 'INSTAGRAM': return 'Instagram';
       case 'TIKTOK_LIVE': return 'TikTok LIVE';
       default: return 'Canal';
+    }
+  }
+
+  channelIcon(type: string): DsIconName {
+    switch (type) {
+      case 'WHATSAPP': return 'whatsapp';
+      case 'INSTAGRAM': return 'instagram';
+      case 'TIKTOK_LIVE': return 'radio';
+      default: return 'message';
     }
   }
 
@@ -544,8 +613,9 @@ export class MessagesPage {
   }
 
   initials(item: ConversationListItem | ConversationDetail): string {
-    const source = item.contactName || item.contactPhone || '?';
-    return source.slice(0, 2).toUpperCase();
+    const names = item.contactName?.trim().split(/\s+/).filter(Boolean);
+    if (names?.length) return names.slice(0, 2).map(name => Array.from(name)[0]).join('').toUpperCase();
+    return item.contactPhone?.replace(/\D/g, '').slice(-2) || '?';
   }
 
   /** Photo URL when the message is a product image sent by the agent. */

@@ -1,12 +1,12 @@
-    <section class="seller-identity" aria-label="Resumen del vendedor" [attr.aria-busy]="busy()">
+    <section class="seller-identity" aria-label="Agente seleccionado" [attr.aria-busy]="busy()">
       <div class="seller-identity__top">
         <div class="seller-identity__main">
           <div class="seller-identity__avatar" aria-hidden="true">
-            {{ agent().name.slice(0, 1).toUpperCase() }}
+            <ds-icon name="bot" [size]="1.75" />
           </div>
           <div class="seller-identity__copy">
             <div class="seller-identity__eyebrow">
-              <span>{{ agent().isPrimary ? 'Vendedor principal' : 'Vendedor de tu equipo' }}</span>
+              <span>{{ agent().isPrimary ? 'Agente principal' : 'Agente del equipo' }}</span>
             </div>
             <div class="seller-identity__title">
               <h2>{{ agent().name }}</h2>
@@ -16,6 +16,6 @@
             </div>
           </div>
         </div>
-        <ng-content />
+        <div class="seller-identity__controls"><ng-content /></div>
       </div>
     </section>

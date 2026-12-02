@@ -8,7 +8,7 @@
     </div>
   </ds-page-header>
   <div class="tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-3">
-    <div class="tw:grid tw:gap-2"><label for="metrics-period" class="tw:text-sm tw:font-semibold">Período de actividad</label><ds-select><select id="metrics-period" [value]="days()" (change)="changePeriod($event)" aria-describedby="metrics-period-help"><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option></select></ds-select><p id="metrics-period-help" class="tw:m-0 tw:text-caption tw:text-muted">Incluye hoy. No incluye las pruebas de Probar vendedor.</p></div>
+    <div class="tw:grid tw:gap-2"><label for="metrics-period" class="tw:text-sm tw:font-semibold">Período de actividad</label><ds-select><select id="metrics-period" [value]="days()" (change)="changePeriod($event)" aria-describedby="metrics-period-help"><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option></select></ds-select><p id="metrics-period-help" class="tw:m-0 tw:text-caption tw:text-muted">Incluye hoy. Excluye las pruebas de Ago Atención.</p></div>
     @if (summary(); as data) { <p class="tw:m-0 tw:text-caption tw:text-muted">Datos mostrados: {{ data.from | date:'dd/MM/yyyy' }} – {{ data.to | date:'dd/MM/yyyy' }}</p> }
   </div>
   @if (errorMessage(); as error) {
@@ -19,7 +19,7 @@
   } @else if (summary(); as data) {
     <div class="tw:grid tw:gap-5" [attr.aria-busy]="loading()">
       @if (isEmpty(data)) {
-        <ds-empty-state title="Sin actividad en este período" body="No hay conversaciones, mensajes ni pedidos registrados en los días mostrados. Puedes consultar otro período o revisar la configuración de tu vendedor."><a routerLink="/get-started" class="tw:console-action-link">Ver primeros pasos</a></ds-empty-state>
+        <ds-empty-state title="Sin actividad en este período" body="No hay conversaciones, mensajes ni pedidos registrados en los días mostrados. Puedes consultar otro período o revisar la configuración de tu vendedor."><a routerLink="/" class="tw:console-action-link">Ver primeros pasos</a></ds-empty-state>
       } @else {
         <ds-form-section title="Ventas" description="Pedidos creados en el período mostrado y su estado actual." icon="wallet">
           <dl class="tw:m-0 tw:grid tw:gap-3 tw:md:grid-cols-2">
@@ -34,7 +34,7 @@
           <dl class="tw:m-0 tw:grid tw:gap-3 tw:md:grid-cols-3">
             <div class="tw:console-metric"><div><dt>Conversaciones nuevas</dt><dd class="tw:m-0 tw:mt-1"><strong>{{ data.conversations }}</strong></dd></div></div>
             <div class="tw:console-metric"><div><dt>Mensajes entrantes</dt><dd class="tw:m-0 tw:mt-1"><strong>{{ data.inboundMessages }}</strong></dd></div></div>
-            <div class="tw:console-metric"><div><dt>Respuestas del vendedor IA</dt><dd class="tw:m-0 tw:mt-1"><strong>{{ data.agentMessages }}</strong></dd></div></div>
+            <div class="tw:console-metric"><div><dt>Respuestas de Ago Atención</dt><dd class="tw:m-0 tw:mt-1"><strong>{{ data.agentMessages }}</strong></dd></div></div>
           </dl>
         </ds-form-section>
       }

@@ -288,6 +288,28 @@ describe('SalesAgentToolsService product references', () => {
     expect(view(null).compareAtPriceLabel).toBeNull();
     expect(view(null).descriptionFull).toHaveLength(700);
   });
+
+  it('sends clean catalog copy to the agent while imported records await reconciliation', () => {
+    const view = tools['toView']({
+      id: 'p1',
+      handle: 'termo',
+      name: '<strong>Termo</strong> &amp; funda',
+      descriptionShort: '<p>Acero inoxidable</p><br',
+      descriptionFull: '<p>Capacidad de 750&nbsp;ml.</p><p>Incluye funda.</p>',
+      basePriceCents: 5000,
+      currency: 'PEN',
+      categories: ['<b>Hogar</b>'],
+      isAvailable: true,
+      stockUnlimited: true,
+      stockQty: null,
+    });
+    expect(view).toMatchObject({
+      name: 'Termo & funda',
+      descriptionShort: 'Acero inoxidable',
+      descriptionFull: 'Capacidad de 750 ml.\n\nIncluye funda.',
+      categories: ['Hogar'],
+    });
+  });
 });
 
 describe('SalesAgentToolsService catalog browsing', () => {

@@ -42,7 +42,7 @@ if (!isStandaloneServer) {
 
 const consoleOrigin = process.env['PUBLIC_CONSOLE_URL'] || 'https://app.agopify.com';
 app.use((req, res, next) => {
-  if (/^\/(auth|platform|invite|payment|products|shipping|store|get-started|seller|channels|messages|orders|metrics|inventory|coupons|payments|integrations|commerce-integrations|plans|billing|domain|instagram|tracking|team|settings|profile|help|tiktok-live)(\/|$)/.test(req.path)) { res.set('Cache-Control', 'no-store'); res.redirect(302, consoleOrigin + req.originalUrl); return; }
+  if (/^\/(auth|platform|invite|payment|products|shipping|store|seller|channels|messages|orders|metrics|inventory|coupons|payments|integrations|commerce-integrations|plans|billing|domain|instagram|tracking|team|settings|profile|help|tiktok-live)(\/|$)/.test(req.path)) { res.set('Cache-Control', 'no-store'); res.redirect(302, consoleOrigin + req.originalUrl); return; }
   next();
 });
 app.get('/healthz', (_req, res) => {

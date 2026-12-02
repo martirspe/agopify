@@ -46,6 +46,9 @@ export class AiModelRouter {
    * Never retries the same provider; null means controlled degradation upstream.
    */
   async generate(request: AiGenerateRequest): Promise<AiGenerateResult | null> {
+    const deadline = request.totalTimeoutMs === undefined
+      ? undefined
+      : performance.now() + request.totalTimeoutMs;
     const primary = this.resolve(request.task);
     if (!primary) {
       this.logger.warn(
@@ -59,7 +62,7 @@ export class AiModelRouter {
     }
 
     try {
-      const result = await primary.generate(request);
+      const result = await this.generateWithin(primary, request, deadline);
       if (result) return { ...result, degraded: false };
     } catch (error) {
       this.logger.warn(
@@ -98,7 +101,7 @@ export class AiModelRouter {
     }
 
     try {
-      const result = await fallback.generate(request);
+      const result = await this.generateWithin(fallback, request, deadline);
       return result ? { ...result, degraded: true } : null;
     } catch (error) {
       this.logger.warn(
@@ -110,6 +113,36 @@ export class AiModelRouter {
         }),
       );
       return null;
+    }
+  }
+
+  private async generateWithin(
+    provider: AiModelProvider,
+    request: AiGenerateRequest,
+    deadline: number | undefined,
+  ): Promise<AiGenerateResult | null> {
+    if (deadline === undefined) return provider.generate(request);
+
+    const remaining = Math.floor(deadline - performance.now());
+    if (remaining <= 0) return null;
+    const timeoutMs = Math.min(request.timeoutMs ?? remaining, remaining);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        provider.generate({ ...request, timeoutMs }),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => {
+            this.logger.warn(JSON.stringify({
+              event: 'ai_model_provider_timeout',
+              provider: provider.id,
+              task: request.task,
+            }));
+            resolve(null);
+          }, timeoutMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

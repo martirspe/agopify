@@ -203,7 +203,7 @@ function buildRuntime(catalog, fixture) {
     },
   });
   const runtime = new SalesAgentRuntimeService(
-    { salesAgent: { findFirst: async () => null } },
+    { salesAgent: { findFirst: async () => fixture.agent ?? null } },
     config,
     tools,
     { getRuntimeKnowledge: async () => ({ faqs: [], journeys: [] }) },

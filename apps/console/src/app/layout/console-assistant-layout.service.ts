@@ -26,7 +26,7 @@ export class ConsoleAssistantLayoutService {
 
   readonly open = signal(false);
   readonly mode = signal<AssistantPanelMode>('dock');
-  readonly title = signal('Trabaja con tu asistente');
+  readonly title = signal('Ago Asistente');
   readonly messages = signal<AssistantPanelMessage[]>([]);
   readonly drafting = signal(false);
   readonly prompt = signal('');
@@ -77,13 +77,13 @@ export class ConsoleAssistantLayoutService {
     this.requestVersion++;
     this.messages.set([]);
     this.drafting.set(false);
-    this.title.set('Trabaja con tu asistente');
+    this.title.set('Ago Asistente');
   }
 
   restoreConversation(conversation: AssistantConversation): void {
     this.requestVersion++;
     this.drafting.set(false);
-    this.title.set(conversation.title || 'Trabaja con tu asistente');
+    this.title.set(conversation.title || 'Ago Asistente');
     this.messages.set(conversation.messages.map((m) => ({ ...m })));
   }
 

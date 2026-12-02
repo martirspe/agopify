@@ -4,6 +4,8 @@
 **Source:** Part A of *Agopify AI Core v2*; executable code wins.  
 **Status:** Living — `apps/api/src/agent-runtime/` + `conversations/sales-gateway.service.ts`.
 
+See [Ago experiences and shared execution policy](AGO_EXPERIENCES.md) and the [WhatsApp reservations pilot](RESERVATIONS_PILOT.md).
+
 ## 1. Vision and principles
 
 Shared engine that turns configurable sales agents into digital sellers with memory, verified knowledge and permissioned commercial actions. Channels only transport messages.

@@ -47,6 +47,8 @@ Missing IDs never shift an ordinal onto another product.
 
 ## Runtime guards
 
+- F4. El primer turno usa la identidad actual del agente y del negocio. Un saludo aislado abre con una pregunta breve sin invocar el modelo. Si hay una consulta, se resuelve en el mismo turno. El texto de bienvenida guardado orienta el tono del modelo y no reemplaza la identidad. Los emojis del runtime se limitan a la presentación y a la confirmación verificada de un pago, según la preferencia del agente.
+
 - F2. A general catalog enquiry opens with one question. An affirmative response to that offer opens a short product page. Category navigation is opt-in and paginated, and a gift enquiry without a recipient gets one focused question.
 - A8. A shared family phrase can narrow the previous options to a comparison, with current catalog prices and descriptions in their original order.
 - E8. After order creation, payment and delivery follow-ups use the registered order scoped to the tenant and conversation. Province-only confirmations preserve the quoted district. Conflicting delivery details, requested edits, and unverified payment claims go to an operator. Explicit browsing may continue without changing an unpaid order.

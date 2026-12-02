@@ -14,6 +14,7 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 | WhatsApp + Instagram chat channels (hub Canales) + Meta webhook + dual onboarding | `channels/` (`whatsapp-signup.service.ts`, `whatsapp-manual.service.ts`, `meta-signup.client.ts`); Instagram connect in `integrations/`; guide `docs/WHATSAPP-ONBOARDING.md` | `features/channels/` (hub + WhatsApp), `features/instagram/` (panel), `features/integrations/` | security, data, ui |
 | Inbox / conversations | `conversations/` | `features/messages/` | implement |
 | TikTok LIVE sales, liquidation and reservations | `live/`, `checkout/`, `orders/settlement.ts` (stock transfer/payment); official OAuth adapter in `live/tiktok-*` | `features/live/`, integration registry; store universal `/live-checkout`; guide `docs/TIKTOK-LIVE.md` | implement, data, security, ui; personal `agopify-tiktok-live` |
+| WhatsApp service appointments | `appointments/` and `conversations/sales-gateway.service.ts` | `features/appointments/` in Console and buyer WhatsApp; [pilot](../ai-core/RESERVATIONS_PILOT.md) | ai-core, implement, data, security, ui |
 | Catalog, sets, inventory, photo upload, catalog package import/export (`catalog-import.ts`, `catalog-export.ts`, `catalog-import.service.ts`) | `catalog/` | `features/catalog/` (`catalog-import.page`, `catalog-package.ts`, products export ZIP/CSV), `features/inventory/` | implement |
 | Classification and variant combinations | `catalog/catalog-classification.ts`, `catalog/variant-options.ts`; optional `CatalogCategory` hierarchy and JSON schemas; audit `docs/CATALOG-COMMERCE-AUDIT.md` | `features/catalog/variant-combinations.ts`, progressive product editor; store `core/checkout-context.ts` | implement, data, security, ui |
 | Orders + payments (flow B) | `orders/`, `payments/`, `checkout/` | `features/orders/`, `features/payments/`, commerce panel in `features/messages/` | security |
@@ -36,6 +37,10 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 | Docker / deploy | `Dockerfile`, `docker-compose.yml` (prod), `docker-compose.dev.yml`, `docker/nginx/`, `scripts/dev/docker.mjs`, `scripts/{deploy,bootstrap-host,backup,restore-backup}.sh`, `.env.production.example`, guide `docs/DEPLOY.md` | — | — |
 
 ## Discrepancies
+- La bandeja conserva el estado de IA al enviar un mensaje manual. El operador toma el control con «Pausar IA» y el gateway verifica esa pausa antes de reservar o responder. Las referencias anteriores a la pausa automática al escribir describen otro comportamiento.
+- El router de modelos vive en `apps/api/src/ai-models/` y atiende a Ventas, Ago Asistente y Ago Guía. El mapa inicial de `docs/ai-core/REPOSITORY_AUDIT.md` conserva la ubicación anterior bajo `agent-runtime/models/`.
+- Ago Guía tiene una ruta pública limitada por frecuencia para orientación comercial. Para cobros de pedidos, `PaymentsService` resuelve la cuenta de Mercado Pago del negocio y el simulador se limita a entornos fuera de producción. Estos flujos actualizan el alcance público y la descripción del token de plataforma de la skill `agopify-security`.
+
 - Account password setup/change/reset and password registration now use versioned native scrypt to support 15–128 Unicode characters without bcrypt truncation; legacy bcrypt (including invitation/operator creation) remains verifiable. The data skill’s bcrypt-only guidance predates this compatibility path.
 
 - Frontends are now independent: apps/web owns marketing/legal; apps/console owns business/auth/platform operations. Older console paths under apps/web refer to apps/console. Platform roles can also be managed by an authenticated Superadmin via the audited API; create-admin remains bootstrap/recovery.

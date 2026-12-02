@@ -253,6 +253,9 @@ model Tenant {
   liveCampaigns     LiveCampaign[]
   liveSessions      LiveSession[]
   liveReservations  LiveReservation[]
+  appointmentSlots  AppointmentSlot[]
+  appointmentOffers AppointmentOffer[]
+  appointmentProfessionals AppointmentProfessional[]
   liveEvents        LiveEvent[]
   customerMemories  SalesCustomerMemory[]
   salesTurns        SalesEngineTurn[]
@@ -784,6 +787,7 @@ model Channel {
   tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   salesAgent    SalesAgent?    @relation(fields: [salesAgentId], references: [id], onDelete: SetNull)
   conversations Conversation[]
+  appointmentSlots AppointmentSlot[]
 
   @@unique([tenantId, type, externalId])
   @@index([tenantId, type])
@@ -858,6 +862,7 @@ model Product {
   /// Sets that include this product as a piece.
   componentOf      ProductComponent[]      @relation("ComponentOf")
   liveOffers       LiveOffer[]
+  appointmentSlots AppointmentSlot[]
 
   @@unique([tenantId, handle])
   @@index([tenantId])
@@ -1026,11 +1031,78 @@ model Conversation {
   messages Message[]
   orders   Order[]
   salesTurns SalesEngineTurn[]
+  appointmentOffers AppointmentOffer[]
+  bookedAppointments AppointmentSlot[]
 
   @@unique([channelId, externalThreadId])
   @@index([tenantId, status])
   @@index([tenantId, markedUnattended])
   @@index([channelId])
+}
+
+model AppointmentProfessional {
+  id           String @id @default(cuid())
+  tenantId     String
+  displayName  String
+  nameKey      String
+  tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  slots        AppointmentSlot[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, nameKey])
+}
+
+/// The agenda supports parallel intervals for different professionals.
+model AppointmentSlot {
+  id                   String   @id @default(cuid())
+  tenantId             String
+  channelId            String?
+  productId            String?
+  startsAt             DateTime
+  endsAt               DateTime
+  timeZone             String
+  withdrawnAt          DateTime?
+  bookedAt             DateTime?
+  bookedConversationId String?
+  bookingCode          String?
+  bookedServiceName    String?
+  bookedPriceCents     Int?
+  bookedCurrency       String?
+  releasedAt           DateTime?
+  releasedByUserId     String?
+  rescheduledToId      String?
+  professionalId       String?
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel      Channel?      @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  product      Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [bookedConversationId], references: [id], onDelete: SetNull)
+  offers       AppointmentOffer[]
+  professional AppointmentProfessional? @relation(fields: [tenantId, professionalId], references: [tenantId, id], onDelete: NoAction)
+
+  // A partial unique index keeps one terminal row per booking reference.
+  @@index([tenantId, startsAt])
+  @@index([tenantId, channelId, startsAt])
+  @@index([tenantId, professionalId, startsAt])
+}
+
+model AppointmentOffer {
+  tenantId       String
+  conversationId String
+  code           String
+  slotId         String
+  expiresAt      DateTime
+  selectedAt     DateTime?
+  serviceName    String
+  priceCents     Int
+  currency       String
+
+  tenant       Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  slot         AppointmentSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, conversationId, code])
+  @@index([slotId])
 }
 
 model Message {
@@ -1042,6 +1114,7 @@ model Message {
   externalId     String?
   inboundKey     String?           @unique
   enginePending  Boolean           @default(false)
+  appointmentTurn Boolean         @default(false)
   metadata       Json?
   createdAt      DateTime          @default(now())
 

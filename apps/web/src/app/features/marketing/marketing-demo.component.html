@@ -28,14 +28,18 @@
         <div>
           <strong>Tienda Urbana</strong>
           <span>{{
-            demoStage() === 'handoff' ? 'Tú estás atendiendo' : 'Agente de ventas activo'
+            demoStage() === 'handoff' ? 'Tú estás atendiendo' : 'Ago'
           }}</span>
         </div>
       </div>
 
       <div class="demo__thread">
-        <p class="demo__bubble demo__bubble--buyer">{{ activeStage().buyer }}</p>
-        <p class="demo__bubble demo__bubble--agent">{{ activeStage().reply }}</p>
+        @for (message of activeStage().messages; track $index; let isBuyer = $even) {
+          <p class="demo__bubble" [class.demo__bubble--buyer]="isBuyer" [class.demo__bubble--agent]="!isBuyer">
+            <span class="tw:sr-only">{{ isBuyer ? 'Cliente:' : demoStage() === 'handoff' ? 'Tú:' : 'Ago:' }}</span>
+            {{ message }}
+          </p>
+        }
       </div>
     </div>
 
@@ -51,7 +55,7 @@
               decoding="async"
             />
             <div class="demo__product-copy">
-              <span class="demo__eyebrow"><ds-icon name="package" [size]="0.9" /> Catálogo</span>
+              <span class="demo__eyebrow"><ds-icon name="package" [size]="0.9" /> Catálogo ficticio</span>
               <strong>Zapatilla Urbana</strong>
               <span>Talla 40 · Disponible</span>
               <b>S/ 189.00</b>
@@ -65,14 +69,14 @@
             <strong>Urbana · Talla 40</strong>
             <span>1 unidad · Retiro en tienda</span>
             <b>S/ 189.00</b>
-            <p class="demo__payment"><ds-icon name="check" [size]="1" /> Pago confirmado</p>
+            <p class="demo__payment"><ds-icon name="creditCard" [size]="1" /> Enlace de pago de demostración</p>
           </div>
         }
         @case ('handoff') {
           <div class="demo__outcome demo__handoff">
             <span class="demo__outcome-icon"><ds-icon name="pause" /></span>
             <span class="demo__eyebrow">Bandeja de entrada</span>
-            <strong>El agente se pausa en este chat.</strong>
+            <strong>Ago se pausa en este chat.</strong>
             <p>Puedes reactivarlo desde la bandeja cuando termines.</p>
           </div>
         }

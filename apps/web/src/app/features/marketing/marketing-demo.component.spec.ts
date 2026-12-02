@@ -4,7 +4,7 @@ import { MarketingDemoComponent } from './marketing-demo.component';
 
 afterEach(() => TestBed.resetTestingModule());
 describe('Marketing sales example', () => {
-  it('switches between recommendation, confirmed payment and human takeover without navigation', async () => {
+  it('asks for size before checking availability and confirms the order before the demo payment', async () => {
     await TestBed.configureTestingModule({ imports: [MarketingDemoComponent] }).compileComponents();
     const fixture = TestBed.createComponent(MarketingDemoComponent);
     fixture.detectChanges();
@@ -16,10 +16,20 @@ describe('Marketing sales example', () => {
       'false',
     ]);
     expect(host.querySelector('.demo__product')).not.toBeNull();
+    expect(host.querySelector('.demo__chat-header')?.textContent).toContain('Ago');
+    expect(host.querySelector('.demo__product')?.textContent).toContain('Catálogo ficticio');
+    const messages = () => Array.from(host.querySelectorAll('.demo__bubble'), (node) => node.textContent ?? '');
+    expect(messages()[1]).toContain('Ago:');
+    expect(messages()[1]).toContain('¿Qué talla usas?');
+    expect(messages()[2]).toContain('La 40.');
+    expect(messages()[3]).toContain('está disponible');
     controls[1].click();
     fixture.detectChanges();
     expect(host.querySelector('.demo__product')).toBeNull();
-    expect(host.querySelector('.demo__payment')?.textContent).toContain('Pago confirmado');
+    expect(messages()[1]).toContain('¿Confirmas una Urbana talla 40 por S/ 189.00 con retiro en tienda?');
+    expect(messages()[2]).toContain('Sí, confirmo.');
+    expect(messages()[3]).toContain('enlace de pago de demostración');
+    expect(host.querySelector('.demo__payment')?.textContent).toContain('Enlace de pago de demostración');
     controls[2].click();
     fixture.detectChanges();
     expect(host.querySelector('.demo__payment')).toBeNull();

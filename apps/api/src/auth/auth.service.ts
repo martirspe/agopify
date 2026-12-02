@@ -78,9 +78,9 @@ export class AuthService {
       await tx.salesAgent.create({
         data: {
           tenantId: tenant.id,
-          name: 'Vendedor',
+          name: 'Ago',
           companyName: dto.businessName,
-          initialMessage: `¡Hola! Soy el vendedor IA de ${dto.businessName}. ¿En qué puedo ayudarte hoy?`,
+          initialMessage: `¡Hola! Soy Ago, el asistente de ${dto.businessName}. ¿En qué puedo ayudarte hoy?`,
           purchaseConfirmMessage:
             '¡Gracias por tu compra! Estamos procesando tu pedido.',
           handoffMessage:

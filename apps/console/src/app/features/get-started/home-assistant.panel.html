@@ -4,15 +4,13 @@
   [class.assistant-panel--full]="mode() === 'full'"
   [class.assistant-panel--history]="view() === 'history'"
 >
-  <h2 id="assistant-panel-title" class="tw:sr-only">Asistente</h2>
-
   @if (view() === 'history') {
     <header class="assistant-panel__header assistant-panel__header--history">
       <div class="assistant-panel__history-lead">
         <button type="button" class="assistant-panel__chrome-btn" aria-label="Volver al chat" (click)="closeHistory()">
           <ds-icon name="chevronLeft" [size]="1" />
         </button>
-        <p class="assistant-panel__history-title">Conversaciones</p>
+        <h2 id="assistant-panel-title" class="assistant-panel__history-title">Conversaciones de Ago</h2>
       </div>
       <button type="button" class="assistant-panel__chrome-btn" aria-label="Nueva conversación" (click)="onNewChat()">
         <ds-icon name="pencil" [size]="0.95" />
@@ -100,11 +98,11 @@
     </div>
   } @else {
     <header class="assistant-panel__header">
-      <button type="button" class="assistant-panel__recents" aria-label="Recientes" (click)="openHistory()">
-        <ds-icon name="history" [size]="0.95" />
-        <span>Recientes</span>
-      </button>
+      <h2 id="assistant-panel-title" class="assistant-panel__history-title">Ago Asistente</h2>
       <div class="assistant-panel__header-actions">
+        <button type="button" class="assistant-panel__icon-btn" aria-label="Conversaciones recientes" (click)="openHistory()">
+          <ds-icon name="history" [size]="0.95" />
+        </button>
         <button
           type="button"
           class="assistant-panel__icon-btn"
@@ -123,7 +121,7 @@
         >
           <ds-icon [name]="mode() === 'full' ? 'minimize2' : 'maximize2'" [size]="0.95" />
         </button>
-        <button type="button" class="assistant-panel__icon-btn" aria-label="Cerrar asistente" (click)="closed.emit()">
+        <button type="button" class="assistant-panel__icon-btn" aria-label="Cerrar Ago Asistente" (click)="closed.emit()">
           <ds-icon name="x" [size]="0.95" />
         </button>
         @if (memoryOpen()) {
@@ -148,7 +146,7 @@
               </button>
             </div>
             <p class="assistant-panel__memory-hint">
-              Permite que el asistente actualice y acceda a las preferencias que compartiste.
+              Permite que Ago consulte y actualice las preferencias que compartiste.
             </p>
           </div>
         }
@@ -235,7 +233,7 @@
     <app-assistant-composer
       variant="box"
       inputId="assistant-panel-input"
-      ariaLabel="Escribe al asistente"
+      ariaLabel="Escribe a Ago"
       [placeholder]="placeholder"
       [value]="draft()"
       (valueChange)="draft.set($event)"

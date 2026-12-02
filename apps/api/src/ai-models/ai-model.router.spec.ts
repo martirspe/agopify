@@ -105,4 +105,37 @@ describe('AiModelRouter', () => {
     ).resolves.toBeNull();
     expect(backup.generate).not.toHaveBeenCalled();
   });
+
+  it.each(['public_guide_reply', 'merchant_coach_reply'] as const)(
+    'shares the deadline between providers for %s',
+    async (task) => {
+      jest.useFakeTimers();
+      try {
+        const primary = provider('openai', jest.fn(async () => {
+          await new Promise<void>((resolve) => setTimeout(resolve, 12_000));
+          return null;
+        }));
+        const backup = provider('backup', jest.fn(() => new Promise(() => {})));
+        const router = new AiModelRouter(
+          { get: (key: string, fallback?: string) =>
+            key === 'SALES_MODEL_FALLBACK_PROVIDER' ? 'backup' : fallback } as ConfigService,
+          [primary, backup],
+        );
+        const pending = router.generate({
+          task,
+          messages: [{ role: 'user', content: 'hola' }],
+          timeoutMs: 12_000,
+          totalTimeoutMs: 13_000,
+        });
+
+        await jest.advanceTimersByTimeAsync(12_000);
+        expect(primary.generate).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 12_000 }));
+        expect(backup.generate).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 1_000 }));
+        await jest.advanceTimersByTimeAsync(1_000);
+        await expect(pending).resolves.toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
 });

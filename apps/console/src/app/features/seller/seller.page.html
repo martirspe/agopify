@@ -13,13 +13,13 @@
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
     </ds-save-bar>
   }
-  <ds-page-header icon="bot" title="Vendedores IA">
-    <div dsPageActions>
-      <ds-button type="button" variant="primary" [disabled]="loading() || loadFailed() || agentLoading() || agentLoadFailed() || saving() || agentBusy() || !agentId()" (click)="openPlayground()">
-        {{ dirty() ? 'Guardar y probar' : 'Probar vendedor' }}
-      </ds-button>
-
-    </div>
+  <ds-page-header icon="bot" title="Ago Atención">
+      <div dsPageActions>
+        <ds-button type="button" variant="primary" [disabled]="loading() || loadFailed() || agentLoading() || agentLoadFailed() || saving() || agentBusy() || !agentId()" (click)="openPlayground()">
+          <ds-icon name="play" [size]="0.875" />
+          {{ dirty() ? 'Guardar y probar' : 'Probar agente' }}
+        </ds-button>
+      </div>
   </ds-page-header>
   <div class="ds-page-frame__body seller tw:mx-auto tw:min-w-0">
 
@@ -27,69 +27,74 @@
     <app-seller-identity [agent]="agent" [busy]="agentLoading()">
         <div class="seller-identity__actions">
           <label class="agent-bar__select">
-            <span class="tw:sr-only">Seleccionar vendedor</span>
+            <span>Agente seleccionado</span>
             <ds-select><select
               [value]="agentId()"
               [disabled]="agentLoading() || agentBusy() || saving()"
               (change)="selectAgent($any($event.target).value); $any($event.target).value = agentId()"
             >
               @for (item of agents(); track item.id) {
-                <option [value]="item.id">{{ item.name }}{{ item.isPrimary ? ' · principal' : '' }}</option>
+                <option [value]="item.id" [selected]="agentId() === item.id">{{ item.name }}{{ item.isPrimary ? ' · principal' : '' }}</option>
               }
             </select></ds-select>
           </label>
-          <ds-menu label="Acciones del vendedor" menuId="seller-actions" variant="button" align="end" [disabled]="agentBusy() || saving() || agentLoading()">
+          <ds-menu label="Acciones del agente" menuId="seller-actions" variant="button" align="end" [disabled]="agentBusy() || saving() || agentLoading()">
             <span dsMenuTrigger class="seller-menu-trigger">Acciones <ds-icon name="chevronDown" [size]="1" /></span>
             <button role="menuitem" type="button" class="seller-activity-action" [disabled]="agentLoadFailed()"
               (click)="form.controls.isActive.setValue(!form.controls.isActive.value); markDirty()">
               <ds-icon [name]="form.controls.isActive.value ? 'pause' : 'play'" [size]="1" />
-              {{ form.controls.isActive.value ? 'Pausar vendedor' : 'Activar vendedor' }}
+              {{ form.controls.isActive.value ? 'Pausar agente' : 'Activar agente' }}
             </button>
-            <button role="menuitem" type="button" [disabled]="agentBusy() || saving()" (click)="toggleNewAgent()"><ds-icon name="plus" [size]="1" />Crear vendedor</button>
+            <button role="menuitem" type="button" [disabled]="agentBusy() || saving()" (click)="toggleNewAgent()"><ds-icon name="plus" [size]="1" />Crear agente</button>
             @if (!agent.isPrimary) {
-              <button role="menuitem" type="button" data-danger [disabled]="agentBusy() || saving()" (click)="deleteAgent()"><ds-icon name="trash" [size]="1" />Eliminar vendedor</button>
+              <button role="menuitem" type="button" data-danger [disabled]="agentBusy() || saving()" (click)="deleteAgent()"><ds-icon name="trash" [size]="1" />Eliminar agente</button>
             }
           </ds-menu>
         </div>
         @if (form.controls.isActive.value !== agent.isActive) {
-          <p class="seller-identity__pending tw:m-0 tw:text-caption tw:text-muted" role="status">Los cambios de actividad se aplicarán al guardar.</p>
+          <p class="seller-identity__pending tw:m-0 tw:text-caption tw:text-muted" role="status">
+            {{ form.controls.isActive.value ? 'El agente se activará al guardar.' : 'El agente se pausará al guardar.' }}
+          </p>
         }
     </app-seller-identity>
   }
 
     @if (newAgentOpen()) {
-      <form class="tw:console-card tw:grid tw:gap-4" (submit)="$event.preventDefault(); createAgent()">
+      <ds-form-section title="Nuevo agente" icon="plus">
+      <form class="seller-editor" (submit)="$event.preventDefault(); createAgent()">
         <label>
-          Nombre del nuevo vendedor
-          <input class="tw:console-field"
+          Nombre del agente
+          <input #newAgentNameInput class="tw:console-field"
             [value]="newAgentName()"
             (input)="onNewAgentName($any($event.target).value)"
+            [disabled]="agentBusy()"
+            required
+            minlength="2"
             maxlength="80"
             placeholder="Ej. Sofía, para Instagram"
             autocomplete="off"
           />
         </label>
-        @if (currentAgent()) { <ds-checkbox>
+        @if (currentAgent()) { <ds-checkbox [description]="'Parte de los ajustes guardados de ' + currentAgent()!.name + '.'">
           <input
             type="checkbox"
             [checked]="newAgentCopy()"
+            [disabled]="agentBusy()"
             (change)="onNewAgentCopy($any($event.target).checked)"
           />
-          <span class="tw:grid tw:gap-1">
-            <strong>Copiar la configuración de {{ currentAgent()?.name }}</strong>
-            <small>Si no marcas, empieza sin copiar la configuración actual.</small>
-          </span>
+          <span>Copiar la configuración del agente seleccionado</span>
         </ds-checkbox> }
         <div class="inline-actions">
-          <ds-button type="submit" [disabled]="agentBusy()">
-            {{ agentBusy() ? 'Creando…' : 'Crear vendedor' }}
+          <ds-button type="submit" [disabled]="agentBusy() || newAgentName().trim().length < 2">
+            {{ agentBusy() ? 'Creando…' : 'Crear agente' }}
           </ds-button>
-          <ds-button type="button" variant="ghost" (click)="toggleNewAgent()">Cancelar</ds-button>
+          <ds-button type="button" variant="ghost" [disabled]="agentBusy()" (click)="toggleNewAgent()">Cancelar</ds-button>
         </div>
       </form>
+      </ds-form-section>
     }
 
-  @if (errorMessage(); as error) {
+  @if (!loadFailed() && !agentLoadFailed() && errorMessage(); as error) {
     <div class="tw:feedback tw:feedback-danger" role="alert">
       <ds-icon name="alert" />
       <span>{{ error }}</span>
@@ -97,228 +102,46 @@
   }
 
   @if (loading()) {
-    <div class="tw:console-card tw:console-list-skeleton" aria-busy="true" role="status"><span class="tw:sr-only">Cargando vendedor…</span><div aria-hidden="true"></div><div aria-hidden="true"></div><div aria-hidden="true"></div></div>
+    <div class="tw:grid tw:gap-4" aria-busy="true" role="status">
+      <span class="tw:sr-only">Cargando agente…</span>
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true"><div></div></div>
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true"><div></div><div></div><div></div></div>
+    </div>
   } @else if (loadFailed() || agentLoadFailed()) {
-    <div class="skeleton">
-      <p class="empty-note">No pudimos cargar la configuración del vendedor.</p>
-      <ds-button type="button" (click)="init()">Reintentar</ds-button>
-    </div>
+    <ds-banner tone="critical" title="No pudimos cargar la configuración">
+      {{ loadFailed() ? 'Revisa tu conexión e inténtalo de nuevo.' : 'Vuelve a intentar cargar este agente.' }}
+      <ds-button dsBannerAction type="button" variant="secondary" (click)="init()">Reintentar</ds-button>
+    </ds-banner>
   } @else if (!agents().length) {
-    <div class="ds-empty">
-      <h2 class="ds-empty__title">Crea tu primer vendedor IA</h2>
-      <p class="ds-empty__body">Ponle un nombre y configura cómo atiende a tus clientes.</p>
-      <ds-button type="button" [disabled]="agentBusy()" (click)="toggleNewAgent()">{{ newAgentOpen() ? 'Cerrar formulario' : 'Crear vendedor' }}</ds-button>
-    </div>
+    @if (!newAgentOpen()) {
+      <ds-empty-state title="Configura Ago Atención" body="Crea tu primer agente para definir cómo se presenta y dónde atiende a tus clientes.">
+        <ds-button type="button" [disabled]="agentBusy()" (click)="toggleNewAgent()"><ds-icon name="plus" [size]="1" /> Crear agente</ds-button>
+      </ds-empty-state>
+    }
   } @else {
-    <div class="seller__layout" [class.is-loading]="agentLoading()">
-      <aside class="seller-navigation" aria-label="Configuración del vendedor">
-        <nav class="seller-navigation__links" aria-label="Secciones del vendedor">
+    <div class="seller__layout" [class.is-loading]="agentLoading()" [attr.aria-busy]="agentLoading()">
+      <aside class="seller-navigation">
+        <nav class="seller-navigation__links" aria-label="Secciones de Ago Atención">
           @for (item of sections; track item.id) {
             <a class="tw:console-nav-link" [routerLink]="['/seller', item.id]" [queryParams]="sectionQuery()"
               [class.is-active]="section() === item.id" [attr.aria-current]="section() === item.id ? 'page' : null">
-              <span class="seller-navigation__icon tw:grid tw:shrink-0 tw:size-8 tw:place-items-center"><ds-icon [name]="item.icon" [size]="1" /></span>
-              <span class="seller-navigation__text"><strong class="tw:text-body tw:font-semibold">{{ item.label }}</strong></span>
+              <ds-icon class="tw:shrink-0" [name]="item.icon" [size]="1" />
+              <span class="tw:text-body tw:font-semibold">{{ item.label }}</span>
             </a>
           }
         </nav>
         <label class="seller-navigation__mobile">
-          Sección del vendedor
+          Sección de Ago Atención
           <ds-select><select [value]="section()" (change)="navigateSection($event)">
-            @for (item of sections; track item.id) { <option [value]="item.id">{{ item.label }}</option> }
+            @for (item of sections; track item.id) { <option [value]="item.id" [selected]="section() === item.id">{{ item.label }}</option> }
           </select></ds-select>
         </label>
-        <div class="seller-progress">
-          <div class="seller-progress__heading"><strong>Configuración</strong><span>{{ qualityPercent() }} %</span></div>
-          <progress class="tw:setup-progress" aria-label="Avance de configuración del vendedor" [value]="qualityPercent()" max="100"></progress>
-          <ds-disclosure title="Pendientes de configuración">
-            <ul class="seller-tasks">
-              @for (task of pendingSetup(); track task.section) {
-                <li><a [routerLink]="['/seller', task.section]" [queryParams]="sectionQuery()">{{ task.label }}<ds-icon name="chevronRight" [size]="0.85" /></a></li>
-              } @empty {
-                <li>Completaste los pasos principales. Prueba una conversación para revisar las respuestas.</li>
-              }
-            </ul>
-          </ds-disclosure>
-        </div>
       </aside>
       <div class="seller-content">
         <header class="seller-section-heading">
-          <div><h2>{{ activeSection().label }}</h2>
-          <p>{{ activeSection().hint }}</p></div>
+          <div><h2>{{ activeSection().label }}</h2><p>{{ activeSection().hint }}</p></div>
         </header>
       <form id="seller-form" [formGroup]="form" (ngSubmit)="save()" [attr.inert]="agentLoading() || saving() ? '' : null">
-      @if (section() === 'knowledge') {
-        <div class="seller__form">
-          <section class="tw:console-card tw:grid tw:gap-4">
-            <header class="block__head">
-              <h2>Base de conocimiento del negocio</h2>
-              <p>
-                Políticas de envíos, cambios, pagos y horarios para todos tus vendedores.
-              </p>
-            </header>
-
-            <div class="knowledge-stats" aria-live="polite">
-              <span>{{ publishedFaqCount() }} publicadas</span>
-              <span>{{ draftFaqCount() }} en revisión</span>
-            </div>
-
-            @if (missingPolicyTopics().length) {
-              <div class="import-box">
-                <h3>Temas pendientes</h3>
-                <p>
-                  Faltan: {{ missingPolicyLabels() }}. Puedes añadir textos iniciales y adaptarlos.
-                </p>
-                <ds-button
-                  type="button"
-                  [disabled]="knowledgeBusy()"
-                  (click)="applySuggestedPolicies()"
-                >
-                  Añadir textos iniciales
-                </ds-button>
-              </div>
-            }
-
-            <div class="fields">
-              <label>
-                Tema
-                <ds-select>
-                  <select
-                    [value]="faqTopic()"
-                    (change)="onFaqTopic($any($event.target).value)"
-                  >
-                    @for (topic of knowledgeTopics(); track topic.id) {
-                      <option [value]="topic.id">{{ topic.label }}</option>
-                    }
-                  </select>
-                </ds-select>
-              </label>
-              <label class="fields__full">
-                Pregunta
-                <input class="tw:console-field"
-                  [value]="faqQuestion()"
-                  (input)="onFaqQuestion($any($event.target).value)"
-                  maxlength="300"
-                  placeholder="¿Hacen envíos a provincia?"
-                />
-              </label>
-              <label class="fields__full">
-                Respuesta
-                <textarea class="tw:console-field"
-                  rows="3"
-                  maxlength="2000"
-                  [value]="faqAnswer()"
-                  (input)="onFaqAnswer($any($event.target).value)"
-                  placeholder="Sí, enviamos a todo el Perú en 2 a 5 días hábiles."
-                ></textarea>
-              </label>
-              <div class="inline-actions">
-                <ds-button type="button" [disabled]="knowledgeBusy()" (click)="addFaq()">
-                  Publicar entrada
-                </ds-button>
-              </div>
-            </div>
-
-            <ds-disclosure title="Importar preguntas y respuestas">
-            <div class="import-box">
-              <h3>Importar varias a la vez</h3>
-              <p>
-                Pega bloques o líneas <code>Q:</code> / <code>A:</code>. Quedan como
-                borradores del tema seleccionado arriba hasta que las apruebes.
-              </p>
-              <textarea class="tw:console-field"
-                rows="5"
-                [value]="importDraft()"
-                (input)="onImportDraft($any($event.target).value)"
-                placeholder="Q: ¿Cuál es el horario de atención?&#10;A: De lunes a sábado de 9 a 18.&#10;&#10;Q: ¿Puedo cambiar una talla?&#10;A: Sí, dentro de 7 días con etiqueta."
-              ></textarea>
-              <ds-button
-                type="button"
-                variant="secondary"
-                [disabled]="knowledgeBusy()"
-                (click)="importFaqs()"
-              >
-                Crear borradores
-              </ds-button>
-            </div>
-            </ds-disclosure>
-
-            <div
-              class="tw:flex tw:flex-wrap tw:gap-2"
-              role="group"
-              aria-label="Filtrar por tema"
-            >
-              <button
-                type="button"
-                class="tw:console-filter-chip tw:font-semibold"
-                [attr.aria-pressed]="knowledgeFilter() === 'ALL'"
-                (click)="setKnowledgeFilter('ALL')"
-              >
-                Todas
-              </button>
-              @for (topic of knowledgeTopics(); track topic.id) {
-                <button
-                  type="button"
-                  class="tw:console-filter-chip tw:font-semibold"
-                  [attr.aria-pressed]="knowledgeFilter() === topic.id"
-                  (click)="setKnowledgeFilter(topic.id)"
-                >
-                  {{ topic.label }}
-                </button>
-              }
-            </div>
-
-            @if (filteredFaqs().length === 0) {
-              <p class="empty-note">
-                @if (faqs().length === 0) {
-                  Aún no hay entradas. Sin políticas publicadas tu vendedor no puede afirmar envíos, cambios ni horarios.
-                } @else {
-                  No hay entradas en este tema. Cambia el filtro o publica una nueva.
-                }
-              </p>
-            } @else {
-              <ul class="faq-list">
-                @for (faq of filteredFaqs(); track faq.id) {
-                  <li>
-                    <div>
-                      <div class="faq-list__meta">
-                        <span class="pill">{{ topicLabel(faq.topic) }}</span>
-                        @if (faq.reviewStatus === 'DRAFT') {
-                          <span class="pill pill--warn">Borrador</span>
-                        } @else if (faq.isPublished) {
-                          <span class="pill pill--ok">Publicada</span>
-                        }
-                        @if (faq.source === 'PASTE_IMPORT') {
-                          <span class="pill">Importada</span>
-                        }
-                        @if (faq.source === 'TEMPLATE') {
-                          <span class="pill">Plantilla</span>
-                        }
-                      </div>
-                      <strong>{{ faq.question }}</strong>
-                      <p>{{ faq.answer }}</p>
-                    </div>
-                    <div class="faq-list__actions">
-                      @if (faq.reviewStatus === 'DRAFT') {
-                        <ds-button type="button" [disabled]="knowledgeBusy()" (click)="approveFaq(faq)">
-                          Aprobar
-                        </ds-button>
-                      }
-                      <ds-button
-                        type="button"
-                        variant="ghost"
-                        [disabled]="knowledgeBusy()"
-                        (click)="deleteFaq(faq)"
-                      >
-                        Eliminar
-                      </ds-button>
-                    </div>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-        </div>
-      } @else {
         <div
           class="seller__form"
           [class.seller__form--profile]="section() === 'profile'"
@@ -327,110 +150,126 @@
         >
           @switch (section()) {
             @case ('profile') {
-              <section class="seller-profile-section tw:grid tw:gap-5">
-                <header class="block__head">
+              <section class="seller-profile-section" aria-labelledby="seller-profile-identity">
+                <header class="seller-profile-section__heading" id="seller-profile-identity">
+                  <ds-icon name="user" [size]="1.125" />
                   <h3>Identidad</h3>
-                  <p>Cómo se presenta tu vendedor.</p>
+                </header>
+                <div class="fields seller-identity-fields">
+                  <div class="fields">
+                    <label>
+                      Nombre del agente
+                      <input class="tw:console-field" formControlName="name" required maxlength="80" autocomplete="off"
+                        [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? true : null"
+                        [attr.aria-describedby]="form.controls.name.touched && form.controls.name.invalid ? 'seller-name-error' : null" />
+                      @if (form.controls.name.touched && form.controls.name.invalid) {
+                        <small id="seller-name-error">Escribe un nombre de al menos 2 caracteres.</small>
+                      }
+                    </label>
+                    <label>
+                      Nombre del negocio
+                      <input class="tw:console-field" formControlName="companyName" maxlength="120" autocomplete="organization" />
+                    </label>
+                  </div>
+                  <figure class="seller-welcome-preview">
+                    <figcaption>
+                      <span class="seller-welcome-preview__avatar"><ds-icon name="message" [size]="1" /></span>
+                      Vista previa del saludo
+                    </figcaption>
+                    <div class="seller-welcome-preview__conversation">
+                      <p>{{ welcomePreview() }}</p>
+                      <small>El agente adapta el saludo a la primera consulta.</small>
+                    </div>
+                  </figure>
+                </div>
+              </section>
+              <section class="seller-profile-section" aria-labelledby="seller-profile-context">
+                <header class="seller-profile-section__heading" id="seller-profile-context">
+                  <ds-icon name="store" [size]="1.125" />
+                  <h3>Contexto del negocio</h3>
                 </header>
                 <div class="fields">
                   <label>
-                    Nombre del vendedor
-                    <input class="tw:console-field" formControlName="name" maxlength="80" autocomplete="off" [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid ? true : null" [attr.aria-describedby]="form.controls.name.touched && form.controls.name.invalid ? 'seller-name-error' : null" />
-                    @if (form.controls.name.touched && form.controls.name.invalid) { <small id="seller-name-error" class="tw:text-danger-text">Escribe un nombre de al menos 2 caracteres.</small> }
-                  </label>
-                  <label>
-                    Nombre del negocio
-                    <input class="tw:console-field" formControlName="companyName" maxlength="120" />
-                  </label>
-                </div>
-              </section>
-              <section class="seller-profile-section tw:grid tw:gap-5">
-                <header class="block__head">
-                  <h3>Contexto del negocio</h3>
-                  <p>Lo que debe conocer para recomendar bien.</p>
-                </header>
-                <div class="fields fields--context">
-                  <label>
                     Qué vende tu negocio
-                    <textarea class="tw:console-field"
-                      formControlName="companyDescription"
-                      rows="4"
-                      maxlength="2000"
-                      placeholder="Qué vendes, en qué te diferencias, garantías, reseñas o premios reales…"
-                    ></textarea>
+                    <textarea class="tw:console-field" formControlName="companyDescription" rows="4" maxlength="2000"
+                      aria-describedby="seller-context-help"
+                      placeholder="Ej. Vendemos calzado artesanal hecho en Perú. Tenemos tallas del 35 al 42 y ofrecemos ajustes en tienda."></textarea>
+                    <small id="seller-context-help">Describe lo que ofreces y qué distingue a tu negocio para orientar las recomendaciones del agente.</small>
                   </label>
+                </div>
+                <div>
+                  <a dsLink variant="secondary" routerLink="/knowledge">Editar preguntas y políticas del negocio</a>
                 </div>
               </section>
 
-              <section class="seller-profile-section tw:grid tw:gap-5">
-                <header class="block__head">
+              <section class="seller-profile-section" aria-labelledby="seller-profile-channels">
+                <header class="seller-profile-section__heading" id="seller-profile-channels">
+                  <ds-icon name="radio" [size]="1.125" />
                   <h3>Canales de atención</h3>
-                  <p>
-                    @if (currentAgent()?.isPrimary) {
-                      Tu vendedor principal atiende todos los canales que no tengan otro vendedor asignado.
-                    } @else {
-                      Elige dónde responde este vendedor. Los canales sin asignar los atiende tu vendedor principal.
-                    }
-                  </p>
+                  @if (!channelsFailed() && channels().length > 0) {
+                    <span class="seller-channel-count">{{ assignedChannelCount() }} de {{ channels().length }} a cargo</span>
+                  }
                 </header>
-
-                <div class="tw:grid tw:min-w-0 tw:gap-3">
-                @if (channelsFailed()) {
-                  <div class="empty-inline" role="status">
-                    <p>No pudimos consultar los canales.</p>
-                    <ds-button type="button" variant="secondary" [disabled]="channelsBusy()" (click)="retryChannels()">Reintentar</ds-button>
-                  </div>
-                } @else if (channels().length === 0) {
-                  <div class="seller-channels-empty">
-                    <div><strong>Aún no hay canales conectados</strong><p>Conecta WhatsApp o Instagram para que este vendedor atienda conversaciones.</p></div>
-                    <a dsLink variant="secondary" routerLink="/channels">Conectar canal <ds-icon name="chevronRight" [size]="1" /></a>
-                  </div>
-                } @else {
-                  <p class="empty-note">Las asignaciones se aplican al momento.</p>
-                  <ul
-                    class="channel-list"
-                    (input)="$event.stopPropagation()"
-                    (change)="$event.stopPropagation()"
-                  >
-                    @for (channel of channels(); track channel.id) {
-                      <li>
-                        <ds-checkbox>
-                          <input
-                            type="checkbox"
-                            [checked]="isChannelAssigned(channel)"
-                            [disabled]="channelsBusy()"
-                            (change)="toggleChannel(channel)"
-                          />
-                          <span class="tw:grid tw:gap-1">
-                            <strong>{{ channelLabel(channel) }}</strong><small class="channel-status" [class.channel-status--connected]="channel.healthStatus === 'CONNECTED'">{{ channelStatus(channel) }}</small>
-                            <small>
-                              @if (channelOwner(channel); as owner) {
-                                @if (owner.id === agentId()) {
-                                  Lo atiende este vendedor
+                <div class="tw:grid tw:min-w-0 tw:gap-3" [attr.aria-busy]="channelsBusy()">
+                  @if (channelsFailed()) {
+                    <ds-banner tone="critical" title="No pudimos consultar los canales">
+                      {{ channelsBusy() ? 'Consultando canales…' : 'Vuelve a intentarlo para ver las asignaciones.' }}
+                      <ds-button dsBannerAction type="button" variant="secondary" [disabled]="channelsBusy()" (click)="retryChannels()">Reintentar</ds-button>
+                    </ds-banner>
+                  } @else if (!channels().length) {
+                    <div class="seller-channels-empty">
+                      <div><strong>Aún no hay canales conectados</strong><p>Conecta WhatsApp o Instagram para que este agente atienda conversaciones.</p></div>
+                      <a dsLink variant="secondary" routerLink="/channels">Conectar canal <ds-icon name="chevronRight" [size]="1" /></a>
+                    </div>
+                  } @else {
+                    <p class="empty-note">
+                      {{ currentAgent()?.isPrimary ? 'Como agente principal, también atiende los canales sin asignación explícita.' : 'El agente principal atiende los canales sin asignación explícita.' }}
+                      Activa la casilla para asignar un canal a este agente. Los cambios se aplican al momento.
+                    </p>
+                    <ul class="channel-list" (input)="$event.stopPropagation()" (change)="$event.stopPropagation()">
+                      @for (channel of channels(); track channel.id) {
+                        <li>
+                          <ds-checkbox>
+                            <input type="checkbox"
+                              [attr.aria-labelledby]="'seller-channel-name-' + channel.id"
+                              [attr.aria-describedby]="'seller-channel-state-' + channel.id + ' seller-channel-owner-' + channel.id"
+                              [checked]="isChannelAssigned(channel)" [disabled]="channelsBusy()"
+                              (change)="toggleChannel(channel)" />
+                            <span class="tw:grid tw:gap-1">
+                              <strong class="tw:wrap-anywhere" [id]="'seller-channel-name-' + channel.id">{{ channelLabel(channel) }}</strong>
+                              <small class="channel-status" [class.channel-status--connected]="channel.healthStatus === 'CONNECTED'" [id]="'seller-channel-state-' + channel.id">{{ channelStatus(channel) }}</small>
+                              <small class="tw:wrap-anywhere" [id]="'seller-channel-owner-' + channel.id">
+                                @if (channelOwner(channel); as owner) {
+                                  {{ owner.id === agentId() ? 'Lo atiende este agente' : 'Lo atiende ' + owner.name + '. Si activas la asignación, pasa a este agente.' }}
                                 } @else {
-                                  Lo atiende {{ owner.name }}; al marcarlo pasa a este vendedor
+                                  {{ currentAgent()?.isPrimary ? 'Lo atiende este agente de forma predeterminada' : 'Lo atiende el agente principal' }}
                                 }
-                              } @else {
-                                Lo atiende tu vendedor principal
-                              }
-                            </small>
-                          </span>
-                        </ds-checkbox>
-                      </li>
-                    }
-                  </ul>
-                }
+                              </small>
+                            </span>
+                          </ds-checkbox>
+                        </li>
+                      }
+                    </ul>
+                  }
                 </div>
               </section>
               <div class="seller-personalization">
-                <ds-disclosure title="Personalizar atención">
+                <ds-disclosure title="Personalizar la atención">
                   <div class="seller-personalization__fields fields">
-                    <p class="fields__full tw:m-0 tw:text-body tw:text-muted">Estos ajustes son opcionales. Puedes empezar con la atención que ya ofrece tu vendedor.</p>
-                    <label class="fields__full">
+                    <label>
                       Tono de marca
                       <input class="tw:console-field" formControlName="communicationStyle" maxlength="200" placeholder="Ej. Cercano y directo, trata al cliente de tú" />
                     </label>
-                    <label class="fields__full">
+                    <label>
+                      Referencia de bienvenida (opcional)
+                      <textarea class="tw:console-field" formControlName="initialMessage" rows="3" maxlength="1000" aria-describedby="seller-welcome-help"></textarea>
+                      <small id="seller-welcome-help">Escribe un ejemplo de cómo te gustaría atender una primera consulta. El agente toma su tono y adapta la respuesta a lo que pide el cliente.</small>
+                    </label>
+                    <ds-checkbox description="En la bienvenida y al confirmar un pago registrado.">
+                      <input type="checkbox" formControlName="useEmojis" />
+                      <span>Usar emojis cuando aporten claridad</span>
+                    </ds-checkbox>
+                    <label>
                       Excepciones del negocio
                       <textarea class="tw:console-field" formControlName="rulesText" rows="4" maxlength="4000" placeholder="Ej. Para pedidos corporativos, ofrece una cotización antes del pago."></textarea>
                     </label>
@@ -439,96 +278,90 @@
               </div>
             }
             @case ('advanced') {
-              <section class="tw:console-card tw:grid tw:gap-4">
-                <header class="block__head">
-                  <h2>Cómo responde</h2>
-                  <p>
-                    Usa el catálogo, la memoria de la conversación y las reglas de tu negocio.
-                    Precios, stock y envíos salen siempre de datos reales.
-                  </p>
-                </header>
-                <p class="note">
-                  <ds-icon name="shieldCheck" [size]="1" />
-                  Puedes probar respuestas con «Probar vendedor».
-                </p>
-              </section>
-
-              <section class="tw:console-card tw:grid tw:gap-4" aria-live="polite">
-                <header class="block__head block__head--row">
-                  <div>
-                    <h2>Actividad reciente</h2>
-                    <p>Resumen de los últimos 7 días en los canales de este vendedor. Sin contenido de chats.</p>
-                  </div>
+              <ds-form-section title="Resumen de atención" icon="clock">
+                  <div dsSectionActions>
                   <ds-button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     [disabled]="analyticsLoading() || !agentId()"
                     (click)="loadAnalytics()"
                   >
-                    Actualizar
+                    <ds-icon name="rotateCcw" [size]="0.875" />
+                    {{ analyticsLoading() ? 'Actualizando…' : 'Actualizar' }}
                   </ds-button>
-                </header>
-                @if (analyticsLoading() && !analytics()) {
-                  <p class="note">Cargando actividad…</p>
-                } @else if (analyticsFailed()) {
-                  <p class="note" role="alert">No pudimos cargar la actividad. Inténtalo de nuevo.</p>
-                } @else if (!analytics() || analytics()!.sampleSize === 0) {
-                  <p class="note">
-                    Aún no hay turnos registrados para este vendedor. Cuando atienda conversaciones
-                    en WhatsApp o Instagram, verás aquí tiempos de respuesta, derivaciones y fallos.
-                  </p>
-                } @else {
-                  <dl class="analytics-grid">
-                    <div>
-                      <dt>Turnos</dt>
-                      <dd>{{ analytics()!.sampleSize }}</dd>
+                  </div>
+                  @if (analyticsFailed()) {
+                    <ds-banner [tone]="analytics() ? 'warning' : 'critical'" title="No pudimos actualizar la actividad">
+                      {{ analytics() ? 'Sigues viendo el último resumen cargado.' : 'Vuelve a intentarlo con «Actualizar».' }}
+                    </ds-banner>
+                  }
+                  @if (analytics(); as report) {
+                    @if (report.sampleSize === 0) {
+                      <ds-empty-state title="Aún no hay actividad registrada" body="Cuando el agente atienda en WhatsApp o Instagram, aquí verás tiempos de respuesta, derivaciones y fallos.">
+                        <a dsLink variant="secondary" routerLink="/channels">Ver canales <ds-icon name="arrowRight" [size]="1" /></a>
+                      </ds-empty-state>
+                    } @else {
+                      <div class="seller-activity" [attr.aria-busy]="analyticsLoading()">
+                        <dl class="analytics-grid">
+                          <div class="analytics-metric analytics-metric--total"><dt>Turnos registrados</dt><dd>{{ report.sampleSize }}</dd></div>
+                          <div class="analytics-metric"><dt>Completados</dt><dd>{{ report.turnsReady }}</dd></div>
+                          <div class="analytics-metric"><dt>Fallidos</dt><dd>{{ report.turnsFailed }}</dd></div>
+                        </dl>
+                        <div class="analytics-details">
+                          <section aria-labelledby="seller-latency">
+                            <h3 id="seller-latency"><ds-icon name="clock" [size]="1" /> Tiempo de respuesta</h3>
+                            <dl class="analytics-rows">
+                              <div><dt>Mediana (p50)</dt><dd>{{ formatLatency(report.latencyMs.p50) }}</dd></div>
+                              <div><dt>Percentil 95 (p95)</dt><dd>{{ formatLatency(report.latencyMs.p95) }}</dd></div>
+                            </dl>
+                          </section>
+                          <section aria-labelledby="seller-incidents">
+                            <h3 id="seller-incidents"><ds-icon name="shieldCheck" [size]="1" /> Derivaciones y protección</h3>
+                            <dl class="analytics-rows">
+                              <div><dt>Derivaciones</dt><dd>{{ formatRate(report.handoffRate) }}</dd></div>
+                              <div><dt>Respuestas de respaldo</dt><dd>{{ formatRate(report.fallbackRate) }}</dd></div>
+                              <div><dt>Mensajes bloqueados</dt><dd>{{ report.injectionBlocked }}</dd></div>
+                            </dl>
+                          </section>
+                        </div>
+                        <ds-disclosure title="Cómo leer los tiempos de respuesta">
+                          La mediana indica el tiempo en el que se completó la mitad de las respuestas medidas. El percentil 95 indica el tiempo en el que se completó el 95 %.
+                        </ds-disclosure>
+                      </div>
+                    }
+                  } @else if (analyticsLoading()) {
+                    <div class="tw:console-list-skeleton" role="status" aria-busy="true">
+                      <span class="tw:sr-only">Cargando actividad…</span><div aria-hidden="true"></div><div aria-hidden="true"></div>
                     </div>
-                    <div>
-                      <dt>Completados</dt>
-                      <dd>{{ analytics()!.turnsReady }}</dd>
-                    </div>
-                    <div>
-                      <dt>Fallidos</dt>
-                      <dd>{{ analytics()!.turnsFailed }}</dd>
-                    </div>
-                    <div>
-                      <dt>Derivaciones</dt>
-                      <dd>{{ formatRate(analytics()!.handoffRate) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Respuesta de respaldo</dt>
-                      <dd>{{ formatRate(analytics()!.fallbackRate) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Mensajes bloqueados</dt>
-                      <dd>{{ analytics()!.injectionBlocked }}</dd>
-                    </div>
-                    <div>
-                      <dt>Tiempo medio</dt>
-                      <dd>{{ formatLatency(analytics()!.latencyMs.p50) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Tiempo en picos</dt>
-                      <dd>{{ formatLatency(analytics()!.latencyMs.p95) }}</dd>
-                    </div>
-                  </dl>
-                }
-              </section>
+                  }
+              </ds-form-section>
 
             }
           }
 
         </div>
-      }
       </form>
       </div>
+      @if ((quality()?.max ?? 0) > 0) {
+        <div class="seller-progress">
+          <div class="seller-progress__heading"><strong>Avance de configuración</strong><span>{{ qualityPercent() }} %</span></div>
+          <progress class="tw:setup-progress" aria-label="Avance de configuración del agente" [value]="qualityPercent()" max="100"></progress>
+          <ds-disclosure title="Pendientes de configuración">
+            @if (businessContextComplete()) {
+              <p>El perfil tiene la información principal. Prueba una conversación para revisar las respuestas.</p>
+            } @else {
+              <a [routerLink]="['/seller', 'profile']" [queryParams]="sectionQuery()">Describe qué vende tu negocio</a>
+            }
+          </ds-disclosure>
+        </div>
+      }
     </div>
   }
 
   @if (playgroundOpen()) {
     <app-seller-playground
       [agentId]="agentId()"
-      [agentName]="currentAgent()?.name ?? 'tu vendedor'"
+      [agentName]="currentAgent()?.name ?? 'tu agente'"
       (closed)="closePlayground()"
     />
   }

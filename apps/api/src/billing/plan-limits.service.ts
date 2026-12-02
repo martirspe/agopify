@@ -157,7 +157,7 @@ export class PlanLimitsService {
     const usage = await this.getUsage(tenantId);
     if (usage.planStatus === 'EXPIRED') {
       throw new ForbiddenException(
-        'Tu plan venció. Renueva tu plan en Planes para que tu vendedor IA atienda chats nuevos.',
+        'Tu plan venció. Renueva tu plan en Planes para que Ago Atención atienda chats nuevos.',
       );
     }
     if (usage.conversationAtLimit) {

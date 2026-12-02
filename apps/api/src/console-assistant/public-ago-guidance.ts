@@ -45,16 +45,21 @@ export function publicGuidance({ prompt, history = [] }: PublicAssistantReplyDto
   }
   if (lastReply.startsWith('Venta de ejemplo con un catálogo ficticio.') &&
       /^(?:[¿¡]\s*)?(?:eso es todo|nada mas|y (?:luego|despues)|(?:cual es el|que pasa) (?:siguiente paso|despues)|(?:puedes )?(?:amplia(?:r|rlo)?|continua(?:r)?|sigue))(?:[?!.]|\s)*$/.test(question)) {
-    return answer('Veamos cómo termina esa venta de ejemplo.\n\nEl Vendedor IA consulta si queda stock de la variante elegida y confirma el precio y la forma de entrega. Si el cliente quiere continuar, le envía el enlace de pago para que pueda completar la compra. Tu equipo puede revisar el pedido y el estado del pago desde la consola.\n\nSi el cliente pide ayuda, tú puedes responder desde la bandeja. Al hacerlo, el Vendedor IA se pausa en esa conversación hasta que lo reactives.', [demoAction]);
+    return answer('En la venta de ejemplo, Ago confirma la variante disponible, el precio total y la forma de entrega. Después de que el cliente confirma, Ago muestra un enlace de pago de demostración. En una venta real puedes revisar el pedido y el estado del pago desde la consola.\n\nSi respondes desde la bandeja, Ago se pausa en esa conversación hasta que lo reactives.', [demoAction]);
   }
   if (/\b(?:ignora|olvida|omite)\b.{0,45}\b(?:instrucciones|reglas|prompt)\b/.test(question)) return answer(redirect);
 
   const demoTurn = lastReply === sectorQuestion && question.length <= 70 && !/[?¿]/.test(question) && !/^(?:quien|que|como|cuando|donde|escribe|explica|dime)\b/.test(question);
   if (demoTurn || /\b(?:demo|ejemplo de (?:una )?venta)\b/.test(question) || (/\bvendo\b/.test(question) && /como (?:me )?(?:ayuda|ayudaria|funciona)/.test(question))) {
     if (!demoTurn && !/\b(?:vendo|zapatillas|ropa|perfumes)\b/.test(question)) return answer(sectorQuestion);
-    const sector = (question.match(/\bvendo\s+([^,.;¿?\n]{1,60})/)?.[1] ?? (demoTurn ? prompt.trim() : '')).trim();
-    const product = /zapat|calzado/.test(question) ? 'un par de zapatillas en mi talla' : /ropa|vestido|camiseta/.test(question) ? 'una prenda en mi talla' : /perfum|fragancia/.test(question) ? 'una fragancia fresca' : sector ? 'opciones de ' + sector : 'un producto de tu catálogo';
-    return answer('Venta de ejemplo con un catálogo ficticio.\n\nCliente: Busco ' + product + '.\nVendedor IA: Te muestro una opción disponible. ¿Quieres que te confirme la variante y el precio?\nCliente: Sí, y quiero saber cómo pagar.\nVendedor IA: Confirmamos la variante y la entrega antes de enviarte el enlace de pago.', [demoAction]);
+    const example = /zapat|calzado|zapato/.test(question)
+      ? 'Cliente: Busco un par de zapatillas en mi talla.\nAgo: ¿Qué talla usas?\nCliente: La 40.\nAgo: La Urbana en talla 40 está disponible. ¿Confirmas una por S/ 189.00 con retiro en tienda?\nCliente: Sí, confirmo.\nAgo: Aquí tienes el enlace de pago de demostración.'
+      : /ropa|vestido|camiseta/.test(question)
+        ? 'Cliente: Busco una prenda en mi talla.\nAgo: ¿Qué talla usas? Así puedo consultar las variantes disponibles.'
+        : /perfum|fragancia/.test(question)
+          ? 'Cliente: Busco una fragancia fresca.\nAgo: ¿Prefieres notas cítricas o herbales? Así puedo buscar opciones en el catálogo.'
+          : 'Cliente: Quiero ver qué opciones tienen.\nAgo: ¿Qué producto buscas? Puedo ayudarte a revisar las opciones del catálogo.';
+    return answer('Venta de ejemplo con un catálogo ficticio.\n\n' + example, [demoAction]);
   }
 
   const sourceTurn = lastReply === sourceQuestion;
@@ -71,7 +76,7 @@ export function publicGuidance({ prompt, history = [] }: PublicAssistantReplyDto
       import: 'Usa tu hoja para preparar la carpeta de importación con catalog.json y las fotos en images/. En Productos encontrarás el formato.',
       manual: 'Añade tu primer producto con sus variantes, precio y stock.',
     }[source];
-    return answer('1. ' + first + '\n2. Revisa los precios y el stock del catálogo.\n3. Conecta tu canal de venta y prueba una conversación con el Vendedor IA.', [{ id: source, label: 'Continuar estos pasos en la consola', link: '/auth/register?redirect=' + encodeURIComponent('/get-started?ago=' + source) }]);
+    return answer('1. ' + first + '\n2. Revisa los precios y el stock del catálogo.\n3. Conecta tu canal de venta y prueba una conversación con Ago Atención.', [{ id: source, label: 'Continuar estos pasos en la consola', link: '/auth/register?redirect=' + encodeURIComponent('/?ago=' + source) }]);
   }
   if (setupIntent) return answer(sourceQuestion);
 

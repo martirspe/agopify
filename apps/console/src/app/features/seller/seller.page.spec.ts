@@ -1,28 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { AgentsApiService } from '../../core/api/agents-api.service';
-import { KnowledgeApiService } from '../../core/api/knowledge-api.service';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { AgentAnalyticsDto, AgentsApiService, SalesAgentSummaryDto } from '../../core/api/agents-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
 import { SellerPage } from './seller.page';
 import { SellerPlaygroundComponent } from './seller-playground.component';
 import { DsConfirmService } from '@agopify/ui';
 
 const session = { id: 'test-session', tenantId: 'test-tenant', title: 'Prueba', createdAt: '', updatedAt: '', messages: [] };
+const report: AgentAnalyticsDto = {
+  windowDays: 7, sampleSize: 15, turnsReady: 14, turnsFailed: 1, handoffRate: 0.2,
+  fallbackRate: 0, injectionBlocked: 1, latencyMs: { p50: 250, p95: 1200 }, lanes: {},
+};
 
-async function setupSeller() {
-  const api = { list: vi.fn(async () => []), get: vi.fn(), update: vi.fn() };
+async function setupSeller(section = 'profile') {
+  const api = {
+    list: vi.fn(async (): Promise<SalesAgentSummaryDto[]> => []),
+    get: vi.fn(),
+    update: vi.fn(),
+    getAnalytics: vi.fn(),
+    assignChannels: vi.fn(),
+  };
+  const paramMap = convertToParamMap({ section });
+  const queryParamMap = convertToParamMap({});
   TestBed.configureTestingModule({ imports: [SellerPage], providers: [
     provideRouter([]),
+    { provide: ActivatedRoute, useValue: { paramMap: of(paramMap), queryParamMap: of(queryParamMap), snapshot: { queryParamMap } } },
     { provide: AgentsApiService, useValue: api },
-    {
-      provide: KnowledgeApiService,
-      useValue: {
-        listFaqs: async () => [],
-        listJourneys: async () => [],
-        getPolicyCatalog: async () => ({ topics: [], templates: [] }),
-      },
-    },
     { provide: MessagingApiService, useValue: { listChannels: async () => [] } },
   ] });
   const fixture = TestBed.createComponent(SellerPage);
@@ -31,7 +36,6 @@ async function setupSeller() {
   page.agents.set([{ id: 'test-agent', name: 'Vendedor', isActive: true, isPrimary: true, promptMode: 'guided', channelIds: [] }]);
   page.agentId.set('test-agent');
   page.form.patchValue({ name: 'Vendedor', isActive: true });
-  page.quality.set({ score: 230, max: 230, completedFields: 12, totalFields: 12, missingHints: [] });
   fixture.detectChanges();
   return { fixture, page, api };
 }
@@ -40,18 +44,29 @@ beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addE
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('seller configuration feedback', () => {
+  it('previews the live identity and saves the welcome options for this agent', async () => {
+    const { fixture, page, api } = await setupSeller();
+    page.form.patchValue({ name: 'Ago', companyName: 'Puro Perú', initialMessage: ' Atención cálida ', useEmojis: false });
+    fixture.detectChanges();
+    const preview = fixture.nativeElement.querySelector('.seller-welcome-preview__conversation p') as HTMLElement;
+    expect(preview.textContent).toBe('¡Hola! Soy Ago, el asistente virtual de Puro Perú.');
+    api.update.mockResolvedValue({ ...page.form.getRawValue(), id: 'test-agent' });
+    await page.save();
+    expect(api.update).toHaveBeenCalledWith('test-agent', expect.objectContaining({ initialMessage: 'Atención cálida', useEmojis: false }));
+  });
+
   it('confirms a successful profile save in the shared toast', async () => {
     const { page, fixture, api } = await setupSeller();
     api.update.mockResolvedValue({
       ...page.form.getRawValue(), id: 'test-agent', tenantId: 'test-tenant',
-      isPrimary: true, channelIds: [], aiRuntimeMode: 'inherit', quality: page.quality(),
+      isPrimary: true, channelIds: [], aiRuntimeMode: 'inherit',
     });
 
     await page.save();
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('ds-toast [role="status"]')?.textContent).toContain('Vendedor actualizado');
+    expect(host.querySelector('ds-toast [role="status"]')?.textContent).toContain('Agente actualizado');
     expect(host.querySelector('.tw\\:feedback-success')).toBeNull();
   });
 
@@ -59,7 +74,7 @@ describe('seller configuration feedback', () => {
     const { page, fixture, api } = await setupSeller();
     const saved = {
       ...page.form.getRawValue(), id: 'test-agent', tenantId: 'test-tenant',
-      isPrimary: true, channelIds: [], aiRuntimeMode: 'inherit', quality: page.quality(),
+      isPrimary: true, channelIds: [], aiRuntimeMode: 'inherit',
     };
     api.get.mockResolvedValue(saved);
     await page.loadAgent(saved.id);
@@ -77,13 +92,13 @@ describe('seller configuration feedback', () => {
   it('stages a pause from the actions menu without changing the saved status', async () => {
     const { fixture, page } = await setupSeller();
     const action = fixture.nativeElement.querySelector('.seller-activity-action') as HTMLButtonElement;
-    expect(action.textContent).toContain('Pausar vendedor');
+    expect(action.textContent).toContain('Pausar agente');
     action.click();
     fixture.detectChanges();
     expect(page.form.controls.isActive.value).toBe(false);
     expect(page.dirty()).toBe(true);
     expect(page.currentAgent()?.isActive).toBe(true);
-    expect(action.textContent).toContain('Activar vendedor');
+    expect(action.textContent).toContain('Activar agente');
   });
 
   it('counts fallback channels only for the primary seller', async () => {
@@ -103,6 +118,32 @@ describe('seller configuration feedback', () => {
     expect(page.assignedChannelCount()).toBe(0);
   });
 
+  it('shows the current channel owner and refreshes the profile after reassigning', async () => {
+    const { fixture, page, api } = await setupSeller();
+    const selectedAgent = page.agents()[0];
+    const otherAgent = { ...selectedAgent, id: 'other-agent', name: 'Sofía', isPrimary: false, channelIds: ['wa'] };
+    page.agents.set([selectedAgent, otherAgent]);
+    page.channels.set([{
+      id: 'wa', type: 'WHATSAPP', healthStatus: 'CONNECTED', connectionMode: null,
+      externalId: null, displayName: null, lastActiveAt: null, metadata: null,
+    }]);
+    api.list.mockResolvedValue([{ ...selectedAgent, channelIds: ['wa'] }, { ...otherAgent, channelIds: [] }]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const assignment = host.querySelector<HTMLInputElement>('.channel-list input')!;
+    expect(host.querySelector('.channel-list')?.textContent).toContain('Lo atiende Sofía');
+    expect(assignment.checked).toBe(false);
+    assignment.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.assignChannels).toHaveBeenCalledWith('test-agent', ['wa']);
+    expect(host.querySelector('.channel-list')?.textContent).toContain('Lo atiende este agente');
+    expect(assignment.checked).toBe(true);
+    expect(page.dirty()).toBe(false);
+  });
+
   it('clears the channel error after a successful reload', async () => {
     const { page } = await setupSeller();
     const listChannels = vi.spyOn(TestBed.inject(MessagingApiService), 'listChannels');
@@ -114,17 +155,43 @@ describe('seller configuration feedback', () => {
     expect(page.channelsFailed()).toBe(false);
   });
 
+  it('keeps the last activity summary when a refresh fails', async () => {
+    const { page, fixture, api } = await setupSeller('advanced');
+    api.getAnalytics.mockResolvedValueOnce(report).mockRejectedValueOnce(new Error('offline'));
+    await page.loadAnalytics();
+    await page.loadAnalytics();
+    fixture.detectChanges();
+    expect(page.analytics()).toEqual(report);
+    expect(fixture.nativeElement.textContent).toContain('Sigues viendo el último resumen cargado');
+    expect(fixture.nativeElement.textContent).toContain('Mediana (p50)');
+  });
+
+  it('does not show activity from the previous agent after a switch', async () => {
+    const { page, api } = await setupSeller('advanced');
+    let finishOldReport!: (value: AgentAnalyticsDto) => void;
+    const oldReport = new Promise<AgentAnalyticsDto>((resolve) => { finishOldReport = resolve; });
+    const newReport = { ...report, sampleSize: 3 };
+    api.getAnalytics.mockReturnValueOnce(oldReport).mockResolvedValueOnce(newReport);
+    const oldRequest = page.loadAnalytics();
+    api.get.mockResolvedValue({ ...page.form.getRawValue(), id: 'next-agent' });
+    await page.loadAgent('next-agent');
+    finishOldReport(report);
+    await oldRequest;
+    expect(api.getAnalytics).toHaveBeenLastCalledWith('next-agent', 7);
+    expect(page.analytics()).toEqual(newReport);
+  });
+
   it('preserves edits across sections and confirms before changing seller or leaving', async () => {
     const { page } = await setupSeller();
     page.markDirty();
     const confirm = vi.spyOn(TestBed.inject(DsConfirmService), 'confirm').mockResolvedValue(false);
-    expect(await page.canLeave('/seller/knowledge?agent=test-agent')).toBe(true);
     expect(await page.canLeave('/seller/personality')).toBe(true);
     expect(confirm).not.toHaveBeenCalled();
     expect(page.dirty()).toBe(true);
     expect(await page.canLeave('/seller/profile?agent=another-agent')).toBe(false);
-    expect(await page.canLeave('/get-started')).toBe(false);
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(await page.canLeave('/knowledge')).toBe(false);
+    expect(await page.canLeave('/')).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(3);
   });
 
   it('lets the user keep editing when leaving with unsaved changes', async () => {
@@ -149,11 +216,17 @@ describe('seller configuration feedback', () => {
     expect(page.dirty()).toBe(true);
   });
 
-  it('does not label a complete configuration as sales readiness', async () => {
+  it('offers to connect a channel when the agent has none', async () => {
+    const { fixture } = await setupSeller();
+    expect(fixture.nativeElement.querySelector('ds-page-header')?.textContent).toContain('Ago Atención');
+    expect(fixture.nativeElement.querySelector('.seller-channels-empty a')?.getAttribute('href')).toBe('/channels');
+  });
+
+  it('opens the conversation test from the page header', async () => {
     const { fixture, page } = await setupSeller();
-    expect(page.qualityLabel()).toBe('Configuración completa');
-    expect(fixture.nativeElement.querySelector('progress')?.getAttribute('aria-label')).toBe('Avance de configuración del vendedor');
-    expect(fixture.nativeElement.textContent).not.toContain('Listo para vender');
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('ds-page-header button')!.click();
+    expect(page.playgroundOpen()).toBe(true);
   });
 
   it('keeps the saved active status while a pause is still unsaved', async () => {
@@ -162,7 +235,7 @@ describe('seller configuration feedback', () => {
     page.markDirty();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.seller__status').textContent.trim()).toBe('Activo');
-    expect(fixture.nativeElement.textContent).toContain('Los cambios de actividad se aplicarán al guardar.');
+    expect(fixture.nativeElement.textContent).toContain('El agente se pausará al guardar.');
     expect(page.currentAgent()?.isActive).toBe(true);
   });
 

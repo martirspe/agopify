@@ -4,7 +4,7 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import Redis from 'ioredis';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -46,6 +46,20 @@ describe('AI Sales Engine integration (e2e)', () => {
   let number = 0;
   const phoneA = `sales-phone-${run}-a`,
     phoneB = `sales-phone-${run}-b`;
+  const webhookSecret = randomBytes(32).toString('hex');
+  const webhook = (channel: 'whatsapp' | 'instagram', body: object, signed = true) => {
+    const payload = JSON.stringify(body);
+    const signature = createHmac('sha256', webhookSecret).update(payload).digest('hex');
+    return app.inject({
+      method: 'POST',
+      url: `/webhooks/meta/${channel}`,
+      payload,
+      headers: {
+        'content-type': 'application/json',
+        ...(signed ? { 'x-hub-signature-256': `sha256=${signature}` } : {}),
+      },
+    });
+  };
   const inbound = (
     thread: string,
     text: string,
@@ -67,6 +81,7 @@ describe('AI Sales Engine integration (e2e)', () => {
     }).compile();
     app = module.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
+      { rawBody: true },
     );
     await app.init();
     prisma = app.get(PrismaService);
@@ -78,6 +93,8 @@ describe('AI Sales Engine integration (e2e)', () => {
     config.set('SALES_ENGINE_MODE', 'sales-engine-v2');
     config.set('SALES_DEBOUNCE_MS', 0);
     config.set('OPENAI_API_KEY', '');
+    config.set('META_APP_SECRET', webhookSecret);
+    config.set('INSTAGRAM_APP_SECRET', webhookSecret);
     conversations = app.get(ConversationsService);
     gateway = app.get(SalesGatewayService);
     const tenant = async (suffix: string) =>
@@ -167,11 +184,17 @@ describe('AI Sales Engine integration (e2e)', () => {
 
   it('D/E: concurrent rapid messages and duplicate wamid produce one reply', async () => {
     const id = `${run}-duplicate`;
+    const body = { entry: [{ changes: [{ field: 'messages', value: {
+      metadata: { phone_number_id: phoneA },
+      messages: [{ id, from: 'burst', type: 'text', text: { body: 'Hola' } }],
+    } }] }] };
+    expect((await webhook('whatsapp', body, false)).statusCode).toBe(401);
     const captures = await Promise.all([
-      inbound('burst', 'Hola', id),
-      inbound('burst', 'Hola', id),
+      webhook('whatsapp', body),
+      webhook('whatsapp', body),
     ]);
-    expect(captures.filter((r) => 'duplicate' in r)).toHaveLength(1);
+    expect(captures.map((response) => response.statusCode)).toEqual([201, 201]);
+    expect(captures.filter((response) => response.json().results[0].duplicate)).toHaveLength(1);
     await inbound('burst', 'quiero zapatillas');
     await inbound('burst', 'negras');
     await inbound('burst', 'talla 40');
@@ -210,6 +233,70 @@ describe('AI Sales Engine integration (e2e)', () => {
         },
       }),
     ).toBe(1);
+  });
+
+  it('routes verified Instagram direct messages through the same durable engine', async () => {
+    const accountId = `instagram-${run}`;
+    const senderId = `sender-${run}`;
+    const tenant = await prisma.tenant.create({
+      data: { slug: accountId, name: 'Instagram fixture', planTier: 'SCALE' },
+    });
+    try {
+      const channel = await prisma.channel.create({
+        data: { tenantId: tenant.id, type: 'INSTAGRAM', externalId: accountId, healthStatus: 'CONNECTED', displayName: 'Fixture' },
+      });
+      await prisma.tenantIntegration.create({ data: { tenantId: tenant.id, key: 'instagram' } });
+      const body = { entry: [{ id: accountId, messaging: [{
+        sender: { id: senderId },
+        message: { mid: `mid-${run}`, text: 'Hola' },
+      }] }] };
+
+      expect((await webhook('instagram', body, false)).statusCode).toBe(401);
+      expect((await webhook('instagram', body)).statusCode).toBe(201);
+      expect((await webhook('instagram', body)).json().results).toEqual([{ duplicate: true }]);
+      const conversation = await prisma.conversation.findFirstOrThrow({
+        where: { tenantId: tenant.id, channelId: channel.id, externalThreadId: senderId },
+      });
+      await gateway.process(tenant.id, conversation.id);
+      expect(await prisma.salesEngineTurn.count({
+        where: { tenantId: tenant.id, conversationId: conversation.id, status: 'SENT' },
+      })).toBe(1);
+    } finally {
+      await prisma.tenant.delete({ where: { id: tenant.id } });
+    }
+  });
+
+  it('creates one order and one buyer payment when a WhatsApp checkout message is retried', async () => {
+    const phone = '51900000040';
+    const body = { entry: [{ changes: [{ field: 'messages', value: {
+      metadata: { phone_number_id: phoneA },
+      messages: [{
+        id: `${run}-checkout`,
+        from: phone,
+        type: 'text',
+        text: { body: 'Quiero comprar Zapatilla negra a talla 40' },
+      }],
+    } }] }] };
+    expect((await webhook('whatsapp', body)).statusCode).toBe(201);
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: tenantA, channelId: channelA, externalThreadId: phone },
+    });
+    await gateway.process(tenantA, conversation.id);
+    expect((await webhook('whatsapp', body)).json().results).toEqual([{ duplicate: true }]);
+    await gateway.process(tenantA, conversation.id);
+
+    const orders = await prisma.order.findMany({
+      where: { tenantId: tenantA, conversationId: conversation.id },
+      include: { payments: true, items: true },
+    });
+    expect(orders).toHaveLength(1);
+    expect(orders[0].checkoutKey).toBeTruthy();
+    expect(orders[0].items).toEqual([expect.objectContaining({ productId: productA, quantity: 1 })]);
+    expect(orders[0].payments).toEqual([expect.objectContaining({
+      amountCents: 15000,
+      provider: 'mock',
+      checkoutUrl: expect.stringContaining('/payments/mock-checkout/'),
+    })]);
   });
   it('does not execute a turn before the configured quiet window', async () => {
     await inbound('debounce', 'Hola');

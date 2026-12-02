@@ -22,7 +22,7 @@ type AgoMessage = { role: 'user' | 'assistant'; text: string };
 })
 export class MarketingFloatingActionsComponent {
   readonly advisorSuggestions = [
-    { label: 'Ver una venta de ejemplo', icon: 'sparkles', prompt: 'Muéstrame un ejemplo de venta con el Vendedor IA.' },
+    { label: 'Ver una venta de ejemplo', icon: 'sparkles', prompt: 'Muéstrame un ejemplo de venta con Ago Atención.' },
     { label: 'Crear mi tienda web', icon: 'store', prompt: '¿Cómo puedo crear mi tienda web con Agopify?' },
     { label: 'Automatizar ventas por WhatsApp', icon: 'message', prompt: '¿Cómo puedo automatizar mis ventas por WhatsApp con Agopify?' },
     { label: 'Elegir un plan', icon: 'layers', prompt: '¿Qué plan me conviene para mi negocio?' },
@@ -157,7 +157,7 @@ export class MarketingFloatingActionsComponent {
         if (action.id === 'plans' && action.link === '/#planes') return [{ ...action, link: '#planes' }];
         if (action.id === 'demo' && action.link === '/#demo') return [{ ...action, link: '#demo' }];
         if (['import', 'integration', 'manual'].includes(action.id) &&
-            action.link === '/auth/register?redirect=' + encodeURIComponent('/get-started?ago=' + action.id)) {
+            action.link === '/auth/register?redirect=' + encodeURIComponent('/?ago=' + action.id)) {
           return [{ ...action, link: this.consoleUrl + action.link }];
         }
         if (action.id === 'register' && action.link === '/auth/register') {

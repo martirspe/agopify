@@ -51,6 +51,7 @@ type ConsoleNavItem = {
   icon: DsIconName;
   /** Shown only while this integration is active. */
   integration?: IntegrationKey;
+  managerOnly?: boolean;
 };
 
 type ConsoleNavGroup = {
@@ -129,7 +130,7 @@ export class ConsoleShellLayout {
   readonly paletteRecent = signal<PaletteAction[]>([]);
   readonly searchFilters = [
     { id: 'todos', label: 'Todo' }, { id: 'productos', label: 'Productos' },
-    { id: 'vendedor', label: 'Vendedor IA' }, { id: 'conexiones', label: 'Conexiones' },
+    { id: 'vendedor', label: 'Ago Atención' }, { id: 'conexiones', label: 'Conexiones' },
     { id: 'ajustes', label: 'Ajustes' },
   ] as const;
   /** Usage limits and expiry guidance for members without billing permissions. */
@@ -164,15 +165,16 @@ export class ConsoleShellLayout {
     {
       id: 'start',
       label: null,
-      items: [{ label: 'Inicio', path: '/get-started', icon: 'home' }],
+      items: [{ label: 'Inicio', path: '/', icon: 'home' }],
     },
     {
       id: 'sell',
       label: 'Ventas',
       items: [
-        { label: 'Vendedor IA', path: '/seller', icon: 'bot' },
+        { label: 'Ago Atención', path: '/seller', icon: 'bot' },
         { label: 'Mensajes', path: '/messages', icon: 'message' },
         { label: 'Pedidos', path: '/orders', icon: 'shoppingBag' },
+        { label: 'Reservas', path: '/appointments', icon: 'calendar', managerOnly: true },
         { label: 'Envíos', path: '/shipping', icon: 'truck' },
       ],
     },
@@ -184,6 +186,11 @@ export class ConsoleShellLayout {
         { label: 'Inventario', path: '/inventory', icon: 'list' },
         { label: 'Descuentos', path: '/coupons', icon: 'ticketPercent', integration: 'store' },
       ],
+    },
+    {
+      id: 'business',
+      label: 'Negocio',
+      items: [{ label: 'Conocimiento', path: '/knowledge', icon: 'bookOpen' }],
     },
     {
       id: 'connect',
@@ -222,7 +229,8 @@ export class ConsoleShellLayout {
       ...group,
       items: [
         ...group.items.filter(
-          (item) => !item.integration || this.integrations.isActive(item.integration),
+          (item) => (!item.managerOnly || this.auth.isManager()) &&
+            (!item.integration || this.integrations.isActive(item.integration)),
         ),
         ...this.activeIntegrations()
           .filter((integration) => integration.group === group.id && integration.sidebar !== false)
@@ -256,7 +264,7 @@ export class ConsoleShellLayout {
     ),
     { initialValue: this.router.url },
   );
-  readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/get-started');
+  readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/');
   readonly isPlans = computed(() => this.currentUrl().split(/[?#]/)[0] === '/plans');
   readonly context = computed(() => contextForUrl(this.currentUrl()));
   /**
@@ -290,7 +298,7 @@ export class ConsoleShellLayout {
     if (this.context()) return { group: this.context()!.label, label: this.contextLocation() ?? this.context()!.label };
     const path = this.currentUrl().split(/[?#]/)[0];
     const sellerSection = SELLER_SECTIONS.find(section => path === `/seller/${section.id}`);
-    if (sellerSection) return { group: 'Vendedor IA', label: sellerSection.label };
+    if (sellerSection) return { group: 'Ago Atención', label: sellerSection.label };
     if (path === '/products/import') return { group: 'Productos', label: 'Importar catálogo' };
     for (const group of this.navGroups()) {
       for (const item of group.items) {
@@ -331,7 +339,7 @@ export class ConsoleShellLayout {
       id: 'start',
       label: 'Inicio',
       hint: 'Primeros pasos',
-      path: '/get-started',
+      path: '/',
       icon: 'rocket',
     },
     {
@@ -350,7 +358,7 @@ export class ConsoleShellLayout {
     },
     {
       id: 'test-seller',
-      label: 'Probar vendedor',
+      label: 'Probar Ago Atención',
       hint: 'Prueba el vendedor sin clientes reales',
       path: '/seller/profile',
       icon: 'bot',
@@ -358,10 +366,17 @@ export class ConsoleShellLayout {
     ...SELLER_SECTIONS.map((section) => ({
       id: `seller-${section.id}`,
       label: section.label,
-      hint: `Vendedor IA · ${section.hint}`,
+      hint: `Ago Atención · ${section.hint}`,
       path: `/seller/${section.id}`,
       icon: section.icon,
     })),
+    {
+      id: 'knowledge',
+      label: 'Conocimiento del negocio',
+      hint: 'Preguntas frecuentes y políticas compartidas por tus agentes',
+      path: '/knowledge',
+      icon: 'bookOpen',
+    },
     {
       id: 'products',
       label: 'Productos',
@@ -566,19 +581,19 @@ export class ConsoleShellLayout {
       this.quotaWarning.set(canReactivate ? null : {
         tone: 'critical',
         title: 'Tu plan venció',
-        message: 'Tu vendedor IA no atiende chats nuevos. Pide al propietario o a un administrador que reactive el plan.',
+        message: 'Ago Atención no atiende chats nuevos. Pide al propietario o a un administrador que reactive el plan.',
       });
     } else if (usage.conversationAtLimit) {
       this.quotaWarning.set({
         tone: 'warning',
         title: null,
-        message: `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Tu vendedor IA sigue atendiendo a quienes ya te escribieron.`,
+        message: `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Ago Atención sigue atendiendo a quienes ya te escribieron.`,
       });
     } else if (usage.aiAtLimit) {
       this.quotaWarning.set({
         tone: 'warning',
         title: null,
-        message: 'Usaste las respuestas con IA de este mes: tu vendedor sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
+        message: 'Usaste las respuestas con IA de este mes. Ago Atención sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
       });
     } else if (usage.productAtLimit) {
       this.quotaWarning.set({

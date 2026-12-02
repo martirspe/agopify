@@ -300,7 +300,7 @@ export class IntegrationsPage {
         const paused = dependents.length
           ? ` En pausa hasta que reactives la tienda, sin perder su configuración: ${dependents.join(' y ')}.`
           : '';
-        return `Tu tienda dejará de abrir para tus clientes. Tu vendedor IA sigue vendiendo por chat con fotos, precios y links de pago, solo sin enlaces a la tienda. Tu catálogo, tus pedidos y la configuración de la tienda se conservan.${paused}`;
+        return `Tu tienda dejará de abrir para tus clientes. Ago Atención sigue vendiendo por chat con fotos, precios y links de pago, solo sin enlaces a la tienda. Tu catálogo, tus pedidos y la configuración de la tienda se conservan.${paused}`;
       }
       case 'custom_domain':
         return 'Tu tienda dejará de abrir en tu dominio y volverá a su dirección de Agopify. Puedes activarla de nuevo cuando quieras.';

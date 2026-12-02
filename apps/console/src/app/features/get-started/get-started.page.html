@@ -15,20 +15,22 @@
       <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
     </div>
   } @else {
-    @if (agoStart; as start) {
-      <section class="home-card" aria-label="Tus primeros pasos con Ago">
-        <h2>Tus primeros pasos con Ago</h2>
+    @if (agoStart(); as start) {
+      <section class="home-card" aria-label="Tus primeros pasos con Ago Asistente">
+        <h2>Tus primeros pasos con Ago Asistente</h2>
         <ol>
           <li><a [routerLink]="start.link">{{ start.label }}</a></li>
           <li><a routerLink="/products">Revisar precios y stock</a></li>
-          <li><a routerLink="/channels">Conectar mi canal de venta</a> y <a routerLink="/seller/profile" [queryParams]="{ playground: '1' }">probar el Vendedor IA</a></li>
+          @if (canStartConversation()) {
+            <li><a routerLink="/channels">Conectar mi canal de venta</a> y <a routerLink="/seller/profile" [queryParams]="{ playground: '1' }">probar Ago Atención</a></li>
+          }
         </ol>
       </section>
     }
     <header class="home__hero">
       <h1 id="home-welcome-title" class="home__welcome">
         <span class="home__welcome-line">¡Te damos la bienvenida a Agopify!</span>
-        <span class="home__welcome-line">Configuremos <span class="home__store">{{ businessName() }}</span></span>
+        <span class="home__welcome-line">Configura <span class="home__store">{{ businessName() }}</span> con Ago</span>
       </h1>
 
       <div
@@ -43,7 +45,7 @@
           <app-assistant-composer
             variant="box"
             inputId="home-assistant-input"
-            ariaLabel="Asistente de configuración"
+            ariaLabel="Ago Asistente"
             [placeholder]="placeholder()"
             [value]="prompt()"
             (valueChange)="prompt.set($event)"
@@ -97,7 +99,7 @@
     @if (readyToSell()) {
       <div class="home-ready tw:feedback tw:feedback-success" role="status">
         <ds-icon name="check" />
-        <span>Tu vendedor, catálogo y WhatsApp están configurados para atender a tus clientes.</span>
+        <span>Ago, tu catálogo y WhatsApp están configurados para atender a tus clientes.</span>
       </div>
     }
 
@@ -118,7 +120,7 @@
         </a>
       }
 
-      @if (!readyToSell()) {
+      @if (!readyToSell() && nextItem()) {
         <a class="home-card home-card--optimize" [href]="onboardingUrl" target="_blank" rel="noopener">
           <div class="home-card__media home-card__media--tasks" aria-hidden="true">
             <span class="home-card__tasks-count">
@@ -148,14 +150,14 @@
       max="100"
     ></progress>
 
-    @if (agentReady()) {
+    @if (agentReady() && canStartConversation()) {
       <aside class="home-footer">
         <div>
-          <h2 class="tw:m-0 tw:text-body tw:font-semibold">Prueba cómo atiende tu vendedor</h2>
+          <h2 class="tw:m-0 tw:text-body tw:font-semibold">Prueba cómo atiende Ago</h2>
           <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Configuración: {{ agentScore() }}/{{ agentMaxScore() }} puntos. Las pruebas no envían mensajes a clientes reales.</p>
         </div>
         <a class="tw:console-action-secondary tw:shrink-0 tw:self-start" routerLink="/seller/profile" [queryParams]="{ playground: '1' }">
-          Probar vendedor<ds-icon name="arrowRight" [size]="0.9" />
+          Probar Ago Atención<ds-icon name="arrowRight" [size]="0.9" />
         </a>
       </aside>
     }

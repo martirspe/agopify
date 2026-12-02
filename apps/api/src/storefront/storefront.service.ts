@@ -294,7 +294,7 @@ export class StorefrontService {
         label: 'WhatsApp de ventas',
         done: Boolean(storefront.whatsappPhone),
         required: true,
-        impact: 'Los botones de compra y consulta abren este número con tu vendedor IA.',
+        impact: 'Los botones de compra y consulta abren este número con Ago Atención.',
       },
       {
         id: 'products',

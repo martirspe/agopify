@@ -87,7 +87,7 @@ export class HomeAssistantPanel {
   private readonly composer = viewChild(AssistantComposer);
   private readonly renameInputRef = viewChild<ElementRef<HTMLInputElement>>('renameInput');
 
-  readonly placeholder = 'Trabaja con tu asistente';
+  readonly placeholder = 'Pregúntale a Ago';
 
   readonly plusItems = ASSISTANT_CHAT_MENU_ITEMS;
 

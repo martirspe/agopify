@@ -48,7 +48,7 @@
             @if (overview(); as data) {
               {{ data.currentPlan.name }}. {{ periodLabel(data) }}
             }
-            <a dsBannerAction class="tw:console-action-secondary" routerLink="/get-started">Volver al inicio</a>
+            <a dsBannerAction class="tw:console-action-secondary" routerLink="/">Volver al inicio</a>
           </ds-banner>
         } @else {
           <ds-banner tone="success">{{ success }}</ds-banner>
@@ -321,7 +321,7 @@
           <ds-button variant="secondary" [disabled]="loading() || saving() || !!activeCheckout()" (click)="load()">
             Actualizar estado
           </ds-button>
-          <a class="tw:console-action-secondary" routerLink="/get-started">Volver al inicio</a>
+          <a class="tw:console-action-secondary" routerLink="/">Volver al inicio</a>
         </div>
       }
     </section>

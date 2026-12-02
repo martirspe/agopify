@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { cleanCatalogLabel } from '../../catalog/catalog-copy';
 import { assertSafeStoreBaseUrl, storeOrigin } from '../safe-store-url';
 import { normalizeExternalProduct } from '../product-normalizer';
 import type {
@@ -308,7 +309,14 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
       attributes: {
         type: item.type,
         variationIds: item.variations,
-        wooAttributes: item.attributes,
+        wooAttributes: item.attributes?.flatMap((attribute) => {
+          const name = cleanCatalogLabel(attribute.name);
+          const options = attribute.options?.flatMap((option) => {
+            const value = cleanCatalogLabel(option);
+            return value ? [value] : [];
+          });
+          return name ? [{ ...attribute, name, options }] : [];
+        }),
       },
       raw: item,
     };

@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.16b-training",
+  "version": "2026.12.02-training",
   "dataset": "ai-core-training",
   "description": "Automated AI Core conversation curriculum (gap matrix, multinicho). Run via npm run train:ai-core.",
   "forbiddenPhrases": [
@@ -7,6 +7,30 @@
     "encontré esto en el catálogo"
   ],
   "cases": [
+    {
+      "id": "F4-greeting-current-identity-beauty",
+      "gap": "F4",
+      "vertical": "beauty",
+      "catalog": "beauty",
+      "text": "Hola",
+      "agent": { "name": "Luz", "companyName": "Casa Floral", "useEmojis": false, "initialMessage": "Hola, soy Nora de la tienda anterior." },
+      "expected": {
+        "replyIncludes": ["Soy Luz, el asistente virtual de Casa Floral", "prefieres que te recomiende opciones"],
+        "replyExcludes": ["Nora", "👋"]
+      }
+    },
+    {
+      "id": "F4-gift-first-turn-footwear",
+      "gap": "F4",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "text": "Hola, busco un regalo",
+      "agent": { "name": "Alex", "companyName": "Paso Urbano", "useEmojis": true, "emojiPalette": "🎉" },
+      "expected": {
+        "replyIncludes": ["¡Hola! 👋 Soy Alex, el asistente virtual de Paso Urbano", "para quién es el regalo"],
+        "replyExcludes": ["🎉", "buscas algo en particular"]
+      }
+    },
     {
       "id": "F2-natural-opening-beauty",
       "gap": "F2",

@@ -1,3 +1,8 @@
+import {
+  catalogShortDescription,
+  cleanCatalogLabel,
+  cleanCatalogText,
+} from '../catalog/catalog-copy';
 import type {
   CommercePlatformId,
   ExternalProduct,
@@ -10,13 +15,15 @@ function cents(value: number | undefined, fallback = 0): number {
 }
 
 function slugify(input: string): string {
-  return input
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80) || 'product';
+  return (
+    input
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || 'product'
+  );
 }
 
 /** Maps an adapter ExternalProduct into the Integration Core canonical shape (integer cents). */
@@ -28,10 +35,12 @@ export function normalizeExternalProduct(
     platform: CommercePlatformId;
   },
 ): NormalizedProduct {
+  const title = cleanCatalogLabel(product.title);
+  const description = cleanCatalogText(product.description);
   const variants = (product.variants ?? []).map((variant) => ({
     externalVariantId: variant.id,
     sku: variant.sku,
-    title: variant.title,
+    title: cleanCatalogLabel(variant.title) ?? undefined,
     priceCents: cents(variant.priceCents, cents(product.priceCents)),
     compareAtPriceCents:
       variant.compareAtPriceCents !== undefined
@@ -50,12 +59,16 @@ export function normalizeExternalProduct(
 
   return {
     tenantId: context.tenantId,
-    title: product.title.trim() || 'Producto',
+    title: title ?? 'Producto',
     slug: product.slug?.trim() || slugify(product.title),
-    description: product.description,
-    shortDescription: product.shortDescription,
+    description: description ?? undefined,
+    shortDescription:
+      catalogShortDescription(
+        cleanCatalogText(product.shortDescription),
+        description,
+      ) ?? undefined,
     sku: product.sku,
-    brand: product.brand,
+    brand: cleanCatalogLabel(product.brand) ?? undefined,
     status:
       product.status === 'archived' || product.status === 'draft'
         ? product.status
@@ -66,14 +79,14 @@ export function normalizeExternalProduct(
       product.compareAtPriceCents !== undefined
         ? cents(product.compareAtPriceCents)
         : undefined,
-    categories: (product.categories ?? []).map((category) => ({
-      id: category.id,
-      name: category.name,
-    })),
+    categories: (product.categories ?? []).flatMap((category) => {
+      const name = cleanCatalogLabel(category.name);
+      return name ? [{ id: category.id, name }] : [];
+    }),
     images: (product.images ?? []).map((image, index) => ({
       externalId: image.id,
       url: image.url,
-      altText: image.alt,
+      altText: cleanCatalogLabel(image.alt) ?? undefined,
       position: image.position ?? index,
     })),
     variants,

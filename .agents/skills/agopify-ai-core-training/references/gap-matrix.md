@@ -62,6 +62,7 @@ filters + validator/prompt guards. Every row must stay **niche-agnostic**.
 | F1 | Robotic “Encontré esto en el catálogo” | Natural, short Spanish intros | Deterministic reply builders |
 | F2 | Competitor-like or English microcopy | Brand-safe Spanish | Copy rules |
 | F3 | Overlong product dumps | Concise options with clear next ask | Playbook |
+| F4 | Frozen introduction or decorative emoji on every turn | Current agent identity on opening, intent-led reply and contextual emoji | Runtime + playbook |
 
 ## G. Multi-intent & edge
 

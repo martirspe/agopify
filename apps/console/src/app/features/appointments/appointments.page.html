@@ -1,0 +1,307 @@
+<ds-page-frame>
+  <ds-page-header title="Reservas" icon="calendar">
+    @if (canManage() && loaded() && (rows().length || statusFilter())) {
+      <div dsPageActions>
+        <ds-button [disabled]="busy()" (click)="publishOpen.set(true)">Nuevo horario</ds-button>
+      </div>
+    }
+  </ds-page-header>
+
+  <div class="ds-page-frame__body tw:grid tw:w-full tw:min-w-0 tw:gap-4">
+    @if (!canManage()) {
+      <ds-empty-state title="Acceso a reservas" body="La agenda está disponible para los propietarios y administradores del negocio." />
+    } @else {
+      @if (success()) {
+        <div class="tw:feedback tw:feedback-success" role="status">
+          <span>{{ success() }}</span>
+          @if (changedConversationId(); as conversationId) {
+            <a routerLink="/messages" [queryParams]="{ conversation: conversationId }" class="tw:console-action-secondary">
+              Avisar al cliente
+            </a>
+          }
+        </div>
+      }
+      @if (changeError()) {
+        <ds-banner tone="critical">{{ changeError() }}</ds-banner>
+      }
+      @if (!loaded() && loading()) {
+        <div class="tw:console-list-panel">
+          <div class="tw:console-list-skeleton" role="status" aria-busy="true" aria-label="Cargando agenda">
+            @for (row of [1, 2, 3, 4]; track row) { <div aria-hidden="true"></div> }
+          </div>
+        </div>
+      } @else if (!loaded() && loadError()) {
+        <ds-empty-state title="No pudimos cargar la agenda" body="Revisa tu conexión y vuelve a intentarlo.">
+          <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+        </ds-empty-state>
+      } @else {
+        @if (loadError()) {
+          <ds-banner tone="warning" title="No pudimos actualizar la agenda">
+            Se muestran los últimos datos cargados.
+          </ds-banner>
+        }
+        <section class="tw:console-list-panel tw:@container" aria-labelledby="appointment-list-title">
+          <header class="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3 tw:p-4">
+            <div class="tw:min-w-0">
+              <h2 #agendaTitle id="appointment-list-title" tabindex="-1" class="tw:m-0 tw:text-section tw:font-semibold">Próximos horarios</h2>
+              <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Horarios y citas de WhatsApp · Hora de Lima</p>
+            </div>
+            <div class="tw:flex tw:w-full tw:min-w-0 tw:items-center tw:justify-end tw:gap-2 tw:@xl:w-auto">
+              @if (rows().length || statusFilter()) {
+                <div class="tw:min-w-0 tw:flex-1 tw:@xl:w-44 tw:@xl:flex-none">
+                  <ds-select>
+                    <select aria-label="Filtrar por estado" [ngModel]="statusFilter() ?? ''"
+                      [disabled]="busy()" (ngModelChange)="setStatus($event)">
+                      <option value="">Todos los estados</option>
+                      @for (status of statuses; track status[0]) {
+                        <option [value]="status[0]">{{ status[1] }}</option>
+                      }
+                    </select>
+                  </ds-select>
+                </div>
+              }
+              <ds-button variant="secondary" [disabled]="busy()" (click)="load()">
+                {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+              </ds-button>
+            </div>
+          </header>
+
+          @if (!rows().length && !statusFilter()) {
+            <ds-empty-state title="Aún no tienes horarios publicados" body="Publica un horario para que Ago pueda ofrecerlo por WhatsApp.">
+              <ds-button (click)="publishOpen.set(true)" [disabled]="busy()">Publicar un horario</ds-button>
+            </ds-empty-state>
+          } @else if (!visibleRows().length) {
+            <ds-empty-state title="No hay horarios con este estado" body="Cambia el filtro para consultar el resto de la agenda.">
+              <ds-button variant="secondary" (click)="setStatus(null)">Ver todos los estados</ds-button>
+            </ds-empty-state>
+          } @else {
+            @for (day of days(); track day[0]; let dayIndex = $index) {
+              <section [attr.aria-labelledby]="'appointment-day-' + dayIndex">
+                <h3 [id]="'appointment-day-' + dayIndex"
+                  class="tw:m-0 tw:border-0 tw:border-y tw:border-solid tw:border-divider tw:bg-canvas tw:px-4 tw:py-2 tw:text-caption tw:font-semibold tw:first-letter:uppercase">
+                  {{ day[0] }}
+                </h3>
+                <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                  @for (slot of day[1]; track slot.id) {
+                    <li class="tw:grid tw:min-w-0 tw:items-start tw:gap-x-4 tw:gap-y-3 tw:p-4 tw:@xl:grid-cols-[1fr_auto] tw:@4xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)_minmax(0,4fr)]">
+                      <div class="tw:grid tw:min-w-0 tw:gap-1">
+                        <strong class="tw:wrap-anywhere tw:text-body">{{ slot.title }}</strong>
+                        <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-caption tw:text-muted">
+                          <span class="tw:inline-flex tw:items-center tw:gap-1 tw:font-medium tw:text-foreground tw:tabular-nums">
+                            <ds-icon name="clock" [size]="0.875" aria-hidden="true" />
+                            <time [attr.datetime]="slot.startsAt">{{ slot.timeLabel }}</time>
+                          </span>
+                          <span class="tw:wrap-anywhere">{{ slot.channel?.displayName || 'WhatsApp' }}</span>
+                          @if (slot.professional; as professional) {
+                            <span class="tw:wrap-anywhere">{{ professional.displayName }}</span>
+                          }
+                        </div>
+                      </div>
+                      <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:text-caption tw:text-muted tw:@xl:justify-end tw:@4xl:justify-start">
+                        <span class="tw:rounded-sm tw:px-2 tw:py-1 tw:font-medium"
+                          [class.tw:bg-info/10]="slot.status === 'available'" [class.tw:text-info-text]="slot.status === 'available'"
+                          [class.tw:bg-success/10]="slot.status === 'booked'" [class.tw:text-success-text]="slot.status === 'booked'"
+                          [class.tw:bg-warning/10]="slot.status === 'rescheduled'" [class.tw:text-warning-text]="slot.status === 'rescheduled'"
+                          [class.tw:bg-danger/10]="slot.status === 'cancelled'" [class.tw:text-danger-text]="slot.status === 'cancelled'">
+                          {{ statusLabels[slot.status] }}
+                        </span>
+                        @if (slot.bookingCode) { <span>Código {{ slot.bookingCode.toUpperCase() }}</span> }
+                        @if (slot.priceLabel) { <span class="tw:tabular-nums">{{ slot.priceLabel }}</span> }
+                      </div>
+                      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:@xl:col-span-full tw:@4xl:col-span-1 tw:@4xl:justify-end">
+                        @if (slot.bookedConversationId) {
+                          <a routerLink="/messages" [queryParams]="{ conversation: slot.bookedConversationId }" class="tw:console-action-secondary">Ver conversación</a>
+                        }
+                        @if (slot.bookedAt && !slot.releasedAt) {
+                          <ds-button variant="secondary" [disabled]="busy()" (click)="openReschedule(slot)"
+                            [label]="'Reprogramar cita de ' + slot.title + ', ' + slot.dayLabel + ', ' + slot.timeLabel">Reprogramar</ds-button>
+                          <ds-button variant="ghost" [disabled]="busy()" (click)="cancelBooking(slot)"
+                            [label]="'Cancelar cita de ' + slot.title + ', ' + slot.dayLabel + ', ' + slot.timeLabel">Cancelar cita</ds-button>
+                        } @else if (!slot.bookedAt) {
+                          <ds-button variant="secondary" [disabled]="busy()" (click)="withdraw(slot)"
+                            [label]="'Retirar horario de ' + slot.title + ', ' + slot.dayLabel + ', ' + slot.timeLabel">Retirar horario</ds-button>
+                        }
+                      </div>
+                      @if (editor()?.slotId === slot.id && editor(); as rescheduleEditor) {
+                        <form class="tw:col-span-full tw:grid tw:gap-3 tw:rounded-lg tw:bg-canvas tw:p-4"
+                          aria-label="Reprogramar cita" (submit)="$event.preventDefault(); reschedule(slot)">
+                          <strong class="tw:text-body">Reprogramar {{ slot.title }}</strong>
+                          @if (rescheduleEditor.error) {
+                            <ds-banner tone="critical">{{ rescheduleEditor.error }}</ds-banner>
+                          }
+                          @if (rescheduleEditor.options; as options) {
+                            @if (options.length) {
+                              <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body tw:font-semibold">
+                                Nuevo horario
+                                <ds-select>
+                                  <select [ngModel]="targetSlotId()" (ngModelChange)="targetSlotId.set($event)"
+                                    [ngModelOptions]="{ standalone: true }" [disabled]="busy()" required>
+                                    <option value="">Elige un horario</option>
+                                    @for (option of options; track option.id) {
+                                      <option [value]="option.id">{{ option.label }}</option>
+                                    }
+                                  </select>
+                                </ds-select>
+                              </label>
+                            } @else {
+                              <span class="tw:text-body tw:text-muted">Publica un horario para el mismo servicio, canal y profesional.</span>
+                            }
+                          } @else if (!rescheduleEditor.error) {
+                            <span role="status" class="tw:text-body tw:text-muted">Buscando horarios disponibles…</span>
+                          }
+                          <div class="tw:flex tw:flex-wrap tw:gap-2">
+                            <ds-button type="button" variant="secondary" [disabled]="busy()" (click)="editor.set(null)">Cerrar</ds-button>
+                            @if (rescheduleEditor.error) {
+                              <ds-button type="button" variant="secondary" [disabled]="busy()" (click)="openReschedule(slot)">Actualizar horarios</ds-button>
+                            }
+                            @if (rescheduleEditor.options?.length) {
+                              <ds-button type="submit" [disabled]="busy() || !selectedTarget()">{{ changingBooking() ? 'Guardando…' : 'Confirmar cambio' }}</ds-button>
+                            }
+                          </div>
+                        </form>
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          }
+          @if (rows().length === 100) {
+            <p class="tw:m-0 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:px-4 tw:py-3 tw:text-caption tw:text-muted">
+              La agenda muestra hasta los primeros 100 horarios próximos.
+            </p>
+          }
+        </section>
+      }
+    }
+  </div>
+
+  @if (canManage() && publishOpen()) {
+    <dialog dsModal (dsModalClose)="closePublish()" class="tw:modal-frame" aria-labelledby="appointment-publish-title">
+      <div class="tw:grid tw:w-full tw:max-w-2xl tw:min-w-0 tw:gap-4 tw:rounded-card tw:border tw:border-solid tw:border-border tw:bg-surface tw:p-4 tw:sm:p-6">
+        <header class="tw:flex tw:items-start tw:justify-between tw:gap-3">
+          <h2 id="appointment-publish-title" class="tw:m-0 tw:text-section tw:font-semibold">Publicar un horario</h2>
+          <ds-button variant="ghost" label="Cerrar publicación" [disabled]="busy()" (click)="closePublish()">
+            <ds-icon name="x" />
+          </ds-button>
+        </header>
+
+        @if (!options().channels.length || !options().services.length) {
+          <div class="tw:grid tw:gap-3">
+            @if (!options().channels.length) {
+              <p class="tw:m-0 tw:text-body">Conecta un canal de WhatsApp para que Ago pueda ofrecer citas.</p>
+              <a routerLink="/channels" class="tw:console-action-secondary tw:justify-self-start">Ver canales</a>
+            }
+            @if (!options().services.length) {
+              <p class="tw:m-0 tw:text-body">Publica en WhatsApp un servicio con duración y precio fijo, sin variantes.</p>
+              <a routerLink="/products" class="tw:console-action-secondary tw:justify-self-start">Ver productos</a>
+            }
+          </div>
+        } @else {
+          <form id="appointment-publish-form" [attr.aria-busy]="publishing()" [formGroup]="form" (ngSubmit)="publish()" aria-label="Publicar horario" novalidate>
+            <fieldset [disabled]="publishing()" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0">
+              <legend class="tw:sr-only">Nuevo horario</legend>
+              <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-3 tw:sm:grid-cols-2">
+                <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body tw:font-semibold">
+                  Canal de WhatsApp
+                  <ds-select>
+                    <select formControlName="channelId" required
+                      [attr.aria-invalid]="form.controls.channelId.touched && form.controls.channelId.invalid ? 'true' : null"
+                      [attr.aria-describedby]="form.controls.channelId.touched && form.controls.channelId.invalid ? 'appointment-channel-error' : null">
+                      <option value="">Elige un canal</option>
+                      @for (channel of options().channels; track channel.id) {
+                        <option [value]="channel.id">{{ channel.displayName || 'WhatsApp' }}</option>
+                      }
+                    </select>
+                  </ds-select>
+                  @if (form.controls.channelId.touched && form.controls.channelId.invalid) {
+                    <span id="appointment-channel-error" class="tw:text-caption tw:text-danger-text">Elige un canal.</span>
+                  }
+                </label>
+
+                <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body tw:font-semibold">
+                  Servicio
+                  <ds-select>
+                    <select formControlName="productId" required
+                      [attr.aria-invalid]="form.controls.productId.touched && form.controls.productId.invalid ? 'true' : null"
+                      [attr.aria-describedby]="form.controls.productId.touched && form.controls.productId.invalid ? 'appointment-product-error' : null">
+                      <option value="">Elige un servicio</option>
+                      @for (service of options().services; track service.id) {
+                        <option [value]="service.id">{{ service.name }} · {{ service.durationMinutes }} min</option>
+                      }
+                    </select>
+                  </ds-select>
+                  @if (form.controls.productId.touched && form.controls.productId.invalid) {
+                    <span id="appointment-product-error" class="tw:text-caption tw:text-danger-text">Elige un servicio.</span>
+                  }
+                </label>
+
+                <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body tw:font-semibold">
+                  Fecha y hora de inicio
+                  <input formControlName="localStart" type="datetime-local" class="tw:console-field tw:min-w-0 tw:w-full"
+                    required [attr.aria-describedby]="form.controls.localStart.touched && form.controls.localStart.invalid
+                      ? 'appointment-time-zone appointment-start-error' : 'appointment-time-zone'"
+                    [attr.aria-invalid]="form.controls.localStart.touched && form.controls.localStart.invalid ? 'true' : null" />
+                  <span id="appointment-time-zone" class="tw:text-caption tw:font-normal tw:text-muted">Hora de Lima (UTC−5)</span>
+                  @if (form.controls.localStart.touched && form.controls.localStart.invalid) {
+                    <span id="appointment-start-error" class="tw:text-caption tw:text-danger-text">Indica una fecha y hora.</span>
+                  }
+                </label>
+                @if (options().professionals.length) {
+                  <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body tw:font-semibold">
+                    <span id="appointment-professional-label">Profesional</span>
+                    <ds-select>
+                      <select formControlName="professionalId" aria-labelledby="appointment-professional-label"
+                        aria-describedby="appointment-professional-hint">
+                        <option value="">Sin asignar</option>
+                        @for (professional of options().professionals; track professional.id) {
+                          <option [value]="professional.id">{{ professional.displayName }}</option>
+                        }
+                      </select>
+                    </ds-select>
+                    <span id="appointment-professional-hint" class="tw:text-caption tw:font-normal tw:text-muted">Un horario sin asignar bloquea ese intervalo para toda la agenda.</span>
+                  </label>
+                }
+              </div>
+              @if (formError()) {
+                <ds-banner tone="critical">{{ formError() }}</ds-banner>
+              }
+            </fieldset>
+          </form>
+        }
+
+        <ds-disclosure title="Agregar profesional">
+          <form (ngSubmit)="addProfessional()" class="tw:grid tw:gap-3">
+            <div class="tw:flex tw:flex-wrap tw:items-end tw:gap-3">
+              <label class="tw:grid tw:min-w-0 tw:basis-48 tw:flex-1 tw:gap-1 tw:text-body tw:font-semibold">
+                Nombre visible en WhatsApp
+                <input [formControl]="professionalName" class="tw:console-field tw:w-full" maxlength="80"
+                  [readonly]="busy()" [attr.aria-invalid]="professionalError() ? 'true' : null"
+                  [attr.aria-describedby]="professionalError() ? 'appointment-professional-error' : null" />
+              </label>
+              <ds-button type="submit" variant="secondary" [disabled]="busy()">
+                {{ addingProfessional() ? 'Agregando…' : 'Agregar profesional' }}
+              </ds-button>
+            </div>
+            @if (professionalError()) {
+              <p id="appointment-professional-error" class="tw:m-0 tw:text-caption tw:text-danger-text" role="alert">{{ professionalError() }}</p>
+            }
+            @if (professionalSuccess()) {
+              <p class="tw:m-0 tw:text-body tw:text-success-text" role="status">{{ professionalSuccess() }}</p>
+            }
+          </form>
+        </ds-disclosure>
+
+        <footer class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+          @if (options().channels.length && options().services.length) {
+            <ds-button type="submit" form="appointment-publish-form" [disabled]="busy()">
+              {{ publishing() ? 'Publicando…' : 'Publicar horario' }}
+            </ds-button>
+          } @else {
+            <ds-button variant="secondary" [disabled]="busy()" (click)="closePublish()">Cerrar</ds-button>
+          }
+        </footer>
+      </div>
+    </dialog>
+  }
+</ds-page-frame>

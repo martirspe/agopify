@@ -119,6 +119,29 @@ describe('inbox recovery and selection', () => {
     expect(api.sendMessage).not.toHaveBeenCalled();
   });
 
+  it('preserves each reply draft when another conversation finishes sending', async () => {
+    const { page, api } = await setup();
+    let finishSend!: (result: { notice: string }) => void;
+    api.sendMessage.mockImplementationOnce(() => new Promise(resolve => { finishSend = resolve; }));
+
+    await page.openConversation('first');
+    page.composer.controls.text.setValue('Primera respuesta');
+    const sending = page.send();
+
+    await page.openConversation('second');
+    expect(page.composer.controls.text.value).toBe('');
+    page.composer.controls.text.setValue('Segunda respuesta');
+    finishSend({ notice: 'Respuesta enviada.' });
+    await sending;
+
+    expect(page.composer.controls.text.value).toBe('Segunda respuesta');
+    expect(page.notice()).toBeNull();
+    await page.openConversation('first');
+    expect(page.composer.controls.text.value).toBe('');
+    await page.openConversation('second');
+    expect(page.composer.controls.text.value).toBe('Segunda respuesta');
+  });
+
   it('keeps templates available and prevents free-form sending outside the window', async () => {
     const { fixture, page, api } = await setup();
     await page.openConversation('qa');
@@ -141,6 +164,25 @@ describe('inbox recovery and selection', () => {
     page.selected.update((value) => value && ({ ...value, agentEnabled: false }));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#composer-help').textContent).toContain('Reactivar IA');
+  });
+
+  it('renders a date separator only when the message day changes', async () => {
+    const { fixture, page } = await setup();
+    await page.openConversation('qa');
+    const messages = [
+      '2026-10-08T12:00:00',
+      '2026-10-08T12:30:00',
+      '2026-10-09T12:00:00',
+    ].map((createdAt, index) => ({
+      id: String(index), createdAt, body: 'Mensaje de prueba', direction: 'INBOUND', authorType: 'BUYER',
+    }));
+    page.selected.update(value => value && ({ ...value, messages }));
+    fixture.detectChanges();
+    const days = fixture.nativeElement.querySelectorAll('.thread-log__day');
+    expect(Array.from(days, day => (day as HTMLElement).textContent?.trim())).toEqual([
+      '8 de octubre de 2026',
+      '9 de octubre de 2026',
+    ]);
   });
 
   it('distinguishes failure from an empty inbox and offers retry', async () => {

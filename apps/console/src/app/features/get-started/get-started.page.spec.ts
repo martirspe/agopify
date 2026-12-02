@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AccountApiService } from '../../core/api/account-api.service';
 import { AgentsApiService } from '../../core/api/agents-api.service';
+import { BillingApiService, type PlanUsage } from '../../core/api/billing-api.service';
 import { CatalogApiService } from '../../core/api/catalog-api.service';
 import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
 import { IntegrationsApiService } from '../../core/api/integrations-api.service';
@@ -15,6 +16,21 @@ import { ShippingApiService } from '../../core/api/shipping-api.service';
 import { StoreApiService } from '../../core/api/store-api.service';
 import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
 import { GetStartedPage } from './get-started.page';
+import { EMPTY } from 'rxjs';
+
+const planUsage = (overrides: Partial<PlanUsage> = {}) => ({
+  planStatus: 'ACTIVE',
+  integrations: ['store', 'custom_domain'],
+  conversationAtLimit: false,
+  aiAtLimit: false,
+  productAtLimit: false,
+  ...overrides,
+});
+
+const billing = (overrides?: Partial<PlanUsage>) => ({
+  provide: BillingApiService,
+  useValue: { getUsage: async () => planUsage(overrides), planUsageUpdates: EMPTY },
+});
 
 const assistantStore = {
   memoryEnabled: signal(true),
@@ -30,13 +46,14 @@ const assistantStore = {
   clearLocal: vi.fn(),
 };
 
-async function setup(healthStatus = 'CONNECTED', isActive = true, fail = false, missingSeller = false) {
+async function setup(healthStatus = 'CONNECTED', isActive = true, fail = false, missingSeller = false, usage?: Partial<PlanUsage>) {
   const catalog = { list: vi.fn(async () => {
     if (fail) throw new Error('unavailable');
     return [{ isAvailable: true }];
   }) };
   TestBed.configureTestingModule({ imports: [GetStartedPage], providers: [
     provideRouter([]),
+    billing(usage),
     { provide: ConsoleAssistantApiService, useValue: assistantStore },
     { provide: AccountApiService, useValue: { profile: () => ({ business: { name: 'Mi tienda' } }), load: async () => ({ business: { name: 'Mi tienda' } }) } },
     { provide: AgentsApiService, useValue: { getPrimary: async () => {
@@ -88,6 +105,7 @@ describe('onboarding readiness and recovery', () => {
     const catalog = { list: vi.fn(async () => []) };
     TestBed.configureTestingModule({ imports: [GetStartedPage], providers: [
       provideRouter([]),
+      billing(),
       { provide: ConsoleAssistantApiService, useValue: assistantStore },
       { provide: AccountApiService, useValue: { profile: () => ({ business: { name: 'Mi tienda' } }), load: async () => ({ business: { name: 'Mi tienda' } }) } },
       { provide: AgentsApiService, useValue: { getPrimary: async () => { throw new HttpErrorResponse({ status: 404 }); } } },
@@ -121,6 +139,24 @@ describe('onboarding readiness and recovery', () => {
     expect(page.agentReady()).toBe(false);
     expect(page.nextStepId()).toBe('seller');
     expect(page.progressPercent()).toBe(89);
+  });
+
+  it('keeps store and domain recommendations out of a plan without those integrations', async () => {
+    const { fixture, page } = await setup('DISCONNECTED', true, false, false, { integrations: [] });
+    expect(page.items().map(item => item.id)).not.toContain('theme');
+    expect(page.items().map(item => item.id)).not.toContain('domain');
+    expect(page.suggestions().map(item => item.link)).not.toContain('/store');
+    expect(page.nextStepId()).toBe('channel');
+    expect(fixture.nativeElement.querySelector('#home-welcome-title').textContent).toContain('con Ago');
+  });
+
+  it('hides the prompts to connect and test when the plan cannot start conversations', async () => {
+    const { fixture, page } = await setup('DISCONNECTED', true, false, false, {
+      integrations: [], conversationAtLimit: true,
+    });
+    expect(page.suggestions().map(item => item.id)).not.toContain('playground');
+    expect(fixture.nativeElement.textContent).not.toContain('Conectar WhatsApp');
+    expect(fixture.nativeElement.textContent).not.toContain('Probar Ago Atención');
   });
   it.each(['PENDING', 'DEGRADED', 'DISCONNECTED'])('does not treat %s with an external ID as ready', async (health) => {
     const { page } = await setup(health);

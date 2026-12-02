@@ -101,7 +101,7 @@ export const KNOWLEDGE_POLICY_TEMPLATES: KnowledgePolicyTemplate[] = [
     topic: 'HOURS',
     question: '¿Cuál es el horario de atención?',
     answer:
-      'Atendemos de lunes a sábado de 9:00 a 18:00 (hora de Perú). Fuera de ese horario el vendedor IA puede ayudarte y un asesor retoma si hace falta.',
+      'Atendemos de lunes a sábado de 9:00 a 18:00 (hora de Perú). Fuera de ese horario Ago Atención puede ayudarte y un asesor retoma si hace falta.',
   },
   {
     topic: 'ABOUT',

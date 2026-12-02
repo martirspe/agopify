@@ -81,6 +81,7 @@ export class ConversationsService {
         messages: {
           orderBy: { createdAt: 'desc' },
           take: 1,
+          omit: { appointmentTurn: true },
         },
       },
       orderBy: [{ updatedAt: 'desc' }],
@@ -93,7 +94,7 @@ export class ConversationsService {
       where: { id: conversationId, tenantId },
       include: {
         channel: true,
-        messages: { orderBy: { createdAt: 'asc' }, take: 200 },
+        messages: { orderBy: { createdAt: 'asc' }, take: 200, omit: { appointmentTurn: true } },
       },
     });
     if (!conversation) {
@@ -192,6 +193,7 @@ export class ConversationsService {
 
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({
+        omit: { appointmentTurn: true },
         data: {
           conversationId,
           direction: 'OUTBOUND',
@@ -279,6 +281,7 @@ export class ConversationsService {
 
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({
+        omit: { appointmentTurn: true },
         data: {
           conversationId,
           direction: 'OUTBOUND',
@@ -463,7 +466,7 @@ export class ConversationsService {
     }
 
     const earlier = await this.prisma.message.findMany({
-      where: { conversationId: conversation.id, id: { not: inbound.id } },
+      where: { conversationId: conversation.id, appointmentTurn: false, id: { not: inbound.id } },
       orderBy: { createdAt: 'desc' },
       take: HISTORY_LIMIT * 2,
       select: { authorType: true, body: true, metadata: true },

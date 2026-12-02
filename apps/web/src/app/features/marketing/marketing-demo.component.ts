@@ -5,20 +5,30 @@ const STAGES = {
   recommend: {
     id: 'recommend',
     label: 'Recomienda',
-    buyer: 'Hola, ¿tienen la Urbana en talla 40?',
-    reply: '¡Sí! La Urbana está disponible en talla 40. Cuesta S/ 189.00.',
+    messages: [
+      'Hola, busco unas zapatillas Urbana en mi talla.',
+      '¿Qué talla usas?',
+      'La 40.',
+      'La Urbana en talla 40 está disponible. Cuesta S/ 189.00.',
+    ],
   },
   checkout: {
     id: 'checkout',
     label: 'Cobra',
-    buyer: 'Quiero una. ¿Puedo recogerla en tienda?',
-    reply: 'Claro. Te envío el enlace de Mercado Pago para confirmar tu pedido.',
+    messages: [
+      'Quiero una. ¿Puedo recogerla en tienda?',
+      '¿Confirmas una Urbana talla 40 por S/ 189.00 con retiro en tienda?',
+      'Sí, confirmo.',
+      'Aquí tienes el enlace de pago de demostración.',
+    ],
   },
   handoff: {
     id: 'handoff',
     label: 'Responde tú',
-    buyer: 'Es para un regalo. ¿Me ayudas a elegir la talla?',
-    reply: 'Hola, te atiendo yo. ¿Qué talla suele usar la persona que recibirá el regalo?',
+    messages: [
+      'Es para un regalo. ¿Me ayudas a elegir la talla?',
+      'Hola, te atiendo yo. ¿Qué talla suele usar la persona que recibirá el regalo?',
+    ],
   },
 } as const;
 

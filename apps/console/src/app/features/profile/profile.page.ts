@@ -1,10 +1,14 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, inject, signal, viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { DsButtonComponent, DsConfirmService, DsIconComponent, DsFormSectionComponent, DsDisclosureComponent, DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent, DsEmptyStateComponent } from '@agopify/ui';
-import { AccountApiService, AccountSession } from '../../core/api/account-api.service';
-
+import {
+  DsBannerComponent, DsButtonComponent, DsConfirmService, DsEmptyStateComponent, DsFormSectionComponent,
+  DsIconComponent, DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent,
+} from '@agopify/ui';
+import { AccountApiService, type AccountSession } from '../../core/api/account-api.service';
 import { messageFrom } from '../../core/api/api-error';
 import { AuthApiService, type MembershipRole } from '../../core/auth/auth-api.service';
 import { initialsOf, passwordStrength } from './profile-utils';
@@ -20,11 +24,21 @@ const ROLES: Record<MembershipRole, { label: string; description: string }> = {
 };
 
 const MONTH_YEAR = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' });
+const SESSION_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
+
+const PASSWORD_FIELDS = [
+  { control: 'currentPassword', visibility: 'current', label: 'Contraseña actual', autocomplete: 'current-password' },
+  { control: 'newPassword', visibility: 'next', label: 'Nueva contraseña', autocomplete: 'new-password' },
+  { control: 'confirmPassword', visibility: 'confirm', label: 'Confirmar nueva contraseña', autocomplete: 'new-password' },
+] as const;
 
 @Component({
   selector: 'app-profile-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsDisclosureComponent, DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent, DsEmptyStateComponent],
+  imports: [
+    ReactiveFormsModule, RouterLink, DsBannerComponent, DsButtonComponent, DsIconComponent, DsFormSectionComponent,
+    DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent, DsEmptyStateComponent,
+  ],
   templateUrl: './profile.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -37,12 +51,19 @@ export class ProfilePage {
   readonly resendSeconds = signal(0);
   private cooldown?: ReturnType<typeof setInterval>;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('passwordCode');
+  private readonly nameEditor = viewChild<ElementRef<HTMLFormElement>>('nameEditor');
   private readonly auth = inject(AuthApiService);
   private readonly fb = inject(FormBuilder);
   private readonly confirmDialog = inject(DsConfirmService);
 
   readonly profile = this.account.profile;
-  readonly sessions = signal<AccountSession[]>([]);
+  private readonly sessions = signal<AccountSession[]>([]);
+  readonly orderedSessions = computed(() =>
+    [...this.sessions()].sort((a, b) => Number(b.current) - Number(a.current)),
+  );
+  readonly passwordFields = PASSWORD_FIELDS;
   readonly securityNotice = signal<Notice | null>(null);
   readonly securityBusy = signal(false);
   readonly googleAvailable = signal(false);
@@ -100,7 +121,9 @@ export class ProfilePage {
   constructor() {
     this.destroyRef.onDestroy(() => { if (this.cooldown) clearInterval(this.cooldown); this.passwordForm.reset(); this.code.set(''); this.challengeId.set(''); });
     void this.load();
-    void this.auth.config().then((config) => { this.googleAvailable.set(config.google); this.emailAvailable.set(config.email); }).catch(() => undefined);
+    if (this.securityPage) {
+      void this.auth.config().then((config) => { this.googleAvailable.set(config.google); this.emailAvailable.set(config.email); }).catch(() => undefined);
+    }
   }
 
   async load(): Promise<void> {
@@ -111,6 +134,7 @@ export class ProfilePage {
     try {
       const profile = await this.account.load();
       this.nameForm.reset({ fullName: profile.fullName ?? '' });
+      if (!this.securityPage) return;
       this.passwordForm.controls.currentPassword.setValidators(profile.passwordLoginEnabled ? [Validators.required, accountPasswordMaxLengthValidator] : []);
       this.passwordForm.controls.currentPassword.updateValueAndValidity();
       this.sessionsStale.set(false);
@@ -144,6 +168,7 @@ export class ProfilePage {
       const profile = await this.account.update(this.nameForm.getRawValue().fullName.trim());
       this.nameForm.reset({ fullName: profile.fullName ?? '' });
       this.nameNotice.set({ tone: 'success', text: 'Tus datos se guardaron.' });
+      this.restoreNameFocus();
     } catch (error) {
       this.nameNotice.set({ tone: 'danger', text: messageFrom(error, 'No pudimos guardar tus datos. Inténtalo de nuevo.') });
     } finally {
@@ -197,6 +222,11 @@ export class ProfilePage {
       if (this.cooldown) clearInterval(this.cooldown);
       this.cooldown = setInterval(() => { this.resendSeconds.update(n => Math.max(0, n - 1)); if (!this.resendSeconds() && this.cooldown) clearInterval(this.cooldown); }, 1000);
       this.passwordNotice.set({ tone: 'success', text: 'Enviamos un código a tu correo. Vence en 10 minutos y admite hasta cinco intentos.' });
+      afterNextRender(() => {
+        const input = this.codeInput()?.nativeElement;
+        input?.focus({ preventScroll: true });
+        input?.scrollIntoView?.({ block: 'center' });
+      }, { injector: this.injector });
     } catch (error) { this.passwordNotice.set({ tone: 'danger', text: messageFrom(error, 'No pudimos enviar el código. Vuelve a intentarlo.') }); }
     finally { this.requestingCode.set(false); }
   }
@@ -266,6 +296,11 @@ export class ProfilePage {
     if (this.busy()) return;
     this.nameForm.reset({ fullName: this.profile()?.fullName ?? '' });
     this.nameNotice.set(null);
+    this.restoreNameFocus();
+  }
+
+  private restoreNameFocus(): void {
+    afterNextRender(() => this.nameEditor()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
   }
 
   async refreshSessions(): Promise<void> {
@@ -296,7 +331,7 @@ export class ProfilePage {
     finally { this.securityBusy.set(false); }
   }
 
-  sessionDate(value: string): string { return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
+  sessionDate(value: string): string { return SESSION_DATE.format(new Date(value)); }
 
   async revokeSession(session: AccountSession): Promise<void> {
     if (this.busy() || this.securityBusy() || session.current) return;

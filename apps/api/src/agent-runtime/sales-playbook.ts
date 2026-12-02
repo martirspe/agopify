@@ -168,9 +168,7 @@ export function buildGuardrails(agent: AgentPersonality): string {
     '- No prometas atención humana inmediata; si el cliente pide una persona, responde con escalate=true.',
     `- Si te preguntan si eres un bot, una IA o una persona, no lo niegues ni digas que eres humano: responde con naturalidad que eres el asistente virtual de ${agent.companyName}, ofrece pasarle con alguien del equipo si lo prefiere y sigue ayudando.`,
     '- Datos de un producto (duración, intensidad, notas, ingredientes, tamaño, tipo de piel) solo si están en su descripción o en facts. Si no están, dilo con naturalidad y ofrece confirmarlo; nunca los supongas.',
-    agent.useEmojis
-      ? `- Puedes usar emojis con moderación${agent.emojiPalette ? `, de esta paleta: ${agent.emojiPalette}` : ''}.`
-      : '- No uses emojis.',
+    '- Redacta sin emojis. El sistema los añade cuando corresponde.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -192,7 +190,7 @@ export function buildAgentPrompt(agent: AgentPersonality): string {
 
 export function toPersonality(row: SalesAgent | null): AgentPersonality {
   return {
-    name: row?.name ?? 'Vendedor',
+    name: row?.name?.trim() || 'Vendedor',
     companyName: row?.companyName?.trim() || 'nuestra tienda',
     companyDescription: row?.companyDescription,
     audienceDescription: row?.audienceDescription,

@@ -1,6 +1,11 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, ProductChannelKind, ProductStatus, type ProductKind } from '@prisma/client';
+import {
+  cleanCatalogLabel,
+  cleanCatalogText,
+  truncateCatalogText,
+} from '../catalog/catalog-copy';
 import { CATALOG_CANDIDATES, maximumPrice, searchCatalogIds } from '../catalog/catalog-search';
 import {
   channelProductWhere,
@@ -1584,7 +1589,9 @@ export class SalesAgentToolsService {
     const variants = (product.variants ?? [])
       .filter((variant) => variant.isAvailable)
       .map((variant) => {
-        const parts = variantOptions(variant).map((option) => option.value);
+        const parts = variantOptions(variant)
+          .map((option) => cleanCatalogLabel(option.value))
+          .filter(Boolean);
         return {
           id: variant.id,
           label: parts.join(' / ') || 'Variante',
@@ -1605,12 +1612,10 @@ export class SalesAgentToolsService {
     return {
       id: product.id,
       handle: product.handle,
-      name: product.name,
-      brand: product.brand ?? null,
-      descriptionShort: product.descriptionShort,
-      descriptionFull:
-        product.descriptionFull?.trim().slice(0, DESCRIPTION_FULL_MAX_CHARS) ||
-        null,
+      name: cleanCatalogLabel(product.name) ?? 'Producto',
+      brand: cleanCatalogLabel(product.brand),
+      descriptionShort: truncateCatalogText(cleanCatalogLabel(product.descriptionShort), 280),
+      descriptionFull: truncateCatalogText(cleanCatalogText(product.descriptionFull), DESCRIPTION_FULL_MAX_CHARS),
       line: product.line ?? null,
       facts: productFacts(product.details),
       keywords: productKeywords(product.details),
@@ -1621,7 +1626,10 @@ export class SalesAgentToolsService {
           ? moneyLabel(product.currency, product.compareAtPriceCents)
           : null,
       currency: product.currency,
-      categories: product.categories,
+      categories: product.categories.flatMap((category) => {
+        const label = cleanCatalogLabel(category);
+        return label ? [label] : [];
+      }),
       isAvailable,
       stockUnlimited: product.stockUnlimited,
       stockQty: product.stockQty,

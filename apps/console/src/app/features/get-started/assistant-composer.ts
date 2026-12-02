@@ -49,7 +49,7 @@ export const ASSISTANT_CHAT_MENU_ITEMS: AssistantComposerPlusItem[] = [
 export class AssistantComposer {
   readonly variant = input<AssistantComposerVariant>('box');
   readonly value = model('');
-  readonly placeholder = input('Trabaja con tu asistente');
+  readonly placeholder = input('Pregúntale a Ago');
   readonly ariaLabel = input('Asistente');
   readonly inputId = input('assistant-composer-input');
   readonly disabled = input(false);

@@ -4,7 +4,7 @@
   @if (context(); as c) {
     <aside class="tw:console-context-sidebar tw:shrink-0 tw:text-navigation-foreground" aria-label="Ajustes de sección">
       <a
-        routerLink="/get-started"
+        routerLink="/"
         class="tw:console-context-back"
         [attr.aria-label]="'Volver desde ' + c.label"
       >
@@ -119,8 +119,8 @@
         <app-assistant-composer
           variant="compact"
           inputId="console-assistant-float-input"
-          ariaLabel="Asistente de la consola"
-          placeholder="Trabaja con tu asistente"
+          ariaLabel="Ago Asistente"
+          placeholder="Pregúntale a Ago"
           [value]="assistant.prompt()"
           (valueChange)="assistant.prompt.set($event)"
           [active]="assistant.composerActive()"

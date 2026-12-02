@@ -57,7 +57,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./layout/console-shell.layout').then((m) => m.ConsoleShellLayout),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'get-started' },
       { path: 'tiktok-live', loadComponent: () => import('./features/live/live.page').then((m) => m.LivePage) },
       {
         path: 'products',
@@ -80,13 +79,20 @@ export const routes: Routes = [
           import('./features/store/store.page').then((m) => m.StorePage),
       },
       {
-        path: 'get-started',
+        path: '',
+        pathMatch: 'full',
         loadComponent: () =>
           import('./features/get-started/get-started.page').then(
             (m) => m.GetStartedPage,
           ),
       },
       { path: 'seller', pathMatch: 'full', redirectTo: 'seller/profile' },
+      { path: 'seller/knowledge', pathMatch: 'full', redirectTo: '/knowledge' },
+      {
+        path: 'knowledge',
+        loadComponent: () =>
+          import('./features/knowledge/knowledge.page').then((m) => m.KnowledgePage),
+      },
       {
         path: 'seller/:section',
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
@@ -112,6 +118,10 @@ export const routes: Routes = [
         path: 'orders',
         loadComponent: () =>
           import('./features/orders/orders.page').then((m) => m.OrdersPage),
+      },
+      {
+        path: 'appointments',
+        loadComponent: () => import('./features/appointments/appointments.page').then((m) => m.AppointmentsPage),
       },
       {
         path: 'metrics',

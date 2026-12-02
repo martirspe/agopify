@@ -2,6 +2,7 @@
 export type AiModelTask =
   | 'sales_reply'
   | 'merchant_coach_reply'
+  | 'public_guide_reply'
   | 'structured_json'
   | 'intent_classification'
   | 'memory_summarization'
@@ -41,6 +42,8 @@ export type AiGenerateRequest = {
   toolChoice?: 'auto' | 'none';
   parallelToolCalls?: boolean;
   timeoutMs?: number;
+  /** Optional total budget across primary and fallback attempts. */
+  totalTimeoutMs?: number;
   /** OpenAI-compatible bearer key override; otherwise the adapter reads env. */
   apiKey?: string;
 };

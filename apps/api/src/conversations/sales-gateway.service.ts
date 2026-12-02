@@ -34,6 +34,8 @@ import {
 } from '../agent-runtime/ai-runtime-mode';
 import { sanitizeShadowArtifacts } from '../agent-runtime/shadow-delivery';
 import { recordSecurityEvent } from '../agent-runtime/security-events';
+import { readAppointmentCommand } from '../appointments/appointment-command';
+import { AppointmentsService } from '../appointments/appointments.service';
 
 @Injectable()
 export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
@@ -54,6 +56,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
     private readonly media: MediaService,
     private readonly events: InboxEventsService,
     private readonly emails: OrderEmailService,
+    private readonly appointments: AppointmentsService,
   ) {}
   /** Global default when the agent uses `inherit`. Prefer `usesDurablePath`. */
   get enabled(): boolean {
@@ -282,6 +285,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           where: {
             conversationId,
             enginePending: false,
+            appointmentTurn: false,
             createdAt: { lte: pending[0].createdAt },
             conversation: { tenantId },
           },
@@ -311,6 +315,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
                 conversationId,
                 conversation: { tenantId },
                 enginePending: false,
+                appointmentTurn: false,
                 authorType: 'BUYER',
                 createdAt: { lte: pending[0].createdAt },
               },
@@ -358,11 +363,26 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           )
             state.stage = 'WON';
         }
-        const result = await this.runtime.generateReply({
+        const inboundTexts = pending.map((message) => message.body);
+        const appointmentCommand = !shadow && conversation.channel.type === 'WHATSAPP'
+          ? readAppointmentCommand(inboundTexts) : undefined;
+        if (appointmentCommand) await assertActive();
+        const appointment = appointmentCommand && await this.appointments.reply({
+          tenantId, channelId: conversation.channelId, conversationId,
+        }, appointmentCommand);
+        const result: AgentReplyResult = appointment ? {
+          replyText: appointment.text,
+          usedCatalog: false,
+          escalate: false,
+          pauseOnHandoff: false,
+          tools: [],
+          images: [],
+          trace: { capability: 'appointments', outcome: appointment.outcome },
+        } : await this.runtime.generateReply({
           tenantId,
           channelId: conversation.channelId,
           conversationId,
-          inboundText: pending.map((m) => m.body).join('\n'),
+          inboundText: inboundTexts.join('\n'),
           messageId: turn.id,
           salesState: state,
           customerName: conversation.contactName,
@@ -392,7 +412,8 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           const active = await tx.conversation.updateMany({
             where: { id: conversationId, tenantId, agentEnabled: true },
             data: {
-              salesState: result.salesState as unknown as Prisma.InputJsonValue,
+              salesState: appointment ? conversation.salesState as Prisma.InputJsonValue
+                : result.salesState as unknown as Prisma.InputJsonValue,
             },
           });
           if (!active.count) throw new Error('SALES_AGENT_PAUSED');
@@ -401,7 +422,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
               id: { in: pending.map((m) => m.id) },
               conversation: { tenantId },
             },
-            data: { enginePending: false },
+            data: { enginePending: false, ...(appointment ? { appointmentTurn: true } : {}) },
           });
         });
         if (result.salesState) {
@@ -578,6 +599,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           direction: 'OUTBOUND',
           authorType: 'SALES_AGENT',
           body: result.replyText,
+          appointmentTurn: result.trace?.capability === 'appointments',
           externalId: send.messageId,
           metadata: JSON.parse(
             JSON.stringify({

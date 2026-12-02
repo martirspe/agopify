@@ -1,25 +1,26 @@
-<dialog dsModal (dsModalClose)="close()" class="tw:console-scope tw:modal-frame" aria-labelledby="playground-title" aria-describedby="playground-description" (click)="$event.target === $event.currentTarget && close()">
+<dialog dsModal (dsModalClose)="close()" class="tw:console-scope tw:modal-frame" aria-labelledby="playground-title" aria-describedby="playground-description" (click)="closeOnBackdrop($event)">
   <div class="playground__panel">
     <header class="playground__head">
-      <div>
-        <span class="playground__eyebrow">Modo de prueba</span>
+      <div class="playground__identity">
+        <span class="playground__avatar"><ds-icon name="bot" [size]="1.25" /></span>
+        <div>
         <h2 id="playground-title">Probar a {{ agentName() }}</h2>
         <p id="playground-description">Prueba la atención sin contactar clientes ni crear pedidos reales.</p>
+        </div>
       </div>
       <div class="playground__head-actions">
-        <ds-button type="button" variant="ghost" [disabled]="sending() || !session()" (click)="reset()">
-          Reiniciar
+        <ds-button type="button" variant="secondary" [disabled]="sending() || !session()" (click)="reset()">
+          <ds-icon name="rotateCcw" [size]="0.875" /> Reiniciar
         </ds-button>
-        <ds-button type="button" variant="ghost" (click)="close()" label="Cerrar conversación de prueba"><ds-icon name="x" /></ds-button>
+        <ds-button type="button" variant="secondary" (click)="close()" label="Cerrar conversación de prueba"><ds-icon name="x" /></ds-button>
       </div>
     </header>
 
     @if (error(); as message) {
-      <div class="playground__error" role="alert">
-        <ds-icon name="alert" />
-        <span>{{ message }}</span>
-        @if (!session()) { <ds-button type="button" variant="secondary" [disabled]="loading()" (click)="loadSession()">Reintentar</ds-button> }
-      </div>
+      <ds-banner tone="critical">
+        {{ message }}
+        @if (!session()) { <ds-button dsBannerAction type="button" variant="secondary" [disabled]="loading()" (click)="loadSession()">Reintentar</ds-button> }
+      </ds-banner>
     }
 
     <div class="playground__body">
@@ -28,16 +29,14 @@
           <p class="playground__loading" aria-busy="true">Abriendo prueba…</p>
         } @else if (session() && messages().length === 0 && !sending()) {
           <div class="playground__empty">
-            <ds-icon name="sparkles" />
-            <strong>Escribe como un comprador</strong>
-            <p>
-              Envía una pregunta o elige un ejemplo para iniciar la conversación.
-            </p>
+            <span class="playground__avatar"><ds-icon name="message" [size]="1.25" /></span>
+            <h3>Prueba una conversación</h3>
+            <p>Escribe como un comprador o empieza con un ejemplo.</p>
             <div class="playground__suggestions">
               @for (suggestion of suggestions; track suggestion.label) {
-                <button type="button" (click)="sendSuggestion(suggestion.text)" [disabled]="!canCompose()">
+                <ds-button type="button" variant="secondary" (click)="sendSuggestion(suggestion.text)" [disabled]="!canCompose()">
                   {{ suggestion.label }}
-                </button>
+                </ds-button>
               }
             </div>
           </div>
@@ -110,7 +109,7 @@
         type="submit"
         [disabled]="!canCompose() || !draft().trim()"
       >
-        Enviar
+        <ds-icon name="send" [size]="0.875" /> Enviar
       </ds-button>
     </form>
   </div>

@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
+import { DsBannerComponent, DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
 import {
   AgentsApiService,
   AgentToolTrace,
@@ -23,7 +23,7 @@ import {
 @Component({
   selector: 'app-seller-playground',
   standalone: true,
-  imports: [DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective],
+  imports: [DsBannerComponent, DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective],
   templateUrl: './seller-playground.component.html',
   styleUrl: './seller-playground.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,7 +32,7 @@ export class SellerPlaygroundComponent implements OnInit {
   private readonly api = inject(AgentsApiService);
 
   readonly agentId = input<string | null>(null);
-  readonly agentName = input('tu vendedor');
+  readonly agentName = input('tu agente');
   readonly closed = output<void>();
 
   readonly loading = signal(true);
@@ -83,7 +83,7 @@ export class SellerPlaygroundComponent implements OnInit {
       this.lastTools.set(this.asToolTraces(lastAgent?.toolTraces));
     } catch (error) {
       this.session.set(null);
-      this.error.set(this.describeError(error, 'No pudimos abrir la prueba. Guarda el vendedor y reintenta.'));
+      this.error.set(this.describeError(error, 'No pudimos abrir la prueba. Inténtalo de nuevo.'));
     } finally {
       this.loading.set(false);
     }
@@ -91,6 +91,10 @@ export class SellerPlaygroundComponent implements OnInit {
 
   close(): void {
     this.closed.emit();
+  }
+
+  closeOnBackdrop(event: MouseEvent): void {
+    if (event.target === event.currentTarget) this.close();
   }
 
   async reset(): Promise<void> {
@@ -180,7 +184,7 @@ export class SellerPlaygroundComponent implements OnInit {
       case 'escalate':
         return 'Derivó a asesor';
       default:
-        return 'Consulta del vendedor';
+        return 'Consulta del agente';
     }
   }
 
@@ -213,9 +217,9 @@ export class SellerPlaygroundComponent implements OnInit {
 
   private describeError(error: unknown, fallback: string): string {
     if (!(error instanceof HttpErrorResponse)) return fallback;
-    if (error.status === 0) return 'Sin conexión con el servidor. ¿Está levantado el entorno?';
+    if (error.status === 0) return 'Se perdió la conexión. Inténtalo de nuevo.';
     if (error.status === 401) return 'Tu sesión expiró. Vuelve a iniciar sesión.';
-    if (error.status === 404) return 'No encontramos la sesión de prueba. Pulsa Reintentar.';
+    if (error.status === 404) return 'La sesión de prueba ya no está disponible.';
     if (error.status === 429) return 'Demasiados mensajes seguidos. Espera un momento.';
     if (error.status >= 500) return 'El servidor no pudo responder. Inténtalo otra vez.';
     const body = error.error;

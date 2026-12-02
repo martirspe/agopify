@@ -1,0 +1,203 @@
+<ds-toast />
+<ds-page-frame>
+  <ds-page-header icon="bookOpen" title="Conocimiento" />
+  <div class="ds-page-frame__body knowledge-page tw:mx-auto tw:min-w-0">
+    <p class="knowledge-description">Todos los agentes de tu negocio consultan las preguntas y políticas que publiques aquí.</p>
+    @if (loading()) {
+      <div class="tw:console-card tw:console-list-skeleton" role="status" aria-busy="true">
+        <span class="tw:sr-only">Cargando preguntas y políticas…</span>
+        <div aria-hidden="true"></div>
+      </div>
+    } @else if (knowledgeFailed()) {
+      <ds-banner tone="critical" title="No pudimos cargar Conocimiento">
+        Vuelve a intentarlo para consultar tus preguntas y políticas.
+        <ds-button dsBannerAction type="button" variant="secondary" [disabled]="knowledgeBusy()" (click)="loadKnowledge()">
+          {{ knowledgeBusy() ? 'Cargando…' : 'Reintentar' }}
+        </ds-button>
+      </ds-banner>
+    } @else {
+      <div class="knowledge-library" [attr.aria-busy]="knowledgeBusy()">
+        @if (knowledgeError(); as error) {
+          <ds-banner class="knowledge-library__error" tone="critical">{{ error }}</ds-banner>
+        }
+        <ds-form-section title="Preguntas y políticas" icon="bookOpen">
+          @if (faqs().length) {
+            <div dsSectionActions class="knowledge-jump">
+              <ds-button type="button" variant="secondary" [disabled]="knowledgeBusy()" (click)="newFaqQuestion.focus()">
+                <ds-icon name="plus" [size]="0.875" /> Nueva pregunta
+              </ds-button>
+            </div>
+          }
+          <dl class="knowledge-stats" aria-live="polite">
+            <div><dt>Publicadas</dt><dd>{{ publishedFaqCount() }}</dd></div>
+            <div><dt>En revisión</dt><dd>{{ draftFaqCount() }}</dd></div>
+          </dl>
+          @if (faqs().length) {
+          <div
+            class="tw:flex tw:flex-wrap tw:gap-2"
+            role="group"
+            aria-label="Filtrar por tema"
+          >
+            <button
+              type="button"
+              class="tw:console-filter-chip tw:font-semibold"
+              [attr.aria-pressed]="knowledgeFilter() === 'ALL'"
+              [disabled]="!!faqEdit()"
+              (click)="setKnowledgeFilter('ALL')"
+            >
+              Todas
+            </button>
+            @for (topic of knowledgeTopics(); track topic.id) {
+              <button
+                type="button"
+                class="tw:console-filter-chip tw:font-semibold"
+                [attr.aria-pressed]="knowledgeFilter() === topic.id"
+                [disabled]="!!faqEdit()"
+                (click)="setKnowledgeFilter(topic.id)"
+              >
+                {{ topic.label }}
+              </button>
+            }
+          </div>
+          }
+
+          @if (filteredFaqs().length === 0) {
+            @if (faqs().length === 0) {
+              <ds-empty-state title="Aún no hay preguntas ni políticas" body="Publica la primera respuesta que tus agentes podrán consultar.">
+                <ds-button type="button" variant="secondary" (click)="newFaqQuestion.focus()"><ds-icon name="plus" [size]="1" /> Escribir una pregunta</ds-button>
+              </ds-empty-state>
+            } @else {
+              <ds-empty-state title="No hay entradas en este tema" body="Elige otro tema o vuelve a ver todas las entradas.">
+                <ds-button type="button" variant="secondary" (click)="setKnowledgeFilter('ALL')">Ver todas</ds-button>
+              </ds-empty-state>
+            }
+          } @else {
+            <ul class="faq-list">
+              @for (faq of filteredFaqs(); track faq.id) {
+                <li>
+                  @if (faqEdit()?.id === faq.id && faqEdit(); as edit) {
+                    <fieldset class="fields tw:col-span-full tw:min-w-0" [disabled]="knowledgeBusy()">
+                      <legend>Editar entrada</legend>
+                      <label>
+                        Tema
+                        <ds-select>
+                          <select [value]="edit.topic" (change)="faqEdit.set({ ...edit, topic: $any($event.target).value })">
+                            @for (topic of knowledgeTopics(); track topic.id) {
+                              <option [value]="topic.id" [selected]="edit.topic === topic.id">{{ topic.label }}</option>
+                            }
+                          </select>
+                        </ds-select>
+                      </label>
+                      <label class="fields__full">
+                        Pregunta
+                        <input #faqEditQuestion class="tw:console-field" [value]="edit.question" (input)="faqEdit.set({ ...edit, question: $any($event.target).value })" (keydown.enter)="$event.preventDefault()" maxlength="300" />
+                      </label>
+                      <label class="fields__full">
+                        Respuesta
+                        <textarea class="tw:console-field" [value]="edit.answer" (input)="faqEdit.set({ ...edit, answer: $any($event.target).value })" rows="4" maxlength="2000"></textarea>
+                      </label>
+                      @if (faqEditError(); as error) {
+                        <div class="fields__full tw:text-danger-text" role="alert">{{ error }}</div>
+                      }
+                      <div class="inline-actions fields__full">
+                        <ds-button type="button" [disabled]="knowledgeBusy()" (click)="saveFaqEdit()">Guardar cambios</ds-button>
+                        <ds-button type="button" variant="ghost" [disabled]="knowledgeBusy()" (click)="cancelFaqEdit()">Cancelar</ds-button>
+                      </div>
+                    </fieldset>
+                  } @else {
+                  <div class="faq-list__copy">
+                    <div class="faq-list__meta">
+                      <span class="pill">{{ topicLabel(faq.topic) }}</span>
+                      @if (faq.reviewStatus === 'DRAFT') {
+                        <span class="pill pill--warn">Borrador</span>
+                      } @else if (faq.isPublished) {
+                        <span class="pill pill--ok">Publicada</span>
+                      } @else {
+                        <span class="pill">Sin publicar</span>
+                      }
+                      @if (faq.source === 'PASTE_IMPORT') {
+                        <span class="pill">Importada</span>
+                      }
+                      @if (faq.source === 'TEMPLATE') {
+                        <span class="pill">Plantilla</span>
+                      }
+                    </div>
+                    <strong>{{ faq.question }}</strong>
+                    <p>{{ faq.answer }}</p>
+                  </div>
+                  <div class="faq-list__actions">
+                    <ds-button type="button" variant="secondary" [disabled]="knowledgeBusy() || !!faqEdit()" (click)="beginFaqEdit(faq)">Editar</ds-button>
+                    @if (faq.reviewStatus === 'DRAFT') {
+                      <ds-button type="button" [disabled]="knowledgeBusy()" (click)="approveFaq(faq)">
+                        Aprobar y publicar
+                      </ds-button>
+                    }
+                    <ds-button
+                      type="button"
+                      variant="ghost"
+                      [disabled]="knowledgeBusy()"
+                      (click)="deleteFaq(faq)"
+                    >
+                      Eliminar
+                    </ds-button>
+                  </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </ds-form-section>
+
+        <ds-form-section title="Nueva pregunta" icon="plus">
+          <div class="knowledge-editor">
+            <label>
+              Tema
+              <ds-select>
+                <select [value]="faqTopic()" [disabled]="knowledgeBusy()" (change)="onFaqTopic($any($event.target).value)">
+                  @for (topic of knowledgeTopics(); track topic.id) {
+                    <option [value]="topic.id" [selected]="faqTopic() === topic.id">{{ topic.label }}</option>
+                  }
+                </select>
+              </ds-select>
+            </label>
+            <label>
+              Pregunta
+              <input #newFaqQuestion class="tw:console-field" [value]="faqQuestion()"
+                (input)="onFaqQuestion($any($event.target).value)" (keydown.enter)="$event.preventDefault()" [disabled]="knowledgeBusy()"
+                maxlength="300" placeholder="¿Hacen envíos a provincia?" />
+            </label>
+            <label>
+              Respuesta
+              <textarea class="tw:console-field" rows="4" maxlength="2000" [value]="faqAnswer()"
+                (input)="onFaqAnswer($any($event.target).value)" [disabled]="knowledgeBusy()"
+                placeholder="Sí, hacemos envíos a todo el Perú."></textarea>
+            </label>
+            <ds-button type="button" [disabled]="knowledgeBusy() || faqQuestion().trim().length < 4 || faqAnswer().trim().length < 4" (click)="addFaq()">
+              Publicar pregunta
+            </ds-button>
+          </div>
+          @if (missingPolicyTopics().length) {
+            <ds-disclosure title="Políticas sugeridas">
+              <div class="knowledge-editor">
+                <p class="empty-note">Aún no hay políticas publicadas sobre {{ missingPolicyLabels() }}.</p>
+                <ds-button type="button" variant="secondary" [disabled]="knowledgeBusy()" (click)="applySuggestedPolicies()">Publicar políticas sugeridas</ds-button>
+              </div>
+            </ds-disclosure>
+          }
+          <ds-disclosure title="Importar varias preguntas">
+            <div class="knowledge-editor">
+              <p id="knowledge-import-help" class="empty-note">Usa una línea <code>Q:</code> para la pregunta y otra <code>A:</code> para la respuesta. Se guardan como borradores en el tema seleccionado.</p>
+              <label>
+                Preguntas y respuestas
+                <textarea class="tw:console-field" rows="5" [value]="importDraft()" aria-describedby="knowledge-import-help"
+                  (input)="onImportDraft($any($event.target).value)" [disabled]="knowledgeBusy()"
+                  placeholder="Q: ¿Cuál es el horario de atención?&#10;A: De lunes a sábado de 9:00 a 18:00."></textarea>
+              </label>
+              <ds-button type="button" variant="secondary" [disabled]="knowledgeBusy() || importDraft().trim().length < 8" (click)="importFaqs()">Crear borradores</ds-button>
+            </div>
+          </ds-disclosure>
+        </ds-form-section>
+      </div>
+    }
+  </div>
+</ds-page-frame>

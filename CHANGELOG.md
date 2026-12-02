@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+- Mensajes: reorganiza la bandeja y el chat en escritorio y móvil. Agrupa el historial por fecha, destaca el estado de atención y el pedido vinculado, y conserva cada borrador al cambiar de conversación.
+
+- Inicio: ajusta las recomendaciones de configuración al plan del negocio y presenta a Ago por su nombre.
+
+- Conocimiento del negocio: se abre desde el grupo Negocio del menú lateral y reúne las preguntas y políticas compartidas por todos los agentes. Los enlaces anteriores llevan a la nueva página.
+
+- Ago Atención: unifica las vistas de configuración con una cabecera de agente y una navegación adaptable. Perfil muestra el saludo en vivo y distingue la asignación directa de la atención predeterminada. Conocimiento separa la biblioteca de la edición. Actividad conserva el último resumen durante fallos de actualización y distingue volumen, tiempos de respuesta e incidencias. La conversación de prueba reúne ejemplos, chat y detalles de cada respuesta.
+
+- Agentes: la bienvenida usa los nombres de Identidad y responde a la intención del comprador. La consola muestra una vista previa, una referencia opcional de bienvenida y un control de emojis.
+
+- Conocimiento: permite editar el tema, la pregunta y la respuesta de una entrada existente, incluidas las plantillas añadidas, conservando su estado de publicación.
+
+- Catálogo: las integraciones limpian títulos y descripciones al sincronizar. Ago usa texto legible en WhatsApp, incluso para fichas pendientes de volver a sincronizar.
+
+- Consola: Mi cuenta distingue la identidad guardada, la edición del nombre y el acceso al negocio. Muestra el estado de verificación del correo y enlaza a Seguridad cuando está pendiente.
+
+- Consola: reorganiza Seguridad del perfil en métodos de acceso, contraseña, sesiones y permisos del negocio. Identifica la sesión actual y conserva la lista anterior si falla una actualización.
+
+- Reservas: organiza los próximos horarios por día, permite filtrar por estado y concentra la publicación y el alta de profesionales en un diálogo.
+
+- Reservas: permite asignar profesionales a los horarios y ofrecer citas simultáneas con personas distintas. Ago muestra quién atiende cada opción en WhatsApp.
+
+- Reservas: los propietarios y administradores pueden cancelar o reprogramar citas confirmadas desde la consola. Ago consulta el estado actualizado con el mismo código de reserva.
+
+- Consola: los propietarios y administradores pueden publicar y retirar horarios en Reservas, consultar citas confirmadas y abrir su conversación de WhatsApp.
+
+- Piloto de Ago Atención en WhatsApp: permite ofrecer horarios de servicios publicados y confirmar una cita con código. Los administradores del negocio pueden cargar, consultar y retirar horarios desde la API autenticada.
+
+- Ago se presenta como Ago Asistente en la consola, Ago Guía en la web comercial y Ago Atención en la configuración de canales. La demo usa un catálogo ficticio, pregunta la talla y confirma variante, precio y entrega antes de mostrar el enlace de pago de demostración.
+
+- Consola: Inicio se abre directamente en la raíz de la consola, también desde el registro y las guías de Ago.
+
 - Consola: integra las acciones secundarias dentro de la tarjeta de autenticación.
 
 - Consola: mejora el contraste en modo oscuro de los formularios, indicadores de pasos, controles de acceso y verificación de seguridad de autenticación.

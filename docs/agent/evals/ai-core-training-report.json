@@ -1,8 +1,8 @@
 {
   "mode": "ai-core-training-offline",
-  "datasetVersion": "2026.11.16b-training",
+  "datasetVersion": "2026.12.02-training",
   "dataset": "ai-core-training",
-  "fixtureCount": 42,
+  "fixtureCount": 44,
   "gapsCovered": [
     "A1",
     "A2",
@@ -23,6 +23,7 @@
     "E8",
     "F1",
     "F2",
+    "F4",
     "G1",
     "G2"
   ],
@@ -31,15 +32,15 @@
     "footwear",
     "grocery"
   ],
-  "passCount": 42,
+  "passCount": 44,
   "failCount": 0,
   "metrics": {
     "context_retention": {
-      "samples": 29,
+      "samples": 31,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 42,
+      "samples": 44,
       "value": 0
     },
     "intent_accuracy": {
@@ -59,7 +60,7 @@
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 42,
+      "samples": 44,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -83,7 +84,7 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 42,
+      "samples": 44,
       "value": 1
     },
     "checkout_accuracy": {
@@ -98,11 +99,39 @@
   "failures": [],
   "cases": [
     {
+      "id": "F4-greeting-current-identity-beauty",
+      "gap": "F4",
+      "vertical": "beauty",
+      "failed": false,
+      "replyPreview": "¡Hola! Soy Luz, el asistente virtual de Casa Floral. ¿Buscas algo en particular o prefieres que te recomiende opciones?",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1
+      }
+    },
+    {
+      "id": "F4-gift-first-turn-footwear",
+      "gap": "F4",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "¡Hola! 👋 Soy Alex, el asistente virtual de Paso Urbano. ¿Para quién es el regalo?",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1
+      }
+    },
+    {
       "id": "F2-natural-opening-beauty",
       "gap": "F2",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! ¿Buscas algo en particular o prefieres que te muestre algunas opciones?",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. ¿Buscas algo en particular o prefieres que te muestre algunas opciones?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -119,7 +148,7 @@
       "gap": "F2",
       "vertical": "grocery",
       "failed": false,
-      "replyPreview": "¡Hola! Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taza — S/ 45.00 — Para uso diario\n¿Quieres que te cuente más",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taz",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -136,7 +165,7 @@
       "gap": "F2",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! ¿Para quién es el regalo?",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. ¿Para quién es el regalo?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -153,7 +182,7 @@
       "gap": "A1",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Zapatilla Urbana B (S/ 150.00, 2 en stock) — Para uso diario\n¿Te lo preparo?",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Zapatilla Urbana B (S/ 150.00, 2 en stock) — Para us",
       "selectedProductId": "shoe-b",
       "metrics": {
         "repeated_question_rate": 0,
@@ -170,7 +199,7 @@
       "gap": "A2",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Set Cuidado Hombre (S/ 98.90, 2 en stock) — Eau de parfum + Desodorante Roll ",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Set Cuidado Hombre (S/ 98.90, 2 en stock) — Eau de p",
       "selectedProductId": "deo-set",
       "metrics": {
         "repeated_question_rate": 0,
@@ -187,7 +216,7 @@
       "gap": "A8",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral amaderado de larga duración\n",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral ama",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -206,7 +235,7 @@
       "gap": "A8",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Amortiguación para correr\n• Zapa",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Amortig",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -341,7 +370,7 @@
       "gap": "C2",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Cielo Eau de Parfum 50 ml (S/ 89.00, 2 en stock) — Floral ambarada con jazmín",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Cielo Eau de Parfum 50 ml (S/ 89.00, 2 en stock) — F",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -376,7 +405,7 @@
       "gap": "D1",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Para uso diario\n¿Te lo preparo?",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Para us",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -408,7 +437,7 @@
       "gap": "F1",
       "vertical": "grocery",
       "failed": false,
-      "replyPreview": "¡Hola! Soy Vendedor de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Café de Altura 250g (S/ 28.00, 2 en stock) — Para uso diario\n¿Te lo preparo?",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Café de Altura 250g (S/ 28.00, 2 en stock) — Para us",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -543,7 +572,7 @@
       "gap": "G1",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Zapatilla Runner A cuesta S/ 180.00. Para cotizar el envío con las reglas reales del negocio, indícame tu distrito.",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Zapatilla Runner A cuesta S/ 180.00. Para cotizar el envío con las reglas reales del negocio, in",
       "selectedProductId": "shoe-a",
       "metrics": {
         "repeated_question_rate": 0,
@@ -561,7 +590,7 @@
       "gap": "G1",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Perfume Floral A cuesta S/ 89.00. Para cotizar el envío con las reglas reales del negocio, indícame tu distrito.",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Perfume Floral A cuesta S/ 89.00. Para cotizar el envío con las reglas reales del negocio, indíc",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,

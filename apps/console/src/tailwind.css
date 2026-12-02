@@ -986,6 +986,15 @@
   margin: 0;
 }
 
+/* Keep the global assistant below the inbox so it cannot cover the reply controls. */
+[class~='tw:console-frame']:has(app-messages-page) > [class~='tw:console-assistant-float'] {
+  position: static;
+  flex-shrink: 0;
+  align-self: center;
+  margin-block: var(--ds-space-2) max(var(--ds-space-2), env(safe-area-inset-bottom, 0px));
+  transform: none;
+}
+
 /*
  consola-next + :
  pad 1 4 1 8; gap 2; r12; inactive text #dcdcdc; fill via surface hover/selected.
