@@ -530,7 +530,7 @@ export class ConversationsService {
           toPhone: params.threadId,
           caption: image.caption,
           cacheKey: image.imageUrl,
-          loadJpeg: () => this.media.jpegForMessaging(image.imageUrl),
+          loadJpeg: () => this.media.jpegForMessaging(tenantId, image.imageUrl),
         });
         if (!send.ok) {
           this.logger.warn(`Agent WhatsApp image failed: ${send.error}`);

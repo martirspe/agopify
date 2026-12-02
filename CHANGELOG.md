@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Catálogo: las fotos importadas desde otras tiendas se copian en segundo plano al almacenamiento de Agopify como WebP optimizado. Una sincronización completa también procesa las fotos importadas que aún usan la URL de origen.
+
+- Ago Atención: envía por WhatsApp las fotos de productos importados de WooCommerce que siguen alojadas en la tienda o su CDN.
+
 - Desarrollo: añade `npm run seed:dev` para crear un negocio de prueba y tres cuentas de acceso a la consola y a Plataforma.
 
 - Planes: las nuevas activaciones y renovaciones usan meses calendario en la consola y en el pago en línea. El formulario muestra el vencimiento previsto y, en Plataforma, el importe de referencia. La prueba de Inicia conserva sus 7 días y se activa o extiende sin registrar pagos.

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CatalogModule } from '../catalog/catalog.module';
 import { MagentoAdapter } from './adapters/magento.adapter';
 import {
   PrestaShopMappedAdapter,
@@ -14,6 +15,7 @@ import { CommerceWebhookService } from './commerce-webhook.service';
 import { PlatformRegistryService } from './platform-registry.service';
 
 @Module({
+  imports: [CatalogModule],
   controllers: [CommerceIntegrationsController],
   providers: [
     CommerceCredentialsService,

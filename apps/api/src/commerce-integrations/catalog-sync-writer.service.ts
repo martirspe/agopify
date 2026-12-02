@@ -14,6 +14,7 @@ import { handleForExternalProduct } from './product-normalizer';
 export type CatalogWriteResult = {
   operation: 'created' | 'updated' | 'unchanged';
   productId: string;
+  importedPhotos?: Array<{ id: string; url: string }>;
 };
 
 function copyHash(value: string | string[] | null): string {
@@ -195,10 +196,11 @@ export class CatalogSyncWriterService {
         if (product.variants.length) {
           await this.syncVariants(current.id, product);
         }
-        await this.syncMedia(current.id, product);
+        const importedPhotos = await this.syncMedia(tenantId, current.id, product);
         return {
           operation: unchanged ? 'unchanged' : 'updated',
           productId: current.id,
+          ...(importedPhotos.length ? { importedPhotos } : {}),
         };
       }
     }
@@ -262,8 +264,12 @@ export class CatalogSyncWriterService {
     if (product.variants.length) {
       await this.syncVariants(created.id, product);
     }
-    await this.syncMedia(created.id, product);
-    return { operation: 'created', productId: created.id };
+    const importedPhotos = await this.syncMedia(tenantId, created.id, product);
+    return {
+      operation: 'created',
+      productId: created.id,
+      ...(importedPhotos.length ? { importedPhotos } : {}),
+    };
   }
 
   private async syncVariants(
@@ -316,16 +322,27 @@ export class CatalogSyncWriterService {
   }
 
   private async syncMedia(
+    tenantId: string,
     productId: string,
     product: NormalizedProduct,
-  ): Promise<void> {
-    if (!product.images.length) return;
-    const existing = await this.prisma.productMedia.count({
-      where: { productId },
+  ): Promise<Array<{ id: string; url: string }>> {
+    const images = product.images.slice(0, 12);
+    if (!images.length) return [];
+    const existing = await this.prisma.productMedia.findMany({
+      where: { productId, product: { tenantId } },
+      select: { id: true, kind: true, url: true, sourceHash: true },
     });
-    if (existing > 0) return;
-    await this.prisma.productMedia.createMany({
-      data: product.images.slice(0, 12).map((image, index) => ({
+    if (existing.length) {
+      // Legacy integrations saved the source URL directly, sometimes without an attachment ID.
+      const sourceUrls = new Set(images.map((image) => image.url));
+      const sourcePrefix = `ext:${product.source.platform}:`;
+      return existing.filter((row) => row.kind === 'image' && (
+        row.sourceHash?.startsWith(sourcePrefix) ||
+        (row.sourceHash === null && sourceUrls.has(row.url))
+      ));
+    }
+    return this.prisma.productMedia.createManyAndReturn({
+      data: images.map((image, index) => ({
         productId,
         url: image.url,
         alt: image.altText ?? null,
@@ -335,6 +352,7 @@ export class CatalogSyncWriterService {
           ? `ext:${product.source.platform}:${image.externalId}`
           : null,
       })),
+      select: { id: true, url: true },
     });
   }
 }

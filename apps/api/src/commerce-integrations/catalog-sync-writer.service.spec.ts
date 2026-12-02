@@ -45,6 +45,7 @@ function setup(updatedAt: Date, descriptionShort: string) {
       update: jest.fn(),
     },
     productVariant: { upsert: jest.fn() },
+    productMedia: { findMany: jest.fn(), createManyAndReturn: jest.fn() },
     $transaction: jest.fn(),
   };
   const product = normalizeExternalProduct(
@@ -67,6 +68,27 @@ function setup(updatedAt: Date, descriptionShort: string) {
 }
 
 describe('CatalogSyncWriterService', () => {
+  it('returns imported gallery photos on a full sync while preserving merchant photos', async () => {
+    const { prisma, writer, product } = setup(lastSyncedAt, 'Acero inoxidable.');
+    const oldPhoto = { id: 'old-photo', url: 'https://shop.example.pe/old.png' };
+    const legacyPhoto = { id: 'legacy-photo', url: 'https://shop.example.pe/legacy.png' };
+    prisma.productMedia.findMany.mockResolvedValue([
+      { ...oldPhoto, kind: 'image', sourceHash: 'ext:woocommerce:33' },
+      { ...legacyPhoto, kind: 'image', sourceHash: null },
+      { id: 'manual', url: 'https://cdn.example.pe/manual.webp', kind: 'image', sourceHash: null },
+    ]);
+    const result = await writer.upsertNormalizedProduct('tenant', 'integration', {
+      ...product,
+      images: [{ url: legacyPhoto.url }],
+    });
+
+    expect(result.importedPhotos?.map(({ id, url }) => ({ id, url }))).toEqual([oldPhoto, legacyPhoto]);
+    expect(prisma.productMedia.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { productId: 'product', product: { tenantId: 'tenant' } },
+    }));
+    expect(prisma.productMedia.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
   it('updates legacy copy on a sync with identical price and stock and keeps the variant key', async () => {
     const { prisma, writer, product } = setup(
       lastSyncedAt,

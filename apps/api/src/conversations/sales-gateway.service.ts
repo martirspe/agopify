@@ -639,7 +639,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         toPhone: recipient,
         caption: image.caption,
         cacheKey: image.imageUrl,
-        loadJpeg: () => this.media.jpegForMessaging(image.imageUrl),
+        loadJpeg: () => this.media.jpegForMessaging(tenantId, image.imageUrl),
       });
       if (!sent.ok) continue;
       await this.prisma.message.create({

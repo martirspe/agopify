@@ -1,6 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
+import dns from 'node:dns';
+import { EventEmitter } from 'node:events';
+import https from 'node:https';
+import type { ClientRequest, IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { DeleteObjectsCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -135,21 +141,20 @@ describe('MediaService', () => {
       expect(send).not.toHaveBeenCalled();
     });
 
-    it('converts its own photos to JPEG for WhatsApp and never fetches foreign URLs', async () => {
+    it('converts its own photos to JPEG for WhatsApp without using the network', async () => {
       jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-      const fetchSpy = jest.spyOn(global, 'fetch');
+      const get = jest.spyOn(https, 'get');
       const media = new MediaService(
         new ConfigService({ UPLOADS_DIR: dir, PUBLIC_API_BASE_URL: 'https://app.example.pe/api/v1' }),
       );
       const { url } = await media.upload('tenant-a', asUpload('image/png', png));
 
-      const jpeg = await media.jpegForMessaging(url);
+      const jpeg = await media.jpegForMessaging('tenant-a', url);
       expect(await sharp(jpeg!).metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 600 });
-      await expect(media.jpegForMessaging('http://169.254.169.254/latest/meta-data')).resolves.toBeNull();
       await expect(
-        media.jpegForMessaging('https://app.example.pe/api/v1/media/../../etc/passwd'),
+        media.jpegForMessaging('tenant-a', 'https://[::1]/photo.png'),
       ).resolves.toBeNull();
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(get).not.toHaveBeenCalled();
     });
 
     it('exports bytes even when the stored URL uses a different host or port', async () => {
@@ -167,6 +172,116 @@ describe('MediaService', () => {
       await expect(
         media.bytesForExport('tenant-a', 'http://169.254.169.254/latest/meta-data'),
       ).resolves.toBeNull();
+    });
+  });
+
+  describe('external photos for WhatsApp', () => {
+    function mockNetwork(addresses: Record<string, dns.LookupAddress[]>, responses: IncomingMessage[]) {
+      jest.spyOn(dns, 'lookup').mockImplementation((host, _options, callback) => {
+        (callback as (error: null, result: dns.LookupAddress[]) => void)(null, addresses[host] ?? []);
+      });
+      return jest.spyOn(https, 'get').mockImplementation((url, options, callback) => {
+        const request = new EventEmitter() as ClientRequest;
+        const host = (url as URL).hostname;
+        queueMicrotask(() => {
+          (options as https.RequestOptions).lookup!(host, { all: true }, (error, addresses) => {
+            if (error) {
+              request.emit('error', error);
+              return;
+            }
+            expect(addresses).toEqual([{ address: '93.184.216.34', family: 4 }]);
+            callback!(responses.shift()!);
+          });
+        });
+        return request;
+      });
+    }
+
+    function response(statusCode: number, headers: IncomingMessage['headers'], chunks: Buffer[] = []) {
+      return Object.assign(Readable.from(chunks), { statusCode, headers }) as IncomingMessage;
+    }
+
+    const shop = 'https://shop.example.pe/wp-content/uploads/photo.webp';
+    const shopAddress = [{ address: '93.184.216.34', family: 4 }];
+
+    it('stores an imported AVIF as optimized WebP in the tenant S3 prefix', async () => {
+      const avif = await solid(2400, 1200).avif().toBuffer();
+      mockNetwork({ 'shop.example.pe': shopAddress }, [response(200, {}, [avif])]);
+      const send = jest.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never);
+      const media = new MediaService(new ConfigService({
+        MEDIA_STORAGE: 's3',
+        AWS_REGION: 'us-east-1',
+        MEDIA_S3_BUCKET: 'agopify-media',
+        MEDIA_CDN_URL: CDN,
+      }));
+
+      const url = await media.storeImportedPhoto('tenant-a', shop);
+      const command = send.mock.calls[0][0] as PutObjectCommand;
+      expect(url).toMatch(/^https:\/\/cdn\.example\.pe\/media\/tenant-a\/[a-f0-9]{32}\.webp$/);
+      expect(command.input).toMatchObject({
+        Key: url.slice(CDN.length + 1),
+        ContentType: 'image/webp',
+        CacheControl: MEDIA_CACHE_CONTROL,
+      });
+      expect(await sharp(command.input.Body as Buffer).metadata()).toMatchObject({
+        format: 'webp', width: 1600, height: 800,
+      });
+    });
+
+    it('reduces the weight of a large import without reducing its dimensions', async () => {
+      const raw = { width: 1200, height: 1200, channels: 3 as const };
+      const pixels = randomBytes(raw.width * raw.height * raw.channels);
+      const source = await sharp(pixels, { raw }).png().toBuffer();
+      const standard = await sharp(source).webp({ quality: 82, smartSubsample: true }).toBuffer();
+      expect(standard.length).toBeGreaterThan(400_000);
+      mockNetwork({ 'shop.example.pe': shopAddress }, [response(200, {}, [source])]);
+      const send = jest.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never);
+      const media = new MediaService(new ConfigService({
+        MEDIA_STORAGE: 's3',
+        AWS_REGION: 'us-east-1',
+        MEDIA_S3_BUCKET: 'agopify-media',
+        MEDIA_CDN_URL: CDN,
+      }));
+
+      await media.storeImportedPhoto('tenant-a', shop);
+      const command = send.mock.calls[0][0] as PutObjectCommand;
+      const optimized = command.input.Body as Buffer;
+      expect(optimized.length).toBeLessThan(standard.length);
+      expect(await sharp(optimized).metadata()).toMatchObject({
+        format: 'webp', width: raw.width, height: raw.height,
+      });
+    });
+
+    it('converts a WooCommerce WebP after following a redirect to a public CDN', async () => {
+      const webp = await solid(2400, 1200).webp().toBuffer();
+      const get = mockNetwork({
+        'shop.example.pe': shopAddress,
+        'images.example.pe': [...shopAddress, { address: '::ffff:127.0.0.1', family: 6 }],
+      }, [
+        response(302, { location: 'https://images.example.pe/photo.webp' }),
+        response(200, {}, [webp]),
+      ]);
+
+      const jpeg = await new MediaService(new ConfigService()).jpegForMessaging('tenant-a', shop);
+      expect(jpeg).not.toBeNull();
+      expect(await sharp(jpeg!).metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 600 });
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a redirect whose hostname resolves only to a private address', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      mockNetwork({
+        'shop.example.pe': shopAddress,
+        'images.example.pe': [{ address: '10.0.0.1', family: 4 }],
+      }, [response(302, { location: 'https://images.example.pe/photo.webp' })]);
+      await expect(new MediaService(new ConfigService()).jpegForMessaging('tenant-a', shop)).resolves.toBeNull();
+    });
+
+    it('stops reading a photo that exceeds the byte limit without a content length', async () => {
+      const large = response(200, {}, [Buffer.alloc(3_000_000), Buffer.alloc(3_000_000)]);
+      mockNetwork({ 'shop.example.pe': shopAddress }, [large]);
+      await expect(new MediaService(new ConfigService()).jpegForMessaging('tenant-a', shop)).resolves.toBeNull();
+      expect(large.destroyed).toBe(true);
     });
   });
 

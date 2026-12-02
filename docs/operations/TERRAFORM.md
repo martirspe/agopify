@@ -2,6 +2,8 @@
 
 Guía de despliegue y operación de la infraestructura AWS de Agopify: fotos de productos (S3 privado + CloudFront), correo transaccional (SES) y el usuario IAM de la API, con sus registros DNS en Cloudflare. Todo se declara en `infra/terraform/`.
 
+Las fotos de catálogos externos se copian en segundo plano al almacenamiento configurado. Se guardan en WebP con un lado mayor de hasta 1600 px y calidad 82. Para las importaciones que superan 400 KB, una segunda codificación usa calidad 76. Después de desplegar, usa **Reconciliación completa** en la integración para copiar las fotos del catálogo que todavía apuntan a la tienda de origen.
+
 Está escrita para que alguien que no participó en el primer despliegue pueda levantar **staging** o **producción** desde cero con PowerShell en Windows, y diagnosticar los problemas que ya aparecieron (sección 17 y anexo A).
 
 Todo es opcional para la app: sin estas variables la API guarda las fotos en el volumen `uploads` y no envía correos (`EMAIL_MODE=preview`).

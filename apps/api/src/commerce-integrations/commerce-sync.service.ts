@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Job, Queue, Worker } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import type { ConnectionOptions } from 'bullmq';
 import { Prisma } from '@prisma/client';
 import Redis from 'ioredis';
+import { MediaService } from '../catalog/media.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CatalogSyncWriterService } from './catalog-sync-writer.service';
 import { CommerceCredentialsService } from './commerce-credentials.service';
@@ -18,13 +20,23 @@ type SyncJob = {
   externalProductId?: string;
 };
 
+type PhotoJob = {
+  tenantId: string;
+  photoId: string;
+  sourceDigest: string;
+};
+
 const QUEUE = 'commerce-integration-sync';
+
+function sourceDigest(url: string): string {
+  return createHash('sha256').update(url).digest('hex');
+}
 
 @Injectable()
 export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(CommerceSyncService.name);
-  private queue?: Queue<SyncJob>;
-  private worker?: Worker<SyncJob>;
+  private queue?: Queue<SyncJob | PhotoJob>;
+  private worker?: Worker<SyncJob | PhotoJob>;
   private redis: Redis | null = null;
   private connection: ConnectionOptions | null = null;
 
@@ -34,6 +46,7 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
     private readonly credentials: CommerceCredentialsService,
     private readonly registry: PlatformRegistryService,
     private readonly writer: CatalogSyncWriterService,
+    private readonly media: MediaService,
   ) {}
 
   onModuleInit(): void {
@@ -60,7 +73,7 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
     this.redis.on('error', () =>
       this.logger.warn('Commerce sync Redis unavailable'),
     );
-    this.queue = new Queue<SyncJob>(QUEUE, {
+    this.queue = new Queue<SyncJob | PhotoJob>(QUEUE, {
       connection: { ...this.connection, maxRetriesPerRequest: 1 },
       defaultJobOptions: {
         attempts: 5,
@@ -69,10 +82,11 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
         removeOnFail: { count: 200 },
       },
     });
-    this.worker = new Worker<SyncJob>(QUEUE, (job) => this.process(job), {
-      connection: this.connection,
-      concurrency: 2,
-    });
+    this.worker = new Worker<SyncJob | PhotoJob>(
+      QUEUE,
+      ({ data }) => 'photoId' in data ? this.copyPhoto(data) : this.process(data),
+      { connection: this.connection, concurrency: 2 },
+    );
     this.worker.on('error', () =>
       this.logger.warn('Commerce sync worker unavailable'),
     );
@@ -92,12 +106,63 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     // Without Redis (local/dev), run inline so connect→sync still works.
-    await this.process({ data: job } as Job<SyncJob>);
+    await this.process(job);
   }
 
-  private async process(job: Job<SyncJob>): Promise<void> {
+  private async enqueuePhotos(
+    sync: SyncJob,
+    photos: Array<{ id: string; url: string }> = [],
+  ): Promise<void> {
+    for (const photo of photos) {
+      if (this.media.isOwnUpload(sync.tenantId, photo.url)) continue;
+      const job: PhotoJob = {
+        tenantId: sync.tenantId,
+        photoId: photo.id,
+        sourceDigest: sourceDigest(photo.url),
+      };
+      if (this.queue) {
+        await this.queue.add('copy-product-photo', job, {
+          jobId: `photo-${sync.executionId}-${job.photoId}`,
+          priority: 10,
+          removeOnComplete: true,
+        });
+      } else {
+        try {
+          await this.copyPhoto(job);
+        } catch {
+          this.logger.warn(`Could not copy imported photo id=${job.photoId}`);
+        }
+      }
+    }
+  }
+
+  private async copyPhoto(job: PhotoJob): Promise<void> {
+    const where = {
+      id: job.photoId,
+      kind: 'image',
+      product: { tenantId: job.tenantId },
+    };
+    const photo = await this.prisma.productMedia.findFirst({
+      where,
+      select: { url: true },
+    });
+    if (!photo || sourceDigest(photo.url) !== job.sourceDigest) return;
+    try {
+      const url = await this.media.storeImportedPhoto(job.tenantId, photo.url);
+      const updated = await this.prisma.productMedia.updateMany({
+        where: { ...where, url: photo.url },
+        data: { url },
+      });
+      if (!updated.count) await this.media.remove(job.tenantId, [url]);
+    } catch {
+      // BullMQ persists error details. Keep source URLs and provider errors out of Redis.
+      throw new Error('No pudimos guardar la foto importada.');
+    }
+  }
+
+  private async process(job: SyncJob): Promise<void> {
     const { tenantId, integrationId, executionId, syncType, externalProductId } =
-      job.data;
+      job;
     const startedAt = new Date();
     await this.prisma.commerceSyncExecution.updateMany({
       where: { id: executionId, tenantId },
@@ -145,6 +210,7 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
             integrationId,
             normalized,
           );
+          await this.enqueuePhotos(job, result.importedPhotos);
           if (result.operation === 'created') created += 1;
           else if (result.operation === 'updated') updated += 1;
           else unchanged += 1;
@@ -174,6 +240,7 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
                 integrationId,
                 normalized,
               );
+              await this.enqueuePhotos(job, result.importedPhotos);
               if (result.operation === 'created') created += 1;
               else if (result.operation === 'updated') updated += 1;
               else unchanged += 1;

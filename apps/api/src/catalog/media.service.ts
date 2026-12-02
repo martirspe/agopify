@@ -12,6 +12,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import sharp from 'sharp';
 import { MediaUploadDto } from './dto/inventory.dto';
+import { downloadProductImage } from './remote-product-image';
 
 // The API container is capped at 512 MB: one libvips thread and no operation cache keep
 // memory flat; uploads are small and already resized in the browser.
@@ -27,6 +28,9 @@ export const MEDIA_WEBP_QUALITY = 82;
 const MESSAGING_MAX_EDGE_PX = 1200;
 const MESSAGING_JPEG_QUALITY = 82;
 const MESSAGING_MAX_SOURCE_BYTES = 5_000_000;
+const IMPORT_MAX_SOURCE_BYTES = 5_000_000;
+const IMPORT_TARGET_BYTES = 400_000;
+const IMPORT_WEBP_RETRY_QUALITY = 76;
 /** Rejects decompression bombs (tiny files declaring huge dimensions). */
 const MAX_INPUT_PIXELS = 40_000_000;
 /** Names are random and never reused, so caches (browser, CloudFront) may keep them forever. */
@@ -41,6 +45,13 @@ function sniff(bytes: Buffer): (typeof INPUT_TYPES)[number] | null {
     return 'image/webp';
   }
   return null;
+}
+
+async function isCatalogPhoto(bytes: Buffer): Promise<boolean> {
+  if (sniff(bytes)) return true;
+  if (bytes.subarray(4, 8).toString('ascii') !== 'ftyp') return false;
+  const metadata = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  return metadata.format === 'heif' && metadata.compression === 'av1';
 }
 
 type S3Target = { client: S3Client; bucket: string; cdnBase: string };
@@ -90,6 +101,20 @@ export class MediaService {
       throw new ServiceUnavailableException('No pudimos guardar la imagen. Intenta de nuevo en unos segundos.');
     }
     return this.save(tenantId, await this.toWebp(bytes));
+  }
+
+  /** Downloads an imported catalog photo and stores only the optimized copy. */
+  async storeImportedPhoto(tenantId: string, sourceUrl: string): Promise<string> {
+    const bytes = await downloadProductImage(sourceUrl, IMPORT_MAX_SOURCE_BYTES);
+    if (!bytes || !(await isCatalogPhoto(bytes))) {
+      throw new BadRequestException('No pudimos descargar una foto de la tienda en un formato compatible.');
+    }
+    const webp = await this.toWebp(bytes);
+    if (webp.length <= IMPORT_TARGET_BYTES) return (await this.save(tenantId, webp)).url;
+
+    const smaller = await this.toWebp(bytes, IMPORT_WEBP_RETRY_QUALITY);
+    const optimized = smaller.length < webp.length ? smaller : webp;
+    return (await this.save(tenantId, optimized)).url;
   }
 
   private async save(tenantId: string, webp: Buffer): Promise<{ url: string }> {
@@ -152,15 +177,17 @@ export class MediaService {
 
   /**
    * JPEG copy of a stored product photo for channels that reject WebP (WhatsApp accepts
-   * only JPEG/PNG images). Only URLs from this service's own storage are read, so a
-   * product URL can never make the API fetch arbitrary hosts. Null when unavailable.
+   * only JPEG/PNG images). Imported photos may still be hosted on the merchant's
+   * site or CDN. Null when the photo is unavailable or cannot be decoded.
    */
-  async jpegForMessaging(url: string): Promise<Buffer | null> {
+  async jpegForMessaging(tenantId: string, url: string): Promise<Buffer | null> {
     try {
-      const tenantGuess =
-        url.match(/\/media\/([a-z0-9_-]{8,})\/[a-f0-9]{32}\./i)?.[1] ?? '_';
-      const bytes = await this.readOwned(tenantGuess, url);
-      if (!bytes) return null;
+      const ref = this.tenantMediaRef(tenantId, url);
+      if (!ref && this.s3 && url.startsWith(`${this.s3.cdnBase}/`)) return null;
+      const bytes = ref
+        ? await this.readOwned(tenantId, url)
+        : await downloadProductImage(url, MESSAGING_MAX_SOURCE_BYTES);
+      if (!bytes || !(await isCatalogPhoto(bytes))) return null;
       return await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS, animated: false })
         .rotate()
         .resize({ width: MESSAGING_MAX_EDGE_PX, height: MESSAGING_MAX_EDGE_PX, fit: 'inside', withoutEnlargement: true })
@@ -237,12 +264,12 @@ export class MediaService {
     }
   }
 
-  private async toWebp(bytes: Buffer): Promise<Buffer> {
+  private async toWebp(bytes: Buffer, quality = MEDIA_WEBP_QUALITY): Promise<Buffer> {
     try {
       return await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS, animated: false })
         .rotate()
         .resize({ width: MEDIA_MAX_EDGE_PX, height: MEDIA_MAX_EDGE_PX, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: MEDIA_WEBP_QUALITY, smartSubsample: true })
+        .webp({ quality, smartSubsample: true })
         .toBuffer();
     } catch {
       throw new BadRequestException('No pudimos procesar la imagen. Prueba con otro archivo.');
