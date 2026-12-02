@@ -35,7 +35,7 @@ AI Core is **not** a new microservice. The durable sales engine (`sales-engine-v
 | Sales | `sales-state` stages + runtime |
 | Tools | `sales-tool-registry` (L0) + backend order/payment (L2) |
 | Response / validator | `sales-agent-runtime`, `sales-response-validator` |
-| Models | `agent-runtime/models/` |
+| Models | `AiModelsModule` in `ai-models/`, shared by sales and the merchant coach |
 | Evaluation | `sales-evaluation`, `docs/agent/evals/` |
 
 ### 2.2 Modes (per agent + env)

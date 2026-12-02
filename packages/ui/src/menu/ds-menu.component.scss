@@ -1,11 +1,11 @@
 ds-menu.ds-menu-host,
 .ds-menu-host {
-  /* Light surface popover even when the trigger sits on the dark rail. */
-  --menu-bg: var(--ds-color-surface, #fff);
+  /* The floating panel uses its own surface even when opened from navigation. */
+  --menu-bg: var(--ds-color-popover, var(--ds-color-surface, #fff));
   --menu-text: var(--ds-console-text, #101010);
   --menu-text-secondary: var(--ds-console-text-secondary, #4a4a4a);
   --menu-border: var(--ds-console-border, #ddd);
-  --menu-hover: #f7f7f7;
+  --menu-hover: var(--ds-color-surface-hover, #f7f7f7);
   --menu-trigger-text: var(--ds-color-text-primary);
   --menu-trigger-hover: var(--ds-color-bg);
   display: block;

@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, effect, inject, input } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
-import { DsIconComponent } from '@agopify/ui';
+import { DsAppearanceComponent, DsIconComponent } from '@agopify/ui';
 
 /** Shared authentication layout for business and platform access, invitations and account recovery. */
 @Component({
   selector: 'app-auth-shell',
   standalone: true,
-  imports: [DsIconComponent],
+  imports: [DsAppearanceComponent, DsIconComponent],
   templateUrl: './auth-shell.component.html',
   styleUrl: './auth-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

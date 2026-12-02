@@ -47,7 +47,7 @@
 }
 .ds-button--danger {
   background: var(--ds-color-danger);
-  color: var(--ds-color-surface);
+  color: var(--ds-color-danger-contrast, var(--ds-color-surface));
 }
 .ds-button:focus-visible,
 :host(.ds-button:focus-visible) {

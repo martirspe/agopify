@@ -1,0 +1,36 @@
+@use './appearance-colors' as colors;
+
+:root {
+  color-scheme: light;
+  --ds-color-on-ink: #f5f7fb;
+  --ds-color-surface-hover: #f7f7f7;
+  --ds-color-field-border: rgb(0 0 0 / 14%);
+  --ds-console-focus-ring: #005bd3;
+  --ds-console-danger-text: #8e1f0b;
+  --ds-console-warning-text: #916a00;
+  --ds-console-info-text: #004299;
+  --ds-console-success-text: #0c5132;
+  --ds-color-marketing-bg: #f7f8f2;
+  --ds-color-surface-elevated-marketing: #ffffff;
+  --ds-color-marketing-text: #141a12;
+  --ds-color-marketing-muted: #4e5948;
+  --ds-marketing-paper: #eef0e6;
+  --ds-marketing-panel: color-mix(in srgb, var(--ds-color-surface-elevated-marketing) 75%, var(--ds-color-marketing-bg));
+  --ds-marketing-emphasis: #456000;
+}
+
+:root[data-theme='dark'] {
+  @include colors.dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include colors.dark;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light only !important;
+  }
+}

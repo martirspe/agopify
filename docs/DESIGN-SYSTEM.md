@@ -2,6 +2,14 @@
 
 Esta es la matriz de implementación de la consola. El código de `packages/design-tokens` y `packages/ui` define los valores y contratos ejecutables. `PROJECT CONSTITUTION.md` define el branding; `UX-UI-MASTER-SYSTEM.md`, sección 75, contiene el protocolo UX/UI aportado por el usuario. No leer documentos completos para un cambio puntual: consultar las filas afectadas.
 
+## Apariencia compartida
+
+La web comercial, sus páginas legales y la consola ofrecen Claro, Oscuro y Sistema mediante `ds-appearance`. Cada clic del botón avanza entre Claro, Oscuro y Sistema, en ese orden. El nombre accesible anuncia la preferencia actual y el siguiente modo. El botón admite teclado y foco visible. En la consola, la fila «Apariencia» del menú de usuario muestra el modo actual y mantiene el menú abierto al cambiarlo. La cabecera pública usa la variante compacta y el acceso de consola la presenta como un botón circular de solo icono.
+
+`appearance.js` se carga en la cabecera de ambas aplicaciones y aplica `data-theme` antes del primer render. Sistema sigue `prefers-color-scheme`. Una cookie funcional comparte la preferencia entre `agopify.com` y `app.agopify.com`; el almacenamiento local sirve de respaldo. Los estilos en `packages/design-tokens/appearance.scss` definen las superficies, el texto y los estados por modo. Los temas de tiendas de comerciantes mantienen sus contratos `--store-*`.
+
+En oscuro, el fondo, el área de trabajo, la tarjeta y los menús elevados usan niveles de superficie distintos. Los bordes de campos y el foco tienen sus propios tokens y los estados seleccionados usan un par de fondo y texto. Los bordes decorativos conservan un contraste más suave.
+
 ## Fundamentos
 
 La web pública usa acciones flotantes de contacto y retorno: WhatsApp fijo con color oficial y «Volver arriba» visible al superar la portada (o el primer tramo en páginas legales). El control usa safe areas, foco visible, movimiento reducido y los tokens `--ds-color-whatsapp` / `--ds-color-whatsapp-hover`.

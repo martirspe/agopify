@@ -211,7 +211,7 @@
   font-size: var(--ds-type-sm);
   a[dsLink] {
     --ds-color-primary: var(--ds-color-ink);
-    --ds-color-primary-contrast: var(--ds-color-marketing-text);
+    --ds-color-primary-contrast: var(--ds-color-on-ink);
   }
   a:not([dsLink]) {
     display: inline-flex;

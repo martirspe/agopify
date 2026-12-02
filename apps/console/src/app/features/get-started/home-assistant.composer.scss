@@ -34,7 +34,7 @@
   max-width: min(14.625rem, 70vw);
   padding: 0.25rem;
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--ds-color-surface);
   overflow: hidden;
   box-shadow:
     0 0.5rem 1.5rem -0.5rem rgb(0 0 0 / 28%),
@@ -65,7 +65,7 @@
   border: 0;
   border-radius: 0.5rem; /* radius-200 */
   background: transparent;
-  color: #101010;
+  color: var(--ds-console-text);
   font-family: var(--ds-font-ui);
   font-size: 0.8125rem; /* bodyMd 13px */
   font-weight: 400;
@@ -76,7 +76,7 @@
 }
 
 .home-assistant__plus-item:hover:not(:disabled) {
-  background: #f7f7f7; /* nav color token */
+  background: var(--ds-color-surface-hover); /* nav color token */
 }
 
 .home-assistant__plus-item:disabled {
@@ -101,7 +101,7 @@
   place-items: center;
   width: 1.25rem; /* 20px */
   height: 1.25rem;
-  color: #606060; /* icon subdued / secondary */
+  color: var(--ds-console-text-secondary); /* icon subdued / secondary */
   flex-shrink: 0;
 }
 
@@ -118,7 +118,7 @@
   align-items: center;
   gap: 0.25rem; /* SuffixStack — space-100 */
   margin-inline-start: auto;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
   flex-shrink: 0;
 }
 
@@ -132,7 +132,7 @@
   height: 1.25rem;
   border-radius: 0.375rem;
   background: #00000014;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -146,7 +146,7 @@
   height: 1.125rem;
   overflow: hidden;
   border-radius: 0.25rem;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
 }
 
 .home-assistant__plus-divider {
@@ -165,7 +165,7 @@
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
   flex-shrink: 0;
   cursor: default;
 }
@@ -181,7 +181,7 @@
   padding: 0 0.0625rem;
   border: 0.0625rem solid #606060;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--ds-color-surface);
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -209,7 +209,7 @@
 }
 
 .home-assistant__switch[aria-checked='true'] .home-assistant__switch-thumb {
-  background: #fff;
+  background: var(--ds-color-surface);
   translate: 0.75rem -50%; /* space-300 */
 }
 
@@ -220,9 +220,9 @@
 .home-assistant__field {
   --hac-avatar: 1.75rem;
   --hac-btn: 1.75rem;
-  --hac-icon: #4a4a4a;
-  --hac-placeholder: #616161;
-  --hac-border: #e3e3e3;
+  --hac-icon: var(--ds-console-text-secondary);
+  --hac-placeholder: var(--ds-color-placeholder, #616161);
+  --hac-border: var(--ds-composer-border, #e3e3e3);
 
   position: relative;
   z-index: 2;
@@ -236,7 +236,7 @@
   padding: 0.875rem;
   border: 1px solid var(--hac-border);
   border-radius: 1.25rem; /* 20px */
-  background: #fff;
+  background: var(--ds-color-surface);
   overflow: visible; /* + menu escapes the box */
   box-shadow:
     0 1px 0 rgb(0 0 0 / 4%),
@@ -250,7 +250,7 @@
 
 .home-assistant--active .home-assistant__field,
 .home-assistant__field:focus-within {
-  border-color: #d4d4d4;
+  border-color: var(--ds-console-border);
   box-shadow:
     0 1px 0 rgb(0 0 0 / 5%),
     0 2px 4px rgb(0 0 0 / 6%),
@@ -369,7 +369,7 @@
 
 .home-assistant__dictation-error {
   margin: 0;
-  color: #8e0b21;
+  color: var(--ds-color-danger-text);
   font-size: 0.75rem;
   line-height: 1rem;
 }
@@ -413,7 +413,7 @@
 }
 
 .home-assistant__pill:hover {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .home-assistant__icon-btn {
@@ -430,7 +430,7 @@
 }
 
 .home-assistant__icon-btn:hover:not(:disabled) {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .home-assistant__icon-btn:disabled {
@@ -439,7 +439,7 @@
 }
 
 .home-assistant__icon-btn:focus-visible {
-  outline: 2px solid #3573f6;
+  outline: 2px solid var(--ds-color-focus-ring);
   outline-offset: 1px;
 }
 
@@ -513,7 +513,7 @@
 .home-assistant__suggestion-arrow {
   flex-shrink: 0;
   width: 1rem;
-  color: #8a8a8a;
+  color: var(--ds-console-text-secondary);
   font-size: 0.8125rem;
   line-height: 1;
 }

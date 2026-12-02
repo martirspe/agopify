@@ -49,7 +49,7 @@ h2 {
   margin: 0;
   font-family: var(--ds-font-console, var(--ds-font-ui));
   font-size: var(--ds-console-type-sm, 0.8125rem);
-  font-weight: 500;
+  font-weight: var(--ds-console-type-page-weight, 500);
   line-height: 1.25rem;
   letter-spacing: -0.01em;
   color: var(--ds-console-text, var(--ds-color-text-primary));

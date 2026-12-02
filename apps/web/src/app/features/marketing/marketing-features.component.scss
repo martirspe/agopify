@@ -162,7 +162,7 @@
   }
   ds-icon {
     flex: none;
-    color: var(--ds-color-primary);
+    color: var(--ds-marketing-emphasis);
     margin-block-start: var(--ds-space-1);
   }
 }
@@ -173,7 +173,7 @@
   gap: var(--ds-space-2);
   min-height: var(--ds-touch-target);
   margin-top: var(--ds-space-4);
-  color: var(--ds-color-primary);
+  color: var(--ds-marketing-emphasis);
   font-weight: 750;
   text-decoration: underline;
   text-underline-offset: var(--ds-space-1);
@@ -262,7 +262,7 @@
   height: var(--ds-touch-target);
   border: var(--ds-border-width) solid var(--ds-marketing-line);
   border-radius: var(--ds-radius-sm);
-  color: var(--ds-color-primary);
+  color: var(--ds-marketing-emphasis);
 }
 
 .setup {
@@ -285,7 +285,7 @@
     border-top: var(--ds-border-width) solid var(--ds-marketing-line);
   }
   span {
-    color: var(--ds-color-primary);
+    color: var(--ds-marketing-emphasis);
     font-size: var(--ds-marketing-type-detail);
     font-weight: 750;
     font-variant-numeric: tabular-nums;

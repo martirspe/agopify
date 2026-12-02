@@ -135,7 +135,7 @@
   gap: var(--ds-space-2);
   align-items: center;
   margin: 0 0 var(--ds-space-5);
-  color: var(--ds-color-primary);
+  color: var(--ds-marketing-emphasis);
   font-size: var(--ds-type-sm);
   font-weight: 750;
 }
@@ -146,7 +146,7 @@
     var(--ds-font-display);
   letter-spacing: -0.055em;
   span {
-    color: var(--ds-color-primary);
+    color: var(--ds-marketing-emphasis);
   }
 }
 
@@ -210,6 +210,12 @@
   }
   .hero__lede {
     max-width: 46ch;
+  }
+}
+
+@media (max-width: 22rem) {
+  .header-cta {
+    display: none;
   }
 }
 

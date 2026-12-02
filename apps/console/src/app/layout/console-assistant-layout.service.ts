@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { PRIMARY_OUTLET, Router } from '@angular/router';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
 import type {
   AssistantConversation,
@@ -8,6 +9,8 @@ import type {
 import { ASSISTANT_CHAT_MENU_ITEMS } from '../features/get-started/assistant-composer';
 import { ConsoleDictationSession } from '../features/get-started/console-dictation';
 
+const ASSISTANT_MODULES = new Set(['products', 'store', 'seller', 'channels', 'orders', 'integrations', 'billing', 'settings']);
+
 /**
  * Global console assistant host (Sidekick-style): floating composer + dock/full
  * panel live in the shell so they persist across every `/*` view.
@@ -15,6 +18,7 @@ import { ConsoleDictationSession } from '../features/get-started/console-dictati
 @Injectable({ providedIn: 'root' })
 export class ConsoleAssistantLayoutService {
   private readonly assistantApi = inject(ConsoleAssistantApiService);
+  private readonly router = inject(Router);
   private readonly dictation = new ConsoleDictationSession();
   private messageSeq = 0;
   private openHistoryRequest: (() => void) | null = null;
@@ -181,7 +185,9 @@ export class ConsoleAssistantLayoutService {
   private async requestReply(text: string, version: number): Promise<void> {
     try {
       const history = this.messages().slice(0, -1).slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 2000) }));
-      const reply = await this.assistantApi.reply(text, history);
+      const route = this.router.parseUrl(this.router.url).root.children[PRIMARY_OUTLET];
+      const module = route?.segments[0]?.path;
+      const reply = await this.assistantApi.reply(text, history, module && ASSISTANT_MODULES.has(module) ? module : undefined);
       if (version !== this.requestVersion) return;
       this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', text: reply.text, status: reply.status, bullets: reply.bullets, actions: reply.actions }]);
     } catch {

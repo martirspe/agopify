@@ -156,8 +156,8 @@
 }
 
 .pg-bubble--buyer p {
-  background: var(--ds-color-ink);
-  color: var(--ds-color-surface);
+  background: var(--ds-color-selected, var(--ds-color-ink));
+  color: var(--ds-color-on-selected, var(--ds-color-surface));
   border-bottom-right-radius: var(--ds-radius-sm);
 }
 

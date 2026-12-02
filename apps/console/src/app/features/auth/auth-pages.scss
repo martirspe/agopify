@@ -187,7 +187,7 @@
   width: 100%;
   min-height: calc(var(--ds-touch-target) + var(--ds-space-1));
   padding: 0 var(--ds-space-4) 0 calc(var(--ds-space-4) + 1.75rem);
-  border: 1px solid var(--ds-color-border);
+  border: 1px solid var(--ds-auth-field-border, var(--ds-color-border));
   border-radius: var(--ds-radius-md);
   background: var(--ds-color-surface);
   color: var(--ds-color-text-primary);
@@ -280,7 +280,7 @@
     height: 1.15rem;
     margin-top: 0.1rem;
     cursor: pointer;
-    accent-color: var(--ds-color-ink);
+    accent-color: var(--ds-color-selected, var(--ds-color-ink));
   }
 
   input[aria-invalid='true'] {

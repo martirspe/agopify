@@ -70,7 +70,7 @@
   overscroll-behavior: contain;
   padding-block-end: var(--ds-space-10);
   /* Admin Next main canvas — same surface as sticky header (not gray #f1f1f1). */
-  background: var(--ds-console-workspace-bg, #fff);
+  background: var(--ds-console-workspace-bg);
 }
 
 .publish-frame__scroll > ds-page-header {
@@ -537,7 +537,7 @@
 
 .media-tile--add {
   border: 0;
-  background: #f7f7f7;
+  background: var(--ds-color-surface-hover);
   box-shadow: rgb(0 0 0 / 8%) 0 0 0 1px inset;
   overflow: hidden;
 }
@@ -871,7 +871,7 @@
   padding-inline: 0.5rem 0.625rem;
   border: 0;
   border-radius: var(--ds-console-field-radius, 0.75rem);
-  background: var(--ds-color-surface, #fff);
+  background: var(--ds-color-surface);
   color: var(--ds-color-text-secondary);
   /* Quiet Admin ring — no thick blue focus halo. */
   box-shadow: var(--ds-console-field-shadow);
@@ -1053,7 +1053,7 @@
   overflow: auto;
   padding: 0.375rem;
   border-radius: 1rem;
-  background: var(--ds-color-surface, #fff);
+  background: var(--ds-color-surface);
   box-shadow:
     rgb(0 0 0 / 6%) 0 2px 2px -1px,
     rgb(0 0 0 / 6%) 0 3px 4px -2px,

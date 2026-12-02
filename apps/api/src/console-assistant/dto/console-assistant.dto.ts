@@ -17,6 +17,11 @@ import {
 export const CONSOLE_ASSISTANT_CONVERSATION_ID =
   /^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$/;
 
+export const ASSISTANT_MODULES = [
+  'products', 'store', 'seller', 'channels', 'orders', 'integrations', 'billing', 'settings',
+] as const;
+export type AssistantModule = (typeof ASSISTANT_MODULES)[number];
+
 export class UpdateConsoleAssistantPreferencesDto {
   @ApiProperty({ example: true })
   @IsBoolean()
@@ -24,6 +29,11 @@ export class UpdateConsoleAssistantPreferencesDto {
 }
 
 export class ConsoleAssistantReplyDto {
+  @ApiPropertyOptional({ enum: ASSISTANT_MODULES, description: 'Módulo visible para orientar la respuesta.' })
+  @IsOptional()
+  @IsIn(ASSISTANT_MODULES)
+  currentModule?: AssistantModule;
+
   @ApiProperty({ example: '¿Cuál es el siguiente paso para publicar mi tienda?' })
   @IsString()
   @MinLength(1)
@@ -60,7 +70,7 @@ export class PublicAssistantReplyDto {
   @ApiPropertyOptional({ type: [Object] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(6)
+  @ArrayMaxSize(40)
   @ValidateNested({ each: true })
   @Type(() => AssistantTurnDto)
   history?: AssistantTurnDto[];

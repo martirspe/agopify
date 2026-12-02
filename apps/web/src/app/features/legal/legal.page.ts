@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DOCUMENT, OnDestroy, inject } from 
 import { NgTemplateOutlet } from '@angular/common';
 import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { DsIconComponent } from '@agopify/ui';
+import { DsAppearanceComponent, DsIconComponent } from '@agopify/ui';
 import { type Inline, LEGAL_DOCS, type LegalSlug, legalUpdatedLabel } from './legal-content';
 import { PLATFORM_LEGAL } from './legal-identity';
 import { ComplaintsBookComponent } from './complaints-book.component';
@@ -14,7 +14,7 @@ import { ConsentService } from '../../core/tracking/consent.service';
 @Component({
   selector: 'app-legal-page',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, DsIconComponent, ComplaintsBookComponent, MarketingFloatingActionsComponent],
+  imports: [DsAppearanceComponent, NgTemplateOutlet, RouterLink, DsIconComponent, ComplaintsBookComponent, MarketingFloatingActionsComponent],
   templateUrl: './legal.page.html',
   styleUrl: './legal.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

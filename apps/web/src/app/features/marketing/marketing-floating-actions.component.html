@@ -1,40 +1,111 @@
 <aside class="floating-actions" aria-label="Accesos rápidos">
   @if (advisorOpen()) {
-    <section class="floating-actions__advisor" aria-label="Asesor de Agopify">
-      <header><strong>Conoce Agopify</strong><button type="button" aria-label="Cerrar asesor" (click)="advisorOpen.set(false)">×</button></header>
-      <div class="floating-actions__thread" aria-live="polite">
-        @if (!advisorMessages().length) { <p>Cuéntame qué vendes y qué necesitas. Te ayudaré a entender cómo funciona Agopify y qué plan podría servirte.</p> }
-        @for (message of advisorMessages(); track $index) { <p [class.is-user]="message.role === 'user'">{{ message.text }}</p> }
-        @if (advisorBusy()) { <p>Preparando respuesta…</p> }
-        @if (advisorError()) { <p role="alert">{{ advisorError() }}</p> }
+    <section id="ago-marketing-panel" class="floating-actions__advisor" aria-labelledby="ago-heading" (keydown.escape)="toggleAdvisor()">
+      <header class="ago-header">
+        <span class="ago-mark ago-mark--small"><ds-icon name="sparkles" [size]="1" /></span>
+        <h2 #heading id="ago-heading" tabindex="-1">Ago <span>by Agopify</span></h2>
+        @if (advisorMessages().length && !advisorBusy()) {
+          <button type="button" class="ago-minimize" aria-label="Nueva conversación" title="Nueva conversación" (click)="startNewConversation()">
+            <ds-icon name="plus" [size]="1" />
+          </button>
+        }
+        <button type="button" class="ago-minimize" aria-label="Minimizar Ago" (click)="toggleAdvisor()">
+          <ds-icon name="minus" [size]="1" />
+        </button>
+      </header>
+
+      <div #content class="ago-content ds-scrollbar" [class.ago-content--welcome]="!advisorMessages().length" tabindex="0" role="region" aria-label="Contenido de Ago">
+        @if (!advisorMessages().length) {
+          <div class="ago-welcome">
+            <span class="ago-mark"><ds-icon name="sparkles" [size]="1.5" /></span>
+            <h3>Hola, soy Ago.</h3>
+            <p>Pregúntame por el Vendedor IA, tu tienda web o los planes.</p>
+          </div>
+          <ul class="ago-suggestions" aria-label="Preguntas sugeridas">
+            @for (suggestion of advisorSuggestions; track suggestion.label) {
+              <li>
+                <button type="button" (click)="askAdvisor(suggestion.prompt)">
+                  <span class="ago-suggestion-icon"><ds-icon [name]="suggestion.icon" [size]="1" /></span>
+                  <span class="ago-suggestion-label">{{ suggestion.label }}</span>
+                  <ds-icon class="ago-suggestion-arrow" name="arrowRight" [size]="0.875" />
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <div class="floating-actions__thread" role="log" aria-label="Conversación con Ago">
+          @for (message of advisorMessages(); track $index) {
+            <div class="ago-message" [class.is-user]="message.role === 'user'">
+              @if (message.role === 'assistant') {
+                <span class="ago-message-mark" aria-hidden="true"><ds-icon name="sparkles" [size]="0.875" /></span>
+              }
+              <div>
+                <span class="ago-speaker">{{ message.role === 'user' ? 'Tú' : 'Ago' }}</span>
+                <p>{{ message.text }}</p>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="ago-status" role="status">
+          @if (advisorBusy()) {
+            <p>
+              <span class="ago-thinking" aria-hidden="true"><i></i><i></i><i></i></span>
+              Ago está pensando…
+            </p>
+          }
+        </div>
+        @if (advisorActions().length) {
+          <nav class="ago-actions" aria-label="Siguientes pasos">
+            @for (action of advisorActions(); track action.id) { <a [href]="action.link" (click)="toggleAdvisor(false)">{{ action.label }}</a> }
+          </nav>
+        }
       </div>
-      <form (ngSubmit)="askAdvisor()">
-        <label for="agopify-advisor-question">Tu pregunta</label>
-        <textarea id="agopify-advisor-question" name="question" [ngModel]="advisorDraft()" (ngModelChange)="advisorDraft.set($event)" maxlength="1000" rows="2"></textarea>
-        <button type="submit" [disabled]="!advisorDraft().trim() || advisorBusy()">Enviar</button>
-      </form>
-      <nav aria-label="Siguientes pasos"><a href="#planes">Ver planes</a><a [href]="consoleUrl + '/auth/register'">Empezar</a></nav>
+
+      <footer class="ago-footer">
+        <div class="ago-error" role="alert">
+          @if (advisorError()) { <p>{{ advisorError() }}</p> }
+        </div>
+        <form class="ago-composer" (submit)="onComposerSubmit($event)">
+          <label class="ago-sr-only" for="ago-question">Pregúntale a Ago</label>
+          <span class="ago-sr-only" id="ago-composer-hint">Enter envía la pregunta. Mayús más Enter agrega una línea.</span>
+          <textarea #composer id="ago-question" class="ds-scrollbar" name="question" aria-describedby="ago-composer-hint" placeholder="Pregúntale a Ago…" [value]="advisorDraft()" (input)="advisorDraft.set(composer.value)" [readonly]="advisorBusy()" (keydown)="onComposerKeydown($event)" rows="1" maxlength="1000"></textarea>
+          <button type="submit" aria-label="Enviar pregunta" [disabled]="!advisorDraft().trim() || advisorBusy()">
+            <ds-icon name="arrowUp" [size]="1.25" />
+          </button>
+        </form>
+        <p>Inteligencia artificial de Agopify</p>
+      </footer>
     </section>
   }
-  <button type="button" class="floating-actions__advisor-trigger" [attr.aria-expanded]="advisorOpen()" (click)="advisorOpen.set(!advisorOpen())">Asesor de Agopify</button>
-  <button
-    type="button"
-    class="floating-actions__top"
-    [class.floating-actions__top--visible]="showBackToTop()"
-    [attr.tabindex]="showBackToTop() ? null : -1"
-    [attr.aria-hidden]="showBackToTop() ? null : 'true'"
-    aria-label="Volver arriba"
-    title="Volver arriba"
-    (click)="goToTop()"
-  ><ds-icon name="arrowUp" [size]="1.125" /></button>
-  <a
-    class="floating-actions__whatsapp"
-    [href]="whatsappUrl"
-    target="_blank"
-    rel="noopener noreferrer"
-    aria-label="Escribir a Agopify por WhatsApp (abre en una pestaña nueva)"
-  >
-    <span class="floating-actions__label" aria-hidden="true">Hablemos por WhatsApp</span>
-    <ds-icon name="whatsapp" [size]="1.75" />
-  </a>
+  <div class="floating-actions__dock">
+    <a
+      class="floating-actions__whatsapp"
+      [href]="whatsappUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Escribir a Agopify por WhatsApp (abre en una pestaña nueva)"
+    >
+      <span class="floating-actions__label" aria-hidden="true">Hablemos por WhatsApp</span>
+      <ds-icon name="whatsapp" [size]="1.25" />
+    </a>
+    <button
+      #launcher
+      id="ago-launcher"
+      type="button"
+      class="floating-actions__advisor-trigger"
+      [attr.aria-expanded]="advisorOpen()"
+      [attr.aria-controls]="advisorOpen() ? 'ago-marketing-panel' : null"
+      (click)="toggleAdvisor()"
+    ><ds-icon name="sparkles" [size]="1" /> Pregúntale a Ago</button>
+    <button
+      type="button"
+      class="floating-actions__top"
+      [class.floating-actions__top--visible]="showBackToTop()"
+      [attr.tabindex]="showBackToTop() ? null : -1"
+      [attr.aria-hidden]="showBackToTop() ? null : 'true'"
+      aria-label="Volver arriba"
+      title="Volver arriba"
+      (click)="goToTop()"
+    ><ds-icon name="arrowUp" [size]="1.125" /></button>
+  </div>
 </aside>

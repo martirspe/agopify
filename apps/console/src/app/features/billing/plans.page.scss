@@ -102,17 +102,17 @@
 }
 
 .plans-summary__badge--trial {
-  background: color-mix(in srgb, var(--ds-color-warning-bg, #fff5d6) 88%, #fff);
+  background: color-mix(in srgb, var(--ds-color-warning-bg, #fff5d6) 88%, var(--ds-color-surface));
   color: var(--ds-color-warning-text, #5e4200);
 }
 
 .plans-summary__badge--active {
-  background: color-mix(in srgb, var(--ds-color-success-bg, #eaf7e4) 90%, #fff);
+  background: color-mix(in srgb, var(--ds-color-success-bg, #eaf7e4) 90%, var(--ds-color-surface));
   color: var(--ds-color-success-text, #2b6006);
 }
 
 .plans-summary__badge--expired {
-  background: color-mix(in srgb, var(--ds-color-danger-bg, #fcebeb) 90%, #fff);
+  background: color-mix(in srgb, var(--ds-color-danger-bg, #fcebeb) 90%, var(--ds-color-surface));
   color: var(--ds-color-danger-text, #8e1f0b);
 }
 
@@ -413,13 +413,13 @@
 }
 
 .plan-card__badge--trial {
-  background: color-mix(in srgb, var(--ds-color-success-bg, #eaf7e4) 85%, #fff);
+  background: color-mix(in srgb, var(--ds-color-success-bg, #eaf7e4) 85%, var(--ds-color-surface));
   color: var(--ds-color-success-text, #2b6006);
 }
 
 .plan-card__badge--previous {
   background: color-mix(in srgb, var(--ds-console-primary) 30%, var(--ds-color-surface));
-  color: var(--ds-color-ink);
+  color: var(--ds-console-text);
 }
 
 .plan-card__price {

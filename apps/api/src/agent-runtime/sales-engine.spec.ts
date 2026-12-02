@@ -18,7 +18,7 @@ import {
   aggregateSalesEvaluations,
   evaluateSalesTurn,
 } from './sales-evaluation';
-import { createTestAiModelRouter } from './models/ai-model.test-utils';
+import { createTestAiModelRouter } from '../ai-models/ai-model.test-utils';
 
 export const shoe = (
   id: string,

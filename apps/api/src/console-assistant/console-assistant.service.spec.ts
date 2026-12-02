@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConsoleAssistantService } from './console-assistant.service';
+import { firstPlanWith, PLAN_CATALOG } from '../billing/plan-catalog';
 
 describe('ConsoleAssistantService', () => {
   const userId = 'user-1';
@@ -58,8 +59,107 @@ describe('ConsoleAssistantService', () => {
 
     const models = { generate: jest.fn().mockResolvedValue(null) };
     const service = new ConsoleAssistantService(prisma as never, models as never);
-    return { service, prisma };
+    return { service, prisma, models };
   }
+
+  it('uses a shared identity and keeps public requests independent of workspace data', async () => {
+    const { service, prisma, models } = setup();
+    const dto = { prompt: '  ¿Qué puedo hacer?  ' };
+
+    await service.publicReply(dto);
+    expect(prisma.tenant.findUnique).not.toHaveBeenCalled();
+    expect(prisma.product.count).not.toHaveBeenCalled();
+    expect(prisma.consoleAssistantConversation.findMany).not.toHaveBeenCalled();
+
+    await service.reply(userId, tenantId, { ...dto, currentModule: 'orders' });
+    const [publicRequest, workspaceRequest] = models.generate.mock.calls.map(([request]) => request);
+    expect(publicRequest.messages[0]).toEqual(workspaceRequest.messages[0]);
+    expect(publicRequest.messages[0].content).toContain('Eres Ago');
+    const publicKnowledge = JSON.parse(publicRequest.messages[2].content);
+    expect(publicKnowledge.plans.length).toBeGreaterThan(0);
+    expect(publicKnowledge.product.store).toContain(firstPlanWith('store')!.name);
+    expect(workspaceRequest.messages[2].content).toContain('Diagnóstico verificado: 1/5');
+    expect(workspaceRequest.messages[2].content).toContain('Pedidos:');
+    expect(publicRequest.messages[2].content).not.toContain('Diagnóstico verificado');
+    expect(workspaceRequest.messages.at(-1)).toEqual({ role: 'user', content: '¿Qué puedo hacer?' });
+    expect(prisma.tenant.findUnique).toHaveBeenCalledWith({
+      where: { id: tenantId },
+      select: { name: true },
+    });
+  });
+
+  it.each([
+    ['¿Quién es Spiderman?', 'Ese tema queda fuera de mi especialidad.'],
+    ['¿Quién es Bulma?', '¿Qué te gustaría resolver sobre tus ventas con Agopify?'],
+    ['Tengo 20 productos y 40 chats al mes', PLAN_CATALOG[0]!.name],
+    ['Tengo 80 productos y necesito una tienda web', firstPlanWith('store')!.name],
+    ['Tengo 9000 chats al mes', 'a medida'],
+    ['¿Cómo funciona el Vendedor IA de Agopify?', 'WhatsApp e Instagram'],
+    ['¿Cómo puedo crear mi tienda web con Agopify?', firstPlanWith('store')!.name],
+    ['¿Cómo puedo automatizar mis ventas con Agopify?', 'variantes, precios y stock'],
+    ['¿Qué planes tiene Agopify y en qué se diferencian?', PLAN_CATALOG[0]!.priceLabel],
+  ])('answers the public suggestion when the model is unavailable: %s', async (prompt, expected) => {
+    const { service } = setup();
+    const reply = await service.publicReply({ prompt });
+    expect(reply.text).toContain(expected);
+  });
+
+  it('declines unrelated questions even after a commercial exchange and allows a relevant product reference', async () => {
+    const { service, models } = setup();
+    const history = [{ role: 'user' as const, text: '¿Cómo vendo por WhatsApp?' }];
+    const unrelated = await service.publicReply({ prompt: '¿Quién es Spiderman?', history });
+    expect(unrelated.actions).toEqual([]);
+    expect(models.generate).not.toHaveBeenCalled();
+    await service.publicReply({ prompt: 'Vendo disfraces de Spiderman. ¿Cómo organizo las tallas en el catálogo?' });
+    expect(models.generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses numeric follow-ups to compare the combined product and chat requirements', async () => {
+    const { service } = setup();
+    const history: Array<{ role: 'assistant' | 'user'; text: string }> = [];
+    for (const prompt of ['¿Qué plan me conviene?', '80']) {
+      const reply = await service.publicReply({ prompt, history });
+      history.push({ role: 'user', text: prompt }, { role: 'assistant', text: reply.text });
+    }
+    const reply = await service.publicReply({ prompt: '30', history });
+    expect(reply.text).toContain('80 productos, 30 chats');
+    expect(reply.text).toContain(firstPlanWith('store')!.name);
+  });
+
+  it('offers the demo for a shoe shop and a scoped setup handoff for WooCommerce', async () => {
+    const { service } = setup();
+    const demo = await service.publicReply({ prompt: 'Vendo zapatillas, ¿cómo me ayudaría?' });
+    expect(demo.text).toContain('zapatillas en mi talla');
+    expect(demo.actions[0]?.link).toBe('/#demo');
+    const guide = await service.publicReply({ prompt: 'Tengo WooCommerce y quiero vender por WhatsApp' });
+    expect(guide.actions[0]?.link).toBe('/auth/register?redirect=%2Fget-started%3Fago%3Dintegration');
+  });
+
+  it('continues the sales example when the visitor asks if that is all', async () => {
+    const { service } = setup();
+    const demo = await service.publicReply({ prompt: 'Vendo zapatos, ¿cómo me ayudaría?' });
+    const followUp = await service.publicReply({
+      prompt: '¿Eso es todo?',
+      history: [{ role: 'assistant', text: demo.text }],
+    });
+    expect(followUp.text).toContain('estado del pago');
+    expect(followUp.actions[0]?.link).toBe('/#demo');
+  });
+
+  it('acknowledges interest in the Magento setup guide and suggests a relevant next step', async () => {
+    const { service } = setup();
+    const guide = await service.publicReply({ prompt: 'En Magento' });
+    const reply = await service.publicReply({
+      prompt: '¡Interesante!',
+      history: [{ role: 'user', text: 'En Magento' }, { role: 'assistant', text: guide.text }],
+    });
+    expect(reply.text).toContain('¿Empezamos por la importación?');
+    const setupReply = await service.publicReply({
+      prompt: '¿Por dónde empiezo?',
+      history: [{ role: 'user', text: 'Tengo mi catálogo en Magento' }],
+    });
+    expect(setupReply.actions[0]?.id).toBe('integration');
+  });
 
   it('builds a tenant-scoped readiness diagnosis and keeps actionable links server-owned', async () => {
     const { service, prisma } = setup();

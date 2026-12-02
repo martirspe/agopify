@@ -91,7 +91,7 @@
         }
       </div>
       @if (isHome()) {
-        <a routerLink="/plans" class="tw:inline-flex tw:min-h-touch tw:shrink-0 tw:items-center tw:gap-3 tw:rounded-full tw:bg-ink tw:px-4 tw:text-caption tw:font-semibold tw:text-surface! tw:shadow-sm"><span class="tw:size-2 tw:rounded-full tw:bg-primary" aria-hidden="true"></span>{{ canReactivate() ? 'Reactivar plan' : 'Tu plan' }}<ds-icon name="chevronRight" [size]="0.85" /></a>
+        <a routerLink="/plans" class="tw:inline-flex tw:min-h-touch tw:shrink-0 tw:items-center tw:gap-3 tw:rounded-full tw:bg-ink tw:px-4 tw:text-caption tw:font-semibold tw:text-on-ink! tw:shadow-sm"><span class="tw:size-2 tw:rounded-full tw:bg-primary" aria-hidden="true"></span>{{ canReactivate() ? 'Reactivar plan' : 'Tu plan' }}<ds-icon name="chevronRight" [size]="0.85" /></a>
       }
     </header>
     @let warning = quotaWarning();
@@ -245,6 +245,7 @@
           @for (item of accountItems; track item.path) {
             <a role="menuitem" class="tw:console-account-menu__item" [routerLink]="item.path" (click)="closeNavigation()"><ds-icon [name]="item.icon" [size]="1" /><span>{{ item.label }}</span></a>
           }
+          <ds-appearance [menuItem]="true" />
           <button role="menuitem" type="button" class="tw:console-account-menu__item" (click)="logout()"><ds-icon name="logOut" [size]="1" /><span>Cerrar sesión</span></button>
         </div>
       </ds-menu>

@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+- Ago web usa hasta 40 mensajes recientes como contexto y reutiliza datos previos del catálogo al orientar sobre configuración y planes.
+
+- Ago web conserva la conversación al recargar la pestaña y permite empezar una nueva desde la cabecera.
+
+- Ago recomienda planes según el catálogo publicado, muestra ventas de ejemplo y permite continuar una guía de configuración al registrarse. Orienta las consultas públicas al uso comercial de Agopify.
+
+- Consola: mejora la legibilidad del historial de facturación, sus filtros y los estados de pago en claro y oscuro.
+
+- Consola: mejora las tarjetas, los enlaces y el contraste del Centro de ayuda en claro y oscuro.
+
+- Consola: corrige el contraste del indicador de estado del dominio de la tienda en modo oscuro.
+
+- Consola: mejora en modo oscuro la legibilidad de los primeros pasos, el asistente de Inicio y las cabeceras compartidas de cada sección.
+
+- Apariencia oscura: mejora el contraste de texto, navegación, campos, menús, controles seleccionados y estados en la web y la consola.
+
+- Web y consola: permite cambiar entre Claro, Oscuro y Sistema con un clic. La preferencia se comparte y se aplica desde la primera carga. En la consola se cambia desde el menú de usuario o desde el icono circular de la pantalla de acceso.
+
+- Ago web: refina la bienvenida, las sugerencias y la conversación con una identidad visual coherente en claro y oscuro.
+
+- Ago web: mejora el uso con teclado, lector de pantalla y teclado virtual. Distingue el estado de respuesta y conserva la pregunta cuando falla el envío.
+
+- Ago web: compacta la cabecera y el pie para dar espacio a la conversación. Mejora la lectura de respuestas largas y el uso con movimiento reducido.
+
+- Ago web: amplía la información sobre Vendedor IA, tienda y automatización, con respuestas para las cuatro preguntas sugeridas incluso cuando el modelo no está disponible.
+
+- Web: corrige el acceso a la ruta pública de Ago en desarrollo y producción.
+
+- Ago: la web comercial incorpora un panel en tema claro y oscuro con cuatro preguntas sugeridas. La consola adapta la respuesta al módulo abierto y al diagnóstico del negocio.
+
 - Consola: muestra el logotipo de Google a color en el botón de inicio de sesión y registro.
 - Consola: retira el enlace a Operaciones del inicio de sesión de clientes.
 

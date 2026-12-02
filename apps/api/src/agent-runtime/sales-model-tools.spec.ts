@@ -8,7 +8,7 @@ import {
 } from './sales-agent-tools.service';
 import { SalesToolRegistry } from './sales-tool-registry.service';
 import { initialSalesState, observeBuyer } from './sales-state';
-import { createTestAiModelRouter } from './models/ai-model.test-utils';
+import { createTestAiModelRouter } from '../ai-models/ai-model.test-utils';
 
 describe('bounded model tool calling and grounding', () => {
   const product: CatalogProductView = {

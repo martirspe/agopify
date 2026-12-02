@@ -28,6 +28,7 @@ import {
   IntegrationsStateService,
 } from '../core/integrations/integrations-state.service';
 import {
+  DsAppearanceComponent,
   DsIconComponent,
   DsIconName,
   DsBannerComponent,
@@ -77,6 +78,7 @@ type QuotaWarning = {
   selector: 'app-console-shell',
   standalone: true,
   imports: [
+    DsAppearanceComponent,
     RouterOutlet,
     ConsoleWorkspaceComponent,
     ConsoleSidebarComponent,
@@ -477,7 +479,12 @@ export class ConsoleShellLayout {
       const panel = this.assistantPanel();
       this.assistant.registerHistoryOpener(panel ? () => panel.openHistory() : null);
     });
-    this.destroyRef.onDestroy(() => this.assistant.registerHistoryOpener(null));
+    this.destroyRef.onDestroy(() => {
+      this.assistant.registerHistoryOpener(null);
+      this.assistant.close();
+      this.assistant.resetChat();
+      this.assistant.prompt.set('');
+    });
 
     let previousContext: string | undefined;
     let previousCollapsed = false;

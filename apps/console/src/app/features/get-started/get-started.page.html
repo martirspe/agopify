@@ -15,6 +15,16 @@
       <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
     </div>
   } @else {
+    @if (agoStart; as start) {
+      <section class="home-card" aria-label="Tus primeros pasos con Ago">
+        <h2>Tus primeros pasos con Ago</h2>
+        <ol>
+          <li><a [routerLink]="start.link">{{ start.label }}</a></li>
+          <li><a routerLink="/products">Revisar precios y stock</a></li>
+          <li><a routerLink="/channels">Conectar mi canal de venta</a> y <a routerLink="/seller/profile" [queryParams]="{ playground: '1' }">probar el Vendedor IA</a></li>
+        </ol>
+      </section>
+    }
     <header class="home__hero">
       <h1 id="home-welcome-title" class="home__welcome">
         <span class="home__welcome-line">¡Te damos la bienvenida a Agopify!</span>

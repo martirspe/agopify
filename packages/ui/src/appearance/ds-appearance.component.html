@@ -1,0 +1,9 @@
+<button type="button" [attr.role]="menuItem() ? 'menuitem' : null" [attr.aria-label]="label()" [title]="label()" (click)="cycle($event)">
+  <ds-icon [name]="mode().icon" [size]="1" aria-hidden="true" />
+  @if (menuItem()) {
+    <span>Apariencia</span>
+    <small>{{ mode().label }}</small>
+  } @else if (!compact()) {
+    <span>{{ mode().label }}</span>
+  }
+</button>

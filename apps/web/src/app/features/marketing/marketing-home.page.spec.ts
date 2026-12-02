@@ -31,6 +31,43 @@ describe('Marketing commercial landing', () => {
     fixture.destroy();
   });
 
+  it('restores the shared preference and cycles all modes by click', async () => {
+    await TestBed.configureTestingModule({
+      imports: [MarketingHomePage],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const root = document.documentElement;
+    const fixture = TestBed.createComponent(MarketingHomePage);
+    const onChange = vi.fn((event: Event) => {
+      root.dataset['appearance'] = (event as CustomEvent<string>).detail;
+      window.dispatchEvent(new Event('agopify:appearance-changed'));
+    });
+    root.dataset['appearance'] = 'dark';
+    window.addEventListener('agopify:set-appearance', onChange);
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const host: HTMLElement = fixture.nativeElement;
+      const button = host.querySelector<HTMLButtonElement>('ds-appearance button')!;
+      expect(button.title).toBe('Apariencia: Oscuro. Cambiar a sistema');
+
+      for (const [value, label, next] of [
+        ['system', 'Sistema', 'claro'],
+        ['light', 'Claro', 'oscuro'],
+        ['dark', 'Oscuro', 'sistema'],
+      ]) {
+        button.click();
+        await fixture.whenStable();
+        expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ detail: value }));
+        expect(button.getAttribute('aria-label')).toBe('Apariencia: ' + label + '. Cambiar a ' + next);
+      }
+    } finally {
+      window.removeEventListener('agopify:set-appearance', onChange);
+      delete root.dataset['appearance'];
+      fixture.destroy();
+    }
+  });
+
   it('changes the storefront preview without leaving the landing', async () => {
     await TestBed.configureTestingModule({
       imports: [MarketingHomePage],

@@ -85,6 +85,8 @@ const DS_ICONS = {
   redo: 'LucideRedo2',
   rotateCcw: 'LucideRotateCcw',
   monitor: 'LucideMonitor',
+  moon: 'LucideMoon',
+  sun: 'LucideSun',
   tablet: 'LucideTablet',
   smartphone: 'LucideSmartphone',
   panelClose: 'LucidePanelRightClose',

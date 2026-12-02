@@ -30,6 +30,13 @@
                 "input": "public"
               }
             ],
+            "scripts": [
+              {
+                "input": "../../packages/ui/src/appearance/appearance.js",
+                "bundleName": "appearance",
+                "inject": false
+              }
+            ],
             "styles": [
               "src/styles.scss",
               "src/tailwind.css"
@@ -45,6 +52,11 @@
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "styles": {
+                  "inlineCritical": false
+                }
+              },
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",

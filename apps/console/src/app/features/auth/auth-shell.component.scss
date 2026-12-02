@@ -32,8 +32,12 @@
 
 .auth-shell__header {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
+}
+
+.auth-shell__appearance {
+  --ds-appearance-radius: var(--ds-radius-pill);
 }
 
 .auth-shell__brand {
@@ -43,7 +47,7 @@
   min-height: var(--ds-touch-target);
   padding-inline: var(--ds-space-2);
   border-radius: var(--ds-radius-sm);
-  color: var(--ds-color-ink);
+  color: var(--ds-color-text-primary);
 }
 
 .auth-shell__brand-mark {

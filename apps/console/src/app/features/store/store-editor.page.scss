@@ -81,8 +81,8 @@
   }
 
   button[aria-pressed='true'] {
-    background: var(--ds-color-ink);
-    color: var(--ds-color-surface);
+    background: var(--ds-color-selected, var(--ds-color-ink));
+    color: var(--ds-color-on-selected, var(--ds-color-surface));
   }
 
   button:disabled {

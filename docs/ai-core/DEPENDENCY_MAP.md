@@ -47,7 +47,7 @@ Redis client is shared via `conversion/conversion-infrastructure.service.ts` (no
 
 | Change | Touch | Avoid |
 | --- | --- | --- |
-| New LLM vendor | `agent-runtime/models/*` + env | Runtime commerce branches |
+| New LLM vendor | `ai-models/*` + env | Runtime commerce branches |
 | New read tool | `sales-tool-registry` + tools service | Exposing writes to the model |
 | Stronger understanding | `sales-state` / conversation-context | Parallel state tables |
 | Rollout control | `SALES_ENGINE_MODE` (+ future agent field) | Global force-enable without eval |

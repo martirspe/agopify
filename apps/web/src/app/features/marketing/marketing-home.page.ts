@@ -11,7 +11,7 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
-import { DsIconComponent, DsLinkComponent } from '@agopify/ui';
+import { DsAppearanceComponent, DsIconComponent, DsLinkComponent } from '@agopify/ui';
 import { MarketingDemoComponent } from './marketing-demo.component';
 import { MarketingFeaturesComponent } from './marketing-features.component';
 import { MarketingFooterComponent } from './marketing-footer.component';
@@ -22,6 +22,7 @@ import { installMarketingSeo } from './marketing-seo';
 @Component({
   selector: 'app-marketing-home',
   imports: [
+    DsAppearanceComponent,
     DsIconComponent,
     DsLinkComponent,
     MarketingDemoComponent,

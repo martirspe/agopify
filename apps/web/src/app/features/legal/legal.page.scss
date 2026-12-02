@@ -30,6 +30,12 @@
   }
 }
 
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+
 .topbar__login {
   display: inline-flex;
   align-items: center;
@@ -333,6 +339,12 @@ tr:last-child td {
 
 @media print {
   :host {
+    --ds-color-text-primary: CanvasText;
+    --ds-color-text-secondary: CanvasText;
+    --ds-color-bg: Canvas;
+    --ds-color-surface: Canvas;
+    --ds-color-border: GrayText;
+    color: CanvasText;
     background: none;
   }
 

@@ -35,7 +35,7 @@ ds-select .ds-select-trigger:disabled, ds-select > select:disabled { opacity: .5
 ds-select .ds-select-options {
   box-sizing: border-box; position: fixed; inset: auto; margin: 0; padding: var(--ds-space-2);
   border: 1px solid var(--select-border); border-radius: var(--select-radius);
-  background: var(--select-bg); color: var(--select-text); box-shadow: var(--ds-shadow-dropdown);
+  background: var(--ds-color-popover, var(--select-bg)); color: var(--select-text); box-shadow: var(--ds-shadow-dropdown);
   overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   font: inherit; font-size: var(--ds-control-font-size, 1rem);
 }

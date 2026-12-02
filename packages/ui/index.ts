@@ -21,3 +21,4 @@ export * from './src/sticky-edge/ds-sticky-edge.directive';
 export * from './src/banner/ds-banner.component';
 export * from './src/toast/ds-toast.component';
 export * from './src/toast/ds-toast.service';
+export * from './src/appearance/ds-appearance.component';

@@ -151,14 +151,15 @@ small {
 .pill {
   padding: 0.25rem 0.65rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ds-color-text-secondary) 14%, white);
+  background: var(--ds-color-surface-hover);
+  color: var(--ds-color-text-secondary);
   font-size: 0.8rem;
   font-weight: 700;
 }
 
 .pill--ok {
-  background: color-mix(in srgb, var(--ds-color-success) 18%, white);
-  color: #0b7a45;
+  background: var(--ds-color-success-bg, color-mix(in srgb, var(--ds-color-success) 18%, var(--ds-color-surface)));
+  color: var(--ds-color-success-text);
 }
 
 .store__grid {
@@ -208,7 +209,7 @@ small {
   border: 1px solid var(--ds-color-border);
   border-radius: var(--ds-radius-md);
   font: inherit;
-  background: #fff;
+  background: var(--ds-color-surface);
 }
 .card input.ng-invalid.ng-touched { border-color: var(--ds-color-danger); }
 .card textarea { resize: vertical; }

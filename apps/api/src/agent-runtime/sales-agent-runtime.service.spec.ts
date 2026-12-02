@@ -5,7 +5,7 @@ import { buildAgentContext, ConversationTurn } from './conversation-context';
 import { SalesAgentRuntimeService } from './sales-agent-runtime.service';
 import { CatalogProductView, SalesAgentToolsService } from './sales-agent-tools.service';
 import { initialSalesState } from './sales-state';
-import { createTestAiModelRouter } from './models/ai-model.test-utils';
+import { createTestAiModelRouter } from '../ai-models/ai-model.test-utils';
 
 const product: CatalogProductView = {
   id: 'product-1', handle: 'perfume-prueba', name: 'Perfume de prueba',

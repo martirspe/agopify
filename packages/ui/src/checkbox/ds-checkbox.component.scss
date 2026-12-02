@@ -96,6 +96,7 @@ ds-checkbox .ds-checkbox-label:hover:not(:has(input:disabled)) .ds-checkbox-cont
 
 ds-checkbox .ds-checkbox-control > input:checked + .ds-switch-track .ds-switch-thumb {
   transform: translateX(var(--ds-switch-travel));
+  background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
 }
 
 ds-checkbox .ds-checkbox-control > input:indeterminate + .ds-switch-track {
@@ -104,6 +105,7 @@ ds-checkbox .ds-checkbox-control > input:indeterminate + .ds-switch-track {
 
 ds-checkbox .ds-checkbox-control > input:indeterminate + .ds-switch-track .ds-switch-thumb {
   transform: translateX(calc(var(--ds-switch-travel) / 2));
+  background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
 }
 
 ds-checkbox .ds-checkbox-control > input:disabled + .ds-switch-track {

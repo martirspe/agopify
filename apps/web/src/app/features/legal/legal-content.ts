@@ -511,6 +511,7 @@ const cookies: LegalDoc = {
             ['agopify.refreshToken', 'Propia, necesaria (localStorage)', 'Renovar tu sesión sin pedirte la contraseña otra vez', 'Hasta que cierres sesión o pasen 30 días sin usar la consola'],
             ['Cloudflare Turnstile', 'De terceros, necesaria', 'Verificar que no eres un bot en el registro, el inicio de sesión y las invitaciones', 'Según la política de Cloudflare'],
             ['Cookies de Mercado Pago', 'De terceros, necesarias', 'Procesar el pago de tu plan y prevenir fraude; se cargan solo al pagar', 'Según la política de Mercado Pago'],
+            ['agopify-appearance', 'Propia, funcional', 'Recordar la apariencia elegida entre la web y la consola', '1 año'],
             ['agopify-site-consent-v1', 'Propia, necesaria', 'Guardar tus preferencias de cookies', '180 días'],
             ['_ga, _ga_*', 'Google Analytics, opcional', 'Medir visitas de la web principal', 'Según la configuración de Google, hasta 2 años'],
             ['_fbp, _fbc', 'Meta, opcional', 'Medir campañas en la web principal y asociar clics publicitarios', 'Según la configuración de Meta'],

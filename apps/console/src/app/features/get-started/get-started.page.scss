@@ -118,8 +118,8 @@
   min-height: 21.125rem; /* ~338px */
   padding: 0.5rem; /* 8px */
   border-radius: 1.25rem; /* 20px */
-  background: color-mix(in srgb, #fff 92%, #f1f1f1);
-  box-shadow: var(--card-shadow);
+  background: color-mix(in srgb, var(--ds-color-surface) 92%, var(--ds-color-bg));
+  box-shadow: var(--ds-home-card-shadow, var(--card-shadow));
   overflow: clip;
   text-decoration: none;
   color: inherit;
@@ -127,8 +127,13 @@
 }
 
 .home-card:hover {
-  box-shadow: var(--card-hover-shadow);
+  box-shadow: var(--ds-home-card-hover-shadow, var(--card-hover-shadow));
   transform: translateY(-0.25rem);
+}
+
+.home-card:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 3px;
 }
 
 .home-card:active {
@@ -142,8 +147,8 @@
   flex: 0 0 auto;
   height: 8.75rem; /* 140px — measured card media */
   border-radius: 0.75rem; /* 12px */
-  background: #f5f6f7;
-  color: #707070;
+  background: var(--ds-home-media-bg, #f5f6f7);
+  color: var(--ds-console-text-secondary);
   overflow: hidden;
 }
 
@@ -152,13 +157,13 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0.625rem 0 rgb(168 177 185 / 12%);
+  box-shadow: var(--ds-home-media-shadow, inset 0 0 0.625rem 0 rgb(168 177 185 / 12%));
   pointer-events: none;
 }
 
 .home-card__media--done {
   color: var(--ds-color-success-text, #0f7a3a);
-  background: color-mix(in srgb, var(--ds-color-success-text, #0f7a3a) 8%, #f5f6f7);
+  background: var(--ds-color-success-bg, color-mix(in srgb, var(--ds-color-success-text, #0f7a3a) 8%, #f5f6f7));
 }
 
 .home-card__media--tasks {
@@ -181,10 +186,8 @@
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 0.75rem;
-  background: #fff;
-  box-shadow:
-    inset 0 0 0 1px rgb(20 24 28 / 9%),
-    inset 0 1px 0 0 rgb(255 255 255 / 88%);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-home-media-shadow, inset 0 0 0 1px rgb(20 24 28 / 9%), inset 0 1px 0 0 rgb(255 255 255 / 88%));
 }
 
 .home-card__body {
@@ -206,7 +209,7 @@
 
 .home-card__body-text {
   margin: 0;
- color: #707070; /* card description */
+ color: var(--ds-console-text-secondary); /* card description */
   font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.375;
@@ -229,22 +232,18 @@
   margin-block-start: 0.75rem; /* spacing token */
   padding: 0.25rem 0.625rem;
   border-radius: 9999px;
-  background: #fff;
-  color: #000;
+  background: var(--ds-color-surface);
+  color: var(--ds-console-text);
   font-size: 0.75rem; /* design token */
   font-weight: 500;
   line-height: 1rem;
   letter-spacing: -0.01em;
-  box-shadow:
-    0 0 0 0.0625rem rgb(0 0 0 / 7%),
-    0 0.125rem 1.25rem rgb(0 0 0 / 3%),
-    0 0.3125rem 1.25rem rgb(0 0 0 / 3%),
-    0 0.5rem 3.75rem rgb(0 0 0 / 3%);
+  box-shadow: var(--ds-home-cta-shadow, 0 0 0 1px rgb(0 0 0 / 7%), var(--ds-shadow-sm));
   transition: background-color 150ms ease, transform 150ms ease;
 }
 
 .home-card:hover .home-card__cta {
-  background: #f2f2f2;
+  background: var(--ds-color-surface-hover);
 }
 
 .home-card:active .home-card__cta {

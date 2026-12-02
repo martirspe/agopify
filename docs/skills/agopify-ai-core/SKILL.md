@@ -20,7 +20,7 @@ AI Core is **not** a greenfield rewrite. The durable sales engine (`sales-engine
 | --- | --- |
 | Durable inbox / outbox | `conversations/sales-gateway.service.ts` |
 | Orchestration | `agent-runtime/sales-agent-runtime.service.ts` |
-| Model port / OpenAI / router | `agent-runtime/models/` |
+| Model port / OpenAI / router | `ai-models/` |
 | Tools / memory / search / state | `sales-tool-registry`, `sales-memory`, `sales-search`, `sales-state` |
 | Mode | `SALES_ENGINE_MODE`: `legacy` \| `sales-engine-v2` \| `ai-core` (alias of v2) |
 | Per-agent override | `SalesAgent.aiRuntimeMode`: `inherit` \| `ai_core` \| `legacy` |

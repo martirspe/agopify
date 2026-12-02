@@ -268,7 +268,12 @@ describe('console navigation', () => {
     expect(fixture.componentInstance.railCollapsed()).toBe(false);
     expect(fixture.componentInstance.navCollapsed()).toBe(false);
     expect(fixture.nativeElement.querySelector('aside[aria-label="Ajustes de sección"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#console-navigation button[role="menuitem"]')?.textContent).toContain('Cerrar sesión');
+    const nav: HTMLElement = fixture.nativeElement.querySelector('#console-navigation');
+    const account = nav.querySelector('#console-account-menu');
+    const appearance = account?.querySelector<HTMLButtonElement>('ds-appearance button[role="menuitem"]');
+    expect(appearance?.textContent).toContain('Apariencia');
+    expect(nav.querySelectorAll('ds-appearance')).toHaveLength(1);
+    expect(account?.textContent).toContain('Cerrar sesión');
     expect(fixture.nativeElement.querySelector('#console-navigation > button[role="menuitem"]')).toBeNull();
   });
   it('matches accents and variant SKUs, scopes results, wraps keyboard selection and opens the real catalog', async () => {

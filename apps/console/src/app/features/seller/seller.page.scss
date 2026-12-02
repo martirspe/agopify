@@ -189,7 +189,7 @@
 }
 
 .preset.is-active {
-  border-color: var(--ds-color-ink);
+  border-color: var(--ds-color-selected, var(--ds-color-ink));
   background: color-mix(in srgb, var(--ds-color-primary) 22%, var(--ds-color-surface));
 }
 
@@ -227,7 +227,7 @@
 }
 
 .technique.is-on {
-  border-color: var(--ds-color-ink);
+  border-color: var(--ds-color-selected, var(--ds-color-ink));
   background: color-mix(in srgb, var(--ds-color-primary) 16%, var(--ds-color-surface));
 }
 
@@ -296,7 +296,7 @@
 }
 
 .link-btn {
-  color: var(--ds-color-ink);
+  color: var(--ds-console-text);
   font-weight: 700;
 }
 
@@ -384,11 +384,11 @@ textarea {
   min-height: 0;
   margin: 0;
   padding: 0;
-  accent-color: var(--ds-color-ink);
+  accent-color: var(--ds-color-selected, var(--ds-color-ink));
 }
 
 .segmented label:has(input:checked) {
-  border-color: var(--ds-color-ink);
+  border-color: var(--ds-color-selected, var(--ds-color-ink));
   background: color-mix(in srgb, var(--ds-color-primary) 22%, var(--ds-color-surface));
 }
 

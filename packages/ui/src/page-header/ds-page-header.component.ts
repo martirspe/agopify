@@ -168,7 +168,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       top: calc(var(--ds-page-header-height) - var(--ds-border-width));
       height: 1px;
       z-index: 1;
-      background: rgb(0 0 0 / 7%);
+      background: var(--ds-page-header-divider, rgb(0 0 0 / 7%));
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--ds-motion-fast, 120ms) var(--ds-ease-out, ease);
@@ -269,7 +269,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
     }
 
     .ds-page-header__back-fill {
-      background: #fff;
+      background: var(--ds-color-surface);
     }
 
     .ds-page-header__back-ring {
@@ -300,7 +300,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
     }
 
     .ds-page-header__back:hover:not(:disabled):not(.is-disabled) .ds-page-header__back-fill {
-      background: #f7f7f7;
+      background: var(--ds-color-surface-hover, #f7f7f7);
     }
 
     .ds-page-header__back:focus-visible {
@@ -339,7 +339,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       padding: 0;
       border: 0;
       background: none;
-      color: rgb(74 74 74);
+      color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
       font-family: var(--ds-font-console, var(--ds-font-ui));
       font-size: 0.8125rem; /* 13px */
       font-weight: 500;
@@ -353,6 +353,11 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
 
     .ds-page-header__crumb:hover:not(:disabled):not(.is-disabled) {
       color: var(--ds-console-text, var(--ds-color-text-primary));
+    }
+
+    .ds-page-header__crumb:focus-visible {
+      outline: 2px solid var(--ds-color-focus-ring);
+      outline-offset: 2px;
     }
 
     .ds-page-header__crumb:disabled,
@@ -393,7 +398,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       box-sizing: border-box;
       height: 1.25rem; /* 20px */
       padding: 0 0.25rem; /* 0 4px — measured Admin breadcrumb-divider */
-      color: rgb(74 74 74);
+      color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
       font-family: var(--ds-font-console, var(--ds-font-ui));
       font-size: 0.8125rem; /* 13px */
       font-weight: 400;
@@ -426,10 +431,10 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       overflow: hidden;
       font-family: var(--ds-font-console, var(--ds-font-ui));
       font-size: 0.8125rem; /* 13px */
-      font-weight: 500;
+      font-weight: var(--ds-console-type-page-weight, 500);
       line-height: 1.75rem; /* 28px */
       letter-spacing: -0.01em;
-      color: rgb(16 16 16);
+      color: var(--ds-console-text, var(--ds-color-text-primary));
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -486,7 +491,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       padding: 0;
       border: 0;
       border-radius: var(--ds-radius-pill);
-      background: #fff;
+      background: var(--ds-color-surface);
       box-shadow:
         rgb(0 0 0 / 7%) 0 0 0 1px,
         rgb(0 0 0 / 3%) 0 2px 20px 0,

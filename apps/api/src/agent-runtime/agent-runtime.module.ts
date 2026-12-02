@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AiModelsModule } from '../ai-models/ai-models.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -8,12 +9,10 @@ import { SalesInfrastructureModule } from './sales-infrastructure.module';
 import { SalesToolRegistry } from './sales-tool-registry.service';
 import { SalesEngineController } from './sales-engine.controller';
 import { SalesEngineOpsService } from './sales-engine-ops.service';
-import { AI_MODEL_PROVIDERS } from './models/ai-model.provider';
-import { AiModelRouter } from './models/ai-model.router';
-import { OpenAiChatProvider } from './models/openai-chat.provider';
 
 @Module({
   imports: [
+    AiModelsModule,
     OrdersModule,
     PaymentsModule,
     KnowledgeModule,
@@ -21,18 +20,11 @@ import { OpenAiChatProvider } from './models/openai-chat.provider';
   ],
   controllers: [SalesEngineController],
   providers: [
-    OpenAiChatProvider,
-    {
-      provide: AI_MODEL_PROVIDERS,
-      useFactory: (openai: OpenAiChatProvider) => [openai],
-      inject: [OpenAiChatProvider],
-    },
-    AiModelRouter,
     SalesAgentRuntimeService,
     SalesAgentToolsService,
     SalesToolRegistry,
     SalesEngineOpsService,
   ],
-  exports: [SalesAgentRuntimeService, SalesAgentToolsService, AiModelRouter],
+  exports: [SalesAgentRuntimeService, SalesAgentToolsService],
 })
 export class AgentRuntimeModule {}

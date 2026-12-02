@@ -17,6 +17,9 @@
   --color-divider: var(--ds-color-divider);
   --color-primary: var(--ds-color-primary);
   --color-ink: var(--ds-color-ink);
+  --color-selected: var(--ds-color-selected, var(--ds-color-ink));
+  --color-on-selected: var(--ds-color-on-selected, var(--ds-color-on-ink));
+  --color-on-ink: var(--ds-color-on-ink);
   --color-danger: var(--ds-color-danger);
   --color-danger-text: var(--ds-color-danger-text);
   --color-warning: var(--ds-color-warning);
@@ -77,14 +80,14 @@
   --ds-color-divider: var(--ds-console-border);
   --ds-color-text-primary: var(--ds-console-text);
   --ds-color-text-secondary: var(--ds-console-text-secondary);
-  --ds-color-focus-ring: #005bd3;
-  --ds-color-danger: #d72c0d;
-  --ds-color-danger-text: #8e1f0b;
+  --ds-color-focus-ring: var(--ds-console-focus-ring);
+  --ds-color-danger: var(--ds-console-danger, #d72c0d);
+  --ds-color-danger-text: var(--ds-console-danger-text);
   --ds-color-warning: #ffb800;
-  --ds-color-warning-text: #916a00;
-  --ds-color-info: #005bd3;
-  --ds-color-info-text: #004299;
-  --ds-color-success-text: #0c5132;
+  --ds-color-warning-text: var(--ds-console-warning-text);
+  --ds-color-info: var(--ds-console-info, #005bd3);
+  --ds-color-info-text: var(--ds-console-info-text);
+  --ds-color-success-text: var(--ds-console-success-text);
   --ds-type-sm: var(--ds-console-type-sm);
   --ds-type-lg: var(--ds-console-type-lg);
   --ds-type-page: var(--ds-console-type-page);
@@ -103,12 +106,7 @@
   --ds-gutter: 1rem; /* console content inset ~16px */
   --ds-shadow-sm: 0 1px 0 rgb(0 0 0 / 5%);
  /* design token (menú de cuenta / búsqueda). */
-  --ds-shadow-dropdown:
-    0 0.125rem 0.125rem -0.0625rem rgb(0 0 0 / 6%),
-    0 0.1875rem 0.25rem -0.125rem rgb(0 0 0 / 6%),
-    0 0.375rem 0.5rem -0.1875rem rgb(0 0 0 / 6%),
-    0 0.75rem 1rem -0.25rem rgb(0 0 0 / 6%),
-    0 0 0 0.0625rem rgb(0 0 0 / 8%);
+
   @apply tw:font-ui tw:text-body tw:leading-normal tw:text-foreground tw:bg-canvas;
  font-feature-settings: 'calt' 0; /* consola */
   font-optical-sizing: auto;
@@ -327,7 +325,7 @@
 @utility console-filter-chip {
   @apply tw:inline-flex tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-sm tw:border tw:border-solid tw:border-border tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-foreground;
   &:is(button) { @apply tw:cursor-pointer tw:hover:border-ink; }
-  &[aria-pressed='true'] { @apply tw:border-ink tw:bg-ink tw:text-surface; }
+  &[aria-pressed='true'] { @apply tw:border-selected tw:bg-selected tw:text-on-selected; }
 }
 
 @utility console-list-skeleton {
@@ -795,7 +793,7 @@
   display: grid;
   gap: 0.125rem; /* spacing token on medium+ menus */
   padding-block-start: 0.375rem; /* space-150 after store row */
-  border-block-start: 1px solid #f2f2f2; /* nav color token */
+  border-block-start: 1px solid var(--ds-console-border); /* nav color token */
 }
 
 @utility console-account-menu__profile {
@@ -865,11 +863,21 @@
     white-space: nowrap;
   }
   &:hover {
-    background: #f7f7f7;
+    background: var(--ds-color-surface-hover);
   }
   &:focus-visible {
     outline: 2px solid var(--ds-color-focus-ring, #005bd3);
     outline-offset: -2px;
+  }
+}
+
+[class~='tw:console-account-menu__section'] ds-appearance button[role='menuitem'] {
+  @apply tw:console-account-menu__item;
+
+  > small {
+    margin-inline-start: auto;
+    color: var(--ds-color-text-secondary);
+    font-size: var(--ds-type-caption);
   }
 }
 
@@ -1207,8 +1215,8 @@
   margin-inline: auto;
   padding: 0.25rem 0.625rem; /* space-100 / space-250 */
   border-radius: 9999px;
-  background: #fff;
-  color: #000 !important;
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text-primary) !important;
   font-size: 0.75rem; /* --p-font-size-300 */
   font-weight: 500;
   line-height: 1.25rem;
@@ -1225,7 +1233,7 @@
     transform var(--ds-motion-fast) var(--ds-ease-out);
 
   &:hover {
-    background: #f2f2f2;
+    background: var(--ds-color-surface-hover);
   }
 
   &:active {
@@ -1491,12 +1499,12 @@
   color: var(--ds-console-text, var(--ds-color-text-primary));
   cursor: pointer;
   &:hover {
-    background: #fafafa;
+    background: var(--ds-color-surface-hover);
   }
   &[aria-selected='true'],
   &[aria-pressed='true'],
   &.is-selected {
-    background: #f7f7f7;
+    background: var(--ds-color-surface-hover);
     box-shadow: var(--ds-console-card-shadow-selected);
   }
   &:focus-visible {
@@ -1647,7 +1655,7 @@
   text-decoration: none;
   white-space: nowrap;
   &:hover {
-    background: #f7f7f7; /* nav color token */
+    background: var(--ds-color-surface-hover); /* nav color token */
   }
 }
 
@@ -1667,7 +1675,7 @@
   overflow: auto;
   border: 0;
   background: transparent;
-  color: #101010;
+  color: var(--ds-console-text);
   &::backdrop {
     background: #000000b5; /* nav color token */
   }
@@ -1683,7 +1691,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 1.5rem; /* 24px */
-  background: #fff;
+  background: var(--ds-color-surface);
   box-shadow:
     0 2px 3px -1px rgb(0 0 0 / 6%),
     0 4px 6px -2px rgb(0 0 0 / 6%),
@@ -1704,9 +1712,9 @@
   min-height: 2.5rem; /* height token inner */
   margin-block-end: 0.75rem; /* spacing token */
   padding: 0.75rem 2.5rem 0.5rem 0.75rem; /* 12px 40px 8px 12px */
-  border-block-end: 1px solid #f2f2f2; /* nav color token */
-  background: #fff;
-  color: #4a4a4a;
+  border-block-end: 1px solid var(--ds-console-border); /* nav color token */
+  background: var(--ds-color-surface);
+  color: var(--ds-console-text-secondary);
 }
 
 @utility console-search-panel__input {
@@ -1716,7 +1724,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: #101010;
+  color: var(--ds-console-text);
   font-family: var(--ds-font-ui);
   font-size: 0.8125rem; /* body-medium 13px */
   font-weight: 400;
@@ -1744,10 +1752,10 @@
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: #4a4a4a;
+  color: var(--ds-console-text-secondary);
   cursor: pointer;
   &:hover {
-    color: #101010;
+    color: var(--ds-console-text);
   }
 }
 
@@ -1774,7 +1782,7 @@
   border: 0;
   border-radius: 0.5rem; /* 8px */
   background: rgb(0 0 0 / 5%);
-  color: #4a4a4a;
+  color: var(--ds-console-text-secondary);
   font-family: var(--ds-font-ui);
   font-size: 0.75rem !important; /* 12px — beat console text-body */
   font-weight: 500 !important;
@@ -1813,7 +1821,7 @@
 @utility console-search-panel__group {
   margin: 0;
   padding: 0.5rem 0.75rem 0.25rem;
-  color: #4a4a4a;
+  color: var(--ds-console-text-secondary);
   font-size: 0.75rem;
   font-weight: 550;
 }
@@ -1828,12 +1836,12 @@
   border: 0;
   border-radius: 0.75rem;
   background: transparent;
-  color: #101010;
+  color: var(--ds-console-text);
   text-align: start;
   cursor: pointer;
   &:hover,
   &.is-active {
-    background: #f7f7f7;
+    background: var(--ds-color-surface-hover);
   }
 }
 
@@ -1851,7 +1859,7 @@
   }
   & small {
     overflow: hidden;
-    color: #4a4a4a;
+    color: var(--ds-console-text-secondary);
     font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1868,7 +1876,7 @@
   text-align: center;
   & p {
     margin: 0;
-    color: #101010;
+    color: var(--ds-console-text);
     font-size: 0.9375rem; /* bodyLg 15px */
     font-weight: 400;
     line-height: 1.375rem;
@@ -1881,7 +1889,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 1rem 0.75rem;
-  color: #4a4a4a;
+  color: var(--ds-console-text-secondary);
   font-size: 0.8125rem;
 }
 
@@ -1895,7 +1903,7 @@
   min-height: 2rem; /* measured ~32px action row */
   padding: 0 0.75rem 0.5rem;
   border: 0;
-  background: #fff;
+  background: var(--ds-color-surface);
 }
 
 @utility console-search-panel__open {
@@ -1914,7 +1922,7 @@
   line-height: 1.25rem;
   cursor: pointer;
   &:hover:not(:disabled) {
-    color: #4a4a4a;
+    color: var(--ds-console-text-secondary);
   }
   &:disabled {
     opacity: 1;
@@ -1928,8 +1936,8 @@
     height: 1.25rem;
     padding: 0 0.25rem;
     border-radius: 0.25rem;
-    background: #f1f1f1;
-    color: #616161;
+    background: var(--ds-color-bg);
+    color: var(--ds-console-text-secondary);
     font-family: inherit;
     font-size: 0.6875rem;
     font-weight: 500;

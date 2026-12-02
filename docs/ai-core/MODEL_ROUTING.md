@@ -26,7 +26,7 @@ Adapters apply timeout via `AbortSignal`. Runtime keeps deterministic fallback w
 
 ## Adding a provider
 
-1. Implement `AiModelProvider` under `agent-runtime/models/`.  
+1. Implement `AiModelProvider` under `ai-models/`.
 2. Register in module + router map.  
 3. Document env secrets in both `.env*.example`.  
 4. Add unit tests with mocked HTTP; never commit keys.

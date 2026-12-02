@@ -98,7 +98,7 @@ figcaption {
   width: var(--ds-space-8);
   height: var(--ds-space-8);
   border-radius: var(--ds-radius-sm);
-  color: var(--ds-color-primary);
+  color: var(--ds-marketing-emphasis);
   background: color-mix(in srgb, var(--ds-color-primary) 11%, transparent);
 }
 
@@ -181,7 +181,7 @@ figcaption {
   display: flex;
   align-items: center;
   gap: var(--ds-space-1);
-  color: var(--ds-color-primary);
+  color: var(--ds-marketing-emphasis);
   font-weight: 700;
 }
 

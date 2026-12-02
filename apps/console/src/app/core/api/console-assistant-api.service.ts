@@ -44,14 +44,13 @@ export class ConsoleAssistantApiService {
   ensureLoaded(): Promise<void> {
     const identity = this.readIdentity();
     if (!identity) {
-      this.ready.set(false);
+      this.clearLocal();
       return Promise.resolve();
     }
     const key = `${identity.userId}:${identity.tenantId}`;
     if (this.identityKey !== key) {
+      this.clearLocal();
       this.identityKey = key;
-      this.loadPromise = null;
-      this.ready.set(false);
       this.hydrateFromCache(identity);
     }
     this.loadPromise ??= this.refresh(identity);
@@ -74,8 +73,16 @@ export class ConsoleAssistantApiService {
     }
   }
 
-  reply(prompt: string, history: Array<{ role: 'user' | 'assistant'; text: string }> = []): Promise<ConsoleAssistantReply> {
-    return firstValueFrom(this.http.post<ConsoleAssistantReply>(`${this.base}/reply`, { prompt, history }).pipe(timeout(15_000)));
+  async reply(prompt: string, history: Array<{ role: 'user' | 'assistant'; text: string }> = [], currentModule?: string): Promise<ConsoleAssistantReply> {
+    const identity = this.readIdentity();
+    const reply = await firstValueFrom(this.http.post<ConsoleAssistantReply>(
+      `${this.base}/reply`, { prompt, history, currentModule },
+    ).pipe(timeout(15_000)));
+    const current = this.readIdentity();
+    if (!identity || current?.userId !== identity.userId || current.tenantId !== identity.tenantId) {
+      throw new Error('Assistant session changed');
+    }
+    return reply;
   }
 
   /** Optimistic list replace + persist each changed conversation. */
@@ -145,8 +152,11 @@ export class ConsoleAssistantApiService {
   }
 
   private async refresh(identity: JwtIdentity): Promise<void> {
+    const key = `${identity.userId}:${identity.tenantId}`;
+    const isCurrent = () => this.identityKey === key;
     try {
       let state = await firstValueFrom(this.http.get<ConsoleAssistantState>(this.base));
+      if (!isCurrent()) return;
       if (!state.conversations.length) {
         const legacy = readLegacyConversations();
         if (legacy.length) {
@@ -160,11 +170,13 @@ export class ConsoleAssistantApiService {
               })),
             }),
           );
+          if (!isCurrent()) return;
           clearLegacyStorage();
         } else {
           const legacyMemory = readLegacyMemory();
           if (legacyMemory !== null && legacyMemory !== state.memoryEnabled) {
             await this.setMemoryEnabled(legacyMemory);
+            if (!isCurrent()) return;
             clearLegacyStorage();
             state = { ...state, memoryEnabled: legacyMemory };
           }
@@ -178,9 +190,9 @@ export class ConsoleAssistantApiService {
       this.writeCache(identity);
       this.ready.set(true);
     } catch {
-      this.ready.set(true);
+      if (isCurrent()) this.ready.set(true);
     } finally {
-      this.loadPromise = null;
+      if (isCurrent()) this.loadPromise = null;
     }
   }
 

@@ -1,4 +1,5 @@
 @use './styles/tokens';
+@use '../../../packages/design-tokens/appearance';
 @use '../../../packages/ui/src/checkbox/checkbox-control' as checkbox;
 @use '../../../packages/ui/src/sticky-edge/ds-sticky-edge' as stickyEdge;
 
@@ -211,9 +212,7 @@ button {
 }
 [class~='tw:console-scope'] ds-select .ds-select-trigger:hover:not(:disabled),
 [class~='tw:console-scope'] ds-select > select:hover:not(:disabled) {
-  box-shadow:
-    rgb(0 0 0 / 4%) 0 1px 2px 0,
-    rgb(0 0 0 / 12%) 0 0 0 1px;
+  box-shadow: var(--ds-console-field-shadow-hover, rgb(0 0 0 / 4%) 0 1px 2px 0, rgb(0 0 0 / 12%) 0 0 0 1px);
 }
 [class~='tw:console-scope'] ds-select .ds-select-trigger:focus-visible,
 [class~='tw:console-scope'] ds-select > select:focus-visible {
@@ -313,7 +312,7 @@ button {
 [class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger[aria-expanded='true'],
 [class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-secondary']:hover,
 [class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-link']:hover {
-  background: #f7f7f7 !important;
+  background: var(--ds-color-surface-hover) !important;
 }
 
 [class~='tw:console-scope'] .ds-page-header__actions .ds-button--primary {
@@ -516,7 +515,7 @@ button {
 }
 
 .cat-picker__back:hover {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .cat-picker__list {
@@ -534,7 +533,7 @@ button {
 }
 
 .cat-picker__row.is-selected {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .cat-picker__option,
@@ -573,7 +572,7 @@ button {
 
 .cat-picker__drill:hover,
 .cat-picker__option:hover {
-  background: #ebebeb;
+  background: var(--ds-console-border);
 }
 
 .cat-picker__empty {
@@ -601,7 +600,7 @@ button {
 }
 
 .cat-picker__clear:hover {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .field-grid--three {
@@ -761,7 +760,7 @@ button {
   min-height: 1.75rem;
   padding: 0.15rem 0.2rem 0.15rem 0.45rem;
   border-radius: 0.5rem;
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
   color: var(--ds-color-text-primary);
   font-size: 0.8125rem;
   line-height: 1.2;
@@ -816,7 +815,7 @@ button {
   padding: 0.15rem 0.55rem 0.15rem 0.35rem;
   border: 1px solid var(--ds-color-border);
   border-radius: 0.5rem;
-  background: #f7f7f7;
+  background: var(--ds-color-surface-hover);
   color: var(--ds-color-text-secondary);
   font: inherit;
   font-size: 0.8125rem;
@@ -842,7 +841,7 @@ button {
 .cat-meta__add:hover,
 .cat-meta__chip-remove:hover,
 .cat-meta__clear:hover {
-  background: #ebebeb;
+  background: var(--ds-console-border);
   color: var(--ds-color-text-primary);
 }
 
@@ -924,7 +923,7 @@ button {
 }
 
 .cat-meta__option:hover {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .cat-meta__check {
@@ -933,7 +932,7 @@ button {
   height: 1rem;
   border: 1.5px solid #8a8a8a;
   border-radius: 0.25rem;
-  background: #fff;
+  background: var(--ds-color-surface);
 }
 
 .cat-meta__option.is-selected .cat-meta__check {
@@ -970,7 +969,7 @@ button {
 }
 
 .cat-meta__new-entry:hover:not(:disabled) {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .cat-meta__new-entry:disabled {
@@ -993,7 +992,7 @@ button {
   padding: 0.2rem 0.65rem 0.2rem 0.45rem;
   border: 1px solid var(--ds-color-border);
   border-radius: 0.5rem;
-  background: #f7f7f7;
+  background: var(--ds-color-surface-hover);
   color: var(--ds-color-text-primary);
   font: inherit;
   font-size: 0.8125rem;
@@ -1001,7 +1000,7 @@ button {
 }
 
 .cat-meta__suggest-pill:hover {
-  background: #ebebeb;
+  background: var(--ds-console-border);
 }
 
 .cat-meta.is-collapsed .cat-meta__head {

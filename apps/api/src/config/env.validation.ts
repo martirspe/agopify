@@ -28,7 +28,7 @@ class EnvironmentVariables {
   /** `ai-core` ≈ durable path; `shadow` = durable process without customer send. */
   @IsOptional() @IsIn(['legacy', 'sales-engine-v2', 'ai-core', 'shadow'])
   SALES_ENGINE_MODE?: string;
-  /** Chat provider id registered in agent-runtime/models (default openai). */
+  /** Chat provider id registered in ai-models (default openai). */
   @IsOptional() @IsIn(['openai'])
   SALES_MODEL_PROVIDER?: string;
   @IsOptional() @IsIn(['openai'])

@@ -3,7 +3,10 @@
 <header class="topbar print-hide">
   <div class="topbar__inner ds-page-shell">
     <a class="topbar__brand" routerLink="/">Agopify</a>
-    <a class="topbar__login" [href]="consoleUrl + '/auth/login'">Entrar</a>
+    <div class="topbar__actions">
+      <ds-appearance [compact]="true" />
+      <a class="topbar__login" [href]="consoleUrl + '/auth/login'">Entrar</a>
+    </div>
   </div>
 </header>
 

@@ -60,8 +60,8 @@ import {
   buildAgentPrompt,
   toPersonality,
 } from './sales-playbook';
-import { AiModelRouter } from './models/ai-model.router';
-import type { AiChatMessage, AiToolDefinition } from './models/ai-model.types';
+import { AiModelRouter } from '../ai-models/ai-model.router';
+import type { AiChatMessage, AiToolDefinition } from '../ai-models/ai-model.types';
 import {
   multiQuestionPromptGuide,
   selectProcessingLane,

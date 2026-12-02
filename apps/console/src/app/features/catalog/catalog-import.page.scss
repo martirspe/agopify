@@ -184,7 +184,7 @@
   padding: 0 var(--ds-space-3);
   border: 1px solid var(--ds-color-border);
   border-radius: 999px;
-  background: #fff;
+  background: var(--ds-color-surface);
   color: inherit;
   font: inherit;
   font-size: 0.85rem;
@@ -192,9 +192,9 @@
 }
 
 .chips button.is-active {
-  border-color: var(--ds-color-ink);
-  background: var(--ds-color-ink);
-  color: #fff;
+  border-color: var(--ds-color-selected, var(--ds-color-ink));
+  background: var(--ds-color-selected, var(--ds-color-ink));
+  color: var(--ds-color-on-selected, #fff);
 }
 
 .table-wrap {

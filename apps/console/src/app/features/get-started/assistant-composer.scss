@@ -24,19 +24,19 @@
 .ac {
   --ac-avatar: 1.75rem;
   --ac-btn: 1.75rem;
-  --ac-icon: #4a4a4a;
-  --ac-placeholder: #616161;
-  --ac-border: #e3e3e3;
-  --ac-send-bg: #303030;
-  --ac-send-fg: #fff;
-  --ac-send-bg-hover: #1a1a1a;
+  --ac-icon: var(--ds-console-text-secondary);
+  --ac-placeholder: var(--ds-color-placeholder, #616161);
+  --ac-border: var(--ds-composer-border, #e3e3e3);
+  --ac-send-bg: var(--ds-color-selected, #303030);
+  --ac-send-fg: var(--ds-color-on-selected, #fff);
+  --ac-send-bg-hover: var(--ds-toggle-track-on-hover, #1a1a1a);
 
   position: relative;
   box-sizing: border-box;
   margin: 0;
   border: 1px solid var(--ac-border);
-  background: #fff;
-  color: #101010;
+  background: var(--ds-color-surface);
+  color: var(--ds-console-text);
   font-family: var(--ds-font-ui);
   overflow: visible;
   transition:
@@ -82,7 +82,7 @@
 
 .ac.is-active,
 .ac:focus-within {
-  border-color: #d4d4d4;
+  border-color: var(--ds-composer-focus-border, var(--ds-console-border));
   box-shadow:
     0 1px 0 rgb(0 0 0 / 5%),
     0 2px 4px rgb(0 0 0 / 6%),
@@ -136,7 +136,7 @@
   outline: none;
   resize: none;
   background: transparent;
-  color: #101010;
+  color: var(--ds-console-text);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 400;
@@ -200,7 +200,7 @@
 }
 
 .ac__btn:hover:not(:disabled) {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .ac__btn:disabled {
@@ -209,7 +209,7 @@
 }
 
 .ac__btn:focus-visible {
-  outline: 2px solid #3573f6;
+  outline: 2px solid var(--ds-color-focus-ring);
   outline-offset: 1px;
 }
 
@@ -248,7 +248,7 @@
 }
 
 .ac__pill:hover {
-  background: #f1f1f1;
+  background: var(--ds-color-bg);
 }
 
 .ac__dictation {
@@ -301,8 +301,8 @@
   margin: 0;
   padding: 0.35rem 0.5rem;
   border-radius: 0.5rem;
-  background: #fff;
-  color: #8e0b21;
+  background: var(--ds-color-surface);
+  color: var(--ds-color-danger-text);
   font-size: 0.75rem;
   line-height: 1rem;
   box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
@@ -335,7 +335,7 @@
   max-width: min(14.625rem, 70vw);
   padding: 0.25rem;
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--ds-color-surface);
   overflow: hidden;
   box-shadow:
     0 0.5rem 1.5rem -0.5rem rgb(0 0 0 / 28%),
@@ -365,7 +365,7 @@
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: #101010;
+  color: var(--ds-console-text);
   font-family: inherit;
   font-size: 0.8125rem;
   font-weight: 400;
@@ -376,7 +376,7 @@
 }
 
 .ac__plus-item:hover:not(:disabled) {
-  background: #f7f7f7;
+  background: var(--ds-color-surface-hover);
 }
 
 .ac__plus-item:disabled {
@@ -397,7 +397,7 @@
   place-items: center;
   width: 1.25rem;
   height: 1.25rem;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
   flex-shrink: 0;
 }
 
@@ -414,7 +414,7 @@
   align-items: center;
   gap: 0.25rem;
   margin-inline-start: auto;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
   flex-shrink: 0;
 }
 
@@ -427,7 +427,7 @@
   height: 1.25rem;
   border-radius: 0.375rem;
   background: #00000014;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1;
@@ -440,7 +440,7 @@
   height: 1.125rem;
   overflow: hidden;
   border-radius: 0.25rem;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
 }
 
 .ac__plus-divider {
@@ -459,7 +459,7 @@
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: #606060;
+  color: var(--ds-console-text-secondary);
   flex-shrink: 0;
   cursor: default;
 }
@@ -478,7 +478,7 @@
   padding: 0 0.0625rem;
   border: 0.0625rem solid #606060;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--ds-color-surface);
   cursor: pointer;
   flex-shrink: 0;
   appearance: none;
@@ -507,7 +507,7 @@
 }
 
 .ac__switch[aria-checked='true'] .ac__switch-thumb {
-  background: #fff;
+  background: var(--ds-color-surface);
   translate: 0.75rem -50%;
 }
 
@@ -516,7 +516,7 @@
   width: 1px;
   height: 1rem;
   margin-inline: 0.375rem;
-  background: #e3e3e3;
+  background: var(--ds-console-border);
   flex-shrink: 0;
 }
 

@@ -11,6 +11,7 @@ import { billingHistoryCsv, BILLING_STATUS_LABELS } from './billing-history.csv'
   selector: 'app-billing-history-page',
   imports: [RouterLink, DsBannerComponent, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsPageHeaderComponent, DsSelectComponent],
   templateUrl: './billing-history.page.html',
+  styleUrl: './billing-history.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BillingHistoryPage {

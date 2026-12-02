@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { interval } from 'rxjs';
 import { DsButtonComponent } from '@agopify/ui';
@@ -75,6 +75,12 @@ const PLACEHOLDERS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GetStartedPage implements OnInit {
+  private readonly agoSource = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('ago');
+  readonly agoStart = [
+    { source: 'integration', label: 'Conectar mi tienda e importar productos', link: '/commerce-integrations' },
+    { source: 'import', label: 'Preparar mi carpeta de importación', link: '/products/import' },
+    { source: 'manual', label: 'Añadir mi primer producto', link: '/products' },
+  ].find(step => step.source === this.agoSource);
   private readonly agents = inject(AgentsApiService);
   private readonly catalog = inject(CatalogApiService);
   private readonly messaging = inject(MessagingApiService);
