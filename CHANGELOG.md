@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Métricas del negocio: añade una vista de evolución diaria con seis indicadores, comparaciones con el período anterior al mismo corte horario y gráficos de pedidos y mensajes.
+
 - Ago Atención actualiza el índice de búsqueda cuando un producto cambia de estado, para retirar los borradores y archivados de las recomendaciones.
 
 - Consola de negocios: el área de trabajo usa un fondo gris suave y los paneles tienen esquinas más compactas.

@@ -60,4 +60,21 @@ describe('Metrics summary recovery', () => {
     expect(page.isEmpty({ ...empty, agentMessages: 1 })).toBe(false);
     expect(page.formatMoney(12345, 'PEN')).toContain('123.45');
   });
+
+  it('shows the previous period comparison and changes the accessible daily series', async () => {
+    const { fixture } = await setup({
+      ...summary,
+      daily: [{ ...summary, date: '2026-10-08' }],
+      previous: { ...summary, revenueCents: 10000 },
+    });
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).toContain('+23.5%');
+    expect(element.querySelector('table')?.textContent).toContain('123.45');
+    const metric = element.querySelector<HTMLSelectElement>('#metrics-trend')!;
+    metric.value = 'paidOrders';
+    metric.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(element.querySelector('table thead')?.textContent).toContain('Pedidos pagados');
+    expect(element.querySelector('table td')?.textContent?.trim()).toBe('2');
+  });
 });

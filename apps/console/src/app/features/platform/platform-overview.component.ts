@@ -3,7 +3,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent } from '@agopify/ui';
 import type { PlatformOverview } from '../../core/api/platform-api.service';
-import { PlatformMetricsChartDirective } from './platform-metrics-chart.directive';
+import { MetricsChartDirective } from '../../shared/metrics-chart.directive';
 
 const states = [
   { key: 'active', filter: 'active', label: 'Planes activos', color: 'success-text', dot: 'tw:bg-success-text' },
@@ -22,7 +22,7 @@ const states = [
     DsEmptyStateComponent,
     DsFormSectionComponent,
     DsIconComponent,
-    PlatformMetricsChartDirective,
+    MetricsChartDirective,
   ],
   templateUrl: './platform-overview.component.html',
   styleUrl: './platform-overview.component.scss',

@@ -5,7 +5,7 @@
         <div class="chart">
           <div class="chart__plot" aria-hidden="true">
             @defer (on immediate) {
-              <div class="chart__canvas" [appPlatformMetricsChart]="{ kind: 'distribution', slices: statuses() }"></div>
+              <div class="chart__canvas" [appMetricsChart]="{ kind: 'distribution', slices: statuses() }"></div>
             }
           </div>
           <div class="chart__total">
@@ -50,7 +50,7 @@
     </p>
     @if (overview().expirationsByDay; as expirations) {
       @defer (on immediate) {
-        <div class="daily-chart" aria-hidden="true" [appPlatformMetricsChart]="{ kind: 'expirations', points: expirations }"></div>
+        <div class="daily-chart" aria-hidden="true" [appMetricsChart]="{ kind: 'expirations', points: expirations }"></div>
       } @placeholder {
         <div class="daily-chart" aria-hidden="true"></div>
       }
@@ -70,7 +70,7 @@
         <span>{{ registrationsTotal() === 1 ? 'negocio registrado' : 'negocios registrados' }}</span>
       </p>
       @defer (on immediate) {
-        <div class="daily-chart" aria-hidden="true" [appPlatformMetricsChart]="{ kind: 'registrations', points: registrations }"></div>
+        <div class="daily-chart" aria-hidden="true" [appMetricsChart]="{ kind: 'registrations', points: registrations }"></div>
       } @placeholder {
         <div class="daily-chart" aria-hidden="true"></div>
       }

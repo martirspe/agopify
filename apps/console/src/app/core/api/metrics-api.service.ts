@@ -3,19 +3,24 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
-export type MetricsSummary = {
-  periodDays: number;
-  from: string;
-  to: string;
-  currency: string;
+export type MetricsTotals = {
   conversations: number;
   inboundMessages: number;
   agentMessages: number;
   ordersCreated: number;
   paidOrders: number;
   revenueCents: number;
+};
+
+export type MetricsSummary = MetricsTotals & {
+  periodDays: number;
+  from: string;
+  to: string;
+  currency: string;
   conversionRate: number;
   unattendedOpen: number;
+  daily?: (MetricsTotals & { date: string })[];
+  previous?: MetricsTotals & { from: string; to: string };
 };
 
 @Injectable({ providedIn: 'root' })
