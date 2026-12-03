@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { DsConfirmService } from '@agopify/ui';
+import { CommerceIntegrationsApiService } from '../../core/api/commerce-integrations-api.service';
 import { IntegrationsPage } from './integrations.page';
 import { IntegrationsApiService, type IntegrationState } from '../../core/api/integrations-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
@@ -18,20 +19,45 @@ async function setup(states = [state], manager = true) {
   const live = { status: vi.fn<() => Promise<TikTokStatus>>().mockResolvedValue(tiktok), connect: vi.fn(), disconnect: vi.fn() };
   const confirm = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   const params = new BehaviorSubject(convertToParamMap({}));
+  const commerce = { list: vi.fn().mockResolvedValue([]) };
   const payment = { connected: true, checkoutEnabled: false, hasWebhookSecret: true };
   const payments = {
     get: vi.fn().mockResolvedValue(payment),
     setCheckoutAvailability: vi.fn().mockImplementation(async (checkoutEnabled: boolean) => ({ ...payment, checkoutEnabled })),
   };
-  TestBed.configureTestingModule({ imports: [IntegrationsPage], providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } } }, { provide: IntegrationsApiService, useValue: api }, { provide: MessagingApiService, useValue: { listChannels: async () => [], getWhatsAppSignupConfiguration: async () => ({ available: false, manualAvailable: true, canManage: manager, appId: null, graphVersion: 'v26.0', message: null }) } }, { provide: PaymentsApiService, useValue: payments }, { provide: LiveApiService, useValue: live }, { provide: AuthApiService, useValue: { isManager: () => manager } }, { provide: DsConfirmService, useValue: { confirm } }] });
+  TestBed.configureTestingModule({ imports: [IntegrationsPage], providers: [provideRouter([]), { provide: CommerceIntegrationsApiService, useValue: commerce }, { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } } }, { provide: IntegrationsApiService, useValue: api }, { provide: MessagingApiService, useValue: { listChannels: async () => [], getWhatsAppSignupConfiguration: async () => ({ available: false, manualAvailable: true, canManage: manager, appId: null, graphVersion: 'v26.0', message: null }) } }, { provide: PaymentsApiService, useValue: payments }, { provide: LiveApiService, useValue: live }, { provide: AuthApiService, useValue: { isManager: () => manager } }, { provide: DsConfirmService, useValue: { confirm } }] });
   const fixture = TestBed.createComponent(IntegrationsPage); fixture.detectChanges(); await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
-  return { payments, page: fixture.componentInstance, fixture, api, live, confirm, params };
+  return { commerce, payments, page: fixture.componentInstance, fixture, api, live, confirm, params };
 }
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })));
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('Integrations state and actions', () => {
+  it('reads saved commerce connections and distinguishes an unavailable list from an empty one', async () => {
+    const { page, commerce, fixture } = await setup();
+    const woo = () => page.cards().find(card => card.id === 'woocommerce')!;
+    expect(woo().status).toBe('ready');
+    commerce.list.mockResolvedValue([
+      { platform: 'woocommerce', status: 'DISCONNECTED' },
+      { platform: 'woocommerce', status: 'CONNECTED' },
+      { platform: 'magento', status: 'ERROR' },
+    ]);
+    await page.load();
+    fixture.detectChanges();
+    const row = Array.from(fixture.nativeElement.querySelectorAll('li') as NodeListOf<HTMLElement>)
+      .find(item => item.querySelector('h3')?.textContent === 'WooCommerce');
+    expect(row?.textContent).toContain('Conectado');
+    expect(row?.textContent).toContain('Ver conexión');
+    expect(page.cards().find(card => card.id === 'magento')?.status).toBe('attention');
+    commerce.list.mockRejectedValueOnce(new Error('offline'));
+    await page.load();
+    expect(woo().status).toBe('unknown');
+    expect(page.errorMessage()).toBeNull();
+    commerce.list.mockResolvedValue([{ platform: 'woocommerce', status: 'SYNCING' }]);
+    await page.load();
+    expect(woo().status).toBe('syncing');
+  });
   it('offers both WhatsApp modes and shows manual availability while Meta authorization is unavailable', async () => {
     const { page, fixture } = await setup();
     expect(page.cards().find(card => card.id === 'whatsapp')?.actions).toEqual([

@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -14,7 +18,8 @@ if (!isDevelopment || !(DATABASE_URL === localDatabase || (isDockerDevelopment &
 }
 
 const password = 'AgopifyDev2026!'; // Public fixture password for the local accounts.
-const tenant = { id: 'dev-seed-tenant', slug: 'negocio-de-prueba', name: 'Negocio de prueba' };
+const previousTenantName = 'Negocio de prueba';
+const tenant = { id: 'dev-seed-tenant', slug: 'negocio-de-prueba', name: 'Casa Norte' };
 const owner = {
   id: 'dev-seed-owner',
   email: 'consola@example.test',
@@ -34,15 +39,71 @@ const operators = [
     platformRole: 'ADMIN',
   },
 ];
+const products = [
+  {
+    id: 'dev-seed-product-taza',
+    handle: 'taza-de-ceramica',
+    name: 'Taza de cerámica',
+    descriptionShort: 'Taza de cerámica esmaltada de 350 ml.',
+    sku: 'DEMO-TAZA',
+    basePriceCents: 2990,
+    stockQty: 12,
+    photo: 'taza.jpg',
+    previousPhoto: '3322fe18be86e62c54201f828d3e27f7.jpg',
+  },
+  {
+    id: 'dev-seed-product-cuaderno',
+    handle: 'cuaderno-a5',
+    name: 'Cuaderno A5',
+    descriptionShort: 'Cuaderno de tapa dura con 80 hojas rayadas.',
+    sku: 'DEMO-CUADERNO',
+    basePriceCents: 2490,
+    stockQty: 8,
+    photo: 'cuaderno.jpg',
+    previousPhoto: '6d7fb05f0eec8f920194fb5356fd5886.jpg',
+  },
+  {
+    id: 'dev-seed-product-bolsa',
+    handle: 'bolsa-de-lona',
+    name: 'Bolsa de lona',
+    descriptionShort: 'Bolsa reutilizable de lona de algodón.',
+    sku: 'DEMO-BOLSA',
+    basePriceCents: 3590,
+    stockQty: 0,
+    photo: 'bolsa.jpg',
+    previousPhoto: '2db40c6835efe899207396f0fd62c983.jpg',
+  },
+];
 
+const apiDir = fileURLToPath(new URL('../', import.meta.url));
+const uploadsDir = resolve(apiDir, process.env.UPLOADS_DIR ?? 'uploads');
+const publicBase = 'http://localhost:3100/api/v1';
 const prisma = new PrismaClient({ datasourceUrl: DATABASE_URL });
 
+async function prepareProduct({ photo, ...product }) {
+  const bytes = await readFile(join(apiDir, 'seed-data', 'dev', photo));
+  const filename = `${createHash('sha256').update(product.id).update(bytes).digest('hex').slice(0, 32)}.jpg`;
+  await writeFile(join(uploadsDir, filename), bytes, { flag: 'wx' }).catch((error) => {
+    if (error.code !== 'EEXIST') throw error;
+  });
+  return {
+    ...product,
+    media: { create: { url: `${publicBase}/media/${filename}`, alt: product.name } },
+  };
+}
+
 try {
+  await mkdir(uploadsDir, { recursive: true });
+  const catalog = await Promise.all(products.map(prepareProduct));
   await prisma.$transaction(async (tx) => {
     // Serialize seed runs so simultaneous invocations also create these fixtures once.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('agopify:seed:dev'))`;
 
-    if (!(await tx.tenant.findUnique({ where: { id: tenant.id }, select: { id: true } }))) {
+    const existingTenant = await tx.tenant.findUnique({
+      where: { id: tenant.id },
+      select: { name: true },
+    });
+    if (!existingTenant) {
       await tx.tenant.create({
         data: {
           ...tenant,
@@ -55,6 +116,51 @@ try {
             },
           },
           salesAgents: { create: { name: 'Ago', companyName: tenant.name } },
+        },
+      });
+    } else if (existingTenant.name === previousTenantName) {
+      const renamed = await tx.tenant.updateMany({
+        where: { id: tenant.id, name: previousTenantName },
+        data: { name: tenant.name },
+      });
+      if (renamed.count > 0) {
+        await tx.salesAgent.updateMany({
+          where: { tenantId: tenant.id, name: 'Ago', companyName: previousTenantName },
+          data: { companyName: tenant.name },
+        });
+      }
+    }
+
+    for (const { previousPhoto, ...product } of catalog) {
+      const where = { id: product.id, tenantId: tenant.id };
+      const existingProduct = await tx.product.findUnique({
+        where,
+        select: { media: { where: { kind: 'image' }, select: { id: true, url: true } } },
+      });
+      if (existingProduct) {
+        const { url } = product.media.create;
+        const mediaPath = new URL(url).pathname;
+        const seedPhoto = existingProduct.media.find((image) =>
+          image.url.endsWith(mediaPath) || image.url.endsWith(`/api/v1/media/${previousPhoto}`),
+        );
+        if (existingProduct.media.length === 0) {
+          await tx.product.update({ where, data: { media: product.media } });
+        } else if (seedPhoto && seedPhoto.url !== url) {
+          await tx.product.update({
+            where,
+            data: { media: { update: { where: { id: seedPhoto.id }, data: { url } } } },
+          });
+        }
+        continue;
+      }
+
+      await tx.product.create({
+        data: {
+          ...product,
+          tenantId: tenant.id,
+          status: 'ACTIVE',
+          stockUnlimited: false,
+          channelListings: { create: { channel: 'WHATSAPP', isPublished: true } },
         },
       });
     }
@@ -73,10 +179,12 @@ try {
     }
   });
 
-  console.log('Seed de desarrollo listo. Consulta docs/OPERATIONS.md para ver los accesos de prueba.');
+  console.log('Seed de desarrollo listo con cuentas de prueba y catálogo. Consulta docs/OPERATIONS.md para ver los accesos.');
 } catch (error) {
-  if (error.code === 'P2002') {
-    console.error('El correo o nombre del negocio de prueba ya está en uso. El seed no modificó los datos.');
+  if (error.code === 'ENOENT') {
+    console.error('Falta una fotografía incluida en apps/api/seed-data/dev.');
+  } else if (error.code === 'P2002') {
+    console.error('Un correo o identificador del seed ya está en uso. El seed no modificó los datos.');
   } else {
     console.error('No se pudo completar el seed. Comprueba que PostgreSQL de desarrollo esté activo y las migraciones aplicadas.');
   }

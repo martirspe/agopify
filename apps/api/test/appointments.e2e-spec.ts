@@ -10,6 +10,7 @@ import { SalesGatewayService } from '../src/conversations/sales-gateway.service'
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const slotsUrl = '/api/v1/appointments/slots';
+const setupUrl = '/api/v1/tenants/me/setup';
 const secret = randomUUID();
 const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
@@ -136,6 +137,10 @@ describe('WhatsApp appointments (isolated database)', () => {
     expect((await app.inject({
       method: 'GET', url: optionsUrl, headers: { authorization: `Bearer ${agent.accessToken}` },
     })).statusCode).toBe(403);
+    expect((await app.inject({
+      method: 'PATCH', url: setupUrl, headers: { authorization: `Bearer ${agent.accessToken}` },
+      payload: { offerKind: 'SERVICE' },
+    })).statusCode).toBe(403);
     expect((await createSlot(first, at(2), second.service.id)).statusCode).toBe(404);
     const startsAt = at(2);
     const results = await Promise.all([createSlot(first, startsAt), createSlot(first, startsAt)]);
@@ -145,6 +150,31 @@ describe('WhatsApp appointments (isolated database)', () => {
     expect((await app.inject({ method: 'GET', url: slotsUrl, headers: second.headers })).json()).toEqual([]);
     expect((await app.inject({ method: 'DELETE', url: `${slotsUrl}/${slot.id}`, headers: second.headers })).statusCode).toBe(404);
     expect((await app.inject({ method: 'DELETE', url: `${slotsUrl}/${slot.id}`, headers: first.headers })).statusCode).toBe(204);
+  });
+
+  it('persists an isolated setup choice and preserves agenda access when a booked service is unpublished', async () => {
+    const business = await createBusiness();
+    const getSetup = () => app.inject({ method: 'GET', url: setupUrl, headers: business.headers });
+    expect((await app.inject({ method: 'GET', url: setupUrl })).statusCode).toBe(401);
+    expect((await getSetup()).json()).toMatchObject({ offerKind: null, hasBookableService: true, hasPhysicalProducts: false });
+    for (const payload of [{ offerKind: 'INVALID' }, { offerKind: 'DIGITAL', tenantId: second.tenantId }]) {
+      expect((await app.inject({ method: 'PATCH', url: setupUrl, headers: business.headers, payload })).statusCode).toBe(400);
+    }
+    expect((await app.inject({
+      method: 'PATCH', url: setupUrl, headers: business.headers, payload: { offerKind: 'DIGITAL' },
+    })).statusCode).toBe(200);
+    expect((await getSetup()).json().offerKind).toBe('DIGITAL');
+    expect((await app.inject({ method: 'GET', url: setupUrl, headers: second.headers })).json().offerKind).toBeNull();
+    const created = await createSlot(business, at(20));
+    expect(created.statusCode).toBe(201);
+    expect((await getSetup()).json().hasOpenSlot).toBe(true);
+    const phone = '51900000120';
+    const { code, conversationId } = await getOffer(business, phone);
+    await inbound(business, phone, `Elegir reserva ${code}`);
+    await inbound(business, phone, `Confirmar reserva ${code}`);
+    expect(await lastReply(conversationId)).toContain('Tu cita está confirmada');
+    await prisma.product.update({ where: { id: business.service.id }, data: { status: 'DRAFT' } });
+    expect((await getSetup()).json()).toMatchObject({ hasBookableService: false, hasOpenSlot: false, hasPendingBooking: true });
   });
 
   it('confirms one customer under concurrency and replays a committed confirmation safely', async () => {

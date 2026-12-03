@@ -222,6 +222,68 @@ describe('sales agent buyer replies', () => {
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Cuaderno A5', 'El cuaderno', 'Tapa dura y 80 hojas rayadas', 'SJL, Lima'],
+    ['Bolso urbano', 'El bolso', 'Correa ajustable', 'Miraflores, Lima'],
+  ])('explores %s, quotes shipping on request and resumes only a confirmed purchase', async (name, choice, descriptionShort, district) => {
+    aiEnabled = true;
+    const item = { ...product, name, descriptionShort };
+    const other = { ...product, id: 'other', name: 'Set de regalo', isAvailable: false, stockQty: 0 };
+    const alternative = { ...product, id: 'alternative', name: 'Estuche de tela' };
+    jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([item, other, alternative]);
+    const browse = jest.spyOn(tools, 'browseProducts').mockResolvedValueOnce({ products: [item], remaining: 1 })
+      .mockResolvedValueOnce({ products: [alternative], remaining: 0 })
+      .mockResolvedValueOnce({ products: [item, alternative], remaining: 0 });
+    let state = initialSalesState();
+    let turns: ConversationTurn[] = [];
+    const send = async (text: string) => {
+      const result = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: text, history: turns, salesState: state });
+      state = result.salesState!;
+      turns = [...turns, { role: 'buyer', text }, ...buildAgentContext([
+        { authorType: 'SALES_AGENT', body: result.replyText, metadata: { tools: result.tools } },
+      ]).history];
+      return result;
+    };
+    expect((await send('Busco un regalo, ¿qué me recomiendas?')).replyText).toMatch(/para quién/i);
+    turns.push({ role: 'buyer', text: 'Día especial' }, { role: 'agent', text: '¿Qué tipo de regalo prefieres?' });
+    expect((await send('Algo práctico')).replyText).toContain(name);
+    expect((await send('Dame alternativas')).replyText).toContain(alternative.name);
+    expect(browse).toHaveBeenNthCalledWith(2, 'tenant-1', expect.objectContaining({ excludeIds: [item.id] }));
+    expect((await send('¿Qué tienen disponible?')).replyText).toContain(name);
+    const detail = await send(choice);
+    expect(detail.replyText).toBe(`${name} — ${item.priceLabel}. ${descriptionShort}.`);
+    expect(detail.images).toEqual([]);
+    const photo = await send('Quiero ver foto del producto');
+    expect(photo.replyText).toBe(`Aquí tienes la foto de ${name}.`);
+    expect(photo.images).toEqual([expect.objectContaining({ productId: item.id })]);
+    expect((await send('¿Cuánto cuesta el envío?')).replyText).toContain('distrito');
+    const quote = await send(district);
+    expect(quote.replyText).toMatch(/envío a .+: S\//i);
+    expect(quote.checkoutUrl).toBeUndefined();
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+    await send('Lo quiero');
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledTimes(1);
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledWith(expect.objectContaining({ lines: [expect.objectContaining({ product: item })] }));
+  });
+
+  it.each([
+    ['Cuaderno A5', '¿Puedes mostrarme la foto del cuaderno?', product.imageUrl],
+    ['Bolso urbano', 'Quiero ver foto del producto', null],
+  ])('answers a photo request for %s with a pending payment', async (name, inboundText, imageUrl) => {
+    const ordered = { ...product, name, imageUrl };
+    const state = { ...initialSalesState(), orderId: 'pending', paymentStatus: 'PENDING_PAYMENT' as const, stage: 'PAYMENT_PENDING' as const };
+    jest.spyOn(tools, 'existingOrder').mockResolvedValue({ id: 'pending', status: 'PENDING_PAYMENT', orderRef: 'A-1', checkoutUrl: 'https://pay.test/x', totalLabel: product.priceLabel, destination: null, items: [{ productId: ordered.id, title: name, quantity: 1 }] });
+    const load = jest.spyOn(tools, 'getProducts').mockResolvedValue([ordered]);
+    const reply = await runtime.generateReply({ tenantId: 'tenant-1', conversationId: 'chat', inboundText, salesState: state, history });
+    expect(load).toHaveBeenCalledWith('tenant-1', [ordered.id], undefined);
+    expect(reply.replyText).toContain(imageUrl ? `Aquí tienes la foto de ${name}` : `no tengo una foto de ${name}`);
+    expect(reply.images).toEqual(imageUrl ? [{ productId: ordered.id, imageUrl, caption: name }] : []);
+    expect(reply.checkoutUrl).toBeUndefined();
+    expect(reply.salesState?.orderId).toBe('pending');
+    expect(reply.salesState?.paymentStatus).toBe('PENDING_PAYMENT');
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+  });
+
   it('keeps resolving the previous product after another greeting', async () => {
     const greeting = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: 'Hola', history });
     const reply = await runtime.generateReply({

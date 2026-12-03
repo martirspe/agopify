@@ -215,7 +215,7 @@ export function wantsPhoto(text: string): boolean {
   const visual = /\b(fotos?|fotitos?|imagen|imagenes|como se ve|ver como es)\b/;
   // "muéstrame / ver el producto" — presentation ask, not "quiero el producto" (purchase).
   const productView =
-    /\b(manda\w*|envia\w*|muestra\w*|ensena\w*|pasa\w*|dame|deme|ver|puedes|podrias)\b.{0,40}\b(?:el\s+|la\s+|ese\s+|esta\s+|este\s+|esa\s+)?productos?\b/;
+    /\b(manda\w*|envia\w*|muestra\w*|ensena\w*|pasa\w*|dame|deme|ver|puedes|podrias)\b.{0,40}\b(?:el|la|ese|esta|este|esa)\s+producto\b/;
   let requested = false;
   for (const clause of normalizeText(text).split(/[.!?;,]|\bpero\b/)) {
     const hasVisual = visual.test(clause);

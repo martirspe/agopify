@@ -53,6 +53,7 @@
             <option value="active">Activos</option>
             <option value="trial">En prueba</option>
             <option value="expired">Vencidos</option>
+            <option value="expiring">Por vencer en 7 días</option>
             <option value="suspended">Suspendidos</option>
           </select></ds-select
         >
@@ -353,58 +354,7 @@
       <h2 class="tw:m-0 tw:text-heading-sm">Historial de suscripción</h2>
     } @else if (section() === 'overview') {
       @if (overview(); as data) {
-        <div class="tw:grid tw:gap-2">
-          <h2 class="tw:m-0 tw:text-section tw:font-semibold">Tu plataforma, de un vistazo</h2>
-          <p class="tw:m-0 tw:text-body tw:text-muted">Supervisa las suscripciones y encuentra los negocios que necesitan atención.</p>
-        </div>
-        <div class="tw:grid tw:gap-4 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
-          <a routerLink="/platform/tenants" class="tw:console-metric tw:flex-col tw:items-start tw:rounded-card tw:gap-4 tw:p-5"
-            ><span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-2">Negocios<ds-icon name="store" [size]="1" /></span><strong>{{ data.total }}</strong></a
-          >
-          <a
-            routerLink="/platform/tenants"
-            [queryParams]="{ state: 'active' }"
-            class="tw:console-metric tw:flex-col tw:items-start tw:rounded-card tw:gap-4 tw:p-5"
-            ><span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-2">Planes activos<ds-icon name="chevronRight" [size]="1" /></span><strong>{{ data.active }}</strong></a
-          >
-          <a
-            routerLink="/platform/tenants"
-            [queryParams]="{ state: 'trial' }"
-            class="tw:console-metric tw:flex-col tw:items-start tw:rounded-card tw:gap-4 tw:p-5"
-            ><span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-2">En prueba<ds-icon name="chevronRight" [size]="1" /></span><strong>{{ data.trials }}</strong></a
-          >
-          <a
-            routerLink="/platform/tenants"
-            [queryParams]="{ state: 'expired' }"
-            class="tw:console-metric tw:flex-col tw:items-start tw:rounded-card tw:gap-4 tw:p-5"
-            ><span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-2">Vencidos<ds-icon name="chevronRight" [size]="1" /></span><strong>{{ data.expired }}</strong></a
-          >
-          <a
-            routerLink="/platform/tenants"
-            [queryParams]="{ state: 'suspended' }"
-            class="tw:console-metric tw:flex-col tw:items-start tw:rounded-card tw:gap-4 tw:p-5"
-            ><span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-2">Suspendidos<ds-icon name="chevronRight" [size]="1" /></span><strong>{{ data.suspended }}</strong></a
-          >
-          <div class="tw:console-metric tw:flex-col tw:items-start tw:rounded-card tw:gap-4 tw:p-5">
-            <span>Vencen en los próximos 7 días</span><strong>{{ data.expiring }}</strong>
-          </div>
-        </div>
-        <div class="tw:grid tw:items-start tw:gap-5 tw:lg:grid-cols-2">
-          <ds-form-section title="Seguimiento de suscripciones" description="Prioriza los negocios que necesitan una revisión." icon="creditCard">
-            <a routerLink="/platform/tenants" [queryParams]="{ state: 'expired' }" class="tw:console-nav-link">
-              <ds-icon name="creditCard" [size]="1" /><span class="tw:flex-1">Revisar planes vencidos</span><strong class="tw:tabular-nums">{{ data.expired }}</strong><ds-icon name="chevronRight" [size]="1" />
-            </a>
-            <a routerLink="/platform/tenants" [queryParams]="{ state: 'suspended' }" class="tw:console-nav-link">
-              <ds-icon name="store" [size]="1" /><span class="tw:flex-1">Revisar negocios suspendidos</span><strong class="tw:tabular-nums">{{ data.suspended }}</strong><ds-icon name="chevronRight" [size]="1" />
-            </a>
-            <p class="tw:m-0 tw:text-caption tw:text-muted">{{ data.expiring }} planes vencen en los próximos 7 días.</p>
-          </ds-form-section>
-          @if (api.can('billing.grant')) {
-            <ds-form-section title="Registrar una transferencia" description="Encuentra el negocio y revisa su suscripción antes de registrar el pago recibido." icon="store">
-              <a class="tw:console-action-secondary" routerLink="/platform/tenants">Buscar negocio<ds-icon name="chevronRight" [size]="1" /></a>
-            </ds-form-section>
-          }
-        </div>
+        <app-platform-overview [overview]="data" [canGrantBilling]="api.can('billing.grant')" />
       }
     } @else if (section() === 'tenants') {
       <div class="tw:console-list-panel">

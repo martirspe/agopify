@@ -2,11 +2,27 @@
 
 ## [Unreleased]
 
+- Consola de negocios: el área de trabajo usa un fondo gris suave y los paneles tienen esquinas más compactas.
+
+- Ago Atención muestra alternativas disponibles tras una preferencia de regalo, responde con la ficha breve al elegir un producto, cotiza el envío sin generar un pedido y atiende las solicitudes de fotos aunque haya un pago pendiente.
+
+- Inicio: Ago propone tres respuestas rápidas para elegir la primera oferta. La guía muestra el avance, destaca el siguiente paso y reúne las tareas pendientes en una lista. El acceso a Tu plan queda en el menú de cuenta.
+
+- Integraciones: Conexiones externas muestra el estado guardado de WooCommerce y Magento para el negocio y distingue un fallo de consulta de una tienda sin conectar.
+
+- Ago Atención: permite escribir el siguiente mensaje mientras llega una respuesta de prueba. Los ejemplos y reintentos conservan el borrador que se está editando.
+
+- Ago Atención: rediseña la conversación de prueba con un modal más compacto, ejemplos de compra y detalles de la última respuesta. El campo de escritura permanece visible y separado del último mensaje. Muestra los atajos de teclado en escritorio y conserva el texto para volver a enviarlo si ocurre un error.
+
+- Inicio: Ago guía la primera configuración según el negocio elija ofrecer un producto físico, un producto digital o un servicio. El menú muestra Inventario y Envíos cuando hay productos físicos, y Reservas cuando hay un servicio apto para citas o quedan citas pendientes.
+
+- Plataforma: el resumen operativo muestra en Apache ECharts los negocios por estado, los vencimientos de los próximos siete días y los registros diarios de los últimos 30 días. El listado permite revisar los negocios por vencer en orden de vencimiento.
+
 - Catálogo: las fotos importadas desde otras tiendas se copian en segundo plano al almacenamiento de Agopify como WebP optimizado. Una sincronización completa también procesa las fotos importadas que aún usan la URL de origen.
 
 - Ago Atención: envía por WhatsApp las fotos de productos importados de WooCommerce que siguen alojadas en la tienda o su CDN.
 
-- Desarrollo: añade `npm run seed:dev` para crear un negocio de prueba y tres cuentas de acceso a la consola y a Plataforma.
+- Desarrollo: añade `npm run seed:dev` para crear un negocio de prueba con tres productos de ejemplo y tres cuentas de acceso a la consola y a Plataforma.
 
 - Planes: las nuevas activaciones y renovaciones usan meses calendario en la consola y en el pago en línea. El formulario muestra el vencimiento previsto y, en Plataforma, el importe de referencia. La prueba de Inicia conserva sus 7 días y se activa o extiende sin registrar pagos.
 

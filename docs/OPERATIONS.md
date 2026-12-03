@@ -72,7 +72,9 @@ docker compose -f docker-compose.dev.yml exec -w /app api npm run seed:dev
 
 La contraseña de prueba es `AgopifyDev2026!` para las tres cuentas. En la consola de negocios, elige **Usar contraseña**.
 
-El seed crea **Negocio de prueba**, su agente Ago, la cuenta del propietario y dos cuentas de Plataforma. El negocio usa el plan Inicia sin vencimiento. El comando es manual e idempotente. Al repetirlo, conserva los cambios de las cuentas y el negocio. Si un correo del seed o el identificador del negocio ya pertenece a otro registro, la operación se revierte. Solo admite el PostgreSQL de desarrollo con la configuración estándar del repositorio.
+El seed crea **Casa Norte**, su agente Ago, la cuenta del propietario y dos cuentas de Plataforma. El negocio usa el plan Inicia sin vencimiento. En **Productos** aparecen una taza de cerámica y un cuaderno A5 con stock, y una bolsa de lona agotada. Los tres tienen precio en soles, una imagen de catálogo generada con fondo blanco y publicación para el catálogo de WhatsApp. [Origen de las imágenes](../apps/api/seed-data/dev/CREDITS.md).
+
+El comando es manual e idempotente. Si ya ejecutaste el seed, repítelo para actualizar el nombre inicial y las imágenes de referencia del seed. El comando conserva las cuentas, los precios, el stock y las imágenes que hayas subido. Si un correo o identificador del seed ya pertenece a otro registro, la operación se revierte. Solo admite el PostgreSQL de desarrollo con la configuración estándar del repositorio.
 
 Para probar el acceso, usa estas cuentas. Para probar el registro público, crea un negocio desde la consola. La [guía de usuarios](operations/USUARIOS.md) documenta el alta habitual de usuarios y operadores.
 

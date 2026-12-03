@@ -3,7 +3,9 @@
   @if (!editorOpen()) {
     <ds-page-header title="Productos" icon="package">
       <div dsPageActions class="products-header-actions">
-        <a routerLink="/inventory" class="tw:console-action-secondary products-chrome-link" aria-label="Inventario"><ds-icon name="list" [size]="0.9" /><span class="products-chrome-link__label">Inventario</span></a>
+        @if (hasPhysicalProducts()) {
+          <a routerLink="/inventory" class="tw:console-action-secondary products-chrome-link" aria-label="Inventario"><ds-icon name="list" [size]="0.9" /><span class="products-chrome-link__label">Inventario</span></a>
+        }
         <a routerLink="/products/import" class="tw:console-action-secondary products-chrome-link" aria-label="Importar"><ds-icon name="upload" [size]="0.9" /><span class="products-chrome-link__label">Importar</span></a>
         <ds-menu label="Más acciones" menuId="products-header-more" class="products-chrome-more">
           <span dsMenuTrigger><span class="products-chrome-link__label">Más acciones</span> <ds-icon name="chevronDown" [size]="0.85" /></span>
@@ -35,6 +37,11 @@
     }
     @if (exportWarning(); as warning) {
       <ds-banner tone="warning" title="Aviso de exportación">{{ warning }}</ds-banner>
+    }
+    @if (bookableProductId(); as serviceId) {
+      <ds-banner tone="success" title="Servicio publicado en WhatsApp">
+        <a routerLink="/appointments" [queryParams]="{ nuevo: '1', servicio: serviceId }" class="tw:console-action-secondary">Publicar un horario</a>
+      </ds-banner>
     }
 
     @if (loading()) {

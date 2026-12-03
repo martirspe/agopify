@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { TenantsApiService } from './tenants-api.service';
 
 export type AppointmentTimeSlot = {
   id: string;
@@ -47,6 +48,7 @@ type CreateAppointmentSlot = {
 @Injectable({ providedIn: 'root' })
 export class AppointmentsApiService {
   private readonly http = inject(HttpClient);
+  private readonly tenants = inject(TenantsApiService);
   private readonly baseUrl = `${environment.apiBaseUrl}/appointments/slots`;
 
   list(): Promise<AppointmentSlot[]> {
@@ -58,7 +60,7 @@ export class AppointmentsApiService {
   }
 
   create(slot: CreateAppointmentSlot): Promise<AppointmentSlot> {
-    return firstValueFrom(this.http.post<AppointmentSlot>(this.baseUrl, slot));
+    return this.saveSetupChange(this.http.post<AppointmentSlot>(this.baseUrl, slot));
   }
 
   createProfessional(displayName: string): Promise<AppointmentProfessional> {
@@ -66,7 +68,7 @@ export class AppointmentsApiService {
   }
 
   withdraw(slotId: string): Promise<void> {
-    return firstValueFrom(this.http.delete<void>(`${this.baseUrl}/${encodeURIComponent(slotId)}`));
+    return this.saveSetupChange(this.http.delete<void>(`${this.baseUrl}/${encodeURIComponent(slotId)}`));
   }
 
   rescheduleOptions(slotId: string): Promise<AppointmentTimeSlot[]> {
@@ -74,10 +76,14 @@ export class AppointmentsApiService {
   }
 
   reschedule(slotId: string, targetSlotId: string): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${this.baseUrl}/${encodeURIComponent(slotId)}/reschedule`, { targetSlotId }));
+    return this.saveSetupChange(this.http.post<void>(`${this.baseUrl}/${encodeURIComponent(slotId)}/reschedule`, { targetSlotId }));
   }
 
   cancel(slotId: string): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`${this.baseUrl}/${encodeURIComponent(slotId)}/cancel`, {}));
+    return this.saveSetupChange(this.http.post<void>(`${this.baseUrl}/${encodeURIComponent(slotId)}/cancel`, {}));
+  }
+
+  private saveSetupChange<T>(request: Observable<T>): Promise<T> {
+    return firstValueFrom(request.pipe(tap(() => this.tenants.notifySetupChanged())));
   }
 }

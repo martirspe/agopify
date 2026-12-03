@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.02-training",
+  "version": "2026.12.03-training",
   "dataset": "ai-core-training",
   "description": "Automated AI Core conversation curriculum (gap matrix, multinicho). Run via npm run train:ai-core.",
   "forbiddenPhrases": [
@@ -7,6 +7,67 @@
     "encontré esto en el catálogo"
   ],
   "cases": [
+    {
+      "id": "F2-practical-gift-footwear",
+      "gap": "F2",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "turns": [
+        { "role": "buyer", "text": "Busco un regalo, ¿qué me recomiendas?" },
+        { "role": "agent", "text": "¿Qué tipo de regalo prefieres?" },
+        { "role": "buyer", "text": "Algo práctico" }
+      ],
+      "expected": { "replyIncludes": ["Zapatilla Runner A", "S/ 180.00"], "hasCheckout": false }
+    },
+    {
+      "id": "F2-show-alternatives-grocery",
+      "gap": "F2",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "text": "Dame alternativas",
+      "seedNeed": "algo práctico para regalar",
+      "expected": { "replyIncludes": ["Café de Altura", "S/ 28.00"], "hasCheckout": false }
+    },
+    {
+      "id": "B7-district-for-quote-footwear",
+      "gap": "B7",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "selected": "shoe-a",
+      "recommended": ["shoe-a", "shoe-b"],
+      "agentHistory": ["Para calcular el envío, ¿a qué distrito te lo enviamos?"],
+      "text": "SJL, Lima",
+      "expected": { "replyIncludes": ["envío", "San Juan de Lurigancho"], "replyExcludes": ["pendiente de pago"], "hasCheckout": false }
+    },
+    {
+      "id": "B7-product-details-beauty",
+      "gap": "B7",
+      "vertical": "beauty",
+      "catalog": "beauty",
+      "recommended": ["perfume-a", "cielo-unit"],
+      "text": "El floral",
+      "expected": { "replyIncludes": ["Perfume Floral A", "S/ 89.00"], "replyExcludes": ["distrito", "foto", "envío", "preparo"], "hasCheckout": false }
+    },
+    {
+      "id": "E5-photo-pending-payment-beauty",
+      "gap": "E5",
+      "vertical": "beauty",
+      "catalog": "beauty",
+      "seedOrderId": "photo-order-beauty",
+      "order": { "status": "PENDING_PAYMENT", "checkoutUrl": "https://example.test/pay", "destination": null, "items": [{ "productId": "perfume-a", "title": "Perfume Floral A", "quantity": 1 }] },
+      "text": "¿Puedes mostrarme la foto del perfume?",
+      "expected": { "replyIncludes": ["Aquí tienes la foto de Perfume Floral A"], "replyExcludes": ["pendiente de pago"], "hasCheckout": false, "hasImages": true }
+    },
+    {
+      "id": "E5-photo-pending-payment-footwear",
+      "gap": "E5",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "seedOrderId": "photo-order-footwear",
+      "order": { "status": "PENDING_PAYMENT", "checkoutUrl": "https://example.test/pay", "destination": null, "items": [{ "productId": "shoe-a", "title": "Zapatilla Runner A", "quantity": 1 }] },
+      "text": "Quiero ver foto del producto",
+      "expected": { "replyIncludes": ["Aquí tienes la foto de Zapatilla Runner A"], "replyExcludes": ["pendiente de pago"], "hasCheckout": false, "hasImages": true }
+    },
     {
       "id": "F4-greeting-current-identity-beauty",
       "gap": "F4",

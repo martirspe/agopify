@@ -5,6 +5,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { DsConfirmService } from '@agopify/ui';
 import { CatalogApiService, type CreateProductPayload, type ProductDto, type UpdateProductPayload } from '../../core/api/catalog-api.service';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
+import { AuthApiService } from '../../core/auth/auth-api.service';
 import { ProductsPage } from './products.page';
 import { catalogCsv, catalogStock, filterCatalog, type CatalogListState } from './catalog-list';
 
@@ -38,6 +39,7 @@ describe('set editor round trip', () => {
     };
     TestBed.configureTestingModule({ imports: [ProductsPage], providers: [
       { provide: CatalogApiService, useValue: api }, { provide: IntegrationsStateService, useValue: { isActive: () => true } },
+      { provide: AuthApiService, useValue: { isManager: () => true } },
       { provide: DsConfirmService, useValue: { confirm: async () => true } },
       { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
       { provide: Router, useValue: { navigate: async () => true } },
@@ -134,6 +136,7 @@ describe('catalog management', () => {
     const api = { list: async () => [], categories: async () => [], create: vi.fn(async (_payload: CreateProductPayload) => product('saved')) };
     TestBed.configureTestingModule({ imports: [ProductsPage], providers: [
       { provide: CatalogApiService, useValue: api },
+      { provide: AuthApiService, useValue: { isManager: () => true } },
       { provide: IntegrationsStateService, useValue: { isActive: () => true } },
       { provide: DsConfirmService, useValue: { confirm: async () => true } },
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
@@ -142,6 +145,14 @@ describe('catalog management', () => {
     const fixture = TestBed.createComponent(ProductsPage); fixture.detectChanges(); await fixture.whenStable();
     return { page: fixture.componentInstance, fixture, params, navigate, api };
   }
+
+  it('opens a digital draft from the onboarding link', async () => {
+    const { page, params } = await setup();
+    params.next(convertToParamMap({ nuevo: 'digital' }));
+    expect(page.editorOpen()).toBe(true);
+    expect(page.productForm.controls.kind.value).toBe('DIGITAL');
+    expect(page.productForm.controls.status.value).toBe('DRAFT');
+  });
 
   it('locks native editor controls during save and preserves the draft after failure', async () => {
     const { page, fixture, api } = await setup();

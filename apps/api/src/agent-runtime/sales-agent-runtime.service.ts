@@ -43,7 +43,7 @@ import {
   wantsStandaloneOnly,
 } from './conversation-understanding';
 import type { PublishedDiscountView } from './sales-agent-tools.service';
-import { DeliveryPlan, matchDistrict, planDelivery } from './delivery-plan';
+import { DeliveryPlan, matchDistrict, planDelivery, wantsPickup } from './delivery-plan';
 import { catalogContext, promptHistory } from './catalog-context';
 import {
   AgentRuntimeMode,
@@ -72,6 +72,7 @@ import {
   PROMPT_INJECTION_REFUSAL,
 } from './prompt-injection';
 import { orderFollowUp, type OrderFollowUp } from './order-follow-up';
+import { extractBuyerIntents } from './buyer-intents';
 import { recordSecurityEvent } from './security-events';
 
 /** How a catalog browse is presented in the reply. */
@@ -162,7 +163,7 @@ type DeliveryText = {
 const SHIPPING_RULE =
   'Nunca inventes costos ni tiempos de envío: el costo se calcula con el distrito del cliente cuando confirma la compra. Nunca escribas un monto de envío ni un total que no venga en el detalle del pedido.';
 const CLOSE_RULE =
-  'Cuando el cliente muestre interés claro en un producto, pregúntale si se lo preparas (por ejemplo: "¿Te lo preparo?"). No pidas el distrito ni la dirección por tu cuenta: se piden cuando el cliente confirma la compra.';
+  'Si el cliente solo identifica un producto, responde con su ficha breve. Si expresa intención de llevarlo, puedes preguntar si se lo preparas. Pide distrito o dirección solo para una consulta de envío o una compra confirmada.';
 
 const SERVICE_RULE =
   'Los servicios no se envían ni llevan stock. Puedes preguntar qué día u horario prefiere el cliente, pero nunca confirmes una fecha ni una hora: el negocio la confirma después del pago.';
@@ -308,7 +309,11 @@ export class SalesAgentRuntimeService {
     ]);
     const lastAgent = [...history].reverse().find((turn) => turn.role === 'agent');
     const acceptsOffer = isPurchaseAffirmativeText(params.inboundText);
+    const giftPreference = /^(?:(?:prefiero|quiero|busco|mejor) )?(?:algo |un regalo )?(?:practic[oa]|util|funcional|decorativ[oa]|para (?:uso diario|el dia a dia|el cuidado personal))(?: por favor)?$/.test(
+      normalizeText(params.inboundText).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(),
+    ) && history.some((turn) => turn.role === 'buyer' && this.tools.browseRequest(turn.text, overview)?.kind === 'gift');
     const browseIntent = this.tools.browseRequest(params.inboundText, overview) ??
+      (giftPreference ? { kind: 'sample' as const } : null) ??
       (acceptsOffer && lastAgent?.catalogQuestion === 'guidance'
         ? { kind: 'sample' as const }
         : acceptsOffer && lastAgent?.browse?.hasMore
@@ -438,6 +443,29 @@ export class SalesAgentRuntimeService {
       } else {
         if (existing) state.paymentStatus = existing.status;
         const paid = existing && CONFIRMED_PAYMENT_STATUSES.includes(existing.status);
+        if (photoAskedEarly && existing) {
+          const orderProductIds = [...new Set(existing.items.flatMap(({ productId }) => productId ? [productId] : []))];
+          const selectedId = state.selectedProduct?.productId;
+          const ids = [...new Set([...orderProductIds, ...(selectedId ? [selectedId] : []), ...state.recommendedProductIds])];
+          const products = ids.length ? await this.tools.getProducts(params.tenantId, ids, params.channelId) : [];
+          const explicit = this.tools.identifyProduct(params.inboundText, products, refs);
+          const generic = !refs.length && this.isGenericPhotoRequest(params.inboundText);
+          const selectedInOrder = selectedId && orderProductIds.includes(selectedId);
+          const defaultId = orderProductIds.length === 1 ? orderProductIds[0]
+            : orderProductIds.length === 0 || selectedInOrder ? selectedId : undefined;
+          const product = explicit ?? (generic ? products.find((item) => item.id === defaultId) : undefined);
+          return {
+            ...this.productPhotoReply(product, orderProductIds.length > 1 && generic),
+            orderId: existing.id,
+            orderRef: existing.orderRef,
+            escalate: false,
+            usedCatalog: Boolean(product),
+            pauseOnHandoff: agent.pauseOnHandoff,
+            tools: [],
+            usedAi: false,
+            trace: { lane: 'fast', validation: 'deterministic' },
+          };
+        }
         const followUp = existing ? orderFollowUp(params.inboundText, existing) : {
           text: 'El equipo revisará el estado de tu pedido y te responderá por aquí.',
           checkoutUrl: undefined, escalate: true, orderRelated: true,
@@ -564,12 +592,10 @@ export class SalesAgentRuntimeService {
         images: [],
       };
     }
-    const districtReply =
-      !pendingLines.length &&
-      askedForDistrict(history) &&
-      Boolean(matchDistrict(params.inboundText).district);
-    const lastAgentText =
-      [...history].reverse().find((turn) => turn.role === 'agent')?.text ?? '';
+    const destination = state?.customerFacts.destination?.value ?? state?.requirements.destination?.value;
+    const inboundPlace = pendingLines.length || askedForDistrict(history)
+      ? matchDistrict(params.inboundText)
+      : null;
     const turn = understandBuyerTurn(params.inboundText, history);
     if (state && turn.declinesOffer) {
       const declinedId =
@@ -645,10 +671,7 @@ export class SalesAgentRuntimeService {
       reference ?? (usableContext.length === 1
         ? usableContext[0]
         : usableContext.length > 1
-          ? (this.tools.identifyProduct(params.inboundText, usableContext) ??
-            (districtReply
-              ? this.tools.identifyProduct(lastAgentText, usableContext)
-              : null))
+          ? this.tools.identifyProduct(params.inboundText, usableContext)
           : null);
     const anchored = anchorSelectedProduct(state, products, usableContext);
     if (state && !reference && (turn.confirmsPurchase || turn.looksLikeOptionPick) && anchored) {
@@ -684,6 +707,14 @@ export class SalesAgentRuntimeService {
     // "quiero el X" after a list pins the SKU and asks prepare — it is not checkout yet.
     const optionSelectionOnly =
       Boolean(reference) && isOptionSelectionOnly(params.inboundText);
+    const buyerIntents = state?.intents ?? extractBuyerIntents(params.inboundText).intents;
+    const shippingAsked = buyerIntents.includes('shipping_inquiry');
+    const productSelectionText = turn.normalized.replace(/^(?:el|la|los|las)\s+/, '');
+    const selectedForDetails = reference && (
+      /^(?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|ultim[oa]|[1-5](?:ro|do|to))$/.test(productSelectionText) ||
+      (productSelectionText.length >= 3 && normalizeText(reference.name).split(/[^\p{L}\p{N}]+/u).includes(productSelectionText)) ||
+      productSelectionText === normalizeText(reference.name).replace(/^(?:el|la|los|las)\s+/, '')
+    ) ? reference : null;
     // Open-need discovery releases a stuck checkout, but a named SKU in the same
     // phrase ("quiero comprar Zapatilla X talla 40") may still buy.
     const releasingWithoutNamedSku =
@@ -692,13 +723,53 @@ export class SalesAgentRuntimeService {
     const buying =
       !state?.orderId &&
       !turn.declinesOffer &&
+      !photoAskedEarly &&
       !optionSelectionOnly &&
       !releasingWithoutNamedSku &&
       !cancelAsked &&
       (turn.confirmsPurchase ||
-        (districtReply && Boolean(contextPick)) ||
-        (((!openProductNeed || Boolean(namedPurchaseTarget)) &&
-          this.tools.wantsPurchase(params.inboundText))));
+        ((!openProductNeed || Boolean(namedPurchaseTarget)) &&
+          this.tools.wantsPurchase(params.inboundText)));
+    if (!buying && !photoAskedEarly && !cancelAsked && !pendingLines.length && !state?.orderId) {
+      const shippingProduct = reference ?? anchored ?? contextPick;
+      if (!catalogBrowse && (shippingAsked || inboundPlace?.district || inboundPlace?.candidates.length) &&
+          shippingProduct && !isSoldOut(shippingProduct) && !shippingProduct.isService && !shippingProduct.isDigital) {
+        const variant = shippingProduct.variants.find((item) => item.id === state?.selectedProduct?.variantId && item.isAvailable);
+        const line = { product: shippingProduct, variant, quantity: Number(state?.requirements.quantity?.value ?? 1) };
+        const currentPlace = inboundPlace ?? matchDistrict(params.inboundText);
+        const plan = planDelivery({
+          rules: await this.tools.shippingRules(params.tenantId),
+          text: currentPlace.district || currentPlace.candidates.length || wantsPickup(params.inboundText)
+            ? params.inboundText : destination ?? params.inboundText,
+          subtotalCents: this.tools.subtotalCents([line]),
+        });
+        const replyText = plan.kind === 'ask' ? this.deliveryQuestion(plan)
+          : plan.kind === 'none' ? 'La entrega se coordina por este chat. Todavía no tengo una tarifa de envío para cotizarte.'
+            : plan.charge.mode === 'PICKUP' ? `El recojo en tienda es gratis${plan.pickupAddress ? ` en ${plan.pickupAddress}` : ''}.`
+              : `Envío${plan.place ? ` a ${placeLabel(plan.place)}` : ''}: ${plan.charge.free ? 'sin costo' : moneyLabel(shippingProduct.currency, plan.charge.cents)}.`;
+        const facts = factualLinesForIntents({
+          intents: buyerIntents.filter((intent) => intent !== 'shipping_inquiry'),
+          product: shippingProduct,
+          requestedSize: state?.requirements.size?.value,
+        });
+        return {
+          replyText: [...facts, replyText].join('\n'), escalate: false, usedCatalog: true, pauseOnHandoff: agent.pauseOnHandoff,
+          tools: plan.kind === 'ask' ? [] : [this.tools.deliveryTrace(plan, [line])], images: [],
+        };
+      }
+      if (selectedForDetails && !isSoldOut(selectedForDetails)) {
+        const { name, priceLabel, descriptionShort, id } = selectedForDetails;
+        const description = descriptionShort?.trim().replace(/[.\s]+$/, '');
+        return {
+          replyText: `${name} — ${priceLabel}.${description ? ` ${description}.` : ''}`,
+          escalate: false,
+          usedCatalog: true,
+          pauseOnHandoff: agent.pauseOnHandoff,
+          tools: [{ name: 'search_catalog', status: 'ok', summary: 'Referencia conversacional resuelta', data: { matchIds: [id], count: 1, fromConversation: true } }],
+          images: [],
+        };
+      }
+    }
     const processingLane = selectProcessingLane({
       conversationalIntent: intent,
       intents: state?.intents ?? [],
@@ -840,7 +911,7 @@ export class SalesAgentRuntimeService {
         };
       }
     }
-    const photoAsked = wantsPhoto(params.inboundText);
+    const photoAsked = photoAskedEarly;
     const browse =
       releasingCheckout
         ? await this.resolveBrowse(
@@ -853,7 +924,7 @@ export class SalesAgentRuntimeService {
         : refs.length ||
             buying ||
             reference ||
-            (state?.requirements.need && genericSearch) ||
+            (state?.requirements.need && genericSearch && browseIntent?.kind !== 'sample') ||
             (photoAsked && contextProducts.length)
           ? null
           : await this.resolveBrowse(
@@ -862,6 +933,7 @@ export class SalesAgentRuntimeService {
               overview,
               history,
               params.channelId,
+              giftPreference ? matches : [],
             );
     if (releasingCheckout && state && (openProductNeed || catalogBrowse)) {
       state.selectedProduct = undefined;
@@ -1027,9 +1099,7 @@ export class SalesAgentRuntimeService {
             ? products.find((p) => p.id === state.selectedProduct?.productId)
             : null;
         // After "¿te lo preparo?" / "sí", prefer the already chosen product over a fresh search.
-        const target = districtReply
-          ? contextPick
-          : (reference ??
+        const target = reference ??
             namedPurchaseTarget ??
             selected ??
             (!openProductNeed ? contextPick : null) ??
@@ -1039,7 +1109,7 @@ export class SalesAgentRuntimeService {
             fromContext &&
             contextProducts.length === 1
               ? contextProducts[0]
-              : null));
+              : null);
         if (!target) {
           pending = matches.length ? { kind: 'product' } : null;
         } else if (isSoldOut(target)) {
@@ -1076,7 +1146,7 @@ export class SalesAgentRuntimeService {
     let delivery: DeliveryPlan | null = null;
     const deliveryTextHint = [
       params.inboundText,
-      state?.requirements.destination?.value,
+      !inboundPlace?.district && !inboundPlace?.candidates.length ? destination : undefined,
     ]
       .filter(Boolean)
       .join('\n');
@@ -1130,13 +1200,12 @@ export class SalesAgentRuntimeService {
     // Anaphora ("lo quiero") already commits the current SKU → district is OK.
     const mayCommitOrder =
       cartLines.length > 0 ||
-      resumedCheckout ||
-      districtReply ||
+      (resumedCheckout && !photoAsked && Boolean(buying || inboundPlace?.district || wantsPickup(params.inboundText))) ||
       turn.confirmsPurchase ||
       isPurchaseCommitAnaphora(params.inboundText) ||
       (Boolean(namedPurchaseTarget) && delivery?.kind === 'none');
     // Interest / named SKU without commit: always "¿Te lo preparo?" first — never jump to district.
-    if (lines.length && delivery && !mayCommitOrder) {
+    if (lines.length && delivery && !mayCommitOrder && !resumedCheckout) {
       const place =
         delivery.kind === 'quote' && delivery.place
           ? ` para ${delivery.place.district}`
@@ -1239,6 +1308,7 @@ export class SalesAgentRuntimeService {
     }
     if (checkoutUrl) {
       const items = lines.map(({ product, variant, quantity }) => ({
+        productId: product.id,
         title: variant ? `${product.name} · ${variant.label}` : product.name,
         quantity,
       }));
@@ -1378,6 +1448,23 @@ export class SalesAgentRuntimeService {
         ...(state
           ? { trace: { lane: 'fast', validation: 'deterministic' } }
           : {}),
+      };
+    }
+
+    if (photoAsked && !refs.length && !faqMatches.length && !discountAsked &&
+        !buyerIntents.some((intent) => ['price_inquiry', 'stock_inquiry', 'shipping_inquiry', 'product_variant'].includes(intent))) {
+      const generic = this.isGenericPhotoRequest(params.inboundText);
+      const selected = usableContext.find((item) => item.id === state?.selectedProduct?.productId);
+      const product = reference ?? this.tools.identifyProduct(params.inboundText, products) ??
+        (generic ? selected ?? (usableContext.length === 1 ? usableContext[0] : undefined) : undefined);
+      return {
+        ...this.productPhotoReply(product, generic && !product),
+        escalate: false,
+        usedCatalog: Boolean(product),
+        pauseOnHandoff: agent.pauseOnHandoff,
+        tools: product ? [this.tools.getAvailability(product)] : [],
+        usedAi: false,
+        trace: { lane: 'fast', validation: 'deterministic' },
       };
     }
 
@@ -1555,6 +1642,7 @@ export class SalesAgentRuntimeService {
     overview: CatalogOverview,
     history: ConversationTurn[],
     channelId?: string | null,
+    preferred: CatalogProductView[] = [],
   ): Promise<{ view: BrowseView; trace: AgentToolTrace } | null> {
     if (!request) return null;
 
@@ -1616,28 +1704,30 @@ export class SalesAgentRuntimeService {
       excludeIds,
       channelId,
     });
+    const products = [...new Map([...preferred, ...page.products].map((product) => [product.id, product])).values()].slice(0, BROWSE_PAGE);
+    const remaining = Math.max(0, page.products.length + page.remaining - products.length);
     const label = category?.label ?? null;
     return {
       view: {
         mode: 'page',
-        products: page.products,
+        products,
         category: label,
-        remaining: page.remaining,
+        remaining,
         overview,
       },
       trace: {
         name: 'search_catalog',
-        status: page.products.length ? 'ok' : 'skipped',
-        summary: page.products.length
-          ? `Catálogo${label ? ` · ${label}` : ''}: ${page.products.map((item) => item.name).join(', ')}${page.remaining ? ` (+${page.remaining} más)` : ''}`
+        status: products.length ? 'ok' : 'skipped',
+        summary: products.length
+          ? `Catálogo${label ? ` · ${label}` : ''}: ${products.map((item) => item.name).join(', ')}${remaining ? ` (+${remaining} más)` : ''}`
           : `Ya se mostraron todos los productos${label ? ` de ${label}` : ''}`,
         data: {
-          matchIds: page.products.map((item) => item.id),
-          count: page.products.length,
+          matchIds: products.map((item) => item.id),
+          count: products.length,
           browse: true,
           browseCategory: label,
-          remaining: page.remaining,
-          hasMore: page.remaining > 0,
+          remaining,
+          hasMore: remaining > 0,
         },
       },
     };
@@ -1655,6 +1745,28 @@ export class SalesAgentRuntimeService {
       .map((name) => byName.get(normalizeText(name)))
       .filter((product): product is CatalogProductView => Boolean(product));
     return [...new Set(found)].slice(0, MAX_IMAGES);
+  }
+
+  private isGenericPhotoRequest(text: string): boolean {
+    const subject = normalizeText(text).match(
+      /\b(?:fotos?|fotitos?|imagen(?:es)?)\s+(?:del|de)\s+(?:(?:el|la|mi|ese|este|esa|esta)\s+)?(\w+)/,
+    )?.[1];
+    return !subject || /^(?:producto|articulo|pedido|opcion)$/.test(subject);
+  }
+
+  private productPhotoReply(product: CatalogProductView | undefined, needsSelection: boolean): Pick<AgentReplyResult, 'replyText' | 'images'> {
+    if (product?.imageUrl) {
+      return {
+        replyText: `Aquí tienes la foto de ${product.name}.`,
+        images: [{ productId: product.id, imageUrl: product.imageUrl, caption: product.name }],
+      };
+    }
+    return {
+      replyText: product ? `Por ahora no tengo una foto de ${product.name} en el catálogo.`
+        : needsSelection ? '¿De cuál de los productos quieres ver la foto?'
+          : 'No pude encontrar la foto de ese producto en el catálogo.',
+      images: [],
+    };
   }
 
   /** Only an explicit buyer request authorizes product photos, including repeats. */
@@ -2164,7 +2276,7 @@ export class SalesAgentRuntimeService {
         : 'paymentLinkReady es false: no digas que vas a enviar ni que ya enviaste un link de pago, ni agradezcas una compra. Si el cliente quiere comprar, pide solo el dato que falta (qué producto u opción). Nunca inventes Yape, transferencia ni cuentas para pagar por chat.',
       params.photoAsked
         ? 'El cliente solicitó fotos: las fotos disponibles de los productos que pongas en productNames se envían después de tu mensaje. No pegues enlaces de imágenes.'
-        : 'El cliente no solicitó fotos: no se enviará ninguna imagen. productNames identifica los productos de tu respuesta, no autoriza enviar fotos. No digas que envías fotos.',
+        : 'El cliente no solicitó fotos: no se enviará ninguna imagen. productNames identifica los productos de tu respuesta, no autoriza enviar fotos. No ofrezcas ni anuncies fotos. Habla del envío solo si el comprador lo consulta o el sistema ya está completando una compra confirmada.',
       'Comparte la url de un producto solo si el cliente pide más detalles o ver la tienda; no la pegues en cada mensaje.',
       multiQuestionPromptGuide(params.salesState?.intents ?? []),
       // Playground/shadow must reuse the same prompt as production so merchants

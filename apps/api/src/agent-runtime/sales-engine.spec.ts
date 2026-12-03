@@ -315,7 +315,8 @@ describe('AI Sales Engine regression/evaluation', () => {
       expect.arrayContaining(['price_inquiry', 'shipping_inquiry']),
     );
     expect(result.replyText).toMatch(/S\//);
-    expect(result.replyText).toMatch(/distrito/i);
+    expect(result.replyText).toContain('Todavía no tengo una tarifa de envío');
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
     expect(result.replyText).not.toContain('Cuéntame qué producto buscas');
   });
 

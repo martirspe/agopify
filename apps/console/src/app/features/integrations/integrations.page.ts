@@ -23,6 +23,7 @@ import {
   integrationInfo,
 } from '../../core/integrations/integrations-state.service';
 import { messageFrom } from '../../core/api/api-error';
+import { CommerceIntegrationsApiService, type CommerceIntegrationView } from '../../core/api/commerce-integrations-api.service';
 
 type IntegrationCategory =
   | 'ALL'
@@ -52,7 +53,7 @@ type IntegrationCard = {
   id: string;
   name: string;
   category: Exclude<IntegrationCategory, 'ALL'>;
-  status: 'connected' | 'ready' | 'waitlist';
+  status: 'connected' | 'ready' | 'waitlist' | 'syncing' | 'connecting' | 'attention' | 'reauth' | 'unknown';
   summary: string;
   nextStep: string;
   link?: string;
@@ -67,6 +68,8 @@ type IntegrationCard = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IntegrationsPage {
+  private readonly commerce = inject(CommerceIntegrationsApiService);
+  private readonly stores = signal<CommerceIntegrationView[] | null>(null);
   private readonly messaging = inject(MessagingApiService);
   private readonly payments = inject(PaymentsApiService);
   private readonly liveApi = inject(LiveApiService);
@@ -171,25 +174,19 @@ export class IntegrationsPage {
         id: 'magento',
         name: 'Magento / Adobe Commerce',
         category: 'E-commerce',
-        status: 'ready',
+        status: this.storeStatus('magento'),
         summary: 'Importa productos configurables, precios e inventario al catálogo unificado.',
-        nextStep: 'Conecta con access token y lanza la importación inicial.',
+        nextStep: 'Gestiona la conexión y la sincronización de la tienda.',
         link: '/commerce-integrations',
-        actions: [
-          { label: 'Conectar Magento', link: '/commerce-integrations', disabled: false },
-        ],
       },
       {
         id: 'woocommerce',
         name: 'WooCommerce',
         category: 'E-commerce',
-        status: 'ready',
+        status: this.storeStatus('woocommerce'),
         summary: 'Sincroniza productos variables, stock y webhooks de cambios.',
-        nextStep: 'Conecta con consumer key/secret y configura el webhook.',
+        nextStep: 'Gestiona la conexión y la sincronización de la tienda.',
         link: '/commerce-integrations',
-        actions: [
-          { label: 'Conectar WooCommerce', link: '/commerce-integrations', disabled: false },
-        ],
       },
       {
         id: 'shopify',
@@ -321,12 +318,14 @@ export class IntegrationsPage {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      const [channels, paymentAccount, , whatsappConfiguration] = await Promise.all([
+      const [channels, paymentAccount, , whatsappConfiguration, stores] = await Promise.all([
         this.messaging.listChannels(),
         this.payments.get(),
         this.integrations.refresh(),
         this.messaging.getWhatsAppSignupConfiguration(),
+        this.commerce.list().catch(() => null),
       ]);
+      this.stores.set(stores);
       this.whatsappConfiguration.set(whatsappConfiguration);
       this.whatsappConnected.set(
         channels.some(
@@ -401,12 +400,34 @@ export class IntegrationsPage {
     finally { this.busyKey.set(null); }
   }
 
+  private storeStatus(platform: string): IntegrationCard['status'] {
+    const stores = this.stores();
+    if (!stores) return 'unknown';
+    const states = new Set(stores.filter(store => store.platform === platform).map(store => store.status));
+    if (states.has('SYNCING')) return 'syncing';
+    if (states.has('CONNECTED')) return 'connected';
+    if (states.has('REAUTH_REQUIRED')) return 'reauth';
+    if (states.has('ERROR')) return 'attention';
+    if (states.has('CONNECTING')) return 'connecting';
+    return [...states].every(state => state === 'DISCONNECTED' || state === 'AVAILABLE') ? 'ready' : 'unknown';
+  }
+
   statusLabel(status: IntegrationCard['status']): string {
     switch (status) {
       case 'connected':
         return 'Conectado';
       case 'ready':
         return 'Sin conectar';
+      case 'syncing':
+        return 'Sincronizando';
+      case 'connecting':
+        return 'Conectando';
+      case 'reauth':
+        return 'Requiere reconexión';
+      case 'attention':
+        return 'Requiere revisión';
+      case 'unknown':
+        return 'Estado sin verificar';
       default:
         return 'No disponible';
     }

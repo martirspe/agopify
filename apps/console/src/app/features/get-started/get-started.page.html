@@ -1,12 +1,11 @@
 <section class="home" aria-labelledby="home-welcome-title" [attr.aria-hidden]="assistant.fullOpen() ? 'true' : null">
   @if (loading()) {
-    <div class="tw:grid tw:gap-4" aria-busy="true" role="status">
+    <div class="home-loading tw:grid tw:gap-4" aria-busy="true" role="status">
       <span class="tw:sr-only">Revisando tu avance…</span>
-      <div class="tw:mx-auto tw:h-[6.25rem] tw:w-full tw:max-w-[38.75rem] tw:rounded-[1.25rem] tw:bg-canvas" aria-hidden="true"></div>
-      <div class="home-cards" aria-hidden="true">
-        <div class="home-card tw:console-list-skeleton"><div></div><div></div><div></div></div>
-        <div class="home-card tw:console-list-skeleton"><div></div><div></div><div></div></div>
-        <div class="home-card tw:console-list-skeleton"><div></div><div></div><div></div></div>
+      <div class="tw:h-10 tw:w-1/2 tw:rounded-lg tw:bg-canvas" aria-hidden="true"></div>
+      <div class="home-workspace" aria-hidden="true">
+        <div class="tw:console-list-panel tw:grid tw:gap-4 tw:p-5"><div class="tw:h-16 tw:rounded-lg tw:bg-canvas"></div><div class="tw:h-32 tw:rounded-lg tw:bg-canvas"></div></div>
+        <div class="tw:console-list-panel tw:p-5"><div class="tw:h-28 tw:rounded-lg tw:bg-canvas"></div></div>
       </div>
     </div>
   } @else if (errorMessage(); as error) {
@@ -15,151 +14,229 @@
       <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
     </div>
   } @else {
-    @if (agoStart(); as start) {
-      <section class="home-card" aria-label="Tus primeros pasos con Ago Asistente">
-        <h2>Tus primeros pasos con Ago Asistente</h2>
-        <ol>
-          <li><a [routerLink]="start.link">{{ start.label }}</a></li>
-          <li><a routerLink="/products">Revisar precios y stock</a></li>
-          @if (canStartConversation()) {
-            <li><a routerLink="/channels">Conectar mi canal de venta</a> y <a routerLink="/seller/profile" [queryParams]="{ playground: '1' }">probar Ago Atención</a></li>
-          }
-        </ol>
-      </section>
-    }
-    <header class="home__hero">
-      <h1 id="home-welcome-title" class="home__welcome">
-        <span class="home__welcome-line">¡Te damos la bienvenida a Agopify!</span>
-        <span class="home__welcome-line">Configura <span class="home__store">{{ businessName() }}</span> con Ago</span>
-      </h1>
+    @let managedOffer = businessSetup()?.canManage ? offerPath() : null;
+    @let needsOffer = businessSetup()?.canManage && !offerPath();
+    @let step = nextItem();
 
-      <div
-        class="home-assistant"
-        [class.home-assistant--active]="composerActive()"
-        [class.home-assistant--suggesting]="promptFocused() && !homePlusOpen()"
-        (mousedown)="onComposerActivate()"
-        (focusin)="onComposerFocusIn()"
-        (focusout)="onComposerFocusOut($event)"
-      >
-        <div class="home-assistant__composer-wrap">
-          <app-assistant-composer
-            variant="box"
-            inputId="home-assistant-input"
-            ariaLabel="Ago Asistente"
-            [placeholder]="placeholder()"
-            [value]="prompt()"
-            (valueChange)="prompt.set($event)"
-            [active]="composerActive()"
-            [dictating]="homeDictating()"
-            [dictationSupported]="homeDictationSupported()"
-            [dictationError]="homeDictationError()"
-            [plusOpen]="homePlusOpen()"
-            [plusItems]="homePlusItems"
-            [generateApps]="generateApps()"
-            [showRecents]="true"
-            (submitted)="onHomeComposerSubmitted($event)"
-            (plusToggle)="toggleHomePlus($event)"
-            (plusDismissed)="homePlusOpen.set(false)"
-            (plusAction)="onHomePlus($event)"
-            (generateAppsToggle)="toggleGenerateApps()"
-            (dictationStart)="startHomeDictation()"
-            (dictationCancel)="cancelHomeDictation()"
-            (dictationConfirm)="confirmHomeDictation()"
-            (recentsClick)="openRecentConversations()"
-            (focused)="onPromptFocus()"
-            (blurred)="onPromptBlur()"
-            (activated)="onComposerActivate()"
-          />
-        </div>
-
-        <ul
-          class="home-assistant__suggestions"
-          aria-label="Sugerencias"
-          [attr.aria-hidden]="promptFocused() && !homePlusOpen() ? null : 'true'"
-          [attr.inert]="promptFocused() && !homePlusOpen() ? null : ''"
-        >
-          @for (suggestion of suggestions(); track suggestion.id) {
-            <li>
-              <button
-                type="button"
-                class="home-assistant__suggestion"
-                [tabIndex]="promptFocused() && !homePlusOpen() ? 0 : -1"
-                (mousedown)="$event.preventDefault()"
-                (click)="applySuggestion(suggestion)"
-              >
-                <span class="home-assistant__suggestion-arrow" aria-hidden="true">→</span>
-                <span class="home-assistant__suggestion-label">{{ suggestion.label }}</span>
-              </button>
-            </li>
-          }
-        </ul>
+    <header class="home-header" [class.home-header--initial]="needsOffer">
+      <div>
+        <h1 id="home-welcome-title" class="home__welcome">{{ businessName() }}</h1>
+        @if (needsOffer) {
+          <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Empieza a configurar tu negocio con Ago.</p>
+        } @else if (step) {
+          <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Completa la configuración para empezar a vender.</p>
+        }
       </div>
+      @if (needsOffer || managedOffer) {
+        <section class="home-offer"
+          [class.home-offer--initial]="needsOffer" [class.home-offer--editing]="editingOffer()"
+          aria-labelledby="offer-guide-title">
+          @if (managedOffer) {
+            <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-3 tw:gap-y-1">
+              <div class="tw:flex tw:items-center tw:gap-2">
+                <ds-icon [name]="managedOffer.icon" [size]="1" />
+                <h2 #selectedOfferTitle id="offer-guide-title" class="tw:m-0 tw:text-body tw:font-semibold" tabindex="-1">{{ managedOffer.label }}</h2>
+              </div>
+              <ds-button variant="ghost" label="Cambiar tipo de oferta" [pressed]="editingOffer()" [disabled]="savingOffer()"
+                (click)="toggleOfferPicker()">Cambiar</ds-button>
+            </div>
+          }
+
+          @if (needsOffer || editingOffer()) {
+            <div class="tw:grid tw:gap-3">
+              @if (needsOffer) {
+                <div class="tw:flex tw:items-center tw:gap-2">
+                  <span class="tw:grid tw:size-8 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-primary tw:text-ink" aria-hidden="true">
+                    <ds-icon name="sparkles" [size]="1" />
+                  </span>
+                  <span class="tw:text-body tw:font-semibold">Ago</span>
+                </div>
+                <div class="tw:rounded-lg tw:bg-canvas tw:p-4">
+                  <h2 id="offer-guide-title" class="home-offer__question tw:m-0">¿Qué quieres ofrecer primero?</h2>
+                  <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Elige una opción y te guío con los primeros pasos.</p>
+                </div>
+              } @else {
+                <p class="tw:m-0 tw:text-body tw:text-muted">Elige el tipo de oferta que quieres configurar con Ago.</p>
+              }
+              <div class="tw:flex tw:flex-wrap tw:gap-2" [class.home-offer__replies]="needsOffer"
+                role="group" aria-label="Tipo de oferta">
+                @for (offer of offerChoices; track offer.kind) {
+                  <ds-button variant="secondary" [disabled]="savingOffer()"
+                    [pressed]="managedOffer ? offer.kind === businessSetup()?.offerKind : null"
+                    (click)="chooseOffer(offer.kind)">
+                    @if (needsOffer) {
+                      <ds-icon [name]="offer.icon" [size]="0.95" />
+                    }
+                    {{ offer.label }}
+                  </ds-button>
+                }
+              </div>
+              @if (savingOffer()) {
+                <p class="tw:m-0 tw:text-body tw:text-muted" role="status">Guardando…</p>
+              }
+              @if (offerError(); as error) {
+                <p class="tw:m-0 tw:text-body tw:text-danger-text" role="alert">{{ error }}</p>
+              }
+            </div>
+          }
+        </section>
+      }
     </header>
 
-    @if (readyToSell()) {
-      <div class="home-ready tw:feedback tw:feedback-success" role="status">
-        <ds-icon name="check" />
-        <span>Ago, tu catálogo y WhatsApp están configurados para atender a tus clientes.</span>
-      </div>
-    }
+    @if (!needsOffer) {
+      <div class="home-workspace">
+        <section class="home-guide tw:grid tw:min-w-0 tw:gap-4" aria-labelledby="home-guide-title">
+          <div class="tw:console-list-panel">
+            <header class="tw:grid tw:gap-3 tw:p-4 tw:sm:p-5">
+              <div class="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
+                <h2 id="home-guide-title" class="tw:m-0 tw:text-section tw:font-semibold">Tu configuración</h2>
+                <span class="tw:text-caption tw:font-medium tw:text-muted">
+                  {{ completedCount() }} de {{ items().length }} pasos completados
+                </span>
+              </div>
+              <progress class="home-progress" role="progressbar" aria-label="Avance de primeros pasos"
+                aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progressPercent()"
+                [value]="progressPercent()" max="100"></progress>
+            </header>
 
-    <section class="home-cards" aria-labelledby="home-cards-title">
-      <h2 id="home-cards-title" class="tw:sr-only">Primeros pasos</h2>
-      @for (card of featuredCards(); track card.id) {
-        <a class="home-card" [routerLink]="card.link">
-          <div class="home-card__media" [class.home-card__media--done]="card.done" aria-hidden="true">
-            <span class="home-card__media-icon"><ds-icon [name]="card.icon" [size]="2" /></span>
+            @if (step) {
+              <div class="home-next tw:grid tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:p-4 tw:sm:p-5">
+                <span class="tw:console-eyebrow">Siguiente paso</span>
+                <div class="tw:flex tw:items-start tw:gap-3">
+                  <span class="home-icon home-icon--next" aria-hidden="true"><ds-icon [name]="step.icon" [size]="1.2" /></span>
+                  <div class="tw:min-w-0">
+                    <h3 id="offer-next-title" class="tw:m-0 tw:text-section tw:font-semibold">{{ step.title }}</h3>
+                    <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">{{ step.body }}</p>
+                  </div>
+                </div>
+                <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                  <a dsLink [routerLink]="step.link" [queryParams]="step.queryParams">{{ step.cta }}<ds-icon name="arrowRight" [size]="0.9" /></a>
+                  @if (managedOffer) {
+                    <ds-button variant="ghost" (click)="askAgoAboutOffer()"><ds-icon name="sparkles" [size]="0.9" />Guíame, Ago</ds-button>
+                  }
+                </div>
+              </div>
+            }
           </div>
-          <div class="home-card__body">
-            <h3 class="home-card__title">{{ card.title }}</h3>
-            <p class="home-card__body-text">{{ card.body }}</p>
-          </div>
-          <div class="home-card__action">
-            <span class="home-card__cta">{{ card.done ? 'Revisar' : card.cta }}</span>
-          </div>
-        </a>
-      }
 
-      @if (!readyToSell() && nextItem()) {
-        <a class="home-card home-card--optimize" [href]="onboardingUrl" target="_blank" rel="noopener">
-          <div class="home-card__media home-card__media--tasks" aria-hidden="true">
-            <span class="home-card__tasks-count">
-              {{ completedCount() }} {{ completedCount() === 1 ? 'tarea completada' : 'tareas completadas' }}
-            </span>
-          </div>
-          <div class="home-card__body">
-            <h3 class="home-card__title">Optimiza {{ businessName() }}</h3>
-            <p class="home-card__body-text">Prepárate para vender con una guía paso a paso, personalizada para tu negocio.</p>
-          </div>
-          <div class="home-card__action">
-            <span class="home-card__cta">Comenzar<span class="tw:sr-only"> (se abre en una pestaña nueva)</span></span>
-          </div>
-        </a>
-      }
-    </section>
+          @if (readyToSell()) {
+            <div class="tw:feedback tw:feedback-success" role="status">
+              <ds-icon name="check" />
+              <span>Ago, tu catálogo y WhatsApp están configurados para atender a tus clientes.</span>
+            </div>
+          }
 
-    <p class="tw:sr-only" id="setup-next-title">{{ nextItem()?.title ?? 'Primeros pasos completados' }}</p>
-    <progress
-      class="tw:sr-only"
-      role="progressbar"
-      aria-label="Avance de primeros pasos"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      [attr.aria-valuenow]="progressPercent()"
-      [value]="progressPercent()"
-      max="100"
-    ></progress>
+          @if (remainingSteps().length) {
+            <section class="tw:console-list-panel" aria-labelledby="home-cards-title">
+              <h3 id="home-cards-title" class="tw:m-0 tw:px-4 tw:py-3 tw:text-body tw:font-semibold tw:sm:px-5">Otros pasos pendientes</h3>
+              <ul class="tw:m-0 tw:list-none tw:p-0">
+                @for (task of remainingSteps(); track task.id) {
+                  <li class="tw:border-0 tw:border-t tw:border-solid tw:border-divider">
+                    <a class="home-task" [routerLink]="task.link" [queryParams]="task.queryParams">
+                      <span class="home-icon" aria-hidden="true"><ds-icon [name]="task.icon" [size]="1" /></span>
+                      <span class="tw:min-w-0">
+                        <span class="tw:block tw:text-body tw:font-semibold">{{ task.title }}</span>
+                        <span class="tw:mt-1 tw:block tw:text-caption tw:text-muted">{{ task.body }}</span>
+                      </span>
+                      <ds-icon name="chevronRight" [size]="0.95" />
+                    </a>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
 
-    @if (agentReady() && canStartConversation()) {
-      <aside class="home-footer">
-        <div>
-          <h2 class="tw:m-0 tw:text-body tw:font-semibold">Prueba cómo atiende Ago</h2>
-          <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Configuración: {{ agentScore() }}/{{ agentMaxScore() }} puntos. Las pruebas no envían mensajes a clientes reales.</p>
+          @if (managedOffer && businessSetup()?.offerKind === 'SERVICE' && !businessSetup()?.hasBookableService && hasSelectedOffer()) {
+            <p class="tw:m-0 tw:text-body tw:text-muted">
+              Si atiendes con cita, agrega la duración al servicio y publícalo en WhatsApp desde <a routerLink="/products" [queryParams]="{ tipo: 'servicios' }">Productos</a>.
+            </p>
+          }
+
+          @if (agoStart(); as start) {
+            <section class="tw:console-list-panel tw:p-4" aria-labelledby="home-import-title">
+              <h3 id="home-import-title" class="tw:m-0 tw:text-body tw:font-semibold">Prepara tu catálogo</h3>
+              <ol class="tw:mb-0 tw:ps-5 tw:text-body">
+                <li><a [routerLink]="start.link">{{ start.label }}</a></li>
+                <li><a routerLink="/products">Revisar precios y stock</a></li>
+                @if (canStartConversation()) {
+                  <li><a routerLink="/channels">Conectar mi canal de venta</a> y <a routerLink="/seller/profile" [queryParams]="{ playground: '1' }">probar Ago Atención</a></li>
+                }
+              </ol>
+            </section>
+          }
+          @if (!offerPath() && !readyToSell() && step) {
+            <a dsLink variant="secondary" class="tw:justify-self-start" [href]="onboardingUrl" target="_blank" rel="noopener">
+              Abrir la guía de configuración<span class="tw:sr-only"> (se abre en una pestaña nueva)</span>
+            </a>
+          }
+        </section>
+
+        <div class="home-support tw:grid tw:min-w-0 tw:gap-4">
+          <section class="home-support__assistant tw:console-list-panel tw:grid tw:gap-4 tw:p-4 tw:sm:p-5" aria-labelledby="home-assistant-title">
+            <header class="tw:flex tw:items-start tw:gap-3">
+              <span class="home-icon home-icon--ago" aria-hidden="true"><ds-icon name="sparkles" [size]="1.1" /></span>
+              <div>
+                <h2 id="home-assistant-title" class="tw:m-0 tw:text-section tw:font-semibold">Ago Asistente</h2>
+                <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Cuéntame qué necesitas para preparar tu negocio.</p>
+              </div>
+            </header>
+            <div
+              class="home-assistant"
+              [class.home-assistant--active]="composerActive()"
+              (mousedown)="onComposerActivate()"
+              (focusin)="onComposerFocusIn()"
+              (focusout)="onComposerFocusOut($event)"
+            >
+              <div class="home-assistant__composer-wrap">
+                <app-assistant-composer
+                  variant="box"
+                  inputId="home-assistant-input"
+                  ariaLabel="Ago Asistente"
+                  placeholder="Escribe tu pregunta…"
+                  [value]="prompt()"
+                  (valueChange)="prompt.set($event)"
+                  [active]="composerActive()"
+                  [dictating]="homeDictating()"
+                  [dictationSupported]="homeDictationSupported()"
+                  [dictationError]="homeDictationError()"
+                  [plusOpen]="homePlusOpen()"
+                  [plusItems]="homePlusItems"
+                  [generateApps]="generateApps()"
+                  [showRecents]="true"
+                  (submitted)="onHomeComposerSubmitted($event)"
+                  (plusToggle)="toggleHomePlus($event)"
+                  (plusDismissed)="homePlusOpen.set(false)"
+                  (plusAction)="onHomePlus($event)"
+                  (generateAppsToggle)="toggleGenerateApps()"
+                  (dictationStart)="startHomeDictation()"
+                  (dictationCancel)="cancelHomeDictation()"
+                  (dictationConfirm)="confirmHomeDictation()"
+                  (recentsClick)="openRecentConversations()"
+                  (activated)="onComposerActivate()"
+                />
+              </div>
+            </div>
+            <div class="tw:flex tw:flex-wrap tw:gap-2" role="group" aria-label="Preguntas sugeridas">
+              @for (suggestion of suggestions(); track suggestion.label) {
+                <ds-button variant="secondary" (click)="applySuggestion(suggestion.prompt)">{{ suggestion.label }}</ds-button>
+              }
+            </div>
+          </section>
+
+          @if (agentReady() && canStartConversation()) {
+            <aside class="tw:console-list-panel tw:grid tw:gap-3 tw:p-4 tw:sm:p-5" aria-labelledby="home-practice-title">
+              <div>
+                <h2 id="home-practice-title" class="tw:m-0 tw:text-body tw:font-semibold">Prueba cómo atiende Ago</h2>
+                <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Practica una conversación sin enviar mensajes a tus clientes.</p>
+                <p class="tw:mt-2 tw:mb-0 tw:text-caption tw:text-muted">Configuración de Ago: {{ agentScore() }}/{{ agentMaxScore() }} puntos</p>
+              </div>
+              <a dsLink variant="secondary" class="tw:justify-self-start" routerLink="/seller/profile" [queryParams]="{ playground: '1' }">
+                Probar Ago Atención <ds-icon name="arrowRight" [size]="0.9" />
+              </a>
+            </aside>
+          }
         </div>
-        <a class="tw:console-action-secondary tw:shrink-0 tw:self-start" routerLink="/seller/profile" [queryParams]="{ playground: '1' }">
-          Probar Ago Atención<ds-icon name="arrowRight" [size]="0.9" />
-        </a>
-      </aside>
+      </div>
     }
   }
 </section>

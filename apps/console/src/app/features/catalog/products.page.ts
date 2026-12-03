@@ -11,7 +11,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map, startWith } from 'rxjs';
+import { distinctUntilChanged, map, startWith } from 'rxjs';
 import { DsToastComponent, DsToastService } from '@agopify/ui';
 import {
   DsButtonComponent,
@@ -43,6 +43,7 @@ import {
   ServiceMode,
 } from '../../core/api/catalog-api.service';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
+import { AuthApiService } from '../../core/auth/auth-api.service';
 import { resizeImage } from '../../core/media/resize-image';
 import { productCompleteness } from './product-completeness';
 
@@ -63,6 +64,9 @@ type FaqDraft = { question: string; answer: string };
 export type KindFilter = 'todos' | 'productos' | 'servicios' | 'digitales';
 type FilterPanelId = 'closed' | 'dimensions' | 'tipo' | 'inventario' | 'tienda';
 const KIND_FILTERS: KindFilter[] = ['todos', 'productos', 'servicios', 'digitales'];
+const CREATE_KINDS = new Map<string, ProductKind>([
+  ['fisico', 'PRODUCT'], ['digital', 'DIGITAL'], ['servicio', 'SERVICE'],
+]);
 const MAX_FAQS = 10;
 
 type MediaDraft = { url: string; kind: 'image' | 'related'; alt: string; caption: string };
@@ -196,6 +200,7 @@ export class ProductsPage {
   readonly variantPageCount = computed(() => Math.max(1, Math.ceil(this.matchingVariants().length / 25)));
   private readonly notifications = inject(DsToastService);
   private readonly api = inject(CatalogApiService);
+  private readonly auth = inject(AuthApiService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly confirmDialog = inject(DsConfirmService);
@@ -205,6 +210,10 @@ export class ProductsPage {
 
   readonly storeActive = computed(() => this.integrations.isActive('store'));
   readonly products = signal<ProductDto[]>([]);
+  readonly hasPhysicalProducts = computed(() =>
+    this.products().some(product => product.kind === 'PRODUCT' && product.status !== 'ARCHIVED'),
+  );
+  readonly bookableProductId = signal<string | null>(null);
   readonly listState = toSignal(
     this.route.queryParamMap.pipe(
       map((params): CatalogListState => {
@@ -772,6 +781,14 @@ export class ProductsPage {
     document.addEventListener('pointerdown', onDocPointer, true);
     this.destroyRef.onDestroy(() => document.removeEventListener('pointerdown', onDocPointer, true));
 
+    this.route.queryParamMap.pipe(
+      map(params => params.get('nuevo')),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(value => {
+      const kind = value ? CREATE_KINDS.get(value) : undefined;
+      if (kind && !this.editorOpen()) this.openCreate(kind);
+    });
     void this.load();
     void this.loadCategories();
   }
@@ -797,7 +814,7 @@ export class ProductsPage {
     }
   }
 
-  openCreate(): void {
+  openCreate(kind: ProductKind = 'PRODUCT'): void {
     this.editingId.set(null);
     this.handleLocked.set(false);
     this.showHandle.set(false);
@@ -849,7 +866,7 @@ export class ProductsPage {
       descriptionShort: '',
       descriptionFull: '',
       categoriesText: '',
-      kind: 'PRODUCT',
+      kind,
       digitalAccessUrl: '',
       digitalInstructions: '',
       digitalFormat: '',
@@ -2025,7 +2042,7 @@ export class ProductsPage {
     this.errorMessage.set(null);
     try {
       const editingId = this.editingId();
-      await (editingId
+      const saved = await (editingId
         ? this.api.update(editingId, {
             expectedUpdatedAt: this.editingVersion() ?? undefined,
             name: values.name.trim(),
@@ -2059,6 +2076,11 @@ export class ProductsPage {
             ...extras,
             ...this.storeFields(values),
           }));
+      this.bookableProductId.set(
+        saved?.kind === 'SERVICE' && saved.status === 'ACTIVE' && (saved.durationMinutes ?? 0) > 0 &&
+        !saved.variants?.length && saved.channelListings?.some(listing => listing.channel === 'WHATSAPP' && listing.isPublished)
+        && this.auth.isManager() ? saved.id : null,
+      );
       this.editorOpen.set(false);
       this.editingId.set(null);
       this.draftDirty.set(false);
@@ -2087,6 +2109,7 @@ export class ProductsPage {
     this.errorMessage.set(null);
     try {
       await this.api.remove(productId);
+      if (this.bookableProductId() === productId) this.bookableProductId.set(null);
       this.products.set(this.products().filter((product) => product.id !== productId));
       this.closeEditor();
       this.notifications.success('Producto eliminado');

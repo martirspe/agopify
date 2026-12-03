@@ -1,116 +1,214 @@
-<dialog dsModal (dsModalClose)="close()" class="tw:console-scope tw:modal-frame" aria-labelledby="playground-title" aria-describedby="playground-description" (click)="closeOnBackdrop($event)">
+<dialog
+  dsModal
+  class="tw:console-scope tw:modal-frame playground"
+  aria-labelledby="playground-title"
+  aria-describedby="playground-description"
+  [style.--playground-viewport-height.px]="viewportHeight()"
+  [style.--playground-viewport-top.px]="viewportTop()"
+  (dsModalClose)="close()"
+  (click)="closeOnBackdrop($event)"
+>
   <div class="playground__panel">
     <header class="playground__head">
+      <span class="playground__avatar"><ds-icon name="sparkles" [size]="1.25" /></span>
       <div class="playground__identity">
-        <span class="playground__avatar"><ds-icon name="bot" [size]="1.25" /></span>
-        <div>
-        <h2 id="playground-title">Probar a {{ agentName() }}</h2>
-        <p id="playground-description">Prueba la atención sin contactar clientes ni crear pedidos reales.</p>
-        </div>
+        <h2 #dialogTitle id="playground-title" tabindex="-1" autofocus>Probar a {{ agentName() }}</h2>
+        <p id="playground-description">
+          <ds-icon name="shieldCheck" [size]="0.875" /> Conversación de prueba
+        </p>
       </div>
       <div class="playground__head-actions">
-        <ds-button type="button" variant="secondary" [disabled]="sending() || !session()" (click)="reset()">
-          <ds-icon name="rotateCcw" [size]="0.875" /> Reiniciar
+        @if (session() && (messages().length || draft().trim() || pendingText())) {
+          <ds-button
+            variant="ghost"
+            label="Reiniciar conversación"
+            title="Reiniciar conversación"
+            [disabled]="sending()"
+            (click)="reset()"
+          >
+            <ds-icon name="rotateCcw" [size]="1" /> <span class="playground__reset-label">Reiniciar</span>
+          </ds-button>
+        }
+        <ds-button variant="ghost" label="Cerrar conversación de prueba" title="Cerrar" (click)="close()">
+          <ds-icon name="x" [size]="1.125" />
         </ds-button>
-        <ds-button type="button" variant="secondary" (click)="close()" label="Cerrar conversación de prueba"><ds-icon name="x" /></ds-button>
       </div>
     </header>
 
-    @if (error(); as message) {
-      <ds-banner tone="critical">
-        {{ message }}
-        @if (!session()) { <ds-button dsBannerAction type="button" variant="secondary" [disabled]="loading()" (click)="loadSession()">Reintentar</ds-button> }
-      </ds-banner>
-    }
-
-    <div class="playground__body">
-      <div #thread class="playground__thread" role="log" aria-label="Conversación" tabindex="0">
+    <div
+      #scrollport
+      class="playground__body"
+      [class.playground__body--with-rail]="session()"
+      role="region"
+      aria-label="Contenido de la prueba"
+      tabindex="0"
+      (scroll)="onThreadScroll()"
+    >
+      <div class="playground__chat">
         @if (loading()) {
-          <p class="playground__loading" aria-busy="true">Abriendo prueba…</p>
-        } @else if (session() && messages().length === 0 && !sending()) {
-          <div class="playground__empty">
-            <span class="playground__avatar"><ds-icon name="message" [size]="1.25" /></span>
-            <h3>Prueba una conversación</h3>
-            <p>Escribe como un comprador o empieza con un ejemplo.</p>
-            <div class="playground__suggestions">
-              @for (suggestion of suggestions; track suggestion.label) {
-                <ds-button type="button" variant="secondary" (click)="sendSuggestion(suggestion.text)" [disabled]="!canCompose()">
-                  {{ suggestion.label }}
-                </ds-button>
-              }
-            </div>
+          <div class="playground__welcome" role="status">
+            <span class="playground__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <p>Abriendo la conversación…</p>
+          </div>
+        } @else if (!session()) {
+          <div class="playground__welcome">
+            <span class="playground__welcome-icon"><ds-icon name="message" [size]="1.5" /></span>
+            <h3>No pudimos abrir la prueba</h3>
+            <p role="alert">{{ error() }}</p>
+            <ds-button variant="secondary" (click)="dialogTitle.focus({ preventScroll: true }); loadSession()">
+              Volver a intentar
+            </ds-button>
           </div>
         } @else {
-          @for (message of messages(); track message.id) {
-            <div
-              class="pg-bubble"
-              [class.pg-bubble--buyer]="isBuyer(message)"
-              [class.pg-bubble--agent]="!isBuyer(message)"
-            >
-              <span class="pg-bubble__label">{{ isBuyer(message) ? 'Tú · comprador' : agentName() }}</span>
-              <p class="pg-bubble__text">{{ message.body }}</p>
-              @if (!isBuyer(message)) {
-                @for (image of messageImages(message); track image.url) {
-                  <figure class="pg-bubble__photo">
-                    <img [src]="image.url" [alt]="image.caption" loading="lazy" />
-                    @if (image.caption) {
-                      <figcaption>{{ image.caption }}</figcaption>
-                    }
-                  </figure>
-                }
-              }
-              @if (!isBuyer(message) && hasPaymentButton(message)) {
-                <span class="pg-bubble__cta" title="En WhatsApp o Instagram abre el link de pago">
-                  <ds-icon name="externalLink" [size]="0.85" /> Pagar pedido · prueba
-                </span>
-                @if (paymentFooter(message); as footer) {
-                  <span class="pg-bubble__cta-note">{{ footer }}</span>
-                }
-              }
+          @if (!messages().length && !pendingText()) {
+            <div class="playground__welcome">
+              <span class="playground__welcome-icon playground__welcome-icon--agent">
+                <ds-icon name="sparkles" [size]="1.5" />
+              </span>
+              <h3>¿Qué le preguntaría un cliente?</h3>
+              <p>Escribe una pregunta o elige un ejemplo para ver cómo responde {{ agentName() }}.</p>
             </div>
           }
-        }
-        @if (sending()) {
-          <p class="playground__loading playground__pending">{{ resetting() ? 'Reiniciando conversación…' : 'Esperando la respuesta…' }}</p>
+
+          <div class="playground__thread" role="log" aria-label="Mensajes de la conversación">
+            @for (message of messages(); track message.id; let last = $last) {
+              <div class="playground__message" [class.playground__message--buyer]="isBuyer(message)">
+                @if (!isBuyer(message)) {
+                  <span class="playground__message-avatar">
+                    <ds-icon [name]="message.authorType === 'SALES_AGENT' ? 'sparkles' : 'message'" [size]="0.875" />
+                  </span>
+                }
+                <div class="playground__message-content">
+                  <div class="playground__byline">
+                    <strong>{{ messageAuthor(message) }}</strong>
+                    <time [attr.datetime]="message.createdAt">{{ message.createdAt | date: 'HH:mm' }}</time>
+                  </div>
+                  <div class="playground__bubble">
+                    <p>{{ message.body }}</p>
+                    @if (!isBuyer(message)) {
+                      @for (image of messageImages(message); track $index) {
+                        <figure>
+                          <img [src]="image.url" alt="Foto del producto" loading="lazy" />
+                          @if (image.caption) { <figcaption>{{ image.caption }}</figcaption> }
+                        </figure>
+                      }
+                      @if (hasPaymentButton(message)) {
+                        <div class="playground__payment">
+                          <ds-icon name="creditCard" [size]="1.125" />
+                          <div>
+                            <strong>Enlace de pago de prueba</strong>
+                            @if (paymentFooter(message); as footer) { <span>{{ footer }}</span> }
+                          </div>
+                        </div>
+                      }
+                    }
+                  </div>
+                  @if (last && !pendingText()) { <span #latestMessage class="playground__scroll-anchor"></span> }
+                </div>
+              </div>
+            }
+          </div>
+
+          @if (pendingText(); as text) {
+            <div class="playground__message playground__message--buyer">
+              <div class="playground__message-content">
+                <div class="playground__byline"><strong>Tú · Comprador</strong></div>
+                <div class="playground__bubble"><p>{{ text }}</p></div>
+              </div>
+            </div>
+          }
+          <div class="playground__status" role="status">
+            @if (sending()) {
+              <span class="playground__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              {{ resetting() ? 'Reiniciando la conversación…' : agentName() + ' está preparando su respuesta…' }}
+            }
+            @if (pendingText()) { <span #latestMessage class="playground__scroll-anchor"></span> }
+          </div>
         }
       </div>
 
-      @if (lastTools().length) {
-      <aside class="playground__explain" aria-label="Por qué respondió">
-        <ds-disclosure title="Detalles de la última respuesta">
-          <ul class="tool-list">
-            @for (tool of lastTools(); track $index) {
-              <li [attr.data-status]="tool.status">
-                <strong>{{ toolLabel(tool.name) }}</strong>
-                <span>{{ tool.summary }}</span>
-              </li>
-            }
-          </ul>
-        </ds-disclosure>
-      </aside>
+      @if (session()) {
+        <aside class="playground__rail" aria-label="Ejemplos y actividad">
+          @if (lastTools().length) {
+            <ds-disclosure title="Detalles de la última respuesta">
+              <ul class="playground__activity">
+                @for (tool of lastTools(); track $index) {
+                  <li>
+                    <strong>{{ toolLabel(tool.name) }}</strong>
+                    <span class="playground__tool-status" [attr.data-status]="tool.status">{{ toolStatus[tool.status] }}</span>
+                    <p>{{ tool.summary }}</p>
+                  </li>
+                }
+              </ul>
+            </ds-disclosure>
+          }
+          <ng-template #exampleCards>
+            <div class="playground__suggestions">
+              @for (suggestion of suggestions; track suggestion.label) {
+                <ds-choice-card
+                  density="compact"
+                  [title]="suggestion.label"
+                  [description]="suggestion.text"
+                  [icon]="suggestion.icon"
+                  [disabled]="!canCompose()"
+                  (activate)="send(suggestion.text)"
+                />
+              }
+            </div>
+          </ng-template>
+          @if (messages().length || pendingText()) {
+            <ds-disclosure title="Ejemplos para probar">
+              <ng-container [ngTemplateOutlet]="exampleCards" />
+            </ds-disclosure>
+          } @else {
+            <section class="playground__examples" aria-labelledby="playground-examples-title">
+            <h3 id="playground-examples-title">Ejemplos para probar</h3>
+              <ng-container [ngTemplateOutlet]="exampleCards" />
+            </section>
+          }
+        </aside>
       }
     </div>
 
-    <form class="playground__composer" (submit)="$event.preventDefault(); send()">
-      <label class="tw:sr-only" for="playground-input">Mensaje de prueba</label>
-      <input
-        id="playground-input"
-        class="tw:console-field"
-        type="text"
-        autofocus
-        [value]="draft()"
-        (input)="onDraft($any($event.target).value)"
-        placeholder="Escribe como comprador…"
-        [disabled]="!session() || loading()"
-        [readOnly]="sending()"
-        autocomplete="off"
-      />
-      <ds-button
-        type="submit"
-        [disabled]="!canCompose() || !draft().trim()"
-      >
-        <ds-icon name="send" [size]="0.875" /> Enviar
-      </ds-button>
-    </form>
+    @if (session()) {
+      <footer class="playground__footer">
+        @if (error(); as message) {
+          <ds-banner tone="critical">
+            {{ message }}
+            @if (failedText() && draft().trim() !== failedText()) {
+              <ds-button dsBannerAction variant="secondary" (click)="send(failedText())">
+                Reintentar mensaje anterior
+              </ds-button>
+            }
+          </ds-banner>
+        }
+        <form class="playground__composer" (submit)="$event.preventDefault(); send()">
+          <label class="tw:sr-only" for="playground-input">Mensaje de prueba</label>
+          <textarea
+            #composer
+            id="playground-input"
+            rows="1"
+            [placeholder]="pendingText() ? 'Escribe tu siguiente mensaje…' : 'Escribe como comprador…'"
+            autocomplete="off"
+            [value]="draft()"
+            [readOnly]="resetting()"
+            (input)="onDraft(composer.value)"
+            (keydown)="onComposerKeydown($event)"
+          ></textarea>
+          <ds-button
+            type="submit"
+            label="Enviar mensaje"
+            [variant]="canCompose() && draft().trim() ? 'primary' : 'secondary'"
+            [disabled]="!canCompose() || !draft().trim()"
+          >
+            <ds-icon name="arrowUp" [size]="1.125" /> <span class="playground__send-label">Enviar</span>
+          </ds-button>
+        </form>
+        <div class="playground__footer-note">
+          <span>Los mensajes, pedidos y pagos son de prueba.</span>
+          <span class="playground__shortcut"><kbd>Enter</kbd> envía · <kbd>Mayús</kbd> + <kbd>Enter</kbd> agrega una línea</span>
+        </div>
+      </footer>
+    }
   </div>
 </dialog>

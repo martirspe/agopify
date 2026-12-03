@@ -35,6 +35,21 @@ type AssistantAction = { id: string; label: string; link: string };
 type ReadinessStep = { id: string; label: string; complete: boolean; action: AssistantAction };
 type Readiness = { completed: number; total: number; steps: ReadinessStep[] };
 
+const OFFER_GUIDANCE = {
+  PRODUCT: {
+    label: 'Publica tu primer producto físico', actionLabel: 'Agregar producto físico',
+    detail: 'Para productos físicos, guía sobre precio, stock y formas de entrega o recojo.',
+  },
+  DIGITAL: {
+    label: 'Publica tu primer producto digital', actionLabel: 'Agregar producto digital',
+    detail: 'Para productos digitales, guía sobre el precio y el acceso después del pago. El enlace privado se configura en el catálogo. No lo solicites en el chat.',
+  },
+  SERVICE: {
+    label: 'Publica tu primer servicio', actionLabel: 'Agregar servicio',
+    detail: 'Pregunta si el servicio requiere cita. En ese caso, explica que debe publicarse en WhatsApp con duración y precio fijo, sin variantes. El negocio puede publicar horarios desde Reservas cuando el servicio esté disponible.',
+  },
+} as const;
+
 const SETUP_ACTIONS: Record<string, AssistantAction> = {
   business: { id: 'business', label: 'Configurar negocio', link: '/settings' },
   catalog: { id: 'catalog', label: 'Agregar productos', link: '/products' },
@@ -98,17 +113,20 @@ export class ConsoleAssistantService {
     dto: ConsoleAssistantReplyDto,
   ): Promise<{ text: string; status: string; bullets: string[]; actions: AssistantAction[] }> {
     void userId;
-    const readiness = await this.getReadiness(tenantId);
+    const { readiness, offer } = await this.getBusinessReadiness(tenantId);
     const pending = readiness.steps.filter((step) => !step.complete);
     const actions = pending.slice(0, 3).map((step) => step.action);
     const bullets = pending.slice(0, 4).map((step) => step.label);
-    const context = `Diagnóstico verificado: ${readiness.completed}/${readiness.total} pasos completos. ` +
-      readiness.steps.map((step) => `${step.label}: ${step.complete ? 'listo' : 'pendiente'}`).join('; ');
+    const context = [
+      `Diagnóstico verificado: ${readiness.completed}/${readiness.total} pasos completos.`,
+      readiness.steps.map(step => `${step.label}: ${step.complete ? 'listo' : 'pendiente'}`).join('; '),
+      offer?.detail,
+    ].filter(Boolean).join('\n');
     const guidance = dto.currentModule ? MODULE_GUIDANCE[dto.currentModule] : undefined;
     const text = await this.generateReply(
       'merchant_coach_reply',
       dto,
-      'Para orientar al comerciante, usa únicamente el diagnóstico verificado como fuente sobre el estado de su negocio. Prioriza el siguiente paso pendiente y explica por qué importa. No afirmes haber guardado cambios ni probado canales. No envíes mensajes, crees pedidos, ni inventes precios, stock, pagos, envíos o estados.',
+      'Para orientar al comerciante, usa únicamente el diagnóstico verificado como fuente sobre el estado de su negocio. Prioriza el siguiente paso pendiente y explica por qué importa. Puedes ayudar a redactar un borrador en la conversación. El comerciante revisa, guarda y publica desde el catálogo. No afirmes haber guardado cambios ni probado canales. No solicites credenciales ni inventes precios, stock, pagos, envíos o estados.',
       guidance ? `${context}\nMódulo visible, úsalo solo si es relevante a la pregunta: ${guidance}` : context,
       { temperature: 0.3, maxTokens: 500, maxLength: 8000 },
     );
@@ -116,7 +134,7 @@ export class ConsoleAssistantService {
       return { text, status: `${readiness.completed} de ${readiness.total} pasos listos`, bullets, actions };
     }
     return {
-      text: 'Ago Asistente no está disponible en este momento. Puedes continuar desde Productos, Ago Atención, Canales o Pagos; vuelve a intentarlo en unos minutos.',
+      text: 'Ago Asistente no está disponible en este momento. Puedes continuar con los pasos de la guía en Inicio.',
       status: 'Ago Asistente no está disponible temporalmente',
       bullets,
       actions,
@@ -151,21 +169,32 @@ export class ConsoleAssistantService {
   }
 
   async getReadiness(tenantId: string): Promise<Readiness> {
+    return (await this.getBusinessReadiness(tenantId)).readiness;
+  }
+
+  private async getBusinessReadiness(tenantId: string) {
+    const tenantRequest = this.prisma.tenant.findUnique({
+      where: { id: tenantId }, select: { name: true, onboardingOfferKind: true },
+    });
     const [tenant, products, agents, channels, playground] = await Promise.all([
-      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
-      this.prisma.product.count({ where: { tenantId, status: 'ACTIVE' } }),
+      tenantRequest,
+      tenantRequest.then(tenant => this.prisma.product.count({
+        where: { tenantId, status: 'ACTIVE', ...(tenant?.onboardingOfferKind ? { kind: tenant.onboardingOfferKind } : {}) },
+      })),
       this.prisma.salesAgent.findMany({ where: { tenantId, isActive: true }, select: { companyDescription: true, initialMessage: true }, take: 1 }),
       this.prisma.channel.count({ where: { tenantId, healthStatus: 'CONNECTED' } }),
       this.prisma.playgroundSession.count({ where: { tenantId } }),
     ]);
+    const offer = tenant?.onboardingOfferKind ? OFFER_GUIDANCE[tenant.onboardingOfferKind] : null;
+    const catalog = SETUP_ACTIONS.catalog!;
     const steps: ReadinessStep[] = [
       { id: 'business', label: 'Completa los datos de tu negocio', complete: Boolean(tenant?.name?.trim()), action: SETUP_ACTIONS.business! },
-      { id: 'catalog', label: 'Publica al menos un producto vendible', complete: products > 0, action: SETUP_ACTIONS.catalog! },
+      { id: 'catalog', label: offer?.label ?? 'Publica al menos un producto vendible', complete: products > 0, action: { ...catalog, label: offer?.actionLabel ?? catalog.label } },
       { id: 'seller', label: 'Define la descripción y el saludo de Ago Atención', complete: Boolean(agents[0]?.companyDescription?.trim() && agents[0]?.initialMessage?.trim()), action: SETUP_ACTIONS.seller! },
       { id: 'channel', label: 'Conecta un canal de atención', complete: channels > 0, action: SETUP_ACTIONS.channel! },
       { id: 'test', label: 'Prueba una conversación antes de vender', complete: playground > 0, action: SETUP_ACTIONS.test! },
     ];
-    return { completed: steps.filter((step) => step.complete).length, total: steps.length, steps };
+    return { readiness: { completed: steps.filter((step) => step.complete).length, total: steps.length, steps }, offer };
   }
 
   async getState(userId: string, tenantId: string): Promise<ConsoleAssistantState> {

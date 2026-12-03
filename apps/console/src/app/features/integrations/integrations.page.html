@@ -80,7 +80,7 @@
                 {{ busyKey() === 'mercadopago' ? 'Guardando…' : account.checkoutEnabled ? 'Desactivar Mercado Pago' : 'Activar Mercado Pago' }}
               </ds-button>
             }
-            @if (card.link; as link) { @if (card.id !== 'whatsapp') { <ds-button variant="secondary" [label]="'Configurar ' + card.name" (click)="open(link)">{{ card.status === 'connected' ? 'Ver conexión' : 'Configurar' }}</ds-button> } }
+            @if (card.link; as link) { @if (card.id !== 'whatsapp') { <ds-button variant="secondary" [label]="(card.status === 'ready' ? 'Configurar ' : 'Ver conexión de ') + card.name" (click)="open(link)">{{ card.status === 'ready' ? 'Configurar' : 'Ver conexión' }}</ds-button> } }
             </div>
           </li>
         }

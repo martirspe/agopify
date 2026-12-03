@@ -1,8 +1,17 @@
 {
-  "version": "2026.10.31c",
+  "version": "2026.12.03",
   "dataset": "sales-engine",
   "description": "Deterministic offline golden set for AI Core / sales-engine-v2 (understanding + commerce continuity)",
   "cases": [
+    {
+      "id": "district-quote-without-purchase",
+      "text": "SJL, Lima",
+      "deliveryEnabled": true,
+      "selected": "one",
+      "recommended": ["one"],
+      "agentHistory": ["Para calcular el envío, ¿a qué distrito te lo enviamos?"],
+      "expected": { "hasCheckout": false, "replyIncludes": ["San Juan de Lurigancho", "S/ 9.00"], "replyExcludes": ["pendiente de pago"] }
+    },
     {
       "id": "01-no-budget",
       "text": "Busco zapatillas negras",
@@ -220,6 +229,7 @@
     {
       "id": "21-multi-question",
       "text": "¿Cuánto cuesta Zapatilla negra Uno, tienes talla 40 y cuánto cuesta el envío?",
+      "deliveryEnabled": true,
       "recommended": [
         "one"
       ],

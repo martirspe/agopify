@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { filter, map } from 'rxjs';
+import { EMPTY, catchError, distinctUntilChanged, filter, map, merge, startWith, switchMap } from 'rxjs';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { AccountApiService } from '../core/api/account-api.service';
 import { BillingApiService, IntegrationKey, PlanUsage } from '../core/api/billing-api.service';
@@ -42,6 +42,7 @@ import { CONSOLE_CONTEXTS, contextForUrl, isContextLinkActive, normalizeSearch, 
 import { ConsoleRailTooltipDirective } from './console-rail-tooltip.directive';
 import { ConsoleAssistantLayoutService } from './console-assistant-layout.service';
 import { CatalogApiService, type ProductDto } from '../core/api/catalog-api.service';
+import { TenantsApiService } from '../core/api/tenants-api.service';
 import { AssistantComposer } from '../features/get-started/assistant-composer';
 import { HomeAssistantPanel } from '../features/get-started/home-assistant.panel';
 
@@ -109,6 +110,7 @@ export class ConsoleShellLayout {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly catalog = inject(CatalogApiService);
+  private readonly tenants = inject(TenantsApiService);
   private readonly destroyRef = inject(DestroyRef);
   readonly assistant = inject(ConsoleAssistantLayoutService);
   /** @deprecated Prefer `assistant` — kept for existing template/tests during rename. */
@@ -224,12 +226,38 @@ export class ConsoleShellLayout {
     INTEGRATIONS.filter((integration) => this.integrations.isActive(integration.key)),
   );
 
+  private readonly businessSetup = toSignal(merge(
+    this.tenants.setupChanges,
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects.split(/[?#]/)[0]),
+      distinctUntilChanged(),
+    ),
+  ).pipe(
+    startWith(null),
+    switchMap(() => this.tenants.getSetup().pipe(catchError(() => EMPTY))),
+  ));
+
+  private isOperationalLinkVisible(path: string): boolean {
+    const setup = this.businessSetup();
+    switch (path) {
+      case '/appointments':
+        return this.auth.isManager() && Boolean(setup?.hasBookableService || setup?.hasPendingBooking);
+      case '/inventory':
+      case '/shipping':
+        return setup?.hasPhysicalProducts === true;
+      default:
+        return true;
+    }
+  }
+
   readonly navGroups = computed<ConsoleNavGroup[]>(() =>
     this.baseNavGroups.map((group) => ({
       ...group,
       items: [
         ...group.items.filter(
           (item) => (!item.managerOnly || this.auth.isManager()) &&
+            this.isOperationalLinkVisible(item.path) &&
             (!item.integration || this.integrations.isActive(item.integration)),
         ),
         ...this.activeIntegrations()
@@ -300,7 +328,7 @@ export class ConsoleShellLayout {
     const sellerSection = SELLER_SECTIONS.find(section => path === `/seller/${section.id}`);
     if (sellerSection) return { group: 'Ago Atención', label: sellerSection.label };
     if (path === '/products/import') return { group: 'Productos', label: 'Importar catálogo' };
-    for (const group of this.navGroups()) {
+    for (const group of [...this.navGroups(), ...this.baseNavGroups]) {
       for (const item of group.items) {
         if (path === item.path || path.startsWith(`${item.path}/`)) {
           return { group: group.label, label: item.label };
@@ -472,9 +500,9 @@ export class ConsoleShellLayout {
       },
     ];
     actions.push(...CONSOLE_CONTEXTS.flatMap(context => context.groups.flatMap(group => group.items.map(item => ({ id: `context-${item.label}`, label: item.label, hint: context.label, path: item.path + (item.section && item.section !== 'temas' ? `?seccion=${item.section}` : ''), icon: item.icon })))));
-    if (!q) return actions;
-    return actions.filter(
-      (action) => normalizeSearch(q).split(/\s+/).every(token => normalizeSearch(action.label + ' ' + action.hint).includes(token)),
+    return actions.filter(action =>
+      this.isOperationalLinkVisible(action.path) &&
+      normalizeSearch(q).split(/\s+/).every(token => normalizeSearch(action.label + ' ' + action.hint).includes(token)),
     );
   });
   readonly searchResults = computed(() => {
@@ -483,7 +511,7 @@ export class ConsoleShellLayout {
     const sections = this.filteredPalette().filter(action => filter === 'todos' || filter === 'productos' && ['/products', '/inventory', '/coupons'].includes(action.path) || filter === 'vendedor' && action.path.startsWith('/seller') || filter === 'conexiones' && ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path) || filter === 'ajustes' && (action.id.startsWith('context-') || ['/profile', '/help', '/plans', '/billing'].includes(action.path)));
     const unique = [...new Map(sections.map(action => [action.path, action])).values()];
  /* búsqueda: empty query shows centered prompt (or Recientes only). */
-    if (!q && filter === 'todos') return this.paletteRecent().slice(0, 7);
+    if (!q && filter === 'todos') return this.paletteRecent().filter(action => this.isOperationalLinkVisible(action.path)).slice(0, 7);
     const products: PaletteAction[] = (filter === 'todos' || filter === 'productos') && (q || filter === 'productos') ? this.paletteProducts().filter(product => q.split(/\s+/).every(token => normalizeSearch(product.name + ' ' + (product.sku ?? '') + ' ' + (product.brand ?? '') + ' ' + (product.variants ?? []).map(variant => variant.sku ?? '').join(' ')).includes(token))).slice(0, 12).map(product => ({ id: `product-${product.id}`, label: product.name, hint: `Producto${product.sku ? ' · ' + product.sku : ''} · Ver en el catálogo`, path: '/products?q=' + encodeURIComponent(product.name), icon: 'package' })) : [];
     return [...products, ...unique.slice(0, 15)];
   });

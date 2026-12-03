@@ -1,8 +1,8 @@
 {
   "mode": "ai-core-training-offline",
-  "datasetVersion": "2026.12.02-training",
+  "datasetVersion": "2026.12.03-training",
   "dataset": "ai-core-training",
-  "fixtureCount": 44,
+  "fixtureCount": 50,
   "gapsCovered": [
     "A1",
     "A2",
@@ -13,6 +13,7 @@
     "B4",
     "B5",
     "B6",
+    "B7",
     "C2",
     "D1",
     "E1",
@@ -32,15 +33,15 @@
     "footwear",
     "grocery"
   ],
-  "passCount": 44,
+  "passCount": 50,
   "failCount": 0,
   "metrics": {
     "context_retention": {
-      "samples": 31,
+      "samples": 37,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 44,
+      "samples": 50,
       "value": 0
     },
     "intent_accuracy": {
@@ -52,15 +53,15 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 27,
+      "samples": 31,
       "value": 1
     },
     "inventory_accuracy": {
-      "samples": 20,
+      "samples": 21,
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 44,
+      "samples": 50,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -84,20 +85,117 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 44,
+      "samples": 50,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 23,
+      "samples": 29,
       "value": 1
     },
     "image_accuracy": {
-      "samples": 4,
+      "samples": 6,
       "value": 1
     }
   },
   "failures": [],
   "cases": [
+    {
+      "id": "F2-practical-gift-footwear",
+      "gap": "F2",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "Estas son algunas opciones:\n• Zapatilla Runner A — S/ 180.00 — Amortiguación para correr\n• Zapatilla Urbana B — S/ 150.00 — Para uso diario\n¿Quieres que te cuen",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "F2-show-alternatives-grocery",
+      "gap": "F2",
+      "vertical": "grocery",
+      "failed": false,
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taz",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "B7-district-for-quote-footwear",
+      "gap": "B7",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "Envío a San Juan de Lurigancho, Lima: S/ 9.00.",
+      "selectedProductId": "shoe-a",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "B7-product-details-beauty",
+      "gap": "B7",
+      "vertical": "beauty",
+      "failed": false,
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral ama",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "inventory_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "E5-photo-pending-payment-beauty",
+      "gap": "E5",
+      "vertical": "beauty",
+      "failed": false,
+      "replyPreview": "Aquí tienes la foto de Perfume Floral A.",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "image_accuracy": 1
+      }
+    },
+    {
+      "id": "E5-photo-pending-payment-footwear",
+      "gap": "E5",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "Aquí tienes la foto de Zapatilla Runner A.",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "image_accuracy": 1
+      }
+    },
     {
       "id": "F4-greeting-current-identity-beauty",
       "gap": "F4",
@@ -538,7 +636,7 @@
       "gap": "E4",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Tu pedido está pendiente de pago.\n• 1 × Zapatilla Runner A\n*Resumen de tu pedido*\nProductos: S/ 180.00\nEnvío con Olva Courier a Miraflores, Lima: S/ 9.00\n*Total",
+      "replyPreview": "Envío a Miraflores, Lima: S/ 9.00.",
       "selectedProductId": "shoe-a",
       "metrics": {
         "repeated_question_rate": 0,
@@ -555,7 +653,7 @@
       "gap": "E4",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Tu pedido está pendiente de pago.\n• 1 × Perfume Floral A\n*Resumen de tu pedido*\nProductos: S/ 89.00\nEnvío con Olva Courier a San Isidro, Lima: S/ 9.00\n*Total: S",
+      "replyPreview": "Envío a San Isidro, Lima: S/ 9.00.",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,
@@ -572,7 +670,7 @@
       "gap": "G1",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Zapatilla Runner A cuesta S/ 180.00. Para cotizar el envío con las reglas reales del negocio, in",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Zapatilla Runner A cuesta S/ 180.00.\nPara calcular el envío, ¿a qué distrito te lo enviamos? Esc",
       "selectedProductId": "shoe-a",
       "metrics": {
         "repeated_question_rate": 0,
@@ -590,7 +688,7 @@
       "gap": "G1",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Perfume Floral A cuesta S/ 89.00. Para cotizar el envío con las reglas reales del negocio, indíc",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Perfume Floral A cuesta S/ 89.00.\nPara calcular el envío, ¿a qué distrito te lo enviamos? Escríb",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,

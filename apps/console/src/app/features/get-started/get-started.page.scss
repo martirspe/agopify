@@ -1,269 +1,175 @@
-﻿/* Home assistant + onboarding cards layout.
- Composer: 620×104, radius 26px, pad 14px.
- Greeting: 28px / 500 / lh 1.2 / ls −0.7px.
- Cards grid: max 58.25rem, gap 16px; 3-col (>900px CQ), 2-col (≤900), 1-col (≤630).
- Card: min-height 21.125rem, pad 8px, radius 20px; CTA 184×30.
- Cluster: hero → cards margin-top 4.5rem. */
-
 :host {
   display: block;
 }
 
 .home {
-  container: home-workspace / inline-size;
+  container: home / inline-size;
   display: grid;
-  gap: 0;
+  gap: var(--ds-space-6);
   width: 100%;
   max-width: var(--ds-console-home-width, 61rem);
   margin-inline: auto;
-  padding-block: 1.5rem 2.5rem;
+  padding-block: var(--ds-space-6) var(--ds-space-8);
 }
 
-.home__hero {
+.home-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+}
+
+.home-header--initial {
   display: grid;
-  gap: 1.25rem;
-  justify-items: center;
-  text-align: center;
+  justify-content: stretch;
+  width: min(100%, 38.75rem);
+  margin-inline: auto;
 }
 
 .home__welcome {
   margin: 0;
-  max-width: 37.5rem;
-  color: var(--ds-console-text, #101010);
-  font-family: var(--ds-font-ui);
-  font-size: 1.75rem; /* 28px */
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.04375rem; /* −0.7px */
+  color: var(--ds-color-text-primary);
+  font: 600 var(--ds-console-welcome-size)/1.15 var(--ds-font-display);
+  overflow-wrap: anywhere;
 }
 
-.home__welcome-line {
-  display: block;
-}
-
-.home__store {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-}
-
-
-/* home-assistant composer styles: home-assistant.composer.scss (shared with store editor) */
-
-
-.home-ready {
-  max-width: 38.75rem;
-  margin-inline: auto;
-  margin-block-start: 1.5rem;
-}
-
-/* —— Getting-started cards —— */
-.home-cards {
-  --card-grid-gap: 1rem;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--card-grid-gap);
-  justify-content: center;
-  width: 100%;
-  max-width: 58.25rem;
-  margin-inline: auto;
-  margin-block-start: 4.5rem;
-  list-style: none;
-  padding: 0;
-}
-
-/*
- With a 220px rail the workspace rarely exceeds 900px, so a 900px CQ
- would almost never show 3 columns. Use 720px so desktop gets 3-up.
-*/
-@container home-workspace (max-width: 720px) {
-  .home-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* Orphaned last card centered in two-column layout. */
-  .home-cards > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: calc((100% - var(--card-grid-gap)) / 2);
-  }
-}
-
-@container home-workspace (max-width: 480px) {
-  .home-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-cards > :last-child:nth-child(odd) {
-    width: 100%;
-    justify-self: stretch;
-  }
-}
-
-.home-card {
-  --card-shadow:
-    0 0.5625rem 0.625rem -0.5rem rgb(0 0 0 / 13%),
-    0 -0.125rem 0.25rem rgb(255 255 255 / 50%),
-    0 0.125rem 0.0625rem -0.0625rem rgb(0 0 0 / 5%),
-    0 0 0 0.0625rem rgb(0 0 0 / 7%);
-  --card-hover-shadow:
-    0 1.5rem 1.5rem -0.625rem rgb(0 0 0 / 25%),
-    0 0.1875rem 0.1875rem -0.09375rem rgb(0 0 0 / 2%),
-    0 0.125rem 0.125rem -0.0625rem rgb(0 0 0 / 2%),
-    0 0 0 0.0625rem rgb(0 0 0 / 6%);
-  display: flex;
-  flex-direction: column;
+.home-offer {
+  --ds-button-padding-inline: var(--ds-space-3);
   min-width: 0;
-  min-height: 21.125rem; /* ~338px */
-  padding: 0.5rem; /* 8px */
-  border-radius: 1.25rem; /* 20px */
-  background: color-mix(in srgb, var(--ds-color-surface) 92%, var(--ds-color-bg));
-  box-shadow: var(--ds-home-card-shadow, var(--card-shadow));
-  overflow: clip;
-  text-decoration: none;
-  color: inherit;
-  transition: box-shadow 160ms ease, transform 100ms ease;
-}
-
-.home-card:hover {
-  box-shadow: var(--ds-home-card-hover-shadow, var(--card-hover-shadow));
-  transform: translateY(-0.25rem);
-}
-
-.home-card:focus-visible {
-  outline: 2px solid var(--ds-color-focus-ring);
-  outline-offset: 3px;
-}
-
-.home-card:active {
-  transform: translateY(-0.5rem) scale(0.98);
-}
-
-.home-card__media {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  height: 8.75rem; /* 140px — measured card media */
-  border-radius: 0.75rem; /* 12px */
-  background: var(--ds-home-media-bg, #f5f6f7);
-  color: var(--ds-console-text-secondary);
-  overflow: hidden;
-}
-
-.home-card__media::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--ds-home-media-shadow, inset 0 0 0.625rem 0 rgb(168 177 185 / 12%));
-  pointer-events: none;
-}
-
-.home-card__media--done {
-  color: var(--ds-color-success-text, #0f7a3a);
-  background: var(--ds-color-success-bg, color-mix(in srgb, var(--ds-color-success-text, #0f7a3a) 8%, #f5f6f7));
-}
-
-.home-card__media--tasks {
-  color: var(--ds-console-text, #101010);
-}
-
-.home-card__tasks-count {
-  position: relative;
-  z-index: 1;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-.home-card__media-icon {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 0.75rem;
+  padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-1) var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-lg);
   background: var(--ds-color-surface);
-  box-shadow: var(--ds-home-media-shadow, inset 0 0 0 1px rgb(20 24 28 / 9%), inset 0 1px 0 0 rgb(255 255 255 / 88%));
 }
 
-.home-card__body {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  gap: 0.375rem; /* 6px */
-  padding: 0.75rem 0.75rem 0;
-  text-align: center;
+.home-offer--initial {
+  padding: var(--ds-space-5);
+  border-radius: var(--ds-console-card-radius);
 }
 
-.home-card__title {
-  margin: 0;
-  color: var(--ds-console-text, #101010);
-  font-size: 0.9375rem; /* 15px */
-  font-weight: 500;
-  line-height: 1.25;
-}
-
-.home-card__body-text {
-  margin: 0;
- color: var(--ds-console-text-secondary); /* card description */
-  font-size: 0.8125rem;
-  font-weight: 400;
-  line-height: 1.375;
-}
-
-.home-card__action {
-  display: flex;
-  justify-content: center;
-  flex: 0 0 auto;
-  padding: 0 0.75rem 0.75rem;
-}
-
-.home-card__cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 11.5rem; /* 184px */
+.home-offer--editing {
   max-width: 100%;
-  height: 1.875rem; /* 30px */
-  margin-block-start: 0.75rem; /* spacing token */
-  padding: 0.25rem 0.625rem;
-  border-radius: 9999px;
-  background: var(--ds-color-surface);
-  color: var(--ds-console-text);
-  font-size: 0.75rem; /* design token */
-  font-weight: 500;
-  line-height: 1rem;
-  letter-spacing: -0.01em;
-  box-shadow: var(--ds-home-cta-shadow, 0 0 0 1px rgb(0 0 0 / 7%), var(--ds-shadow-sm));
-  transition: background-color 150ms ease, transform 150ms ease;
+  padding-block-end: var(--ds-space-3);
 }
 
-.home-card:hover .home-card__cta {
-  background: var(--ds-color-surface-hover);
+.home-offer__replies {
+  --ds-button-radius: var(--ds-radius-pill);
 }
 
-.home-card:active .home-card__cta {
-  transform: scale(0.975);
+.home-offer__question {
+  font: 600 var(--ds-console-welcome-size)/1.2 var(--ds-font-display);
 }
 
-.home-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  width: 100%;
-  max-width: 58.25rem;
-  margin-inline: auto;
-  margin-block-start: 1.5rem;
-}
-
-@media (min-width: 40rem) {
-  .home-footer {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+@media (prefers-reduced-motion: no-preference) {
+  .home-offer--initial {
+    animation: home-offer-enter var(--ds-motion-fast) var(--ds-ease-out) both;
   }
+}
+
+@keyframes home-offer-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ds-space-1));
+  }
+}
+
+.home-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ds-space-4);
+}
+
+@container home (min-width: 47rem) {
+  .home-workspace {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--ds-space-5);
+  }
+}
+
+.home-next {
+  background: color-mix(in srgb, var(--ds-color-primary) 8%, var(--ds-color-surface));
+}
+
+.home-progress {
+  display: block;
+  width: 100%;
+  height: var(--ds-space-2);
+  appearance: none;
+  border: 0;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-bg);
+  color: var(--ds-color-primary);
+}
+
+.home-progress::-webkit-progress-bar {
+  border-radius: inherit;
+  background: var(--ds-color-bg);
+}
+
+.home-progress::-webkit-progress-value {
+  border-radius: inherit;
+  background: var(--ds-color-primary);
+}
+
+.home-progress::-moz-progress-bar {
+  border-radius: inherit;
+  background: var(--ds-color-primary);
+}
+
+.home-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ds-touch-target);
+  aspect-ratio: 1;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-bg);
+  color: var(--ds-color-text-primary);
+}
+
+.home-icon--next {
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  background: var(--ds-color-surface);
+}
+
+.home-icon--ago {
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-primary);
+  color: var(--ds-color-primary-contrast);
+}
+
+.home-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  color: var(--ds-color-text-primary);
+  text-decoration: none;
+}
+
+.home-task:hover {
+  background: var(--ds-color-bg);
+}
+
+.home-task:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: -2px;
+}
+
+.home-task > ds-icon {
+  color: var(--ds-color-text-secondary);
+}
+
+.home-support__assistant {
+  overflow: visible;
+  --ds-assistant-box-shadow: none;
+  --ds-assistant-focus-shadow: var(--ds-shadow-sm);
+}
+
+.home-support__assistant [role='group'] {
+  --ds-button-radius: var(--ds-radius-pill);
+  --ds-button-padding-inline: var(--ds-space-3);
 }

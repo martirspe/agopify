@@ -31,6 +31,10 @@ import {
 } from './platform-operations.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const OVERVIEW_REGISTRATION_DAYS = 30;
+const OVERVIEW_EXPIRATION_DAYS = 7;
+const expirationWindowEnd = (now: Date) =>
+  new Date(now.getTime() + OVERVIEW_EXPIRATION_DAYS * DAY_MS);
 const tenantSelect = {
   id: true,
   name: true,
@@ -66,7 +70,7 @@ export class PlatformOperationsService {
 
   async overview() {
     const now = new Date();
-    const [total, suspended, trials, active, expiring] = await Promise.all([
+    const [total, suspended, trials, active, activity] = await Promise.all([
       this.prisma.tenant.count(),
       this.prisma.tenant.count({ where: { suspendedAt: { not: null } } }),
       this.prisma.tenant.count({
@@ -83,15 +87,7 @@ export class PlatformOperationsService {
           OR: [{ planExpiresAt: null }, { planExpiresAt: { gt: now } }],
         },
       }),
-      this.prisma.tenant.count({
-        where: {
-          suspendedAt: null,
-          planExpiresAt: {
-            gt: now,
-            lte: new Date(now.getTime() + 7 * 86400000),
-          },
-        },
-      }),
+      this.overviewActivity(now),
     ]);
     return {
       total,
@@ -99,7 +95,65 @@ export class PlatformOperationsService {
       trials,
       active,
       expired: total - suspended - trials - active,
-      expiring,
+      ...activity,
+    };
+  }
+
+  private async overviewActivity(now: Date) {
+    const expiresThrough = expirationWindowEnd(now);
+    const rows = await this.prisma.$queryRaw<{
+      dayOffset: number;
+      date: string;
+      registrations: number;
+      expirations: number;
+    }[]>`
+      WITH bounds AS (
+        SELECT
+          ${now.toISOString()}::timestamptz AT TIME ZONE 'UTC' AS current_utc,
+          ${expiresThrough.toISOString()}::timestamptz AT TIME ZONE 'UTC' AS end_utc,
+          (${now.toISOString()}::timestamptz AT TIME ZONE 'America/Lima')::date AS today
+      ),
+      registrations AS (
+        SELECT
+          ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date AS day,
+          count(*)::integer AS count
+        FROM "Tenant", bounds
+        WHERE "createdAt" >= (
+          (today - ${OVERVIEW_REGISTRATION_DAYS - 1}::integer)::timestamp
+          AT TIME ZONE 'America/Lima' AT TIME ZONE 'UTC'
+        )
+          AND "createdAt" <= current_utc
+        GROUP BY 1
+      ),
+      expirations AS (
+        SELECT
+          ("planExpiresAt" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')::date AS day,
+          count(*)::integer AS count
+        FROM "Tenant", bounds
+        WHERE "suspendedAt" IS NULL AND "planExpiresAt" > current_utc AND "planExpiresAt" <= end_utc
+        GROUP BY 1
+      )
+      SELECT
+        day_offset AS "dayOffset",
+        to_char(today + day_offset, 'YYYY-MM-DD') AS date,
+        coalesce(registrations.count, 0) AS registrations,
+        coalesce(expirations.count, 0) AS expirations
+      FROM bounds
+      CROSS JOIN generate_series(${1 - OVERVIEW_REGISTRATION_DAYS}::integer, ${OVERVIEW_EXPIRATION_DAYS}::integer)
+        AS offsets(day_offset)
+      LEFT JOIN registrations ON registrations.day = today + day_offset
+      LEFT JOIN expirations ON expirations.day = today + day_offset
+      ORDER BY day_offset
+    `;
+    const expirationsByDay = rows
+      .filter(({ dayOffset }) => dayOffset >= 0)
+      .map(({ date, expirations }) => ({ date, count: expirations }));
+    return {
+      expiring: expirationsByDay.reduce((total, { count }) => total + count, 0),
+      expirationsByDay,
+      registrationsByDay: rows
+        .filter(({ dayOffset }) => dayOffset <= 0)
+        .map(({ date, registrations }) => ({ date, count: registrations })),
     };
   }
 
@@ -120,6 +174,7 @@ export class PlatformOperationsService {
           ? { suspendedAt: null }
           : {}),
       ...(query.state === 'expired' ? { planExpiresAt: { lte: now } } : {}),
+      ...(query.state === 'expiring' ? { planExpiresAt: { gt: now, lte: expirationWindowEnd(now) } } : {}),
       ...(query.state === 'trial'
         ? { planTrial: true, planExpiresAt: { gt: now } }
         : {}),
@@ -137,7 +192,10 @@ export class PlatformOperationsService {
       this.prisma.tenant.findMany({
         where,
         select: tenantSelect,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: [
+          query.state === 'expiring' ? { planExpiresAt: 'asc' } : { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         skip: (query.page - 1) * 25,
         take: 25,
       }),

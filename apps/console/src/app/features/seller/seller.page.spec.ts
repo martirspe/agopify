@@ -276,4 +276,44 @@ describe('playground opening recovery', () => {
     expect(sendPlaygroundMessage).not.toHaveBeenCalled();
     expect(page.draft()).toBe('Hola');
   });
+
+  it('shows a pending example once and restores it to the composer after a failed send', async () => {
+    let rejectSend!: (reason: Error) => void;
+    const sendPlaygroundMessage = vi.fn(() => new Promise((_resolve, reject) => { rejectSend = reject; }));
+    TestBed.configureTestingModule({ providers: [{
+      provide: AgentsApiService,
+      useValue: { getPlaygroundSession: async () => session, sendPlaygroundMessage },
+    }] });
+    const page = TestBed.runInInjectionContext(() => new SellerPlaygroundComponent());
+    await page.ngOnInit();
+    const text = page.suggestions[0].text;
+    const send = page.send(text);
+    expect(page.pendingText()).toBe(text);
+    expect(page.canCompose()).toBe(false);
+    await page.send(text);
+    expect(sendPlaygroundMessage).toHaveBeenCalledTimes(1);
+
+    rejectSend(new Error('offline'));
+    await send;
+    expect(page.pendingText()).toBe('');
+    expect(page.draft()).toBe(text);
+    expect(page.error()).toContain('No se pudo enviar');
+    expect(page.canCompose()).toBe(true);
+  });
+
+  it('keeps the next draft when an example finishes sending', async () => {
+    const sendPlaygroundMessage = vi.fn().mockResolvedValue({ session });
+    TestBed.configureTestingModule({ providers: [{
+      provide: AgentsApiService,
+      useValue: { getPlaygroundSession: async () => session, sendPlaygroundMessage },
+    }] });
+    const page = TestBed.runInInjectionContext(() => new SellerPlaygroundComponent());
+    await page.ngOnInit();
+    page.onDraft('Mi pregunta');
+    const sending = page.send(page.suggestions[0].text);
+    expect(page.draft()).toBe('Mi pregunta');
+    page.onDraft('Mi pregunta sobre la entrega');
+    await sending;
+    expect(page.draft()).toBe('Mi pregunta sobre la entrega');
+  });
 });

@@ -1,0 +1,112 @@
+.overview {
+  display: grid;
+  align-items: start;
+  gap: var(--ds-space-4);
+}
+
+.distribution {
+  display: grid;
+  align-items: center;
+  gap: var(--ds-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.chart {
+  display: grid;
+  justify-self: center;
+  inline-size: min(100%, 14rem);
+  aspect-ratio: 1;
+}
+
+.chart__plot,
+.chart__total {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.chart__canvas {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.chart__total {
+  align-self: center;
+  display: grid;
+  text-align: center;
+  pointer-events: none;
+}
+
+.chart__total strong,
+.metric strong {
+  font-size: var(--ds-console-welcome-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.chart__total span,
+.metric span {
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-type-caption);
+}
+
+.status-dot {
+  inline-size: var(--ds-space-2);
+  block-size: var(--ds-space-2);
+  flex: none;
+  border-radius: 50%;
+}
+
+.status-row + .status-row {
+  border-block-start: var(--ds-border-width) solid var(--ds-color-divider);
+}
+
+.status-share {
+  min-inline-size: 6ch;
+  text-align: end;
+}
+
+.metric {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin: 0;
+}
+
+.daily-chart {
+  min-inline-size: 0;
+  block-size: calc(var(--ds-space-12) * 4);
+}
+
+.daily-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-size: var(--ds-type-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-table th,
+.daily-table td {
+  padding: var(--ds-space-1) var(--ds-space-2);
+  text-align: start;
+  border-block-end: var(--ds-border-width) solid var(--ds-color-divider);
+}
+
+.daily-table tbody th {
+  font-weight: normal;
+}
+
+.daily-table tr > :last-child {
+  text-align: end;
+}
+
+@media (min-width: 80rem) {
+  .overview {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .registrations:last-child {
+    grid-column: 1 / -1;
+  }
+}

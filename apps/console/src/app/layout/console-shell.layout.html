@@ -74,8 +74,7 @@
     [attr.aria-hidden]="assistant.fullOpen() ? 'true' : null"
   >
     <header
-      class="tw:flex tw:min-h-12 tw:shrink-0 tw:items-center tw:justify-between tw:gap-3 tw:px-gutter tw:py-2"
-      [class.tw:console:hidden]="!isHome()"
+      class="tw:flex tw:min-h-12 tw:shrink-0 tw:items-center tw:gap-3 tw:px-gutter tw:py-2 tw:console:hidden"
     >
       <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-2">
         <button type="button" class="tw:console-icon-button tw:console:hidden" aria-label="Abrir navegación" aria-haspopup="dialog" [attr.aria-expanded]="mobileNavOpen()" (click)="mobileNavOpen.set(true)"><ds-icon name="menu" /></button>
@@ -90,9 +89,6 @@
           </p>
         }
       </div>
-      @if (isHome()) {
-        <a routerLink="/plans" class="tw:inline-flex tw:min-h-touch tw:shrink-0 tw:items-center tw:gap-3 tw:rounded-full tw:bg-ink tw:px-4 tw:text-caption tw:font-semibold tw:text-on-ink! tw:shadow-sm"><span class="tw:size-2 tw:rounded-full tw:bg-primary" aria-hidden="true"></span>{{ canReactivate() ? 'Reactivar plan' : 'Tu plan' }}<ds-icon name="chevronRight" [size]="0.85" /></a>
-      }
     </header>
     @let warning = quotaWarning();
     @if (warning && (!isPlans() || warning.tone !== 'critical')) {

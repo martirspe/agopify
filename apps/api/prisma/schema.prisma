@@ -210,6 +210,8 @@ model Tenant {
   /// Administrative service suspension; does not alter the paid period.
   suspendedAt DateTime?
   manualPaymentMethods Json?
+  /// Offer type prioritized by the business in the setup guide.
+  onboardingOfferKind ProductKind?
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique

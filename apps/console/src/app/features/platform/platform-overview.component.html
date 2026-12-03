@@ -1,0 +1,109 @@
+<div class="overview">
+  <ds-form-section title="Negocios por estado" icon="chartColumn">
+    @if (overview().total > 0) {
+      <div class="distribution">
+        <div class="chart">
+          <div class="chart__plot" aria-hidden="true">
+            @defer (on immediate) {
+              <div class="chart__canvas" [appPlatformMetricsChart]="{ kind: 'distribution', slices: statuses() }"></div>
+            }
+          </div>
+          <div class="chart__total">
+            <strong>{{ number.format(overview().total) }}</strong>
+            <span>Negocios en total</span>
+          </div>
+        </div>
+        <ul class="tw:m-0 tw:min-w-0 tw:list-none tw:p-0">
+          @for (status of statuses(); track status.key) {
+            <li class="status-row">
+              <a
+                routerLink="/platform/tenants"
+                [queryParams]="{ state: status.filter }"
+                class="tw:console-nav-link tw:gap-2"
+              >
+                <span class="status-dot {{ status.dot }}" aria-hidden="true"></span>
+                <span class="tw:min-w-0 tw:flex-1">{{ status.label }}</span>
+                <strong class="tw:tabular-nums">{{ number.format(status.count) }}</strong>
+                <span class="status-share tw:text-caption tw:text-muted tw:tabular-nums">{{ status.share }}</span>
+                <ds-icon name="chevronRight" [size]="0.875" />
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+      <a class="tw:console-action-secondary tw:w-fit" routerLink="/platform/tenants">
+        Ver todos los negocios<ds-icon name="chevronRight" [size]="1" />
+      </a>
+    } @else {
+      <ds-empty-state
+        icon="store"
+        title="Aún no hay negocios registrados"
+        body="La distribución por estado aparecerá cuando se registre el primer negocio."
+      />
+    }
+  </ds-form-section>
+
+  <ds-form-section title="Próximos vencimientos" description="En los próximos 7 días" icon="clock">
+    <p class="metric">
+      <strong>{{ number.format(overview().expiring) }}</strong>
+      <span>{{ overview().expiring === 1 ? 'negocio por vencer' : 'negocios por vencer' }}</span>
+    </p>
+    @if (overview().expirationsByDay; as expirations) {
+      @defer (on immediate) {
+        <div class="daily-chart" aria-hidden="true" [appPlatformMetricsChart]="{ kind: 'expirations', points: expirations }"></div>
+      } @placeholder {
+        <div class="daily-chart" aria-hidden="true"></div>
+      }
+      <ng-container [ngTemplateOutlet]="dailyTable" [ngTemplateOutletContext]="{ $implicit: expirations }" />
+      @if (overview().expiring > 0) {
+        <a class="tw:console-action-secondary tw:w-fit" routerLink="/platform/tenants" [queryParams]="{ state: 'expiring' }">
+          Ver negocios por vencer<ds-icon name="chevronRight" [size]="1" />
+        </a>
+      }
+    }
+  </ds-form-section>
+
+  @if (overview().registrationsByDay; as registrations) {
+    <ds-form-section class="registrations" title="Nuevos negocios" description="Últimos 30 días, incluido hoy" icon="chartColumn">
+      <p class="metric">
+        <strong>{{ number.format(registrationsTotal()) }}</strong>
+        <span>{{ registrationsTotal() === 1 ? 'negocio registrado' : 'negocios registrados' }}</span>
+      </p>
+      @defer (on immediate) {
+        <div class="daily-chart" aria-hidden="true" [appPlatformMetricsChart]="{ kind: 'registrations', points: registrations }"></div>
+      } @placeholder {
+        <div class="daily-chart" aria-hidden="true"></div>
+      }
+      <ng-container [ngTemplateOutlet]="dailyTable" [ngTemplateOutletContext]="{ $implicit: registrations }" />
+    </ds-form-section>
+  }
+  @if (canGrantBilling()) {
+    <ds-form-section
+      title="Registrar una transferencia"
+      description="Abre la suscripción del negocio para registrar el pago recibido."
+      icon="creditCard"
+    >
+      <a class="tw:console-action-secondary tw:w-fit" routerLink="/platform/tenants">
+        Buscar negocio<ds-icon name="chevronRight" [size]="1" />
+      </a>
+    </ds-form-section>
+  }
+</div>
+
+<ng-template #dailyTable let-points>
+  <ds-disclosure title="Ver datos por fecha">
+    <table class="daily-table">
+      <thead>
+        <tr><th scope="col">Fecha (hora de Lima)</th><th scope="col">Negocios</th></tr>
+      </thead>
+      <tbody>
+        @for (point of points; track point.date) {
+          <tr>
+            <th scope="row">{{ point.date | date: 'dd/MM/yyyy' : 'UTC' }}</th>
+            <td>{{ number.format(point.count) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </ds-disclosure>
+</ng-template>

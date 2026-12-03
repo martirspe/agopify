@@ -89,7 +89,14 @@ async function main() {
       storeUrl: null,
     });
     tools.browseProducts = async () => ({ products: catalog, remaining: 0 });
-    tools.shippingRules = async () => null;
+    tools.shippingRules = async () => fixture.deliveryEnabled ? {
+      deliveryEnabled: true,
+      freeShippingFromCents: null,
+      pickupEnabled: false,
+      pickupAddress: null,
+      shippingOriginUbigeo: '150122',
+      carrierRates: { olva: [900, 1200, 1600, 2200, 2800] },
+    } : null;
     tools.listActivePublishedDiscounts = async () => ({
       discounts: [],
       trace: {

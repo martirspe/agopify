@@ -12,7 +12,7 @@ export type OrderFollowUp = {
   orderRef?: string;
   checkoutUrl?: string;
   totalLabel?: string;
-  items: { title: string; quantity: number }[];
+  items: { productId?: string | null; title: string; quantity: number }[];
   destination: {
     district: string;
     province: string;

@@ -95,7 +95,7 @@
   --ds-radius-sm: 0.5rem;
   --ds-radius-md: 0.5rem;
   --ds-radius-lg: 0.75rem;
-  --ds-console-card-radius: 1.25rem; /* Admin Next card 20px */
+  --ds-console-card-radius: var(--ds-radius-lg);
   --ds-button-radius: 0.5rem; /* console controls ~8px; brand lime on primary CTAs */
   --ds-button-padding-inline: 0.75rem;
   --ds-action-bg: var(--ds-console-action-bg);
@@ -884,7 +884,8 @@
 @utility console-frame {
  /* consola : viewport-locked white sheet; content scrolls inside
  . Document/html do not scroll — the rounded panel stays put. */
-  @apply tw:min-w-0 tw:flex-1 tw:bg-workspace;
+  @apply tw:min-w-0 tw:flex-1;
+  background: color-mix(in srgb, var(--ds-console-workspace-bg) 40%, var(--ds-color-bg));
   position: relative;
   display: flex;
   flex-direction: column;

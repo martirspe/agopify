@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnInit,
+  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -11,8 +13,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DsBannerComponent, DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
+import { DsBannerComponent, DsButtonComponent, DsChoiceCardComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective } from '@agopify/ui';
 import {
   AgentsApiService,
   AgentToolTrace,
@@ -23,13 +26,15 @@ import {
 @Component({
   selector: 'app-seller-playground',
   standalone: true,
-  imports: [DsBannerComponent, DsButtonComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective],
+  imports: [DatePipe, NgTemplateOutlet, DsBannerComponent, DsButtonComponent, DsChoiceCardComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective],
   templateUrl: './seller-playground.component.html',
   styleUrl: './seller-playground.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SellerPlaygroundComponent implements OnInit {
   private readonly api = inject(AgentsApiService);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly agentId = input<string | null>(null);
   readonly agentName = input('tu agente');
@@ -38,19 +43,57 @@ export class SellerPlaygroundComponent implements OnInit {
   readonly loading = signal(true);
   readonly sending = signal(false);
   readonly resetting = signal(false);
+  readonly pendingText = signal('');
+  readonly failedText = signal('');
   readonly error = signal<string | null>(null);
   readonly session = signal<PlaygroundSessionDto | null>(null);
   readonly draft = signal('');
   readonly lastTools = signal<AgentToolTrace[]>([]);
-  private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
+  readonly viewportHeight = signal<number | null>(null);
+  readonly viewportTop = signal<number | null>(null);
+  private readonly scrollport = viewChild<ElementRef<HTMLElement>>('scrollport');
+  private readonly dialogTitle = viewChild<ElementRef<HTMLHeadingElement>>('dialogTitle');
+  private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
+  private readonly latestMessage = viewChild<ElementRef<HTMLElement>>('latestMessage');
+  private followReply = true;
 
   constructor() {
+    afterNextRender(() => {
+      const viewport = this.document.defaultView?.visualViewport;
+      if (!viewport) return;
+      const updateViewport = () => {
+        this.viewportHeight.set(viewport.scale === 1 ? viewport.height : null);
+        this.viewportTop.set(viewport.scale === 1 ? viewport.offsetTop : null);
+      };
+      updateViewport();
+      viewport.addEventListener('resize', updateViewport);
+      viewport.addEventListener('scroll', updateViewport);
+      this.destroyRef.onDestroy(() => {
+        viewport.removeEventListener('resize', updateViewport);
+        viewport.removeEventListener('scroll', updateViewport);
+      });
+    });
     afterRenderEffect({
-      write: () => {
-        this.messages();
-        this.sending();
-        const thread = this.thread()?.nativeElement;
-        if (thread) thread.scrollTop = thread.scrollHeight;
+      earlyRead: () => {
+        const pending = this.pendingText();
+        const latest = this.latestMessage()?.nativeElement;
+        const scrollport = this.scrollport()?.nativeElement;
+        const lastAuthor = this.messages().at(-1)?.authorType;
+        if (!scrollport) return;
+        if (!latest) return { scrollport, top: 0 };
+        if (!pending && !this.followReply) return;
+        const bounds = scrollport.getBoundingClientRect();
+        const message = (pending ? latest : latest.closest('.playground__message') ?? latest).getBoundingClientRect();
+        const scrollPadding = this.document.defaultView?.getComputedStyle(scrollport).scrollPaddingBlockEnd;
+        const bottomOffset = message.bottom - bounds.bottom + (Number.parseFloat(scrollPadding ?? '') || 0);
+        const offset = pending || lastAuthor === 'BUYER'
+          ? bottomOffset
+          : Math.min(bottomOffset, message.top - bounds.top);
+        return { scrollport, top: Math.max(0, scrollport.scrollTop + offset) };
+      },
+      write: (position) => {
+        const target = position();
+        if (target) target.scrollport.scrollTop = target.top;
       },
     });
   }
@@ -61,17 +104,20 @@ export class SellerPlaygroundComponent implements OnInit {
   );
 
   readonly suggestions = [
-    { label: 'Hola', text: 'Hola' },
-    { label: 'Busco un regalo', text: 'Busco un regalo, ¿qué me recomiendas?' },
-    { label: 'Me parece caro', text: 'Me parece un poco caro' },
-    { label: 'Quiero una persona', text: 'Quiero hablar con una persona' },
-  ];
+    { label: 'Recomendación', text: 'Busco un regalo, ¿qué me recomiendas?', icon: 'sparkles' },
+    { label: 'Opciones de entrega', text: '¿Cómo funciona la entrega?', icon: 'truck' },
+    { label: 'Objeción de precio', text: 'Me parece un poco caro', icon: 'wallet' },
+    { label: 'Atención humana', text: 'Quiero hablar con una persona', icon: 'users' },
+  ] as const;
+
+  readonly toolStatus = { ok: 'Completado', error: 'Con error', skipped: 'Omitido' };
 
   async ngOnInit(): Promise<void> {
     await this.loadSession();
   }
 
   async loadSession(): Promise<void> {
+    this.followReply = true;
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -83,7 +129,7 @@ export class SellerPlaygroundComponent implements OnInit {
       this.lastTools.set(this.asToolTraces(lastAgent?.toolTraces));
     } catch (error) {
       this.session.set(null);
-      this.error.set(this.describeError(error, 'No pudimos abrir la prueba. Inténtalo de nuevo.'));
+      this.error.set(this.describeError(error, 'Vuelve a intentar para cargar la conversación.'));
     } finally {
       this.loading.set(false);
     }
@@ -100,7 +146,9 @@ export class SellerPlaygroundComponent implements OnInit {
   async reset(): Promise<void> {
     const session = this.session();
     if (!session || this.sending()) return;
+    this.focusAfterAction();
     this.resetting.set(true);
+    this.failedText.set('');
     this.sending.set(true);
     this.error.set(null);
     try {
@@ -119,11 +167,32 @@ export class SellerPlaygroundComponent implements OnInit {
     this.draft.set(value);
   }
 
+  onComposerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    if (this.document.defaultView?.matchMedia?.('(pointer: coarse)').matches) return;
+    event.preventDefault();
+    void this.send();
+  }
+
+  onThreadScroll(): void {
+    const scrollport = this.scrollport()?.nativeElement;
+    const latest = this.latestMessage()?.nativeElement;
+    if (!this.pendingText() || !scrollport || !latest) return;
+    const viewport = scrollport.getBoundingClientRect();
+    const message = latest.getBoundingClientRect();
+    this.followReply = message.bottom <= viewport.bottom + 24 && message.bottom >= viewport.top;
+  }
+
   async send(rawText?: string): Promise<void> {
     const session = this.session();
     const text = (rawText ?? this.draft()).trim();
     if (!session || !text || this.sending() || this.loading()) return;
 
+    this.focusAfterAction();
+    this.followReply = true;
+    this.pendingText.set(text);
+    this.failedText.set('');
+    if (rawText === undefined || this.draft().trim() === text) this.draft.set('');
     this.sending.set(true);
     this.error.set(null);
     try {
@@ -136,8 +205,9 @@ export class SellerPlaygroundComponent implements OnInit {
         this.session.set(result.session);
       }
       this.lastTools.set(this.asToolTraces(result?.lastAgentReply?.tools));
-      this.draft.set('');
     } catch (error) {
+      this.failedText.set(text);
+      if (!this.draft().trim()) this.draft.set(text);
       this.error.set(
         this.describeError(
           error,
@@ -145,16 +215,20 @@ export class SellerPlaygroundComponent implements OnInit {
         ),
       );
     } finally {
+      this.pendingText.set('');
       this.sending.set(false);
     }
   }
 
-  sendSuggestion(text: string): void {
-    void this.send(text);
-  }
-
   isBuyer(message: PlaygroundMessageDto): boolean {
     return message.authorType === 'BUYER';
+  }
+
+  messageAuthor(message: PlaygroundMessageDto): string {
+    if (this.isBuyer(message)) return 'Tú · Comprador';
+    if (message.authorType === 'HUMAN_OPERATOR') return 'Equipo';
+    if (message.authorType === 'SYSTEM') return 'Sistema';
+    return this.agentName();
   }
 
   /** The reply carried a (simulated) payment link, shown to the buyer as a button. */
@@ -213,6 +287,14 @@ export class SellerPlaygroundComponent implements OnInit {
         tool.data?.['dryRun'] === true,
     );
     return dry ? 'Pedido de prueba · no se cobra' : null;
+  }
+
+  private focusAfterAction(): void {
+    const composer = this.composer()?.nativeElement;
+    if (this.document.activeElement === composer) return;
+    const coarsePointer = this.document.defaultView?.matchMedia?.('(pointer: coarse)').matches;
+    const target = coarsePointer ? this.dialogTitle()?.nativeElement : composer;
+    target?.focus({ preventScroll: true });
   }
 
   private describeError(error: unknown, fallback: string): string {

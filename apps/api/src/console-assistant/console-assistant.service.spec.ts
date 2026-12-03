@@ -88,7 +88,7 @@ describe('ConsoleAssistantService', () => {
     expect(workspaceRequest.messages.at(-1)).toEqual({ role: 'user', content: '¿Qué puedo hacer?' });
     expect(prisma.tenant.findUnique).toHaveBeenCalledWith({
       where: { id: tenantId },
-      select: { name: true },
+      select: { name: true, onboardingOfferKind: true },
     });
   });
 

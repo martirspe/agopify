@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { AccountApiService } from '../core/api/account-api.service';
 import { BillingApiService, type PlanStatus } from '../core/api/billing-api.service';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
@@ -10,6 +10,7 @@ import { AuthApiService } from '../core/auth/auth-api.service';
 import { IntegrationsStateService } from '../core/integrations/integrations-state.service';
 import { ConsoleShellLayout } from './console-shell.layout';
 import { CatalogApiService } from '../core/api/catalog-api.service';
+import { TenantsApiService } from '../core/api/tenants-api.service';
 import { isContextLinkActive, contextForUrl } from './console-context';
 
 @Component({ template: '' })
@@ -31,6 +32,8 @@ const assistantStore = {
 async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry = '/products') {
   const getUsage = vi.fn(async () => ({ planStatus }));
   const planUsageUpdates = new Subject<{ planStatus: PlanStatus }>();
+  const setupChanges = new Subject<void>();
+  const businessSetup = { hasPhysicalProducts: true, hasBookableService: false, hasPendingBooking: false };
   TestBed.configureTestingModule({
     imports: [ConsoleShellLayout],
     providers: [
@@ -38,6 +41,7 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
       { provide: AccountApiService, useValue: { profile: signal({ fullName: 'Operador de prueba', email: 'qa@example.test', business: { name: 'Negocio de prueba' } }), load: async () => undefined } },
       { provide: AuthApiService, useValue: { logout: vi.fn(), isManager: () => isManager } },
       { provide: CatalogApiService, useValue: { list: async () => [] } },
+      { provide: TenantsApiService, useValue: { setupChanges, getSetup: () => of({ ...businessSetup }) } },
       { provide: BillingApiService, useValue: { getUsage, planUsageUpdates } },
       { provide: IntegrationsStateService, useValue: { isActive: (key: string) => key === 'store', refresh: async () => undefined } },
       { provide: ConsoleAssistantApiService, useValue: assistantStore },
@@ -48,12 +52,28 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
   const fixture = TestBed.createComponent(ConsoleShellLayout);
   fixture.detectChanges();
   await fixture.whenStable();
-  return { fixture, router, planUsageUpdates };
+  return { fixture, router, planUsageUpdates, setupChanges, businessSetup };
 }
 
 afterEach(() => TestBed.resetTestingModule());
 
 describe('console navigation', () => {
+  it('uses live capabilities for specialized links and keeps pending appointments accessible', async () => {
+    const { fixture, setupChanges, businessSetup } = await setup();
+    const paths = () => fixture.componentInstance.navGroups().flatMap(group => group.items.map(item => item.path));
+    expect(paths()).not.toContain('/appointments');
+    expect(paths()).toContain('/inventory');
+    businessSetup.hasPhysicalProducts = false;
+    businessSetup.hasBookableService = true;
+    setupChanges.next();
+    expect(paths()).toContain('/appointments');
+    expect(paths()).not.toContain('/inventory');
+    expect(paths()).not.toContain('/shipping');
+    businessSetup.hasBookableService = false;
+    businessSetup.hasPendingBooking = true;
+    setupChanges.next();
+    expect(paths()).toContain('/appointments');
+  });
   it('offers only new and past conversations in the compact chat menu', async () => {
     const { fixture } = await setup();
     const trigger = fixture.nativeElement.querySelector('app-assistant-composer button[aria-label="Opciones del chat"]') as HTMLButtonElement;
@@ -100,6 +120,10 @@ describe('console navigation', () => {
     await router.navigateByUrl('/');
     expect(router.url).toBe('/');
     expect(fixture.componentInstance.isHome()).toBe(true);
+    fixture.detectChanges();
+    const header = fixture.nativeElement.querySelector('header') as HTMLElement;
+    expect(header.querySelector('a[href="/plans"]')).toBeNull();
+    expect(header.querySelector('button[aria-label="Abrir navegación"]')).not.toBeNull();
   });
 
   it('explains how an agent can request reactivation without redirecting', async () => {
@@ -122,11 +146,15 @@ describe('console navigation', () => {
     expect(nav.querySelector('[data-nav-toggle]')?.parentElement?.querySelector('a[aria-label="Agopify"]')).toBeNull();
     const product = nav.querySelector('a[href="/products"]') as HTMLAnchorElement;
     expect(product.getAttribute('aria-label')).toBe('Productos');
-    expect(product.getAttribute('title')).toBe('Productos');
+    product.dispatchEvent(new Event('focus'));
+    expect(document.querySelector('[data-console-rail-tooltip]')?.textContent).toBe('Productos');
+    product.dispatchEvent(new Event('blur'));
     expect(product.querySelector('span')?.getAttribute('aria-hidden')).toBe('true');
     const inventory = nav.querySelector('a[href="/inventory"]') as HTMLAnchorElement;
     expect(inventory.getAttribute('aria-label')).toBe('Inventario');
-    expect(inventory.getAttribute('title')).toBe('Inventario');
+    inventory.dispatchEvent(new Event('focus'));
+    expect(document.querySelector('[data-console-rail-tooltip]')?.textContent).toBe('Inventario');
+    inventory.dispatchEvent(new Event('blur'));
     expect(inventory.closest('[inert]')).toBeNull();
     (nav.querySelector('[aria-label="Expandir navegación"]') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -144,8 +172,8 @@ describe('console navigation', () => {
     const global = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
     const contextual = fixture.nativeElement.querySelector('aside[aria-label="Ajustes de sección"]') as HTMLElement;
     expect(global.className).toContain('tw:w-rail');
-    expect(contextual.className).toContain('tw:w-context-sidebar');
-    expect(contextual.querySelectorAll('a')).toHaveLength(8);
+    expect(contextual.classList.contains('tw:console-context-sidebar')).toBe(true);
+    expect(contextual.querySelector('a[href="/domain"]')?.textContent).toContain('Dominio propio');
   });
 
   it('keeps inventory and shipping as independent operational destinations', async () => {

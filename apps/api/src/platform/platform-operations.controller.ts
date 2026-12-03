@@ -8,7 +8,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { AuthResponseInterceptor } from '../auth/auth-browser';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { RateLimit } from '../rate-limit/rate-limit.decorator';
 import {
   CurrentOperator,
@@ -20,6 +20,7 @@ import {
   PlatformActivationDto,
   PlatformListDto,
   PlatformOperatorDto,
+  PlatformOverviewDto,
   PlatformSuspensionDto,
   PlatformRecoveryDto,
   PlatformTrialDto,
@@ -32,7 +33,8 @@ import {
 @Controller('platform')
 export class PlatformOperationsController {
   constructor(private readonly operations: PlatformOperationsService) {}
-  @Get('overview') @PlatformPermissions('metrics.read') overview() {
+  @ApiOkResponse({ type: PlatformOverviewDto })
+  @Get('overview') @PlatformPermissions('metrics.read') overview(): Promise<PlatformOverviewDto> {
     return this.operations.overview();
   }
   @Get('tenants') @PlatformPermissions('tenants.read') tenants(

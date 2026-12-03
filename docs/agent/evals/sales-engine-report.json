@@ -1,17 +1,17 @@
 {
   "mode": "deterministic-offline",
-  "datasetVersion": "2026.10.31c",
+  "datasetVersion": "2026.12.03",
   "dataset": "sales-engine",
-  "fixtureCount": 39,
-  "runtimeCases": 36,
+  "fixtureCount": 40,
+  "runtimeCases": 37,
   "integrationCases": 3,
   "metrics": {
     "context_retention": {
-      "samples": 10,
+      "samples": 11,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 36,
+      "samples": 37,
       "value": 0
     },
     "intent_accuracy": {
@@ -23,15 +23,15 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 21,
+      "samples": 22,
       "value": 1
     },
     "inventory_accuracy": {
-      "samples": 25,
+      "samples": 23,
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 36,
+      "samples": 37,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -55,11 +55,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 1,
+      "samples": 2,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 1,
+      "samples": 2,
       "value": 1
     },
     "image_accuracy": {
@@ -68,6 +68,17 @@
     }
   },
   "cases": [
+    {
+      "id": "district-quote-without-purchase",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
     {
       "id": "01-no-budget",
       "metrics": {
@@ -218,7 +229,6 @@
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
-        "inventory_accuracy": 1,
         "handoff_accuracy": 1
       }
     },
@@ -332,7 +342,6 @@
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
-        "inventory_accuracy": 1,
         "handoff_accuracy": 1
       }
     },

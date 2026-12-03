@@ -159,17 +159,22 @@ export class AppointmentsPage {
       const [slots, options] = await Promise.all([this.api.list(), this.api.options()]);
       this.slots.set(slots);
       this.options.set(options);
+      const openOnEntry = !this.loaded() && this.route.snapshot.queryParamMap.get('nuevo') === '1';
       const { channelId, productId, professionalId } = this.form.getRawValue();
+      const preferredService = openOnEntry ? this.route.snapshot.queryParamMap.get('servicio') ?? productId : productId;
       if (!options.channels.some((channel) => channel.id === channelId)) {
         this.form.controls.channelId.setValue(options.channels.length === 1 ? options.channels[0].id : '');
       }
-      if (!options.services.some((service) => service.id === productId)) {
-        this.form.controls.productId.setValue(options.services.length === 1 ? options.services[0].id : '');
+      if (preferredService !== productId || !options.services.some(service => service.id === productId)) {
+        const fallbackService = options.services.length === 1 ? options.services[0].id : '';
+        this.form.controls.productId.setValue(options.services.some(service => service.id === preferredService)
+          ? preferredService : fallbackService);
       }
       if (professionalId && !options.professionals.some((professional) => professional.id === professionalId)) {
         this.form.controls.professionalId.setValue('');
       }
       this.loaded.set(true);
+      if (openOnEntry) this.publishOpen.set(true);
     } catch {
       this.loadError.set(true);
     } finally {

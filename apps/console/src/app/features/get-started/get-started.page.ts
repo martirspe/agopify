@@ -1,26 +1,29 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { interval } from 'rxjs';
-import { DsButtonComponent } from '@agopify/ui';
-import { DsIconComponent, type DsIconName } from '@agopify/ui';
+import { firstValueFrom } from 'rxjs';
+import { DsButtonComponent, DsIconComponent, DsLinkComponent, type DsIconName } from '@agopify/ui';
 import { AccountApiService } from '../../core/api/account-api.service';
 import { AgentsApiService } from '../../core/api/agents-api.service';
 import { BillingApiService, type PlanUsage } from '../../core/api/billing-api.service';
-import { CatalogApiService } from '../../core/api/catalog-api.service';
+import { CatalogApiService, type ProductDto, type ProductKind } from '../../core/api/catalog-api.service';
+import { TenantsApiService, type BusinessSetup } from '../../core/api/tenants-api.service';
 import { IntegrationsApiService } from '../../core/api/integrations-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
-import { OrdersApiService } from '../../core/api/orders-api.service';
+import { OrdersApiService, type OrderDto } from '../../core/api/orders-api.service';
 import { PaymentsApiService } from '../../core/api/payments-api.service';
 import { ShippingApiService } from '../../core/api/shipping-api.service';
 import { StoreApiService } from '../../core/api/store-api.service';
@@ -38,6 +41,8 @@ type ChecklistItemId =
   | 'seller'
   | 'channel'
   | 'chat'
+  | 'appointment'
+  | 'booking'
   | 'order';
 
 type ChecklistItem = {
@@ -47,30 +52,39 @@ type ChecklistItem = {
   done: boolean;
   cta: string;
   link: string;
+  queryParams?: { nuevo: string } | { tipo: string; estado: string };
   icon: DsIconName;
 };
 
-type AssistantSuggestion = {
-  id: string;
-  label: string;
-  link: string;
-  queryParams?: Record<string, string>;
-  fillPrompt?: string;
-};
+const OFFER_PATHS = {
+  PRODUCT: {
+    label: 'Producto físico', title: 'Agrega tu primer producto físico',
+    body: 'Crea la ficha y define si llevarás un control de stock.',
+    cta: 'Agregar producto', icon: 'package', kindParam: 'fisico', filter: 'productos',
+    prompt: 'Ayúdame a preparar el borrador de mi primer producto físico. Pregúntame qué vendo y guíame con el precio, el stock y la entrega.',
+  },
+  DIGITAL: {
+    label: 'Producto digital', title: 'Agrega tu primer producto digital',
+    body: 'Define el precio y el enlace privado que recibirá el comprador después del pago.',
+    cta: 'Agregar producto digital', icon: 'fileText', kindParam: 'digital', filter: 'digitales',
+    prompt: 'Ayúdame a preparar el borrador de mi primer producto digital. Guíame para configurar el acceso después del pago.',
+  },
+  SERVICE: {
+    label: 'Servicio', title: 'Agrega tu primer servicio',
+    body: 'Define qué incluye y su precio. Para recibir reservas, indica su duración y publícalo en WhatsApp.',
+    cta: 'Agregar servicio', icon: 'calendar', kindParam: 'servicio', filter: 'servicios',
+    prompt: 'Ayúdame a preparar el borrador de mi primer servicio. Pregúntame qué incluye y si atiendo con cita.',
+  },
+} as const;
 
-const PLACEHOLDERS = [
-  'Pregúntale a Ago',
-  'Ayúdame a empezar',
-  'Ayúdame a configurar Ago Atención',
-  'Escribir una descripción de producto',
-] as const;
+const PAID_ORDER_STATUSES = new Set<OrderDto['status']>(['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED']);
 
 @Component({
   selector: 'app-get-started-page',
   standalone: true,
-  imports: [RouterLink, FormsModule, DsButtonComponent, DsIconComponent, AssistantComposer],
+  imports: [RouterLink, DsButtonComponent, DsIconComponent, DsLinkComponent, AssistantComposer],
   templateUrl: './get-started.page.html',
-  styleUrls: ['./home-assistant.composer.scss', './get-started.page.scss'],
+  styleUrl: './get-started.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GetStartedPage implements OnInit {
@@ -88,12 +102,15 @@ export class GetStartedPage implements OnInit {
   private readonly messaging = inject(MessagingApiService);
   private readonly orders = inject(OrdersApiService);
   private readonly account = inject(AccountApiService);
+  private readonly tenants = inject(TenantsApiService);
   private readonly billing = inject(BillingApiService);
   private readonly storeApi = inject(StoreApiService);
   private readonly paymentsApi = inject(PaymentsApiService);
   private readonly shippingApi = inject(ShippingApiService);
   private readonly integrationsApi = inject(IntegrationsApiService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly selectedOfferTitle = viewChild<ElementRef<HTMLHeadingElement>>('selectedOfferTitle');
   readonly assistant = inject(ConsoleAssistantLayoutService);
   private readonly homeDictation = new ConsoleDictationSession();
   private readonly usage = signal<PlanUsage | null>(null);
@@ -115,6 +132,17 @@ export class GetStartedPage implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly agentReady = signal(false);
   readonly hasProduct = signal(false);
+  readonly businessSetup = signal<BusinessSetup | null>(null);
+  readonly offerChoices = Object.entries(OFFER_PATHS).map(([kind, path]) => ({ kind: kind as ProductKind, ...path }));
+  readonly editingOffer = signal(false);
+  readonly savingOffer = signal(false);
+  readonly offerError = signal('');
+  private readonly products = signal<ProductDto[]>([]);
+  private readonly ordersForSetup = signal<OrderDto[]>([]);
+  readonly offerPath = computed(() => {
+    const kind = this.businessSetup()?.offerKind;
+    return kind ? OFFER_PATHS[kind] : null;
+  });
   readonly themeReady = signal(false);
   readonly paymentsReady = signal(false);
   readonly domainReady = signal(false);
@@ -125,10 +153,7 @@ export class GetStartedPage implements OnInit {
   readonly agentScore = signal(0);
   readonly agentMaxScore = signal(0);
   readonly prompt = signal('');
-  readonly placeholderIndex = signal(0);
   readonly composerActive = signal(false);
-  /** Suggestions only while the prompt field itself is focused for typing. */
-  readonly promptFocused = signal(false);
   readonly homePlusOpen = signal(false);
   readonly generateApps = signal(false);
 
@@ -159,18 +184,6 @@ export class GetStartedPage implements OnInit {
     () => this.account.profile()?.business.name?.trim() || 'Tu negocio',
   );
 
-  readonly placeholder = computed(() => {
-    const prompts = this.canStartConversation()
-      ? [...PLACEHOLDERS, 'Conectar WhatsApp de mi negocio']
-      : PLACEHOLDERS;
-    return prompts[this.placeholderIndex() % prompts.length];
-  });
-
-  /**
- * Home onboarding order : product → theme → payments →
- * domain → shipping, then Agopify channel proof (seller → WhatsApp → chat →
- * order). Optimiza stays last in the template. Completed cards drop out.
- */
   readonly items = computed<ChecklistItem[]>(() => ([
     {
       id: 'product',
@@ -245,6 +258,25 @@ export class GetStartedPage implements OnInit {
       icon: 'message',
     },
     {
+      id: 'appointment',
+      title: 'Publica tu primer horario',
+      body: 'Elige un horario para que Ago pueda ofrecer citas por WhatsApp.',
+      done: Boolean(this.businessSetup()?.hasOpenSlot || this.businessSetup()?.hasPendingBooking),
+      cta: 'Publicar un horario',
+      link: '/appointments',
+      queryParams: { nuevo: '1' },
+      icon: 'calendar',
+    },
+    {
+      id: 'booking',
+      title: 'Prueba una reserva por WhatsApp',
+      body: 'Escríbele a Ago desde otro número, pide una cita y comprueba que aparezca confirmada en Reservas.',
+      done: Boolean(this.businessSetup()?.hasPendingBooking),
+      cta: 'Ver reservas',
+      link: '/appointments',
+      icon: 'calendar',
+    },
+    {
       id: 'order',
       title: 'Recibe tu primer pedido',
       body: 'Crea un pedido desde una conversación o desde Pedidos y revisa su estado de pago.',
@@ -253,11 +285,49 @@ export class GetStartedPage implements OnInit {
       link: '/orders',
       icon: 'shoppingBag',
     },
-  ] satisfies ChecklistItem[]).filter(item => {
+  ] satisfies ChecklistItem[]).map<ChecklistItem>(item => {
+    const kind = this.businessSetup()?.offerKind;
+    if (item.id === 'order' && kind === 'DIGITAL') {
+      return {
+        ...item,
+        title: 'Comprueba la entrega digital',
+        body: 'Revisa un pedido digital pagado y comprueba el acceso que recibe el comprador.',
+        done: this.ordersForSetup().some(order => PAID_ORDER_STATUSES.has(order.status) &&
+          order.items.some(row => this.products().some(product => product.id === row.productId && product.kind === 'DIGITAL'))),
+      };
+    }
+    if (item.id === 'order' && kind === 'PRODUCT') {
+      return {
+        ...item,
+        body: 'Revisa un pedido de producto físico y comprueba su forma de entrega o recojo.',
+        done: this.ordersForSetup().some(order =>
+          order.status !== 'DRAFT' && order.status !== 'CANCELLED' && Boolean(order.delivery) &&
+          order.items.some(row => this.products().some(product => product.id === row.productId && product.kind === 'PRODUCT'))),
+      };
+    }
+    const path = this.offerPath();
+    if (item.id !== 'product' || !path) return item;
+    const hasDraft = this.products().some(product => product.kind === kind && product.status === 'DRAFT');
+    return {
+      ...item,
+      title: hasDraft ? 'Revisa y publica tu primera oferta' : path.title,
+      body: path.body,
+      cta: hasDraft ? 'Ver borradores' : path.cta,
+      icon: path.icon,
+      done: this.hasSelectedOffer(),
+      queryParams: hasDraft ? { tipo: path.filter, estado: 'borrador' } : { nuevo: path.kindParam },
+    };
+  }).filter(item => {
     const usage = this.usage();
+    const kind = this.businessSetup()?.offerKind;
     switch (item.id) {
-      case 'theme': return usage?.integrations.includes('store') === true;
-      case 'domain': return usage?.integrations.includes('store') === true && usage.integrations.includes('custom_domain');
+      case 'theme': return !kind && usage?.integrations.includes('store') === true;
+      case 'domain': return !kind && usage?.integrations.includes('store') === true && usage.integrations.includes('custom_domain');
+      case 'shipping': return !kind || kind === 'PRODUCT';
+      case 'payments':
+      case 'order': return kind !== 'SERVICE';
+      case 'appointment': return kind === 'SERVICE' && this.channelReady() && this.businessSetup()?.hasBookableService === true;
+      case 'booking': return kind === 'SERVICE' && Boolean(this.businessSetup()?.hasOpenSlot || this.businessSetup()?.hasPendingBooking);
       case 'product': return item.done || this.canAddProduct();
       case 'channel':
       case 'chat': return item.done || this.canStartConversation();
@@ -265,65 +335,24 @@ export class GetStartedPage implements OnInit {
     }
   }));
 
-  /** Up to 5 incomplete cards (console grid) + Optimiza in the template. */
-  readonly featuredCards = computed(() =>
-    this.items().filter((item) => !item.done).slice(0, 5),
+  readonly hasSelectedOffer = computed(() => {
+    const kind = this.businessSetup()?.offerKind;
+    return kind ? this.products().some(product => product.kind === kind && product.isAvailable) : this.hasProduct();
+  });
+
+  readonly remainingSteps = computed(() =>
+    this.items().filter(item => !item.done && item.id !== this.nextItem()?.id),
   );
 
- /** Home prompt list (→ rows); adapted to Agopify modules. */
-  readonly suggestions = computed<AssistantSuggestion[]>(() => {
-    const pending = this.items().filter((item) => !item.done);
-    const catalog: AssistantSuggestion[] = [
+  readonly suggestions = computed(() => {
+    const service = this.businessSetup()?.offerKind === 'SERVICE';
+    return [
       {
-        id: 'product-pub',
-        label: 'Crear una publicación de producto',
-        link: '/products',
-        fillPrompt: 'Ayúdame a crear una publicación de producto',
+        label: service ? 'Describir mi servicio' : 'Describir un producto',
+        prompt: service ? 'Ayúdame a escribir una descripción de mi servicio.' : 'Ayúdame a escribir una descripción de producto.',
       },
-      {
-        id: 'product-search',
-        label: 'Ayúdame a buscar productos',
-        link: '/products',
-        fillPrompt: 'Ayúdame a buscar productos en mi catálogo',
-      },
-      {
-        id: 'start',
-        label: 'Ayúdame a empezar',
-        link: '/',
-        fillPrompt: 'Ayúdame a empezar',
-      },
-      {
-        id: 'product-desc',
-        label: 'Escribir una descripción de producto',
-        link: '/products',
-        fillPrompt: 'Ayúdame a escribir una descripción de producto',
-      },
-      {
-        id: 'business-idea',
-        label: 'Ayúdame a encontrar una idea de negocio',
-        link: '/seller',
-        fillPrompt: 'Ayúdame a encontrar una idea de negocio',
-      },
+      { label: 'Revisar mi catálogo', prompt: 'Ayúdame a revisar mi catálogo.' },
     ];
-    if (!pending.length && this.canStartConversation()) {
-      return [
-        {
-          id: 'playground',
-          label: 'Probar cómo responde Ago',
-          link: '/seller/profile',
-          queryParams: { playground: '1' },
-          fillPrompt: 'Probar cómo responde Ago',
-        },
-        ...catalog.slice(2),
-      ].slice(0, 6);
-    }
-    const nextHints = pending.slice(0, 2).map((item) => ({
-      id: item.id,
-      label: item.title,
-      link: item.link,
-      fillPrompt: item.title,
-    }));
-    return [...nextHints, ...catalog.filter((item) => !nextHints.some((h) => h.id === item.id))].slice(0, 6);
   });
 
   readonly homePlusItems = ASSISTANT_CHAT_MENU_ITEMS;
@@ -340,18 +369,50 @@ export class GetStartedPage implements OnInit {
 
   readonly nextStepId = computed(() => this.items().find((item) => !item.done)?.id);
   readonly nextItem = computed(() => this.items().find((item) => !item.done));
-  readonly readyToSell = computed(() =>
-    this.canStartConversation() && this.agentReady() && this.hasProduct() && this.channelReady(),
-  );
+  readonly readyToSell = computed(() => {
+    if (!this.canStartConversation() || !this.agentReady() || !this.hasSelectedOffer() || !this.channelReady()) return false;
+    const setup = this.businessSetup();
+    switch (setup?.offerKind) {
+      case 'PRODUCT': return this.paymentsReady() && this.shippingReady();
+      case 'DIGITAL': return this.paymentsReady();
+      case 'SERVICE': return !setup.hasBookableService || setup.hasOpenSlot || setup.hasPendingBooking;
+      default: return true;
+    }
+  });
+
+  toggleOfferPicker(): void {
+    this.offerError.set('');
+    this.editingOffer.update(open => !open);
+  }
+
+  async chooseOffer(kind: ProductKind): Promise<void> {
+    if (this.savingOffer() || !this.businessSetup()?.canManage) return;
+    this.savingOffer.set(true);
+    this.offerError.set('');
+    try {
+      await this.tenants.chooseOffer(kind);
+      this.businessSetup.update(setup => setup && { ...setup, offerKind: kind });
+      this.editingOffer.set(false);
+      afterNextRender(() => this.selectedOfferTitle()?.nativeElement.focus(), { injector: this.injector });
+    } catch {
+      this.offerError.set('No pudimos guardar tu elección. Inténtalo de nuevo.');
+    } finally {
+      this.savingOffer.set(false);
+    }
+  }
+
+  askAgoAboutOffer(): void {
+    const path = this.offerPath();
+    if (!path) return;
+    const next = this.nextItem();
+    this.openAssistantWith(
+      next?.id === 'product' ? path.prompt :
+        next ? `Guíame con el siguiente paso para mi negocio: ${next.title}. ${next.body}` :
+          'Ayúdame a probar el flujo de mi negocio con Ago Atención.',
+    );
+  }
 
   ngOnInit(): void {
-    interval(4200)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        if (!this.prompt().trim()) {
-          this.placeholderIndex.update((index) => index + 1);
-        }
-      });
     void this.load();
   }
 
@@ -360,7 +421,7 @@ export class GetStartedPage implements OnInit {
     this.errorMessage.set(null);
     try {
       const usage = await this.billing.getUsage();
-      const [agent, products, channels, conversations, orders, store, payments, shipping, domain] =
+      const [agent, products, channels, conversations, orders, store, payments, shipping, domain, setup] =
         await Promise.all([
           this.agents.getPrimary().catch((error: unknown) => {
             if (error instanceof HttpErrorResponse && error.status === 404) return null;
@@ -375,10 +436,15 @@ export class GetStartedPage implements OnInit {
           this.shippingApi.get().catch(() => null),
           usage.integrations.includes('store') && usage.integrations.includes('custom_domain')
             ? this.integrationsApi.getCustomDomain().catch(() => null) : null,
+          firstValueFrom(this.tenants.getSetup()),
           this.account.profile() ? Promise.resolve(null) : this.account.load().catch(() => null),
         ]);
 
       this.usage.set(usage);
+      this.businessSetup.set(setup);
+      this.products.set(products);
+      this.ordersForSetup.set(orders);
+
       this.agentScore.set(agent?.quality.score ?? 0);
       this.agentMaxScore.set(agent?.quality.max ?? 0);
       this.agentReady.set(
@@ -421,16 +487,9 @@ export class GetStartedPage implements OnInit {
     }
   }
 
-  openSearch(): void {
-    document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }),
-    );
-  }
-
   /** Home composer “Recientes” → full assistant panel on the Conversaciones list. */
   openRecentConversations(): void {
     this.homePlusOpen.set(false);
-    this.promptFocused.set(false);
     this.assistant.openRecentConversations();
   }
 
@@ -444,29 +503,12 @@ export class GetStartedPage implements OnInit {
 
   onComposerFocusOut(event: FocusEvent): void {
     const root = event.currentTarget as HTMLElement | null;
-    // Delay past the next focus target so + / suggestions don't flash-close.
+    // Let focus move between composer controls before closing its menu.
     window.setTimeout(() => {
       if (!root?.contains(document.activeElement)) {
         this.composerActive.set(false);
-        this.promptFocused.set(false);
         this.homePlusOpen.set(false);
       }
-    }, 0);
-  }
-
-  onPromptFocus(): void {
-    this.promptFocused.set(true);
-    this.composerActive.set(true);
-    this.homePlusOpen.set(false);
-  }
-
-  onPromptBlur(): void {
-    // Defer so clicking a suggestion still counts as inside the composer.
-    window.setTimeout(() => {
-      const active = document.activeElement;
-      if (active?.id === 'home-assistant-input') return;
-      if (active?.closest?.('.home-assistant__suggestions')) return;
-      this.promptFocused.set(false);
     }, 0);
   }
 
@@ -474,7 +516,6 @@ export class GetStartedPage implements OnInit {
     event?.preventDefault();
     event?.stopPropagation();
     this.composerActive.set(true);
-    this.promptFocused.set(false);
     this.homePlusOpen.update((open) => !open);
   }
 
@@ -487,28 +528,12 @@ export class GetStartedPage implements OnInit {
     this.assistant.onPlus(id);
   }
 
-  applySuggestion(suggestion: AssistantSuggestion): void {
-    const text = suggestion.fillPrompt ?? suggestion.label;
-    this.openAssistantWith(text);
-  }
-
-  onPromptEnter(event: Event): void {
-    const keyboard = event as KeyboardEvent;
-    if (keyboard.shiftKey) return;
-    keyboard.preventDefault();
-    this.submitPrompt();
+  applySuggestion(prompt: string): void {
+    this.homePlusOpen.set(false);
+    this.openAssistantWith(prompt);
   }
 
   onHomeComposerSubmitted(text: string): void {
-    const next = text.trim() || this.placeholder();
-    this.prompt.set('');
-    this.homePlusOpen.set(false);
-    this.openAssistantWith(next);
-  }
-
-  submitPrompt(event?: Event): void {
-    event?.preventDefault();
-    const text = this.prompt().trim() || this.placeholder();
     this.prompt.set('');
     this.homePlusOpen.set(false);
     this.openAssistantWith(text);

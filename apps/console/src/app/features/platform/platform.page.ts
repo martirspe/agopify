@@ -27,6 +27,7 @@ import {
   PlatformUser,
   platformError,
 } from '../../core/api/platform-api.service';
+import { PlatformOverviewComponent } from './platform-overview.component';
 
 type Section = 'overview' | 'tenants' | 'payments' | 'operators' | 'audit';
 type ActivationKind = 'transfer' | 'courtesy' | 'trial';
@@ -61,6 +62,7 @@ const PLAN_NAMES: Record<string, string> = {
     DsFormSectionComponent,
     DsPageHeaderComponent,
     DsSelectComponent,
+    PlatformOverviewComponent,
   ],
   templateUrl: './platform.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

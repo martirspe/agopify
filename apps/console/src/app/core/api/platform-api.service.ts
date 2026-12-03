@@ -46,6 +46,7 @@ export type PlatformAudit = {
   createdAt: string;
 };
 export type PlatformPage<T> = { items: T[]; total: number; page: number; pageSize: number };
+export type PlatformDailyCount = { date: string; count: number };
 export type PlatformOverview = {
   total: number;
   active: number;
@@ -53,6 +54,8 @@ export type PlatformOverview = {
   expired: number;
   suspended: number;
   expiring: number;
+  expirationsByDay?: PlatformDailyCount[];
+  registrationsByDay?: PlatformDailyCount[];
 };
 export type PlatformMember = { role: 'OWNER' | 'ADMIN' | 'AGENT'; user: { id: string; fullName: string | null; email: string; passwordLoginEnabled: boolean; emailVerifiedAt: string | null } };
 export type PlatformDetail = PlatformTenant & {

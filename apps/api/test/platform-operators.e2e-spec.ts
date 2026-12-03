@@ -169,6 +169,56 @@ describe('Platform operators (e2e)', () => {
     );
   });
 
+  it('groups overview activity by Lima date and lists upcoming expirations in order', async () => {
+    const admin = await platformLogin(adminEmail);
+    const path = '/platform/overview';
+    const beforeResponse = await get(path, admin.accessToken);
+    expect(beforeResponse.statusCode).toBe(200);
+    type Day = { date: string; count: number };
+    type Overview = { expiring: number; expirationsByDay: Day[]; registrationsByDay: Day[] };
+    const before = beforeResponse.json<Overview>();
+    const day = 86_400_000;
+    const offset = 5 * 3_600_000;
+    const localDate = (instant: number) => new Date(instant - offset).toISOString().slice(0, 10);
+    const midnight = Date.parse(`${localDate(Date.now())}T00:00:00-05:00`);
+    const firstExpiry = midnight + 2 * day - 1;
+    const secondExpiry = firstExpiry + 1;
+    const slug = `overview-${run}`;
+
+    try {
+      await prisma.tenant.createMany({
+        data: [
+          { name: 'First', slug: `${slug}-first`, createdAt: new Date(midnight - 1), planExpiresAt: new Date(firstExpiry) },
+          { name: 'Second', slug: `${slug}-second`, createdAt: new Date(midnight), planExpiresAt: new Date(secondExpiry) },
+          { name: 'Suspended', slug: `${slug}-suspended`, createdAt: new Date(midnight - 31 * day), planExpiresAt: new Date(firstExpiry), suspendedAt: new Date() },
+          { name: 'Later', slug: `${slug}-later`, createdAt: new Date(midnight - 31 * day), planExpiresAt: new Date(midnight + 9 * day) },
+        ],
+      });
+      const response = await get(path, admin.accessToken);
+      expect(response.statusCode).toBe(200);
+      const overview = response.json<Overview>();
+      const countOn = (points: Day[], instant: number) =>
+        points.find(({ date }) => date === localDate(instant))?.count ?? 0;
+
+      expect(overview.registrationsByDay).toHaveLength(30);
+      expect(overview.expirationsByDay).toHaveLength(8);
+      expect(overview.expiring).toBe(before.expiring + 2);
+      for (const instant of [firstExpiry, secondExpiry]) {
+        expect(countOn(overview.expirationsByDay, instant)).toBe(countOn(before.expirationsByDay, instant) + 1);
+      }
+      for (const instant of [midnight - 1, midnight]) {
+        expect(countOn(overview.registrationsByDay, instant)).toBe(countOn(before.registrationsByDay, instant) + 1);
+      }
+      const list = await get(`/platform/tenants?state=expiring&q=${slug}`, admin.accessToken);
+      expect(list.statusCode).toBe(200);
+      expect(list.json<{ items: { slug: string }[] }>().items.map(item => item.slug)).toEqual([
+        `${slug}-first`, `${slug}-second`,
+      ]);
+    } finally {
+      await prisma.tenant.deleteMany({ where: { slug: { startsWith: slug } } });
+    }
+  });
+
   it('restricts financial and operator actions to Superadmin and keeps business credentials out', async () => {
     const admin = await platformLogin(adminEmail);
     const business = await session('/auth/login', { email: ownerEmail, password });

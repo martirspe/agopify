@@ -30,7 +30,7 @@ Affirmatives (`sí`, `dale`, `sí sólo uno`, `lo quiero`, …) against `prepare
 
 While district/checkout is pending, “quiero ver foto” / “muéstrame el producto” still sends the selected product image and re-asks the district — the presentation request is never ignored. FAQ questions use published knowledge. Discount / oferta / cupón questions use **only** active coupons in vigencia (`listActivePublishedDiscounts`) or a catalog sale price (`compareAt`); if none, the agent says there are no published active discounts — never invents %.
 
-**Option selection vs checkout:** after the agent listed options, “quiero el X” / “quiero esa” pins that SKU and asks “¿Te lo preparo?” — it must **not** jump to the district ask. District is asked only after prepare confirmation, anaphora commit (“lo quiero”, “quiero comprarlo”, payment link), or a remembered district reply.
+**Option selection and checkout (B7):** a product name or ordinal by itself shows a short catalog card. “Quiero el X” / “quiero esa” pins that SKU and asks “¿Te lo preparo?”. A delivery inquiry can prompt for a district or return a quote. A district reply can complete checkout when confirmed purchase lines are already waiting for delivery. Standing alone, it supplies a destination for a quote.
 
 ## Product references (recommended list only)
 
@@ -50,8 +50,10 @@ Missing IDs never shift an ordinal onto another product.
 - F4. El primer turno usa la identidad actual del agente y del negocio. Un saludo aislado abre con una pregunta breve sin invocar el modelo. Si hay una consulta, se resuelve en el mismo turno. El texto de bienvenida guardado orienta el tono del modelo y no reemplaza la identidad. Los emojis del runtime se limitan a la presentación y a la confirmación verificada de un pago, según la preferencia del agente.
 
 - F2. A general catalog enquiry opens with one question. An affirmative response to that offer opens a short product page. Category navigation is opt-in and paginated, and a gift enquiry without a recipient gets one focused question.
+- F2. A gift preference uses matches from the catalog first and fills the page with available products. An explicit request for alternatives continues with products the buyer has yet to see. A request for available products opens a product page directly.
 - A8. A shared family phrase can narrow the previous options to a comparison, with current catalog prices and descriptions in their original order.
 - E8. After order creation, payment and delivery follow-ups use the registered order scoped to the tenant and conversation. Province-only confirmations preserve the quoted district. Conflicting delivery details, requested edits, and unverified payment claims go to an operator. Explicit browsing may continue without changing an unpaid order.
+- E5. A photo request can use the existing order’s product IDs, including during pending payment. The runtime sends only the referenced image from the tenant catalog and keeps the order state. It says when an image is missing or asks the buyer to identify the product when necessary.
 - The payment CTA is issued with a deterministic pending-payment summary. The paid acknowledgement follows the authoritative order status.
 
 - After confirmation, `selectedProduct` / single context product wins over a fresh search.  

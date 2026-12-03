@@ -3,19 +3,12 @@ import { type AppointmentSlot, Prisma } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AppointmentCommand } from './appointment-command';
+import { bookableServiceWhere } from './bookable-service';
 import type { CreateAppointmentSlotDto } from './dto/create-appointment-slot.dto';
 
 const DEFAULT_TIME_ZONE = 'America/Lima';
 const OFFER_LIFETIME_MS = 10 * 60_000;
 const MINUTE_MS = 60_000;
-
-const publishedService = {
-  kind: 'SERVICE',
-  status: 'ACTIVE',
-  durationMinutes: { gt: 0 },
-  variants: { none: {} },
-  channelListings: { some: { channel: 'WHATSAPP', isPublished: true } },
-} satisfies Prisma.ProductWhereInput;
 
 const slotView = {
   id: true, channelId: true, productId: true, startsAt: true, endsAt: true, timeZone: true,
@@ -69,7 +62,7 @@ export class AppointmentsService {
         orderBy: [{ displayName: 'asc' }, { createdAt: 'asc' }],
       }),
       this.prisma.product.findMany({
-        where: { tenantId, ...publishedService },
+        where: { tenantId, ...bookableServiceWhere },
         select: { id: true, name: true, durationMinutes: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
@@ -126,7 +119,7 @@ export class AppointmentsService {
           select: { id: true },
         }),
         tx.product.findFirst({
-          where: { id: dto.productId, tenantId, ...publishedService },
+          where: { id: dto.productId, tenantId, ...bookableServiceWhere },
           select: { id: true, durationMinutes: true },
         }),
       ]);
@@ -319,7 +312,7 @@ export class AppointmentsService {
       where: {
         tenantId: scope.tenantId, channelId: scope.channelId,
         withdrawnAt: null, bookedAt: null, startsAt: { gt: now },
-        product: { tenantId: scope.tenantId, ...publishedService },
+        product: { tenantId: scope.tenantId, ...bookableServiceWhere },
       },
       include: {
         product: { select: { name: true, basePriceCents: true, currency: true, durationMinutes: true } },
@@ -381,7 +374,7 @@ export class AppointmentsService {
       include: { slot: { include: { professional: { select: { displayName: true } } } } },
     });
     const current = offer?.slot.productId ? await tx.product.findFirst({
-      where: { id: offer.slot.productId, tenantId, ...publishedService },
+      where: { id: offer.slot.productId, tenantId, ...bookableServiceWhere },
       select: { name: true, basePriceCents: true, currency: true, durationMinutes: true },
     }) : null;
     if (!offer || !current?.durationMinutes || current.name !== offer.serviceName ||

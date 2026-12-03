@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { TenantsApiService } from './tenants-api.service';
 
 export type ProductMetafield = {
   key: string;
@@ -342,6 +343,11 @@ export type CatalogImportResult = {
 
 @Injectable({ providedIn: 'root' })
 export class CatalogApiService {
+  private readonly tenants = inject(TenantsApiService);
+
+  private saveSetupChange<T>(request: Observable<T>): Promise<T> {
+    return firstValueFrom(request.pipe(tap(() => this.tenants.notifySetupChanged())));
+  }
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/catalog/products`;
   private readonly root = `${environment.apiBaseUrl}/catalog`;
@@ -368,7 +374,7 @@ export class CatalogApiService {
   }
 
   changeStatus(productId: string, status: ProductStatus): Promise<ProductDto> {
-    return firstValueFrom(
+    return this.saveSetupChange(
       this.http.patch<ProductDto>(`${this.base}/${productId}/status`, { status }),
     );
   }
@@ -377,7 +383,7 @@ export class CatalogApiService {
     productId: string,
     channelListings: Array<{ channel: ProductChannelKind; isPublished: boolean }>,
   ): Promise<ProductDto> {
-    return firstValueFrom(
+    return this.saveSetupChange(
       this.http.put<ProductDto>(`${this.base}/${productId}/channel-listings`, {
         channelListings,
       }),
@@ -445,17 +451,17 @@ export class CatalogApiService {
   }
 
   create(payload: CreateProductPayload): Promise<ProductDto> {
-    return firstValueFrom(this.http.post<ProductDto>(this.base, payload));
+    return this.saveSetupChange(this.http.post<ProductDto>(this.base, payload));
   }
 
   update(productId: string, payload: UpdateProductPayload): Promise<ProductDto> {
-    return firstValueFrom(
+    return this.saveSetupChange(
       this.http.patch<ProductDto>(`${this.base}/${productId}`, payload),
     );
   }
 
   remove(productId: string): Promise<{ deleted: true }> {
-    return firstValueFrom(
+    return this.saveSetupChange(
       this.http.delete<{ deleted: true }>(`${this.base}/${productId}`),
     );
   }

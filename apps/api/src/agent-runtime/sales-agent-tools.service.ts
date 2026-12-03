@@ -588,7 +588,7 @@ export class SalesAgentToolsService {
       select: {
         id: true, code: true, status: true, totalCents: true, currency: true,
         expiresAt: true, delivery: true,
-        items: { select: { title: true, quantity: true } },
+        items: { select: { productId: true, title: true, quantity: true } },
         payments: {
           where: { tenantId, flow: 'COMMERCE_CHECKOUT' },
           take: 1,
@@ -786,8 +786,11 @@ export class SalesAgentToolsService {
     if (/^(?:(?:solo|solamente) estoy (?:mirando|viendo|curioseando)|estoy (?:mirando|curioseando)|(?:si |dale )?(?:muestrame|ensename|dame)(?: (?:algo|algunas opciones|algunos productos|opciones|productos|lo que tienes))?|quiero ver (?:el catalogo|algunas opciones|algunos productos|productos|opciones)|(?:el )?catalogo(?: completo)?|(?:recomiendame|sugiereme) algo)$/.test(normalized)) {
       return { kind: 'sample' };
     }
-    if (/^(?:(?:busco|quiero|necesito|recomiendame) (?:algo para regalar|un regalo)|es para regalar|para regalar|es un regalo)$/.test(normalized)) {
+    if (/^(?:(?:busco|quiero|necesito|recomiendame) (?:algo para regalar|un regalo)(?: que me recomiendas)?|es para regalar|para regalar|es un regalo)$/.test(normalized)) {
       return { kind: 'gift' };
+    }
+    if (/^(?:que (?:tienes|tienen|hay) disponibles?|(?:dame|muestrame|ensename|quiero ver) (?:las |otras )?alternativas)$/.test(normalized)) {
+      return { kind: normalized.endsWith('alternativas') ? 'more' : 'sample' };
     }
     if (/^(?:(?:quiero ver|muestrame|ensename) )?mas categorias$/.test(normalized)) {
       return { kind: 'more-categories' };
