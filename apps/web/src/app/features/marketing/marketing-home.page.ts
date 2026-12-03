@@ -37,6 +37,13 @@ import { installMarketingSeo } from './marketing-seo';
 })
 export class MarketingHomePage implements OnDestroy {
   readonly consoleUrl = environment.consoleUrl;
+  readonly navigation = [
+    { href: '#demo', label: 'Ago Atención', icon: 'message' },
+    { href: '#tienda', label: 'Tienda online', icon: 'store' },
+    { href: '#producto', label: 'Integraciones', icon: 'plug' },
+    { href: '#planes', label: 'Planes', icon: 'creditCard' },
+    { href: '#preguntas', label: 'Preguntas frecuentes', icon: 'circleHelp' },
+  ] as const;
   private readonly removeSeo = installMarketingSeo();
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -59,6 +66,12 @@ export class MarketingHomePage implements OnDestroy {
     this.menuCloseTimer = setTimeout(() => {
       menu.open = false;
     }, 0);
+  }
+
+  dismissMobileMenu(event: MouseEvent, menu: HTMLDetailsElement): void {
+    if (menu.open && !event.composedPath().includes(menu)) {
+      menu.open = false;
+    }
   }
 
   ngOnDestroy(): void {

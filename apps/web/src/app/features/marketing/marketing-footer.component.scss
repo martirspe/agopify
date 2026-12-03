@@ -2,6 +2,8 @@
 
 .footer {
   color: var(--ds-color-marketing-text);
+  background: var(--ds-color-marketing-bg);
+  border-top: var(--ds-border-width) solid var(--ds-marketing-line);
 }
 
 .footer__top {
@@ -48,7 +50,7 @@
 }
 
 .footer a:hover {
-  color: var(--ds-color-marketing-text);
+  color: var(--ds-marketing-emphasis);
   text-decoration: underline;
 }
 .footer__preferences { min-height: var(--ds-touch-target); padding: 0; border: 0; background: none; color: var(--ds-color-marketing-muted); font: inherit; font-size: var(--ds-type-sm); cursor: pointer; text-align: left; }

@@ -22,7 +22,7 @@
     </div>
     <ul class="plans" aria-label="Comparar planes mensuales">
       @for (plan of plans; track plan.name) {
-        <li class="plans__row" [class.plans__row--featured]="plan.featured">
+        <li class="plans__row">
           <div class="plans__name">
             <h3>{{ plan.name }}</h3>
             <p>{{ plan.description }}</p>

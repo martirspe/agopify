@@ -7,31 +7,43 @@
       >Agopify<span class="brand__dot" aria-hidden="true"></span
     ></a>
     <nav class="desktop-nav" aria-label="Principal">
-      <a href="#demo">Ago Atención</a>
-      <a href="#tienda">Tienda online</a>
-      <a href="#producto">Integraciones</a>
-      <a href="#planes">Planes</a>
+      @for (item of navigation; track item.href) {
+        <a [href]="item.href">{{ item.href === '#preguntas' ? 'Preguntas' : item.label }}</a>
+      }
     </nav>
     <div class="site-header__actions">
       <ds-appearance [compact]="true" />
       <a class="login-link" [href]="consoleUrl + '/auth/login'">Iniciar sesión</a>
-      <a class="header-cta" dsLink [href]="consoleUrl + '/auth/register'">Empezar gratis</a>
+      <a class="header-cta" dsLink [href]="consoleUrl + '/auth/register'">
+        Empezar gratis <ds-icon name="arrowRight" [size]="1" />
+      </a>
       <details
         #mobileMenu
         class="mobile-menu"
+        (document:click)="dismissMobileMenu($event, mobileMenu)"
         (keydown.escape)="mobileMenu.open = false; menuToggle.focus(); $event.preventDefault()"
       >
         <summary #menuToggle aria-label="Menú de navegación">
-          <ds-icon name="menu" /><span>Menú</span>
+          <ds-icon class="mobile-menu__open" name="menu" [size]="1.125" />
+          <ds-icon class="mobile-menu__close" name="x" [size]="1.125" />
         </summary>
-        <nav aria-label="Navegación móvil">
-          <a href="#demo" (click)="closeMobileMenu(mobileMenu)">Ago Atención</a>
-          <a href="#tienda" (click)="closeMobileMenu(mobileMenu)">Tienda online</a>
-          <a href="#producto" (click)="closeMobileMenu(mobileMenu)">Integraciones</a>
-          <a href="#planes" (click)="closeMobileMenu(mobileMenu)">Planes</a>
-          <a href="#preguntas" (click)="closeMobileMenu(mobileMenu)">Preguntas</a>
-          <a [href]="consoleUrl + '/auth/login'">Iniciar sesión</a>
-        </nav>
+        <div class="mobile-menu__panel">
+          <nav aria-label="Principal">
+            @for (item of navigation; track item.href) {
+              <a [href]="item.href" (click)="closeMobileMenu(mobileMenu)">
+                <ds-icon [name]="item.icon" [size]="1" />
+                {{ item.label }}
+                <ds-icon class="mobile-menu__arrow" name="chevronRight" [size]="1" />
+              </a>
+            }
+          </nav>
+          <div class="mobile-menu__actions">
+            <a dsLink variant="secondary" [href]="consoleUrl + '/auth/login'">Iniciar sesión</a>
+            <a class="mobile-menu__cta" dsLink [href]="consoleUrl + '/auth/register'">
+              Empezar gratis <ds-icon name="arrowRight" [size]="1" />
+            </a>
+          </div>
+        </div>
       </details>
     </div>
   </div>

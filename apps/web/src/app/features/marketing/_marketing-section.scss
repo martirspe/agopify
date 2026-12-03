@@ -15,13 +15,11 @@
   --ds-color-marketing-muted: var(--ds-color-text-secondary);
   --ds-color-marketing-text: var(--ds-color-text-primary);
   --ds-marketing-line: color-mix(in srgb, var(--ds-color-text-primary) 16%, transparent);
-  --ds-color-focus-ring: var(--ds-color-info-text);
   --ds-button-secondary-bg: var(--ds-color-surface);
   --ds-button-secondary-text: var(--ds-color-text-primary);
-  --ds-button-secondary-border: var(--ds-marketing-line);
 }
 .mk-paper .mk-heading .mk-kicker {
-  color: var(--ds-color-text-secondary);
+  color: var(--ds-marketing-emphasis);
 }
 .mk-heading {
   display: grid;
@@ -75,6 +73,13 @@ summary:focus-visible {
   outline-offset: var(--ds-space-1);
   border-radius: var(--ds-radius-sm);
 }
+
+a[dsLink].ds-button--primary {
+  --ds-color-primary: var(--ds-marketing-campaign-accent);
+  --ds-color-primary-contrast: var(--ds-color-ink);
+  border-color: color-mix(in srgb, var(--ds-color-ink) 60%, var(--ds-marketing-campaign-accent));
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -92,5 +97,5 @@ summary:focus-visible {
   height: var(--ds-space-2);
   margin-left: var(--ds-space-2);
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-color-primary);
+  background: var(--ds-marketing-campaign-accent);
 }

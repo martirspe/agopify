@@ -35,7 +35,7 @@ figcaption {
   flex: 0 0 var(--ds-space-2);
   height: var(--ds-space-2);
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-color-primary);
+  background: var(--ds-marketing-campaign-accent);
 }
 
 .demo__channel {
@@ -53,7 +53,7 @@ figcaption {
   border-bottom: var(--ds-border-width) solid var(--ds-marketing-line);
   font-size: var(--ds-type-sm);
   --ds-button-secondary-bg: color-mix(in srgb, var(--ds-color-primary) 12%, transparent);
-  --ds-button-secondary-border: color-mix(in srgb, var(--ds-color-primary) 45%, transparent);
+  --ds-button-secondary-border: color-mix(in srgb, var(--ds-color-primary) 55%, transparent);
   --ds-button-secondary-text: var(--ds-color-primary);
   --ds-button-ghost-color: var(--ds-color-marketing-muted);
   --ds-color-text-primary: var(--ds-color-marketing-text);
@@ -127,8 +127,8 @@ figcaption {
 
 .demo__bubble--agent {
   border-start-start-radius: var(--ds-space-1);
-  background: color-mix(in srgb, var(--ds-color-primary) 11%, var(--ds-marketing-panel));
-  border: var(--ds-border-width) solid color-mix(in srgb, var(--ds-color-primary) 25%, transparent);
+  background: color-mix(in srgb, var(--ds-marketing-campaign-accent) 9%, var(--ds-marketing-panel));
+  border: var(--ds-border-width) solid var(--ds-marketing-line);
 }
 
 .demo__context {

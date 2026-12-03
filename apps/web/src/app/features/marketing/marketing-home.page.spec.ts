@@ -95,6 +95,25 @@ describe('Marketing commercial landing', () => {
 });
 
 describe('Marketing mobile navigation', () => {
+  it('dismisses the panel when a visitor clicks outside it', async () => {
+    await TestBed.configureTestingModule({
+      imports: [MarketingHomePage],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(MarketingHomePage);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    document.body.append(host);
+    const menu = host.querySelector<HTMLDetailsElement>('.mobile-menu')!;
+    menu.open = true;
+    menu.querySelector('nav')!.click();
+    expect(menu.open).toBe(true);
+    host.querySelector('h1')!.click();
+    expect(menu.open).toBe(false);
+    fixture.destroy();
+    host.remove();
+  });
+
   it('lets native anchor activation complete before hiding the menu', async () => {
     await TestBed.configureTestingModule({
       imports: [MarketingHomePage],

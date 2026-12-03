@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- La web comercial usa el verde lima original en las llamadas principales y mejora el contraste de los controles en claro y oscuro. El comparador mantiene filas uniformes y destaca la prueba de Inicia con su botón. La navegación suma un acceso directo a preguntas frecuentes y conserva el registro en pantallas estrechas.
+
 - El menú de cuenta de la consola agrupa el negocio y el perfil en una sola cabecera, con una sección propia para cerrar sesión.
 
 - Los menús de opciones de la consola se ajustan al texto y permiten que las etiquetas largas ocupen más de una línea. Los buscadores de Productos e Inventario usan un fondo suave al enfocar. El menú de filtros de Productos distingue las opciones activas de las que están en reposo.

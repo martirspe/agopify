@@ -139,7 +139,11 @@
 }
 
 .storefront {
-  background: var(--ds-marketing-panel);
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--ds-marketing-campaign-accent) 6%, var(--ds-marketing-panel)),
+    var(--ds-marketing-panel) 65%
+  );
   border-bottom: var(--ds-border-width) solid var(--ds-marketing-line);
 }
 
@@ -192,8 +196,9 @@
   --ds-button-padding-inline: var(--ds-space-2);
   --ds-button-radius: var(--ds-radius-sm);
   --ds-button-ghost-color: var(--ds-color-marketing-muted);
-  --ds-button-secondary-border: color-mix(in srgb, var(--ds-color-primary) 45%, transparent);
-  --ds-button-secondary-text: var(--ds-color-primary);
+  --ds-button-secondary-bg: color-mix(in srgb, var(--ds-marketing-emphasis) 10%, var(--ds-marketing-panel));
+  --ds-button-secondary-border: color-mix(in srgb, var(--ds-marketing-emphasis) 55%, transparent);
+  --ds-button-secondary-text: var(--ds-marketing-emphasis);
   --ds-color-text-primary: var(--ds-color-marketing-text);
 }
 
