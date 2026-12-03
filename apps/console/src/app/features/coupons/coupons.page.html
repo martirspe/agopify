@@ -120,22 +120,48 @@
   } @else if (!active()) {
     <app-integration-gate key="store" />
   } @else if (!coupons().length) {
-    <section class="discount-start" aria-labelledby="discount-start-title">
-      <div class="discount-start__intro"><span class="discount-start__icon"><ds-icon name="ticketPercent" [size]="1.5" /></span><div><h2 id="discount-start-title">Crea tu primer descuento</h2><p>Elige el beneficio para empezar. Luego podrás definir un código o aplicarlo automáticamente.</p></div></div>
-      <div class="discount-start__choices">
-        @for (option of creationOptions; track option.kind) {
-          <ds-choice-card [title]="option.title" [description]="option.description" [icon]="option.icon" [disabled]="!!busyId()" (activate)="startCreate(option.kind)" />
-        }
-      </div>
-      <p class="discount-start__footnote"><ds-icon name="info" [size]="1" />Podrás limitar los productos, la compra mínima, los usos y la vigencia antes de guardar.</p>
-    </section>
+    <ds-empty-state
+      title="Crea tu primer descuento"
+      body="Ofrece un código de descuento, aplica una promoción automáticamente o cubre el costo de envío de los pedidos que cumplan tus condiciones."
+    >
+      <ds-button type="button" [disabled]="!!busyId()" (click)="openCreatePicker()">
+        <ds-icon name="plus" [size]="0.9" />Crear descuento
+      </ds-button>
+    </ds-empty-state>
   } @else {
-    <section class="discount-list" aria-label="Descuentos activos y programados">
-      <div class="discount-list__toolbar"><strong>{{ coupons().length }} {{ coupons().length === 1 ? 'descuento' : 'descuentos' }}</strong><span>Los descuentos automáticos se evalúan durante el pago.</span></div>
+    <section class="tw:console-index-table discount-list" aria-label="Lista de descuentos">
+      <form class="tw:console-index-toolbar tw:flex tw:flex-wrap tw:items-center tw:gap-2" role="search"
+        aria-label="Buscar descuentos" (submit)="$event.preventDefault(); setListFilters(discountSearch.value, methodFilter())">
+        <label class="tw:console-filter-search discount-list__search">
+          <ds-icon name="search" [size]="1" />
+          <input #discountSearch type="search" aria-label="Nombre o código" placeholder="Buscar por nombre o código"
+            [value]="search()" maxlength="120" />
+        </label>
+        <ds-button type="submit" variant="secondary">Buscar</ds-button>
+        <ds-select>
+          <select aria-label="Filtrar por método" [value]="methodFilter()" (change)="setListFilters(discountSearch.value, $any($event.target).value)">
+            <option value="" [selected]="!methodFilter()">Todos los métodos</option>
+            @for (method of methods; track method) {
+              <option [value]="method" [selected]="method === methodFilter()">{{ methodLabels[method] }}</option>
+            }
+          </select>
+        </ds-select>
+        @if (search() || methodFilter()) {
+          <ds-button type="button" variant="ghost" (click)="discountSearch.value = ''; setListFilters('', '')">Limpiar filtros</ds-button>
+        }
+      </form>
+      <p class="tw:console-index-heading tw:m-0" role="status">
+        @if (search() || methodFilter()) {
+          {{ visibleCoupons().length }} de {{ coupons().length }} descuentos
+        } @else {
+          {{ coupons().length }} {{ coupons().length === 1 ? 'descuento' : 'descuentos' }}
+        }
+      </p>
+      @if (visibleCoupons().length) {
       <ul>
-        @for (coupon of coupons(); track coupon.id) {
+        @for (coupon of visibleCoupons(); track coupon.id) {
           @let st = status(coupon);
-          <li class="discount-row">
+          <li class="tw:console-index-row tw:border-0 tw:border-t tw:border-solid tw:border-divider discount-row">
             <div class="discount-row__icon"><ds-icon [name]="coupon.kind === 'FREE_SHIPPING' ? 'truck' : coupon.kind === 'BUY_X_GET_Y' ? 'package' : 'ticketPercent'" /></div>
             <div class="discount-row__main"><div class="discount-row__title"><strong>{{ coupon.label }}</strong><span class="tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted" [class.tw:bg-success/10]="st.ok" [class.tw:text-success-text]="st.ok">{{ st.label }}</span></div><span class="discount-row__meta">{{ summary(coupon) }} · {{ coupon.method === 'CODE' ? 'Código: ' + coupon.code : 'Automático' }}</span>@if (campaignLink(coupon); as link) {<button type="button" class="inline-link" (click)="copyLink(coupon)">{{ copiedCode() === coupon.code ? 'Enlace copiado' : 'Copiar enlace de campaña' }}</button>}</div>
             <dl class="discount-row__stats"><div><dt>Usos</dt><dd>{{ coupon.usedCount }}{{ coupon.usageLimit !== null ? ' / ' + coupon.usageLimit : '' }}</dd></div><div><dt>Otorgado</dt><dd>{{ formatSoles(coupon.discountGivenCents) }}</dd></div></dl>
@@ -143,6 +169,9 @@
           </li>
         }
       </ul>
+      } @else {
+        <ds-empty-state title="No hay coincidencias" body="Prueba con otro nombre, código o método." />
+      }
     </section>
   }
   @if (!loading() && !loadFailed() && active()) {

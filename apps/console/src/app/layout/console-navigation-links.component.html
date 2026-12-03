@@ -1,14 +1,14 @@
 <nav
   [attr.aria-label]="label()"
+  [attr.data-mobile]="mobile() || null"
   class="tw:relative tw:z-1 tw:grid tw:gap-0"
   [class.tw:px-3]="!compact()"
-  [class.tw:px-0]="compact()"
 >
-  @for (group of groups(); track group.id; let first = $first) {
+  @for (group of sections(); track group.id; let first = $first) {
     <div
       class="tw:console-nav-group"
       role="group"
-      [attr.aria-label]="group.label ?? 'Inicio'"
+      [attr.aria-label]="group.label ?? 'Principal'"
       [attr.data-compact]="compact() || null"
     >
       @if (compact() && !first) {
@@ -18,25 +18,50 @@
         <p class="tw:console-nav-section-label" [attr.aria-hidden]="compact() || null">{{ group.label }}</p>
       }
       <ul class="tw:m-0 tw:grid tw:list-none tw:gap-0 tw:p-0">
-        @for (item of group.items; track item.path) {
+        @for (entry of group.entries; track entry.item.path) {
+          @let childActive = entry.children.some(active());
+          @let expanded = entry.children.length > 0 ? active()(entry.item) || childActive : null;
           <li>
-            <a
-              class="tw:console-rail-link"
-              [routerLink]="item.path"
-              [attr.aria-current]="active()(item) ? 'page' : null"
-              [attr.aria-label]="item.label"
-              [consoleRailTooltip]="item.label"
-              [consoleRailTooltipWhen]="!!compact()"
-              (click)="navigated.emit()"
-              ><ds-icon [name]="item.icon" [size]="1" [strokeWidth]="1.75" /><span
-                class="tw:console-nav-label"
-                [attr.aria-hidden]="compact() || null"
-                >{{ item.label }}</span
-              ></a
-            >
+            <ng-container [ngTemplateOutlet]="navigationLink"
+              [ngTemplateOutletContext]="{ $implicit: entry.item, current: active()(entry.item) && !childActive, expanded }" />
+            @if (expanded) {
+              <div class="tw:console-nav-branch-frame"
+                animate.enter="console-nav-branch-enter" animate.leave="console-nav-branch-leave">
+                <ul class="tw:console-nav-branch" [attr.aria-label]="entry.item.label">
+                  @for (child of entry.children; track child.path) {
+                    <li>
+                      <ng-container [ngTemplateOutlet]="navigationLink"
+                        [ngTemplateOutletContext]="{ $implicit: child, current: active()(child), nested: true }" />
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
           </li>
         }
       </ul>
     </div>
   }
 </nav>
+
+<ng-template #navigationLink let-item let-current="current" let-expanded="expanded" let-nested="nested">
+  <a
+    class="tw:console-rail-link"
+    [class.tw:console-nav-child]="nested"
+    [routerLink]="item.path"
+    [attr.aria-current]="current ? 'page' : null"
+    [attr.aria-expanded]="expanded ?? null"
+    [attr.aria-label]="item.label"
+    [consoleRailTooltip]="item.label"
+    [consoleRailTooltipWhen]="compact()"
+    (click)="navigated.emit()"
+  >
+    <ds-icon [name]="item.icon" [size]="1" [strokeWidth]="1.75" aria-hidden="true" />
+    <span class="tw:console-nav-label" [attr.aria-hidden]="compact() || null">{{ item.label }}</span>
+    @if (expanded != null && !compact()) {
+      <span class="tw:console-nav-chevron" aria-hidden="true">
+        <ds-icon name="chevronRight" [size]="1" />
+      </span>
+    }
+  </a>
+</ng-template>

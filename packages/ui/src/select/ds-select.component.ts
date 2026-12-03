@@ -45,10 +45,10 @@ export class DsSelectComponent {
       this.originalAriaHidden = select.getAttribute('aria-hidden');
       this.panelId.set(`ds-select-options-${++nextSelectId}`);
       // Keep the usable native control on older browsers and mobile devices.
-      const media = win.matchMedia('(max-width: 760px)');
+      const media = win.matchMedia('(max-width: 47.5rem), (hover: none), (pointer: coarse)');
       const adapt = () => {
         this.close();
-        const enhance = !media.matches && typeof HTMLElement.prototype.showPopover === 'function';
+        const enhance = !media.matches && typeof select.showPopover === 'function';
         this.enhanced.set(enhance);
         if (enhance) { select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); }
         else {
@@ -141,7 +141,7 @@ export class DsSelectComponent {
     const upward = below < 180 && above > below;
     const maxHeight = Math.min(320, Math.max(80, upward ? above : below));
     const viewportMax = win.innerWidth - gap * 2;
-    const triggerWidth = Math.round(rect.width);
+    const triggerWidth = Math.min(Math.round(rect.width), viewportMax);
 
     panel.style.maxHeight = `${maxHeight}px`;
     panel.style.top = upward ? 'auto' : `${rect.bottom + gap}px`;
@@ -196,7 +196,14 @@ export class DsSelectComponent {
   keydown(event: KeyboardEvent) {
     if (this.disabled()) return;
     if (event.key === 'Tab') { this.close(); return; }
-    if (event.key === 'Escape') { event.preventDefault(); this.close(); return; }
+    if (event.key === 'Escape') {
+      if (this.open()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+      }
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (this.open()) this.choose(this.active()); else this.show();

@@ -1,0 +1,27 @@
+@mixin surface {
+  border: var(--ds-border-width) solid var(--ds-overlay-border);
+  border-radius: calc(var(--ds-space-5) + var(--ds-space-1) / 2);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-console-assistant-shadow);
+  color: var(--ds-console-text);
+  font-family: var(--ds-font-console);
+}
+
+@mixin input {
+  border: 0;
+  background: transparent;
+  font-family: var(--ds-font-console);
+  font-size: var(--ds-console-type-sm);
+  font-weight: 400;
+  line-height: var(--ds-space-5);
+  letter-spacing: normal;
+
+  &::placeholder {
+    color: color-mix(in srgb, var(--ds-console-text-secondary) 80%, var(--ds-color-surface));
+    opacity: 1;
+  }
+
+  &:focus-visible:not(.ac__input--pointer-focus):not([data-pointer-focus]) {
+    background: var(--ds-color-surface-hover);
+  }
+}

@@ -1,6 +1,7 @@
 <form
   class="ac"
-  [class.ac--compact]="variant() === 'compact'"
+  [class.ac--compact]="variant() !== 'box'"
+  [class.ac--floating]="variant() === 'floating'"
   [class.ac--box]="variant() === 'box'"
   [class.is-active]="active()"
   [class.is-dictating]="dictating()"
@@ -9,9 +10,12 @@
   (submit)="onSubmit($event)"
   (mousedown)="activated.emit()"
 >
-  @if (variant() === 'compact') {
+  @if (variant() !== 'box') {
+    @if (variant() === 'floating') {
+      <input #textFile type="file" accept=".txt,.csv,.md" hidden (change)="addTextFile(textFile)" />
+    }
     @if (dictating()) {
-      <div class="ac__dictation" role="status" aria-live="polite" aria-label="Dictando">
+      <div class="ac__dictation" role="group" aria-label="Dictando">
         <button type="button" class="ac__btn" aria-label="Cancelar dictado" (click)="dictationCancel.emit()">
           <ds-icon name="x" [size]="0.9" />
         </button>
@@ -20,9 +24,9 @@
             <span class="ac__wave" [style.animation-delay]="($index % 8) * 90 + 'ms'"></span>
           }
         </div>
-        <button type="button" class="ac__btn ac__btn--send" aria-label="Listo" (click)="dictationConfirm.emit()">
+        <ds-button type="button" class="console-cta-icon ac__send" label="Listo" (click)="dictationConfirm.emit()">
           <ds-icon name="check" [size]="0.9" />
-        </button>
+        </ds-button>
       </div>
     } @else {
       <span class="ac__avatar" aria-hidden="true">
@@ -33,6 +37,7 @@
         #composerInput
         [id]="inputId()"
         class="ac__input"
+        [class.ac__input--pointer-focus]="inputFocusedByPointer()"
         rows="1"
         enterkeyhint="send"
         data-focus-chrome="parent"
@@ -43,14 +48,27 @@
         [disabled]="disabled() || busy()"
         (ngModelChange)="value.set($event)"
         (keydown.enter)="onEnter($event)"
+        (pointerdown)="inputFocusedByPointer.set(true)"
         (focus)="focused.emit()"
-        (blur)="blurred.emit()"
+        (blur)="inputFocusedByPointer.set(false); blurred.emit()"
       ></textarea>
-      @if (dictationError(); as err) {
+      @if (fileError() ?? dictationError(); as err) {
         <p class="ac__error" role="alert">{{ err }}</p>
       }
       <div class="ac__actions">
         <div class="ac__plus">
+          <button
+            type="button"
+            class="ac__btn"
+            aria-label="Opciones del chat"
+            title="Opciones del chat"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="plusOpen()"
+            (mousedown)="$event.preventDefault()"
+            (click)="plusToggle.emit($event)"
+          >
+            <ds-icon name="plus" [size]="1" />
+          </button>
           @if (plusOpen()) {
             <div
               class="ac__plus-menu"
@@ -63,45 +81,44 @@
                 @if (item.dividerBefore) {
                   <div class="ac__plus-divider" role="separator"></div>
                 }
-                <button type="button" class="ac__plus-item" role="menuitem" [disabled]="item.disabled" (click)="onPlus(item)">
+                <button type="button" class="ac__plus-item" role="menuitem" [disabled]="item.disabled || (item.id === 'add-text-file' && (busy() || readingFile()))" (click)="onPlus(item)">
                   <span class="ac__plus-icon" aria-hidden="true"><ds-icon [name]="item.icon" [size]="1.25" /></span>
                   <span class="ac__plus-label">{{ item.label }}</span>
                 </button>
               }
             </div>
           }
-          <button
-            type="button"
-            class="ac__btn"
-            aria-label="Opciones del chat"
-            [attr.aria-expanded]="plusOpen()"
-            (mousedown)="$event.preventDefault()"
-            (click)="plusToggle.emit($event)"
-          >
-            <ds-icon name="plus" [size]="1" />
-          </button>
         </div>
-        @if (canSend()) {
-          <button type="submit" class="ac__btn ac__btn--send" aria-label="Enviar" [disabled]="busy()">
-            <ds-icon name="arrowUp" [size]="0.9" />
-          </button>
-        } @else {
+        @if (variant() === 'floating' || !canSend()) {
           <button
             type="button"
             class="ac__btn"
             aria-label="Dictar"
-            [disabled]="!dictationSupported() || busy() || disabled()"
+            [title]="dictationSupported() ? 'Dictar' : 'Dictado no disponible en este navegador'"
+            [disabled]="!dictationSupported() || busy() || disabled() || readingFile()"
             (click)="dictationStart.emit()"
           >
             <ds-icon name="mic" [size]="1" />
           </button>
+        }
+        @if (canSend()) {
+          <ds-button type="submit" class="console-cta-icon ac__send" label="Enviar" [disabled]="busy()">
+            <ds-icon name="arrowUp" [size]="0.9" />
+          </ds-button>
+        }
+        @if (variant() === 'compact' || !canSend()) {
+          <app-chat-voice-button
+            [disabled]="disabled() || busy() || readingFile()"
+            [maxLength]="maxlength() ?? 4000"
+            (spoken)="spoken.emit($event)"
+          />
         }
         @if (showDockToggle()) {
           <span class="ac__sep" aria-hidden="true"></span>
           <button
             type="button"
             class="ac__btn"
-            [attr.aria-pressed]="dockOpen()"
+            [attr.aria-expanded]="dockOpen()"
             [attr.aria-label]="dockOpen() ? 'Ocultar panel del asistente' : 'Abrir panel del asistente'"
             title="Panel del asistente"
             (click)="dockToggle.emit()"
@@ -112,24 +129,34 @@
       </div>
     }
   } @else {
-    <label class="tw:sr-only" [attr.for]="inputId()">Mensaje</label>
-    <textarea
-      #composerInput
-      [id]="inputId()"
-      class="ac__input"
-      rows="2"
-      enterkeyhint="send"
-      data-focus-chrome="parent"
-      [attr.maxlength]="maxlength()"
-      [placeholder]="placeholder()"
-      [ngModel]="value()"
-      [ngModelOptions]="{ standalone: true }"
-      [disabled]="disabled() || busy()"
-      (ngModelChange)="value.set($event)"
-      (keydown.enter)="onEnter($event)"
-      (focus)="focused.emit()"
-      (blur)="blurred.emit()"
-    ></textarea>
+    <div class="ac__editor">
+      <label class="tw:sr-only" [attr.for]="inputId()">Mensaje</label>
+      <textarea
+        #composerInput
+        [id]="inputId()"
+        class="ac__input"
+        [class.ac__input--pointer-focus]="inputFocusedByPointer()"
+        rows="2"
+        enterkeyhint="send"
+        data-focus-chrome="parent"
+        [attr.maxlength]="maxlength()"
+        [placeholder]="animatedHints() ? '' : placeholder()"
+        [ngModel]="value()"
+        [ngModelOptions]="{ standalone: true }"
+        [disabled]="disabled() || busy()"
+        (ngModelChange)="value.set($event)"
+        (keydown.enter)="onEnter($event)"
+        (pointerdown)="inputFocusedByPointer.set(true)"
+        (focus)="focused.emit()"
+        (blur)="inputFocusedByPointer.set(false); blurred.emit()"
+      ></textarea>
+      @if (animatedHints(); as hints) {
+        <span class="ac__hints" [class.ac__hints--hidden]="value() !== '' || dictating()" aria-hidden="true">
+          <span class="ac__hint ac__hint--first">{{ hints[0] }}</span>
+          <span class="ac__hint ac__hint--second">{{ hints[1] }}</span>
+        </span>
+      }
+    </div>
     @if (dictationError(); as err) {
       <p class="ac__error ac__error--inline" role="alert">{{ err }}</p>
     }
@@ -144,9 +171,9 @@
               <span class="ac__wave" [style.animation-delay]="($index % 8) * 90 + 'ms'"></span>
             }
           </div>
-          <button type="button" class="ac__btn ac__btn--send" aria-label="Listo" (click)="dictationConfirm.emit()">
+          <ds-button type="button" class="console-cta-icon ac__send" label="Listo" (click)="dictationConfirm.emit()">
             <ds-icon name="check" [size]="0.9" />
-          </button>
+          </ds-button>
         </div>
       } @else {
         <span class="ac__avatar" aria-hidden="true">
@@ -226,13 +253,13 @@
             </button>
           </div>
           @if (canSend()) {
-            <button type="submit" class="ac__btn ac__btn--send" aria-label="Enviar" [disabled]="busy()">
+            <ds-button type="submit" class="console-cta-icon ac__send" label="Enviar" [disabled]="busy()">
               <ds-icon name="arrowUp" [size]="0.9" />
-            </button>
+            </ds-button>
           } @else if (busy()) {
-            <button type="button" class="ac__btn ac__btn--send" disabled aria-label="Generando respuesta">
+            <ds-button type="button" class="console-cta-icon ac__send" [disabled]="true" label="Generando respuesta">
               <ds-icon name="pause" [size]="0.9" />
-            </button>
+            </ds-button>
           } @else {
             <button
               type="button"
@@ -244,6 +271,11 @@
               <ds-icon name="mic" [size]="1" />
             </button>
           }
+          <app-chat-voice-button
+            [disabled]="disabled() || busy()"
+            [maxLength]="maxlength() ?? 4000"
+            (spoken)="spoken.emit($event)"
+          />
         </div>
       }
     </div>

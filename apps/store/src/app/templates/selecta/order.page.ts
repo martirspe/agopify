@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { DsSelectComponent } from '@agopify/ui';
 import { MoneyPipe } from '../../core/money.pipe';
 import { OrderPage } from '../../features/order/order.page';
 import { SelectaCatalog } from './selecta-catalog';
@@ -10,7 +11,7 @@ import { SelectaProductImage } from './selecta-photo';
 /** Same payment flow as the classic order page, with the Selecta layout. */
 @Component({
   selector: 'selecta-order',
-  imports: [FormsModule, RouterLink, MoneyPipe, SelectaIcon, SelectaProductImage],
+  imports: [FormsModule, RouterLink, MoneyPipe, DsSelectComponent, SelectaIcon, SelectaProductImage],
   templateUrl: './order.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

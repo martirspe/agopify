@@ -1,4 +1,5 @@
 <ng-content />
+<ds-icon class="ds-select-native-icon" name="chevronDown" [size]="1" aria-hidden="true" />
 @if (enhanced()) {
   <button type="button" class="ds-select-trigger" role="combobox"
     [disabled]="disabled()" [attr.aria-label]="label()" aria-haspopup="listbox"
@@ -6,7 +7,7 @@
     [attr.aria-activedescendant]="open() && active() >= 0 ? panelId() + '-' + active() : null"
     [attr.aria-invalid]="invalid() || null" [attr.aria-required]="required() || null"
     [attr.aria-describedby]="describedBy()" (click)="toggle($event)" (keydown)="keydown($event)" (blur)="touch()">
-    <span>{{ selectedLabel() }}</span><ds-icon name="chevronDown" [size]="1" />
+    <span>{{ selectedLabel() }}</span><ds-icon name="chevronDown" [size]="1" aria-hidden="true" />
   </button>
   <div class="ds-select-options" popover="auto" role="listbox" [id]="panelId()"
     [attr.aria-label]="label()" (toggle)="onToggle($event)">

@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   DsButtonComponent,
   DsCheckboxComponent,
@@ -31,6 +32,7 @@ import {
 import { StoreApiService } from '../../core/api/store-api.service';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
 import { IntegrationGateComponent } from '../integrations/integration-gate.component';
+import { normalizeSearch } from '../../layout/console-context';
 
 type TargetOption = { value: string; label: string };
 
@@ -71,6 +73,9 @@ export class CouponsPage {
   private readonly confirmDialog = inject(DsConfirmService);
   private readonly integrations = inject(IntegrationsStateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly listParams = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
 
   readonly active = computed(() => this.integrations.isActive('store'));
   readonly kindLabels = KIND_LABELS;
@@ -92,6 +97,19 @@ export class CouponsPage {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly coupons = signal<Coupon[]>([]);
+  readonly search = computed(() => this.listParams().get('q')?.slice(0, 120) ?? '');
+  readonly methodFilter = computed(() => {
+    const method = this.listParams().get('metodo');
+    return this.methods.find(option => option === method) ?? '';
+  });
+  readonly visibleCoupons = computed(() => {
+    const query = normalizeSearch(this.search());
+    const method = this.methodFilter();
+    return this.coupons().filter(coupon =>
+      (!method || coupon.method === method) &&
+      (!query || normalizeSearch(coupon.method === 'CODE' ? `${coupon.label} ${coupon.code}` : coupon.label).includes(query)),
+    );
+  });
   readonly targetsCatalog = signal<CouponTargets>({ categories: [], brands: [], lines: [], products: [] });
   readonly storeUrl = signal<string | null>(null);
   readonly copiedCode = signal<string | null>(null);
@@ -232,6 +250,15 @@ export class CouponsPage {
   openCreatePicker(): void {
     if (this.busyId() || this.loading() || this.loadFailed()) return;
     this.selectingType.set(true);
+  }
+
+  setListFilters(query: string, method: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { q: query.trim().slice(0, 120) || null, metodo: method || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   startCreate(kind: CouponKind = 'PERCENT', method: CouponMethod = 'CODE'): void {

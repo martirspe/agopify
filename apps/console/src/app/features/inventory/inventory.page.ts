@@ -1,20 +1,30 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { DsActionBarComponent, DsButtonComponent, DsCheckboxComponent, DsDisclosureComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
+import { DsLinkComponent, DsActionBarComponent, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { CatalogApiService, InventoryRow, InventoryUpdate } from '../../core/api/catalog-api.service';
+
+import { CatalogColumnDragDirective } from '../../shared/catalog-column-drag.directive';
+import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
 
 type Draft = { unlimited: boolean; qty: string };
 type InventoryColumn = 'sku' | 'disponible' | 'limite';
 type InventorySort = 'producto' | 'sku' | 'disponible';
 
 const rowKey = (row: Pick<InventoryRow, 'productId' | 'variantId'>) => `${row.productId}:${row.variantId ?? ''}`;
+const MAX_STOCK_QUANTITY = 100_000;
+const MAX_INVENTORY_UPDATES = 200;
+
+function validStockQuantity(value: string): boolean {
+  const quantity = Number(value);
+  return !!value.trim() && Number.isInteger(quantity) && quantity >= 0 && quantity <= MAX_STOCK_QUANTITY;
+}
 
 @Component({
   selector: 'app-inventory-page',
   standalone: true,
-  imports: [DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsDisclosureComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsPageHeaderComponent, DsSelectComponent],
+  imports: [DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnDragDirective],
   templateUrl: './inventory.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -45,13 +55,10 @@ export class InventoryPage {
   });
   readonly descending = computed(() => this.params().get('direccion') === 'desc');
   readonly hiddenColumns = computed(() => new Set((this.params().get('ocultar') ?? '').split(',').filter(value => this.columnOptions.some(column => column.id === value))));
+  readonly orderedColumns = computed(() => orderCatalogColumns(this.columnOptions, this.params().get('columnas')));
+  readonly visibleColumns = computed(() => this.orderedColumns().filter(column => this.columnVisible(column.id)));
   readonly productSpan = computed(() => 12 - (this.columnVisible('sku') ? 2 : 0) - (this.columnVisible('disponible') ? 3 : 0) - (this.columnVisible('limite') ? 2 : 0));
   private readonly collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
-  readonly summary = computed(() => ({
-    total: this.rows().length,
-    soldOut: this.rows().filter(row => !row.stockUnlimited && (row.stockQty ?? 0) === 0).length,
-    low: this.rows().filter(row => !row.stockUnlimited && (row.stockQty ?? 0) <= 3).length,
-  }));
   readonly pendingCount = computed(() => this.rows().filter(row => this.isChanged(row)).length);
   readonly hasInvalidQty = computed(() => this.rows().some(row => this.invalidQty(row)));
 
@@ -84,6 +91,18 @@ export class InventoryPage {
   readonly pageStart = computed(() => this.visible().length ? (this.currentPage() - 1) * this.pageSize() + 1 : 0);
   readonly pageEnd = computed(() => Math.min(this.currentPage() * this.pageSize(), this.visible().length));
   readonly pagedRows = computed(() => this.visible().slice(this.pageStart() - 1, this.pageEnd()));
+  private readonly selectableRows = computed(() => this.pagedRows().filter(row => !row.stockUnlimited));
+  private readonly selection = linkedSignal({
+    source: this.pagedRows,
+    computation: () => new Set<string>(),
+  });
+  readonly selectedRows = computed(() => this.selectableRows().filter(row => this.isSelected(row)));
+  readonly canSelectPage = computed(() => this.selectableRows().length > 0);
+  readonly allPageSelected = computed(() => this.canSelectPage() && this.selectedRows().length === this.selectableRows().length);
+  readonly bulkStockOpen = linkedSignal({ source: this.pagedRows, computation: () => false });
+  readonly bulkStockQty = signal('');
+  readonly maxStockQuantity = MAX_STOCK_QUANTITY;
+  readonly bulkStockQtyValid = computed(() => validStockQuantity(this.bulkStockQty()));
 
   readonly changes = computed<InventoryUpdate[]>(() => {
     const drafts = this.drafts();
@@ -96,6 +115,7 @@ export class InventoryPage {
       return [{ productId: row.productId, ...(row.variantId ? { variantId: row.variantId } : {}), stockQty }];
     });
   });
+  readonly exceedsSaveLimit = computed(() => this.changes().length > MAX_INVENTORY_UPDATES);
 
   constructor() {
     void this.load();
@@ -136,13 +156,46 @@ export class InventoryPage {
   isChanged(row: InventoryRow): boolean {
     const draft = this.drafts()[rowKey(row)];
     if (!draft) return false;
-    return draft.unlimited !== row.stockUnlimited || (!draft.unlimited && (this.invalidQty(row) || Number(draft.qty) !== (row.stockQty ?? 0)));
+    return draft.unlimited !== row.stockUnlimited || (!draft.unlimited && (this.invalidQty(row) || Number(draft.qty) !== row.stockQty));
   }
 
   invalidQty(row: InventoryRow): boolean {
-    const draft = this.draft(row);
-    const qty = Number(draft.qty);
-    return !draft.unlimited && (!draft.qty.trim() || !Number.isSafeInteger(qty) || qty < 0);
+    const draft = this.drafts()[rowKey(row)];
+    return !!draft && !draft.unlimited && !validStockQuantity(draft.qty);
+  }
+
+  isSelected(row: InventoryRow): boolean {
+    return this.selection().has(rowKey(row));
+  }
+
+  selectRow(row: InventoryRow, checked: boolean): void {
+    if (this.saving() || !this.selectableRows().includes(row)) return;
+    const selected = new Set(this.selection());
+    if (checked) selected.add(rowKey(row));
+    else selected.delete(rowKey(row));
+    this.selection.set(selected);
+  }
+
+  selectPage(checked: boolean): void {
+    if (!this.saving()) this.selection.set(new Set(checked ? this.selectableRows().map(rowKey) : []));
+  }
+
+  openBulkStock(): void {
+    if (this.saving() || !this.selectedRows().length) return;
+    this.bulkStockQty.set('');
+    this.bulkStockOpen.set(true);
+  }
+
+  stageBulkStock(): void {
+    if (this.saving() || !this.bulkStockOpen() || !this.bulkStockQtyValid() || !this.selectedRows().length) return;
+    const qty = this.bulkStockQty();
+    this.drafts.update(all => {
+      const next = { ...all };
+      for (const row of this.selectedRows()) next[rowKey(row)] = { unlimited: false, qty };
+      return next;
+    });
+    this.successMessage.set(null);
+    this.bulkStockOpen.set(false);
   }
 
   setFilter(key: 'q' | 'stock', value: string): void {
@@ -164,6 +217,12 @@ export class InventoryPage {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { ocultar: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
+  moveColumn(move: { source: string; target: string }): void {
+    const columns = moveCatalogColumn(this.orderedColumns(), this.columnOptions, move);
+    if (columns === undefined) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { columnas: columns }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
   setSort(value: string): void {
     if (!this.sortOptions.some(option => option.id === value)) return;
     void this.router.navigate([], { relativeTo: this.route, queryParams: { orden: value === 'producto' ? null : value, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
@@ -175,7 +234,7 @@ export class InventoryPage {
   }
 
   resetView(): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { orden: null, direccion: null, ocultar: null, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { orden: null, direccion: null, ocultar: null, columnas: null, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   setPage(page: number): void {
@@ -208,7 +267,7 @@ export class InventoryPage {
   }
 
   async save(): Promise<void> {
-    if (this.saving() || this.loading() || this.loadFailed() || this.hasInvalidQty()) return;
+    if (this.saving() || this.loading() || this.loadFailed() || this.hasInvalidQty() || this.exceedsSaveLimit()) return;
     const items = this.changes();
     if (!items.length) return;
     this.saving.set(true);

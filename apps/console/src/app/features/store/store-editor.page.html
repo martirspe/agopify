@@ -1,5 +1,5 @@
 <ds-toast />
-<section class="editor tw:console-scope tw:[&_.ds-button]:rounded-sm!" (keydown)="onKeydown($event)">
+<section class="editor tw:console-scope" (keydown)="onKeydown($event)">
   @if (assistantOpen()) {
     <app-home-assistant-panel
       [mode]="assistantMode()"
@@ -11,6 +11,7 @@
       (newChat)="resetAssistantChat()"
       (restoreConversation)="onRestoreConversation($event)"
       (sent)="onAssistantSent($event)"
+      (spoken)="onAssistantSent($event, true)"
       (plusAction)="onAssistantPlus($event)"
     />
   }
@@ -124,16 +125,15 @@
                 {{ busy() === 'discard' ? 'Descartando…' : 'Descartar' }}
               </button>
             }
-            <button
+            <ds-button
               type="button"
-              class="editor__publish"
               [disabled]="busy() !== null || !!imageProposal() || view()?.themeStatus?.compatibility?.status === 'incompatible' || view()?.themeStatus?.compatibility?.status === 'update_required' || (!hasUnpublished() && saveState() === 'saved')"
               [attr.title]="imageProposal() ? 'Aplica o descarta la imagen propuesta antes de publicar' : null"
               (click)="publish()"
             >
               <ds-icon name="rocket" [size]="0.9" />
               {{ busy() === 'publish' ? 'Publicando…' : 'Publicar' }}
-            </button>
+            </ds-button>
           </div>
 
           @if (structureOpen() || inspectorOpen()) {
@@ -384,6 +384,7 @@
                 [dockOpen]="assistantOpen()"
                 [attr.aria-hidden]="assistantOpen() ? 'true' : null"
                 (submitted)="onFloatComposerSubmitted($event)"
+                (spoken)="onFloatComposerSubmitted($event, true)"
                 (plusToggle)="toggleHomePlus($event)"
                 (plusAction)="onHomePlus($event)"
                 (dictationStart)="startHomeDictation()"
@@ -515,9 +516,9 @@
                                 <input class="tw:console-field" [id]="'menu-label-' + i" type="text" maxlength="30" [value]="link.label" (input)="updateMenuLink(i, 'label', $any($event.target).value)" />
                               </label>
                               <label class="field" [attr.for]="'menu-destination-' + i">Enlace a
-                                <select class="tw:console-field" [id]="'menu-destination-' + i" [value]="link.destination" (change)="updateMenuLink(i, 'destination', $any($event.target).value)">
+                                <ds-select><select [id]="'menu-destination-' + i" [value]="link.destination" (change)="updateMenuLink(i, 'destination', $any($event.target).value)">
                                   @for (option of menuDestinations(); track option.value) { <option [value]="option.value">{{ option.label }}</option> }
-                                </select>
+                                </select></ds-select>
                               </label>
                               @if (!link.label.trim()) { <p class="hint">Ponle un nombre para mostrarlo en la tienda.</p> }
                             </li>

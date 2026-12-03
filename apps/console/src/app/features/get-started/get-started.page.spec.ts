@@ -202,7 +202,7 @@ describe('onboarding readiness and recovery', () => {
     expect(page.items().map(item => item.id)).not.toContain('theme');
     expect(page.items().map(item => item.id)).not.toContain('domain');
     expect(page.nextStepId()).toBe('channel');
-    expect(fixture.nativeElement.querySelector('#home-welcome-title').textContent).toBe('Mi tienda');
+    expect(fixture.nativeElement.querySelector('#home-welcome-title').textContent.trim()).toBe('Mi tienda');
   });
 
   it('hides the prompts to connect and test when the plan cannot start conversations', async () => {
@@ -241,15 +241,39 @@ describe('onboarding readiness and recovery', () => {
   });
 
   it('completes a home assistant request through the shell-owned assistant', async () => {
-    const { page } = await setup();
+    const { fixture, page } = await setup('CONNECTED', true, false, false, undefined, { offerKind: 'PRODUCT' });
     const assistant = TestBed.inject(ConsoleAssistantLayoutService);
 
-    page.onHomeComposerSubmitted('Ayúdame a empezar');
+    page.prompt.set('Ayúdame a empezar');
+    fixture.detectChanges();
+    const home = fixture.nativeElement as HTMLElement;
+    const send = home.querySelector<HTMLButtonElement>('form[aria-label="Ago Asistente"] ds-button button[aria-label="Enviar"]')!;
+    expect(send.type).toBe('submit');
+    send.click();
 
     expect(assistant.open()).toBe(true);
     await vi.waitFor(() => expect(assistant.drafting()).toBe(false));
     expect(assistant.drafting()).toBe(false);
     expect(assistant.messages()).toHaveLength(2);
     expect(assistant.messages()[1]?.role).toBe('assistant');
+  });
+
+  it('shows contextual examples inside the empty composer and hides them while composing a message', async () => {
+    const { fixture, page } = await setup('CONNECTED', true, false, false, undefined, { offerKind: 'SERVICE' });
+    const home = fixture.nativeElement as HTMLElement;
+    const title = home.querySelector('#home-welcome-title');
+    expect(Array.from(title?.children ?? [], element => element.textContent?.trim())).toEqual([
+      'Hola, Mi tienda', '¿En qué te ayudo hoy?',
+    ]);
+    const hints = home.querySelector('.ac__hints')!;
+    expect(hints.getAttribute('aria-hidden')).toBe('true');
+    expect(hints.textContent).toContain('Ayúdame a describir mi servicio');
+    const textarea = home.querySelector<HTMLTextAreaElement>('#home-assistant-input')!;
+    expect(textarea.value).toBe('');
+    textarea.value = 'Mi consulta';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.prompt()).toBe('Mi consulta');
+    expect(hints.classList.contains('ac__hints--hidden')).toBe(true);
   });
 });

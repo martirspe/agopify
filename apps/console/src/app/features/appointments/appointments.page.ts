@@ -5,6 +5,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  DsLinkComponent,
   DsBannerComponent, DsButtonComponent, DsConfirmService, DsDisclosureComponent, DsEmptyStateComponent,
   DsIconComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent,
 } from '@agopify/ui';
@@ -57,6 +58,7 @@ function formatPrice(cents: number, currency: string): string {
 @Component({
   selector: 'app-appointments-page',
   imports: [
+    DsLinkComponent,
     FormsModule, ReactiveFormsModule, RouterLink, DsBannerComponent, DsButtonComponent, DsDisclosureComponent,
     DsEmptyStateComponent, DsIconComponent, DsModalDirective, DsPageFrameComponent,
     DsPageHeaderComponent, DsSelectComponent,

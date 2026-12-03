@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { CouponsPage } from './coupons.page';
 import { CouponsApiService, type Coupon, type CouponPayload } from '../../core/api/coupons-api.service';
 import { StoreApiService } from '../../core/api/store-api.service';
@@ -19,6 +20,7 @@ async function setup(fail = false) {
     remove: vi.fn(async () => {}),
   };
   TestBed.configureTestingModule({ imports: [CouponsPage], providers: [
+    provideRouter([]),
     { provide: CouponsApiService, useValue: api }, { provide: StoreApiService, useValue: { get: async () => ({ url: null }) } },
     { provide: IntegrationsStateService, useValue: { isActive: () => true, refresh: async () => {} } },
     { provide: DsConfirmService, useValue: { confirm: async () => true } },
@@ -94,9 +96,13 @@ describe('discount editing and recovery', () => {
     await page.toggleActive(coupon); expect(page.coupons()[0].isActive).toBe(false);
   });
 
-  it('starts each benefit from the empty state without saving or duplicating the page heading', async () => {
+  it('opens the shared benefit picker from the first-discount action without saving', async () => {
     const { page, fixture, api } = await setup();
     page.coupons.set([]); fixture.detectChanges();
+    const empty = fixture.nativeElement.querySelector('ds-empty-state') as HTMLElement;
+    const create = empty.querySelector('button')!;
+    expect(create.textContent).toContain('Crear descuento');
+    create.click(); fixture.detectChanges();
     const cards = fixture.nativeElement.querySelectorAll('ds-choice-card button') as NodeListOf<HTMLButtonElement>;
     expect(cards).toHaveLength(4);
     cards[3].click(); fixture.detectChanges();
@@ -104,8 +110,31 @@ describe('discount editing and recovery', () => {
     expect(fixture.nativeElement.querySelectorAll('h1')).toHaveLength(1);
     expect(api.create).not.toHaveBeenCalled();
     page.cancel(); fixture.detectChanges();
+    (fixture.nativeElement.querySelector('ds-empty-state button') as HTMLButtonElement).click(); fixture.detectChanges();
     (fixture.nativeElement.querySelectorAll('ds-choice-card button')[1] as HTMLButtonElement).click(); fixture.detectChanges();
     expect(page.kind()).toBe('FIXED');
+  });
+
+  it('keeps filters in the URL and distinguishes a filtered empty result from the first-discount state', async () => {
+    const { fixture, api, page } = await setup();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?q=verano10&metodo=CODE');
+    fixture.detectChanges();
+    expect(page.visibleCoupons()).toEqual([coupon]);
+    const form = fixture.nativeElement.querySelector('form[role="search"]') as HTMLFormElement;
+    const method = form.querySelector('select')!;
+    method.value = 'AUTOMATIC';
+    method.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(router.url).toContain('metodo=AUTOMATIC');
+    expect(fixture.nativeElement.textContent).toContain('No hay coincidencias');
+    expect(fixture.nativeElement.textContent).not.toContain('Crea tu primer descuento');
+    const clear = Array.from(form.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Limpiar filtros')!;
+    clear.click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(router.url).toBe('/');
+    expect(page.visibleCoupons()).toEqual([coupon]);
+    expect(api.list).toHaveBeenCalledTimes(1);
   });
 
   it('updates the draft summary while retaining native checkbox form interaction', async () => {

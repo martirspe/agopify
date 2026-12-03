@@ -165,6 +165,83 @@ try {
       });
     }
 
+    const conversations = [
+      {
+        id: 'dev-seed-conversation',
+        channelId: 'dev-seed-whatsapp',
+        type: 'WHATSAPP',
+        displayName: 'WhatsApp de ejemplo',
+        contactName: 'Lucía (ejemplo)',
+        messages: [
+          'Hola, ¿de qué tamaño es la taza de cerámica?',
+          '¡Hola, Lucía! La taza de cerámica tiene una capacidad de 350 ml.',
+          '¡Gracias! Me interesa llevar dos.',
+        ],
+      },
+      {
+        id: 'dev-seed-instagram-conversation',
+        channelId: 'dev-seed-instagram',
+        type: 'INSTAGRAM',
+        displayName: 'Instagram de ejemplo',
+        contactName: 'Mateo (ejemplo)',
+        messages: [
+          '¡Hola! ¿El cuaderno A5 tiene hojas rayadas?',
+          '¡Hola, Mateo! Sí, tiene 80 hojas rayadas y tapa dura.',
+          '¡Perfecto! Quiero uno para regalar.',
+        ],
+      },
+    ];
+    for (const { id, channelId, type, displayName, contactName, messages } of conversations) {
+      if (await tx.conversation.findUnique({
+        where: { id, tenantId: tenant.id },
+        select: { id: true },
+      })) continue;
+      const channel = await tx.channel.upsert({
+        where: { id: channelId, tenantId: tenant.id },
+        update: {},
+        create: {
+          id: channelId,
+          tenantId: tenant.id,
+          type,
+          displayName,
+          healthStatus: 'DISCONNECTED',
+        },
+      });
+      const lastInboundAt = new Date();
+      await tx.conversation.create({
+        data: {
+          id,
+          tenantId: tenant.id,
+          channelId: channel.id,
+          contactName,
+          agentEnabled: false,
+          lastInboundAt,
+          messages: {
+            create: [
+              {
+                direction: 'INBOUND',
+                authorType: 'BUYER',
+                body: messages[0],
+                createdAt: new Date(lastInboundAt.getTime() - 120_000),
+              },
+              {
+                direction: 'OUTBOUND',
+                authorType: 'SALES_AGENT',
+                body: messages[1],
+                createdAt: new Date(lastInboundAt.getTime() - 60_000),
+              },
+              {
+                direction: 'INBOUND',
+                authorType: 'BUYER',
+                body: messages[2],
+                createdAt: lastInboundAt,
+              },
+            ],
+          },
+        },
+      });
+    }
+
     for (const operator of operators) {
       if (await tx.user.findUnique({ where: { id: operator.id }, select: { id: true } })) continue;
 
@@ -179,7 +256,7 @@ try {
     }
   });
 
-  console.log('Seed de desarrollo listo con cuentas de prueba y catálogo. Consulta docs/OPERATIONS.md para ver los accesos.');
+  console.log('Seed de desarrollo listo con cuentas de prueba, catálogo y conversaciones en Mensajes. Consulta docs/OPERATIONS.md para ver los accesos.');
 } catch (error) {
   if (error.code === 'ENOENT') {
     console.error('Falta una fotografía incluida en apps/api/seed-data/dev.');

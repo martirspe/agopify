@@ -119,7 +119,7 @@ input.ng-invalid.ng-touched,
 select.ng-invalid.ng-touched {
   border-color: var(--ds-color-danger);
 }
-:is(input, select, textarea, button, a):focus-visible {
+:is(button, a):focus-visible {
   outline: medium solid var(--ds-color-focus-ring);
   outline-offset: var(--ds-space-1);
 }
@@ -188,20 +188,6 @@ select.ng-invalid.ng-touched {
   padding: var(--ds-space-3);
   background: var(--ds-color-bg);
   border-radius: var(--ds-radius-sm);
-}
-.table-wrap {
-  overflow-x: auto;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: start;
-}
-th,
-td {
-  padding: var(--ds-space-3);
-  border-block-end: thin solid var(--ds-color-divider);
-  text-align: start;
 }
 @media (min-width: 60rem) {
   .operation-grid {

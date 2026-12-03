@@ -199,32 +199,6 @@
 
 .table-wrap {
   max-height: 32rem;
-  overflow: auto;
-}
-
-.table-wrap table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.table-wrap th,
-.table-wrap td {
-  padding: var(--ds-space-3);
-  border-bottom: 1px solid var(--ds-color-border);
-  text-align: left;
-  vertical-align: top;
-}
-
-.table-wrap th {
-  position: sticky;
-  top: 0;
-  background: var(--ds-color-surface);
-  color: var(--ds-color-text-secondary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .table-wrap td strong,

@@ -28,7 +28,7 @@ import type {
   StoreTemplateTheme,
   StoreThemeOption,
 } from '@agopify/contracts';
-import { DsBannerComponent, DsToastComponent, DsToastService } from '@agopify/ui';
+import { DsBannerComponent, DsSelectComponent, DsToastComponent, DsToastService } from '@agopify/ui';
 import {
   DsChoiceCardComponent,
   DsDisclosureComponent,
@@ -60,6 +60,7 @@ import {
   type AssistantPanelMode,
 } from '../get-started/home-assistant.panel';
 import { ConsoleDictationSession } from '../get-started/console-dictation';
+import { ConsoleVoicePlayback } from '../get-started/console-voice-playback';
 import {
   ContentHistory,
   MAX_BLOCKS,
@@ -151,6 +152,7 @@ type EditorPlusItem = { id: string; label: string; icon: DsIconName; hint?: stri
   providers: [DsToastService],
   imports: [
     DsBannerComponent,
+    DsSelectComponent,
     DsToastComponent,
     RouterLink,
     NgTemplateOutlet,
@@ -189,6 +191,8 @@ export class StoreEditorPage {
   private readonly filePicker = viewChild<ElementRef<HTMLInputElement>>('filePicker');
   private readonly assistantPanel = viewChild(HomeAssistantPanel);
   private readonly homeDictation = new ConsoleDictationSession();
+  private readonly voicePlayback = new ConsoleVoicePlayback();
+  private readonly destroyRef = inject(DestroyRef);
   private readonly history = new ContentHistory();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private frameTimer: ReturnType<typeof setTimeout> | null = null;
@@ -411,10 +415,11 @@ export class StoreEditorPage {
 
   constructor() {
     void this.load();
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       if (this.saveTimer) clearTimeout(this.saveTimer);
       if (this.frameTimer) clearTimeout(this.frameTimer);
       this.homeDictation.destroy();
+      this.voicePlayback.stop();
       if (this.dirty) void this.api.saveDraft(this.content(), this.savedAt).catch(() => undefined);
     });
   }
@@ -1391,6 +1396,7 @@ export class StoreEditorPage {
   }
 
   closeAssistant(): void {
+    this.voicePlayback.stop();
     this.assistantOpen.set(false);
     this.assistantDrafting.set(false);
     this.assistantMode.set('dock');
@@ -1401,6 +1407,7 @@ export class StoreEditorPage {
   }
 
   resetAssistantChat(): void {
+    this.voicePlayback.stop();
     this.assistantMessages.set([]);
     this.assistantDrafting.set(false);
     this.assistantTitle.set('Diseño de tu tienda');
@@ -1409,6 +1416,7 @@ export class StoreEditorPage {
   }
 
   onRestoreConversation(conversation: AssistantConversation): void {
+    this.voicePlayback.stop();
     this.assistantDrafting.set(false);
     this.assistantTitle.set(conversation.title || 'Diseño de tu tienda');
     this.assistantMessages.set(conversation.messages.map((m) => ({ ...m })));
@@ -1416,8 +1424,8 @@ export class StoreEditorPage {
     queueMicrotask(() => this.assistantPanel()?.focusInput());
   }
 
-  onAssistantSent(text: string): void {
-    void this.runAssistantPrompt(text);
+  onAssistantSent(text: string, speakReply = false): void {
+    void this.runAssistantPrompt(text, 'rewrite', 'auto', speakReply);
   }
 
   onAssistantPlus(id: string): void {
@@ -1511,15 +1519,15 @@ export class StoreEditorPage {
     this.submitPrompt();
   }
 
-  onFloatComposerSubmitted(text: string): void {
+  onFloatComposerSubmitted(text: string, speakReply = false): void {
     if (!this.view()?.aiText || this.aiPageBusy()) return;
     if (text.trim().length < 3) {
       this.aiPageError.set('Escribe qué quieres cambiar en tu tienda.');
       return;
     }
-    this.prompt.set('');
+    if (!speakReply) this.prompt.set('');
     this.homePlusOpen.set(false);
-    void this.openAssistantWith(text.trim(), 'rewrite');
+    void this.openAssistantWith(text.trim(), 'rewrite', 'auto', speakReply);
   }
 
   submitPrompt(event?: Event): void {
@@ -1536,15 +1544,15 @@ export class StoreEditorPage {
   }
 
   /** Opens the dock and routes an explicit page action or the selected block. */
-  private async openAssistantWith(text: string, mode: StorePageAiMode, scope: 'auto' | 'page' = 'auto'): Promise<void> {
+  private async openAssistantWith(text: string, mode: StorePageAiMode, scope: 'auto' | 'page' = 'auto', speakReply = false): Promise<void> {
     this.assistantOpen.set(true);
     this.assistantMode.set('dock');
     this.assistantTitle.set(text.slice(0, 72) || 'Diseño de tu tienda');
     queueMicrotask(() => this.assistantPanel()?.focusInput());
-    await this.runAssistantPrompt(text, mode, scope);
+    await this.runAssistantPrompt(text, mode, scope, speakReply);
   }
 
-  private async runAssistantPrompt(text: string, mode: StorePageAiMode = 'rewrite', scope: 'auto' | 'page' = 'auto'): Promise<void> {
+  private async runAssistantPrompt(text: string, mode: StorePageAiMode = 'rewrite', scope: 'auto' | 'page' = 'auto', speakReply = false): Promise<void> {
     if (!this.view()?.aiText || this.aiPageBusy() || this.aiSectionBusy() || this.aiImageBusy()) return;
     const user: AssistantPanelMessage = { id: `u-${++this.messageSeq}`, role: 'user', text };
     this.assistantMessages.update((messages) => [...messages, user]);
@@ -1589,6 +1597,9 @@ export class StoreEditorPage {
           ? `Propuesta lista${n ? `: ${n} texto${n === 1 ? '' : 's'}` : ''}${blocks ? ` y ${blocks} sección${blocks === 1 ? '' : 'es'} nueva${blocks === 1 ? '' : 's'}` : ''}. Revisa los cambios en la propuesta y aplícalos al borrador cuando quieras.`
           : 'No encontré cambios que proponer. Prueba con otra indicación.'
         : 'No pudimos generar la propuesta.');
+    }
+    if (speakReply && !this.destroyRef.destroyed && this.assistantOpen() && this.assistantMessages().some((message) => message.id === user.id)) {
+      this.voicePlayback.speak(reply);
     }
     this.assistantDrafting.set(false);
     this.assistantMessages.update((messages) => [

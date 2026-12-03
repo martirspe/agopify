@@ -15,7 +15,7 @@ import {
   type ConsoleNavigationItem,
 } from '../../layout/console-navigation-links.component';
 import { ConsoleRailTooltipDirective } from '../../layout/console-rail-tooltip.directive';
-import { DsAppearanceComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsBannerComponent } from '@agopify/ui';
+import { DsAppearanceComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsBannerComponent, DsLinkComponent } from '@agopify/ui';
 import { PlatformApiService, platformError } from '../../core/api/platform-api.service';
 import type { PlatformPage } from './platform.page';
 
@@ -24,6 +24,7 @@ import type { PlatformPage } from './platform.page';
   standalone: true,
   imports: [
     DsAppearanceComponent,
+    DsLinkComponent,
     RouterOutlet,
     ConsoleWorkspaceComponent,
     ConsoleSidebarComponent,

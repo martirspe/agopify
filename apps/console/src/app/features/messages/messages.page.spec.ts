@@ -7,6 +7,8 @@ import { InboxStreamService } from '../../core/api/inbox-stream.service';
 import { MessagingApiService, type ConversationDetail, type MessageTemplate } from '../../core/api/messaging-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { MessagesPage } from './messages.page';
+import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
+import { signal } from '@angular/core';
 
 const thread = (id: string): ConversationDetail => ({
   id, contactName: 'Cliente de prueba', contactPhone: null, status: 'OPEN', agentEnabled: true,
@@ -25,22 +27,81 @@ async function setup(fail = false) {
     updateConversation: vi.fn<() => Promise<void>>(async () => { throw new Error('unavailable'); }),
     sendMessage: vi.fn(async () => ({ notice: 'Respuesta enviada. IA pausada.' })),
   };
+  const assistant = { drafting: signal(false), onVoiceSubmitted: vi.fn() };
   TestBed.configureTestingModule({ imports: [MessagesPage], providers: [
     provideRouter([]),
     { provide: MessagingApiService, useValue: api },
     { provide: OrdersApiService, useValue: { listProducts: async () => [] } },
     { provide: InboxStreamService, useValue: { events: () => NEVER } },
+    { provide: ConsoleAssistantLayoutService, useValue: assistant },
   ] });
   vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const fixture = TestBed.createComponent(MessagesPage);
   fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-  return { fixture, page: fixture.componentInstance, api };
+  return { fixture, page: fixture.componentInstance, api, assistant };
 }
 
 beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))));
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('inbox recovery and selection', () => {
+  it('uses only the contact name for avatar initials', async () => {
+    const { page, fixture } = await setup();
+    page.conversations.set([{ ...thread('qa'), contactName: 'Lucía (ejemplo)' }]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.thread-item .avatar')?.textContent?.trim()).toBe('L');
+    expect(page.initials({ ...thread('qa'), contactName: 'Ángela Ruiz (Instagram)' })).toBe('ÁR');
+    expect(page.initials({ ...thread('qa'), contactName: null, contactPhone: '+51 900 000 042' })).toBe('42');
+  });
+
+  it('renders a compact preview without inline WhatsApp formatting markers', async () => {
+    const { page, fixture } = await setup();
+    page.conversations.set([{
+      ...thread('qa'),
+      messages: [{ body: '*Café de prueba* S/ 30.00\nDisponible', createdAt: '2026-10-06T00:00:00Z', authorType: 'ASSISTANT' }],
+    }]);
+    fixture.detectChanges();
+    const row: HTMLElement = fixture.nativeElement.querySelector('.thread-item');
+    expect(row.querySelector('.thread-item__preview')?.textContent?.trim()).toBe('Café de prueba S/ 30.00 Disponible');
+    expect(row.querySelector('.thread-item__channel')?.textContent).toContain('WhatsApp');
+    expect(row.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-06T00:00:00Z');
+  });
+
+  it('routes a voice consultation to Ago while preserving the customer reply draft', async () => {
+    type RecognitionResult = { resultIndex: number; results: Array<{ isFinal: boolean; 0: { transcript: string } }> };
+    let recognize: ((event: RecognitionResult) => void) | null = null;
+    vi.stubGlobal('SpeechRecognition', class {
+      onresult: ((event: RecognitionResult) => void) | null = null;
+      start() { recognize = this.onresult; }
+      stop() {}
+      abort() {}
+    });
+    vi.stubGlobal('speechSynthesis', { speak: vi.fn() });
+    vi.stubGlobal('SpeechSynthesisUtterance', class {});
+    const { page, api, fixture, assistant } = await setup();
+    await page.openConversation('qa');
+    page.composer.controls.text.setValue('Borrador para el cliente');
+    fixture.detectChanges();
+    const voice: HTMLButtonElement = fixture.nativeElement.querySelector('button[aria-label="Hablar con Ago"]');
+    voice.click();
+    fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog[aria-label="Hablar con Ago"]');
+    const confirm = Array.from(dialog.querySelectorAll('button')).find(button => button.textContent?.includes('Enviar a Ago'))!;
+    expect(confirm.disabled).toBe(true);
+    recognize!({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'Ayúdame a organizar mis pedidos' } }] });
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Pausar micrófono"]')!.click();
+    fixture.detectChanges();
+    expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Micrófono en pausa');
+    expect(dialog.querySelector('[aria-label="Transcripción"]')?.textContent).toContain('Ayúdame a organizar mis pedidos');
+    expect(assistant.onVoiceSubmitted).not.toHaveBeenCalled();
+    confirm.click();
+    expect(assistant.onVoiceSubmitted).toHaveBeenCalledWith('Ayúdame a organizar mis pedidos');
+    expect(api.sendMessage).not.toHaveBeenCalled();
+    expect(page.composer.controls.text.value).toBe('Borrador para el cliente');
+  });
+
   const template: MessageTemplate = { id: 'approved', name: 'follow_up', language: 'es_PE', category: 'MARKETING', body: 'Hola {{1}}, pedido {{2}}', description: 'follow_up (es_PE)', parameterNames: ['1', '2'], namedParameters: false, unsupportedReason: null };
 
   it('loads the selected conversation account and requires every template variable', async () => {

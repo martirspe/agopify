@@ -1,3 +1,5 @@
+@use '../../../styles/chat-composer' as chat;
+
 dialog.playground {
   inset-block-start: var(--playground-viewport-top, 0px);
   block-size: var(--playground-viewport-height, 100dvh);
@@ -77,7 +79,6 @@ dialog.playground {
   display: flex;
   align-items: center;
   gap: var(--ds-space-1);
-  --ds-button-padding-inline: var(--ds-space-3);
 
   > :last-child { --ds-button-ghost-color: var(--ds-color-text-primary); }
 }
@@ -346,27 +347,20 @@ dialog.playground {
 }
 
 .playground__composer {
+  @include chat.surface;
   display: flex;
   align-items: center;
   gap: var(--ds-space-2);
   padding: var(--ds-space-2);
-  border: var(--ds-border-width) solid var(--ds-composer-border, var(--ds-color-border));
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-color-surface);
-  box-shadow: var(--ds-shadow-sm);
-  --ds-button-radius: var(--ds-radius-md);
-  --ds-button-padding-inline: var(--ds-space-3);
   --ds-button-disabled-opacity: 1;
   --ds-button-secondary-bg: var(--playground-canvas);
   --ds-button-secondary-text: var(--ds-color-text-secondary);
   --ds-button-secondary-border: transparent;
 
-  &:focus-within { border-color: var(--ds-color-focus-ring); }
-  &:has(textarea:focus-visible) { box-shadow: var(--ds-console-field-shadow-focus); }
-
   ds-button { display: flex; flex: none; }
 
   textarea {
+    @include chat.input;
     box-sizing: border-box;
     flex: 1;
     min-inline-size: 0;
@@ -376,14 +370,7 @@ dialog.playground {
     resize: none;
     overflow: auto;
     padding: var(--ds-space-2) var(--ds-space-3);
-    border: 0;
-    outline: none;
-    background: transparent;
     color: inherit;
-    font: inherit;
-    line-height: 1.5;
-
-    &::placeholder { color: var(--ds-color-text-secondary); }
   }
 }
 

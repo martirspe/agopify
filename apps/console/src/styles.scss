@@ -1,4 +1,5 @@
 @use './styles/tokens';
+@use './styles/console-catalog-index';
 @use '../../../packages/design-tokens/appearance';
 @use '../../../packages/ui/src/checkbox/checkbox-control' as checkbox;
 @use '../../../packages/ui/src/sticky-edge/ds-sticky-edge' as stickyEdge;
@@ -6,6 +7,145 @@
 @include checkbox.native-checkboxes;
 @include checkbox.native-console-switches;
 @include stickyEdge.styles;
+
+:root {
+  --ds-console-field-focus-color: var(--ds-console-text-secondary);
+  --ds-console-field-shadow-focus:
+    var(--ds-console-field-shadow),
+    0 0 0 0.1875rem color-mix(in srgb, var(--ds-console-field-focus-color) 18%, transparent);
+}
+
+:where(input:not([type='hidden']), textarea, select, ds-select .ds-select-trigger) {
+  --ds-color-focus-ring: var(--ds-console-field-focus-color);
+}
+
+:is(input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select):not(
+  [data-focus-chrome='parent'], [class~='tw:console-search-panel__input'],
+  [class~='tw:console-field'], .ac__input, .home-assistant__input,
+  .assistant-panel__input, .editor-float-chat__input, [class~='tw:console-filter-search'] *
+):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--ds-console-field-shadow-focus);
+}
+
+dialog[dsModal]:not(:is([class~='tw:modal-frame'], [class~='tw:console-search-overlay'])),
+dialog[dsModal]:is([class~='tw:modal-frame'], [class~='tw:console-search-overlay']) > :is(section, form, div, article) {
+  border-color: var(--ds-overlay-border);
+  outline: var(--ds-border-width) solid var(--ds-overlay-border);
+  outline-offset: calc(-1 * var(--ds-border-width));
+}
+
+[class~='tw:console-scope'] input[type='checkbox'][data-index-selection] {
+  --ds-color-selected: var(--ds-color-text-primary);
+  --ds-color-on-selected: var(--ds-color-surface);
+
+  @include checkbox.checkbox-control;
+  width: var(--ds-space-4);
+  height: var(--ds-space-4);
+  min-width: var(--ds-space-4);
+  border-color: var(--ds-color-text-secondary);
+
+  &:checked,
+  &:indeterminate {
+    border-color: var(--ds-color-selected);
+  }
+
+  &:checked:not(:indeterminate)::before {
+    width: 8px;
+    height: 5px;
+    border: solid var(--ds-color-on-selected);
+    border-width: 0 0 2px 2px;
+    background: transparent;
+    clip-path: none;
+    transform: translateY(-1px) rotate(-45deg);
+  }
+
+  &:indeterminate::before {
+    width: var(--ds-space-2);
+    border-radius: var(--ds-radius-pill);
+  }
+
+  @media (forced-colors: active) {
+    &,
+    &:checked,
+    &:indeterminate {
+      border-color: ButtonText;
+    }
+  }
+
+  &:focus-visible {
+    outline-offset: var(--ds-border-width);
+  }
+}
+
+:root {
+  --ds-console-button-height: var(--ds-console-header-button-height);
+  --ds-save-capsule-control: var(--ds-console-button-height);
+  --ds-save-capsule-height: calc(var(--ds-save-capsule-control) + 2 * var(--ds-space-1));
+  --ds-console-header-button-height: calc(var(--ds-space-8) - 2 * var(--ds-border-width));
+  --ds-console-header-hit-height: var(--ds-touch-target);
+  --ds-console-header-button-padding: calc(var(--ds-space-3) - var(--ds-border-width));
+  --ds-console-header-button-shadow: 0 2px 4px color-mix(in srgb, var(--ds-console-nav-bg) 18%, transparent);
+  --ds-console-header-secondary-shadow: 0 1px 3px color-mix(in srgb, var(--ds-console-nav-bg) 8%, transparent);
+  --ds-console-assistant-shadow: 0 calc(var(--ds-space-2) + var(--ds-space-1) / 2) var(--ds-space-6) color-mix(in srgb, var(--ds-console-nav-bg) 8%, transparent);
+  --ds-console-cta-bg: var(--ds-console-nav-bg);
+  --ds-console-cta-text: var(--ds-color-on-ink, #fff);
+  --ds-console-cta-hover: color-mix(in srgb, var(--ds-console-cta-bg) 84%, var(--ds-console-cta-text));
+  --ds-save-capsule-bg: var(--ds-console-action-bg);
+  --ds-save-capsule-save-bg: var(--ds-console-cta-bg);
+  --ds-save-capsule-save-text: var(--ds-console-cta-text);
+}
+
+@media (min-width: 40rem) and (hover: hover) and (pointer: fine) {
+  :is(ds-button, a.ds-button):not(:where(.console-cta-icon, .ds-page-header__actions *, ds-action-bar *, ds-save-bar *)) {
+    --ds-touch-target: var(--ds-console-button-height);
+  }
+
+  [class~='tw:console-scope'] ds-action-bar {
+    --ds-action-control-height: var(--ds-console-button-height);
+  }
+}
+
+[class~='tw:console-scope'] .ds-button {
+  box-sizing: border-box;
+  padding-inline: var(--ds-button-padding-inline, var(--ds-space-3));
+  border-radius: var(--ds-radius-pill);
+  font-size: var(--ds-console-type-sm);
+}
+
+/* Feed the primary palette into Angular's encapsulated button and link styles. */
+.ds-button.ds-button--primary {
+  --ds-color-primary: var(--ds-console-cta-bg);
+  --ds-color-primary-contrast: var(--ds-console-cta-text);
+  --ds-button-radius: var(--ds-radius-pill);
+  --ds-button-padding-inline: var(--ds-space-3);
+  background: var(--ds-console-cta-bg);
+  color: var(--ds-console-cta-text);
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-button-weight, 500);
+  letter-spacing: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+body .ds-button.ds-button--primary:not(:disabled):hover,
+body :is(ds-save-bar.ds-save-bar--capsule, ds-action-bar.ds-action-bar--capsule)
+  button.ds-button--primary:not(:disabled):hover {
+  background: var(--ds-console-cta-hover);
+  filter: none;
+}
+
+ds-button.console-cta-icon {
+  display: inline-flex;
+  flex: none;
+  --ds-touch-target: var(--ds-console-icon-cta-size, var(--ds-console-control-height));
+}
+
+ds-button.console-cta-icon > .ds-button {
+  --ds-button-padding-inline: 0;
+  inline-size: var(--ds-touch-target);
+  block-size: var(--ds-touch-target);
+}
 
 /* Console setting rows: label + trailing switch. */
 [class~='tw:console-scope'] label.toggle {
@@ -196,10 +336,10 @@ button {
   letter-spacing: -0.005em;
   color: var(--ds-console-text, var(--ds-color-text-primary));
 }
-[class~='tw:console-scope'] ds-select > select,
+[class~='tw:console-scope'] ds-select:where(:not(.ds-select-enhanced)) > select,
 [class~='tw:console-scope'] ds-select .ds-select-trigger {
   min-height: var(--ds-console-control-height, 2rem);
-  padding: 0.375rem 0.75rem;
+  padding-block: var(--ds-control-padding-block, 0.375rem);
   border: 0;
   border-radius: var(--ds-console-field-radius, 0.75rem);
   background: var(--ds-color-surface);
@@ -211,16 +351,16 @@ button {
   transition: box-shadow var(--ds-motion-fast) var(--ds-ease-out);
 }
 [class~='tw:console-scope'] ds-select .ds-select-trigger:hover:not(:disabled),
-[class~='tw:console-scope'] ds-select > select:hover:not(:disabled) {
+[class~='tw:console-scope'] ds-select:where(:not(.ds-select-enhanced)) > select:hover:not(:disabled) {
   box-shadow: var(--ds-console-field-shadow-hover, rgb(0 0 0 / 4%) 0 1px 2px 0, rgb(0 0 0 / 12%) 0 0 0 1px);
 }
 [class~='tw:console-scope'] ds-select .ds-select-trigger:focus-visible,
-[class~='tw:console-scope'] ds-select > select:focus-visible {
+[class~='tw:console-scope'] ds-select:where(:not(.ds-select-enhanced)) > select:focus-visible {
   outline: none;
   box-shadow: var(--ds-console-field-shadow-focus);
 }
-@media (max-width: 40rem) {
-  [class~='tw:console-scope'] ds-select > select,
+@media (max-width: 47.5rem), (hover: none), (pointer: coarse) {
+  [class~='tw:console-scope'] ds-select:where(:not(.ds-select-enhanced)) > select,
   [class~='tw:console-scope'] ds-select .ds-select-trigger {
     min-height: var(--ds-touch-target);
   }
@@ -245,82 +385,219 @@ button {
 
 /* Button weight: pierce emulated encapsulation to match console medium CTA density. */
 [class~='tw:console-scope'] .ds-button {
-  font-weight: 550 !important;
-  letter-spacing: 0 !important;
+  font-weight: var(--ds-console-button-weight, 500) !important;
+  letter-spacing: -0.01em !important;
 }
 
 /*
  * Page-header CTAs — shared compact Admin chrome (all console views):
- * 28px pills, gap 6px, secondary = white+border, primary = brand lime.
+ * Compact page actions use the shared console header control size.
  */
+[class~='tw:console-scope'] .ds-page-header__toolbar {
+  box-sizing: border-box;
+  min-height: var(--ds-console-header-button-height);
+  height: var(--ds-console-header-button-height);
+  padding-inline: var(--ds-gutter);
+}
+
 [class~='tw:console-scope'] .ds-page-header__actions {
-  --ds-touch-target: 1.75rem;
-  --ds-control-height: 1.75rem;
-  --ds-button-radius: 999px;
-  --ds-button-padding-inline: 0.75rem;
+  --ds-header-action-height: var(--ds-console-header-button-height);
+  --ds-touch-target: var(--ds-header-action-height);
+  --ds-control-height: var(--ds-header-action-height);
+  --ds-button-radius: var(--ds-radius-pill);
+  --ds-button-padding-inline: var(--ds-space-3);
+  height: var(--ds-header-action-height);
+  max-height: var(--ds-header-action-height);
+  margin-inline-end: 0;
+}
+
+[class~='tw:console-scope'] .ds-page-header__actions > * {
+  height: var(--ds-header-action-height);
+}
+
+@media (width < 40rem) {
+  [class~='tw:console-scope'] .ds-page-header__actions .console-header-action-icon-mobile {
+    --ds-header-action-width: var(--ds-header-action-height);
+  }
 }
 
 [class~='tw:console-scope'] .ds-page-header__actions ds-button,
 [class~='tw:console-scope'] .ds-page-header__actions ds-menu {
   display: inline-flex;
   flex: 0 0 auto;
-  width: auto;
+  width: var(--ds-header-action-width, auto);
   min-width: 0;
-  height: 1.75rem;
-  max-height: 1.75rem;
+  height: var(--ds-header-action-height);
+  max-height: var(--ds-header-action-height);
   align-items: center;
 }
 
 [class~='tw:console-scope'] .ds-page-header__actions .ds-button,
 [class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger,
-[class~='tw:console-scope'] .ds-page-header__actions a,
-[class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-secondary'],
-[class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-link'] {
+[class~='tw:console-scope'] .ds-page-header__actions a {
   box-sizing: border-box;
   display: inline-flex;
-  gap: 0.25rem;
+  gap: var(--ds-space-1);
   align-items: center;
   justify-content: center;
-  min-height: 1.75rem;
-  height: 1.75rem;
-  max-height: 1.75rem;
+  min-block-size: var(--ds-header-action-height);
+  block-size: var(--ds-header-action-height);
+  max-block-size: var(--ds-header-action-height);
   padding-block: 0;
-  padding-inline: 0.75rem;
-  border-radius: 999px;
-  font-size: 0.75rem; /* 12px */
-  font-weight: 550;
-  line-height: 1.25rem;
+  padding-inline: var(--ds-console-header-button-padding);
+  inline-size: var(--ds-header-action-width, auto);
+  border: var(--ds-border-width) solid transparent;
+  border-radius: var(--ds-button-radius);
+  font-size: var(--ds-console-type-sm);
+  font-weight: 500;
+  line-height: var(--ds-space-5);
   white-space: nowrap;
+  position: relative;
+
+  @media (hover: none), (pointer: coarse), (max-width: 40rem) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block: calc((var(--ds-header-action-height) - var(--ds-console-header-hit-height)) / 2);
+      inset-inline: 0;
+    }
+  }
 }
 
 /* Secondary / ghost / text links share the same quiet pill in the header. */
 [class~='tw:console-scope'] .ds-page-header__actions .ds-button--secondary,
 [class~='tw:console-scope'] .ds-page-header__actions .ds-button--ghost,
-[class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger,
-[class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-secondary'],
-[class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-link'] {
+[class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger {
   background: var(--ds-color-surface) !important;
   border: 1px solid var(--ds-console-border, var(--ds-color-border)) !important;
   color: var(--ds-console-text, var(--ds-color-text-primary)) !important;
-  box-shadow: none;
+  box-shadow: var(--ds-console-header-secondary-shadow);
   filter: none;
+}
+
+[class~='tw:console-scope'] .console-filter-menu > .ds-menu-trigger {
+  box-sizing: border-box;
+  justify-content: center;
+  min-block-size: var(--ds-console-control-height);
+  min-inline-size: var(--ds-console-control-height);
+  padding-inline: var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  background: transparent;
+}
+
+.console-account-divider {
+  border-block-start: var(--ds-border-width) solid var(--ds-console-nav-border);
+}
+
+.console-profile-menu > .ds-menu-trigger {
+  border-radius: var(--ds-radius-sm);
+}
+
+.console-profile-menu > .ds-menu-trigger:is(:focus-visible, [aria-expanded='true']) {
+  outline: 2px solid transparent;
+  background: var(--ds-console-nav-selected);
+}
+
+.console-profile-menu__chevron {
+  flex: none;
+  color: var(--ds-console-nav-muted);
+}
+
+.console-profile-menu > .ds-menu-trigger[aria-expanded='true'] .console-profile-menu__chevron {
+  transform: rotate(180deg);
+}
+
+.console-profile-menu > .ds-menu-panel[role='menu'] {
+  inline-size: min(17rem, calc(100dvw - 2 * var(--ds-space-2)));
+  padding: var(--ds-space-2);
+  border-radius: var(--ds-radius-lg);
+}
+
+.console-profile-menu .tw\:console-account-menu__profile {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-bg);
+}
+
+.console-profile-menu .tw\:console-account-menu__avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface);
+  color: var(--ds-console-text);
+  font-size: var(--ds-type-caption);
+}
+
+.console-profile-menu .tw\:console-account-menu__section {
+  margin-block-start: var(--ds-space-2);
+  padding-block-start: var(--ds-space-2);
+}
+
+.console-profile-menu .tw\:console-account-menu__section [role='menuitem'] {
+  min-height: var(--ds-touch-target);
+  padding-inline: var(--ds-space-3);
+}
+
+.console-profile-menu .ds-menu-panel [role='menuitem']:focus-visible {
+  background: var(--ds-color-surface-hover);
+  outline: 2px solid transparent;
+  box-shadow: none;
+}
+
+.ds-menu-panel[role='menu'] {
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: calc(100dvw - 2 * var(--ds-space-2));
+}
+
+.ds-menu-panel[role='menu'] > [role='menuitem'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[class~='tw:console-scope'] .console-filter-menu--icon > .ds-menu-trigger {
+  padding-inline: 0;
+}
+
+@media (hover: hover) {
+  [class~='tw:console-scope'] .console-filter-menu > .ds-menu-trigger:hover {
+    background: var(--ds-color-surface-hover);
+  }
+}
+
+[class~='tw:console-scope'] .console-filter-menu > .ds-menu-trigger[aria-expanded='true'] {
+  background: var(--ds-color-bg);
+}
+
+[class~='tw:console-scope'] .console-filter-menu > .ds-menu-trigger:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  [class~='tw:console-scope'] .console-filter-menu > .ds-menu-trigger {
+    min-block-size: var(--ds-touch-target);
+    min-inline-size: var(--ds-touch-target);
+  }
 }
 
 [class~='tw:console-scope'] .ds-page-header__actions .ds-button--secondary:hover:not(:disabled),
 [class~='tw:console-scope'] .ds-page-header__actions .ds-button--ghost:hover:not(:disabled),
 [class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger:hover,
-[class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger[aria-expanded='true'],
-[class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-secondary']:hover,
-[class~='tw:console-scope'] .ds-page-header__actions [class~='tw:console-action-link']:hover {
+[class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger[aria-expanded='true'] {
   background: var(--ds-color-surface-hover) !important;
 }
 
 [class~='tw:console-scope'] .ds-page-header__actions .ds-button--primary {
-  border-color: transparent !important;
+  box-shadow: var(--ds-console-header-button-shadow);
+}
+
+[class~='tw:console-scope'] .ds-page-header__actions .ds-button--primary:is(:active, :disabled) {
+  box-shadow: none;
 }
 
 [class~='tw:console-scope'] .ds-page-header__actions .ds-menu-trigger {
-  width: auto;
   min-width: 0;
 }
 
@@ -367,35 +644,28 @@ button {
   color: var(--ds-color-text-secondary);
 }
 
-/* condensed-rail tooltip ( + KeyboardKey --extraSmall). */
+/* Sidebar tooltips render outside the navigation scroll container. */
 .console-rail-tooltip {
   position: fixed;
   z-index: 80;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 0.5rem; /* space-200 */
-  min-height: 1.875rem; /* ~30px measured */
+  gap: var(--ds-space-2);
+  min-height: var(--ds-console-nav-row-height);
   max-width: min(20rem, calc(100vw - 1rem));
-  padding: 0.3125rem 0.3125rem 0.3125rem 0.5rem; /* 5 5 5 8 — shortcut inset */
-  border-radius: 0.5rem;
-  background: #1a1a1a;
-  color: #eeeeee;
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border: var(--ds-border-width) solid var(--ds-console-nav-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-console-nav-bg);
+  color: var(--ds-console-nav-text-active);
   font-family: var(--ds-font-ui, Inter, system-ui, sans-serif);
   font-size: 0.8125rem; /* 13px */
   font-weight: 450;
   line-height: 1.25rem;
   letter-spacing: -0.01em;
   pointer-events: none;
-  box-shadow:
-    0 0.125rem 0.125rem -0.0625rem rgb(0 0 0 / 6%),
-    0 0.1875rem 0.25rem -0.125rem rgb(0 0 0 / 6%),
-    0 0.375rem 0.5rem -0.1875rem rgb(0 0 0 / 8%),
-    0 0 0 0.0625rem rgb(0 0 0 / 8%);
-}
-
-.console-rail-tooltip:has(.console-rail-tooltip__keys) {
-  padding-inline-end: 0.3125rem; /* tooltip-shortcut-inset */
+  box-shadow: var(--ds-shadow-dropdown);
 }
 
 .console-rail-tooltip__label {
@@ -423,8 +693,8 @@ button {
   padding: 0.125rem 0.25rem; /* 2px 4px */
   border: 0;
   border-radius: 0.3125rem; /* 5px */
-  background: #2f2f2f;
-  color: #eeeeee;
+  background: var(--ds-console-nav-selected);
+  color: var(--ds-console-nav-text-active);
   font-family: inherit;
   font-size: 0.625rem; /* 10px */
   font-weight: 500;

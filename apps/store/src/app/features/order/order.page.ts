@@ -16,7 +16,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { ManualBankAccount, ManualPaymentKind, PayOrderRequest, PublicOrder } from '@agopify/contracts';
-import { DsIconComponent } from '@agopify/ui';
+import { DsIconComponent, DsSelectComponent } from '@agopify/ui';
 import { AnalyticsService } from '../../core/analytics.service';
 import { CartService } from '../../core/cart.service';
 import {
@@ -50,7 +50,7 @@ const REJECTION_MESSAGES: Record<string, string> = {
 
 @Component({
   selector: 'store-order-page',
-  imports: [FormsModule, RouterLink, DsIconComponent, MoneyPipe],
+  imports: [FormsModule, RouterLink, DsIconComponent, DsSelectComponent, MoneyPipe],
   templateUrl: './order.page.html',
   styleUrl: './order.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

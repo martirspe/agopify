@@ -213,15 +213,15 @@
           @if (!visibleProducts().length) {
             <p class="hint">Ningún producto en este filtro.</p>
           } @else {
-            <div class="table-wrap">
-              <table>
+            <div class="table-wrap tw:console-table-scroll tw:console-index-table" role="region" aria-label="Productos de la importación" tabindex="0">
+              <table class="tw:console-table">
                 <thead>
                   <tr>
-                    <th scope="col">Producto</th>
-                    <th scope="col">Acción</th>
-                    <th scope="col">Precio</th>
-                    <th scope="col">Tienda web</th>
-                    <th scope="col">Fotos</th>
+                    <th scope="col" class="tw:sticky tw:top-0">Producto</th>
+                    <th scope="col" class="tw:sticky tw:top-0">Acción</th>
+                    <th scope="col" class="tw:console-index-number tw:sticky tw:top-0">Precio</th>
+                    <th scope="col" class="tw:sticky tw:top-0">Tienda web</th>
+                    <th scope="col" class="tw:sticky tw:top-0">Fotos</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -241,7 +241,7 @@
                           {{ row.action === 'create' ? 'Nuevo' : 'Actualiza' }}
                         </span>
                       </td>
-                      <td>
+                      <td class="tw:console-index-number">
                         @if (row.priceChange; as change) {
                           <span class="muted">{{ price(change.from) }} →</span> {{ price(change.to) }}
                         } @else if (row.priceCents > 0) {

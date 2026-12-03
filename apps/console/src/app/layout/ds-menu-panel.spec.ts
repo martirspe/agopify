@@ -58,6 +58,16 @@ describe('shared settings popover', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('keeps the panel open while a row is moved and temporarily loses focus', async () => {
+    const { fixture, panel, trigger } = await setup();
+    trigger.click();
+    fixture.detectChanges();
+    panel.querySelector('select')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidePopover).not.toHaveBeenCalled();
+  });
+
   it('retains the default action-menu semantics and closes after an action', async () => {
     const { fixture, panel, trigger } = await setup('menu');
     trigger.click(); fixture.detectChanges();

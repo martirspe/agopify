@@ -14,7 +14,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { FormsModule } from "@angular/forms";
 import type { CheckoutItemInput, RecoveryOptions } from "@agopify/contracts";
-import { DsTurnstileComponent } from "@agopify/ui";
+import { DsSelectComponent, DsTurnstileComponent } from "@agopify/ui";
 import { CartService } from "../core/cart.service";
 import { ConversionSession } from "../core/conversion-session.service";
 import { StoreApiService } from "../core/store-api.service";
@@ -22,7 +22,7 @@ import { StoreStateService } from "../core/store-state.service";
 
 @Component({
   selector: "store-cart-recovery",
-  imports: [RouterLink, FormsModule, DsTurnstileComponent],
+  imports: [RouterLink, FormsModule, DsSelectComponent, DsTurnstileComponent],
   templateUrl: "./cart-recovery.component.html",
   styleUrl: "./cart-recovery.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

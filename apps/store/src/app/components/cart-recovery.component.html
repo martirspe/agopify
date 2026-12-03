@@ -6,10 +6,10 @@
   @if (optedIn() || hasSaved()) {
     <div class="details">
       @if (options()?.email && options()?.whatsapp) {
-        <select aria-label="Canal del recordatorio" [value]="channel()" [disabled]="busy()" (change)="chooseChannel($any($event.target).value)">
+        <ds-select><select aria-label="Canal del recordatorio" [value]="channel()" [disabled]="busy()" (change)="chooseChannel($any($event.target).value)">
           <option value="EMAIL">Correo electrónico</option>
           <option value="WHATSAPP">WhatsApp</option>
-        </select>
+        </select></ds-select>
       }
       <small>Hasta 3 recordatorios en 7 días. Puedes cancelarlos en cualquier momento. <a routerLink="/privacidad">Privacidad</a></small>
     </div>

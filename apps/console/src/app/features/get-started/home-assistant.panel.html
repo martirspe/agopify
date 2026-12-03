@@ -5,9 +5,9 @@
   [class.assistant-panel--history]="view() === 'history'"
 >
   @if (view() === 'history') {
-    <header class="assistant-panel__header assistant-panel__header--history">
+    <header class="assistant-panel__header">
       <div class="assistant-panel__history-lead">
-        <button type="button" class="assistant-panel__chrome-btn" aria-label="Volver al chat" (click)="closeHistory()">
+        <button #historyBack type="button" class="assistant-panel__chrome-btn" aria-label="Volver al chat" (click)="closeHistory()">
           <ds-icon name="chevronLeft" [size]="1" />
         </button>
         <h2 id="assistant-panel-title" class="assistant-panel__history-title">Conversaciones de Ago</h2>
@@ -98,15 +98,17 @@
     </div>
   } @else {
     <header class="assistant-panel__header">
-      <h2 id="assistant-panel-title" class="assistant-panel__history-title">Ago Asistente</h2>
+      <h2 id="assistant-panel-title" class="tw:sr-only">Ago Asistente</h2>
+      <button #recentButton type="button" class="assistant-panel__chrome-btn assistant-panel__recent-btn" (click)="openHistory()">
+        <ds-icon name="history" [size]="0.95" />
+        Recientes
+      </button>
       <div class="assistant-panel__header-actions">
-        <button type="button" class="assistant-panel__icon-btn" aria-label="Conversaciones recientes" (click)="openHistory()">
-          <ds-icon name="history" [size]="0.95" />
-        </button>
         <button
           type="button"
-          class="assistant-panel__icon-btn"
+          class="assistant-panel__chrome-btn"
           aria-label="Configuración de memoria"
+          title="Configuración de memoria"
           [attr.aria-expanded]="memoryOpen()"
           [attr.aria-controls]="memoryOpen() ? 'assistant-memory-popover' : null"
           (click)="toggleMemoryMenu($event)"
@@ -115,13 +117,14 @@
         </button>
         <button
           type="button"
-          class="assistant-panel__icon-btn"
+          class="assistant-panel__chrome-btn"
           [attr.aria-label]="mode() === 'full' ? 'Mostrar como panel' : 'Ampliar al tamaño del área principal'"
+          [title]="mode() === 'full' ? 'Mostrar como panel' : 'Ampliar vista'"
           (click)="toggleMode()"
         >
           <ds-icon [name]="mode() === 'full' ? 'minimize2' : 'maximize2'" [size]="0.95" />
         </button>
-        <button type="button" class="assistant-panel__icon-btn" aria-label="Cerrar Ago Asistente" (click)="closed.emit()">
+        <button type="button" class="assistant-panel__chrome-btn" aria-label="Cerrar Ago Asistente" title="Cerrar" (click)="closed.emit()">
           <ds-icon name="x" [size]="0.95" />
         </button>
         @if (memoryOpen()) {
@@ -246,6 +249,7 @@
       [generateApps]="generateApps()"
       [plusMenuUp]="true"
       (submitted)="onComposerSubmitted($event)"
+      (spoken)="spoken.emit($event)"
       (plusToggle)="togglePlus()"
       (plusDismissed)="closePlus()"
       (plusAction)="onComposerPlus($event)"

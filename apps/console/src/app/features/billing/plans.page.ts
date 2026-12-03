@@ -14,6 +14,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import {
+  DsLinkComponent,
   DsBannerComponent,
   DsButtonComponent,
   DsDisclosureComponent,
@@ -41,6 +42,7 @@ type PlanOption = BillingOverview['currentPlan'] & { prepay?: PrepayPrice[] };
   selector: 'app-plans-page',
   standalone: true,
   imports: [
+    DsLinkComponent,
     DsBannerComponent,
     DsButtonComponent,
     DsDisclosureComponent,

@@ -161,8 +161,7 @@
   @include switch-control;
 }
 
-@mixin native-checkboxes {
-  input[type='checkbox']:not(ds-checkbox input) {
+@mixin checkbox-control {
     @include box-control;
 
     &::before {
@@ -190,11 +189,16 @@
     @media (forced-colors: active) {
       &::before { display: none; }
     }
+}
+
+@mixin native-checkboxes {
+  input[type='checkbox']:not(ds-checkbox input) {
+    @include checkbox-control;
   }
 }
 
 @mixin native-console-switches {
-  [class~='tw:console-scope'] input[type='checkbox']:not(ds-checkbox input) {
+  [class~='tw:console-scope'] input[type='checkbox']:not(ds-checkbox input, [data-index-selection]) {
     @include switch-control;
 
     &::before {

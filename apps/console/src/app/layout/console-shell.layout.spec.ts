@@ -27,6 +27,7 @@ const assistantStore = {
   renameConversation: vi.fn(async () => undefined),
   deleteConversation: vi.fn(async () => undefined),
   clearLocal: vi.fn(),
+  reply: vi.fn(async () => ({ text: 'Esta es la respuesta de Ago.', status: '' })),
 };
 
 async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry = '/products') {
@@ -55,9 +56,40 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
   return { fixture, router, planUsageUpdates, setupChanges, businessSetup };
 }
 
-afterEach(() => TestBed.resetTestingModule());
+afterEach(() => {
+  TestBed.resetTestingModule();
+  vi.unstubAllGlobals();
+  assistantStore.reply.mockClear();
+});
 
 describe('console navigation', () => {
+  it('preserves the same destinations and icon elements when changing sidebar width', async () => {
+    const { fixture, router } = await setup('ACTIVE', true, '/inventory?stock=low');
+    const navigation = fixture.nativeElement.querySelector('#console-navigation nav') as HTMLElement;
+    const link = (path: string) => navigation.querySelector(`a[href="${path}"]`);
+
+    expect(link('/products')?.getAttribute('aria-expanded')).toBe('true');
+    expect(link('/products')?.hasAttribute('aria-current')).toBe(false);
+    expect(link('/inventory')?.getAttribute('aria-current')).toBe('page');
+    expect(link('/shipping')).toBeNull();
+
+    await router.navigateByUrl('/shipping');
+    fixture.detectChanges();
+    expect(link('/inventory')).toBeNull();
+    expect(link('/orders')?.getAttribute('aria-expanded')).toBe('true');
+    expect(link('/shipping')?.getAttribute('aria-current')).toBe('page');
+
+    const icons = Array.from(navigation.querySelectorAll('a > ds-icon'));
+    fixture.componentInstance.toggleNavigation();
+    fixture.detectChanges();
+    const compactIcons = Array.from(navigation.querySelectorAll('a > ds-icon'));
+    expect(compactIcons).toHaveLength(icons.length);
+    compactIcons.forEach((icon, index) => expect(icon).toBe(icons[index]));
+    expect(link('/inventory')).toBeNull();
+    expect(link('/orders')?.getAttribute('aria-expanded')).toBe('true');
+    expect(link('/shipping')?.getAttribute('aria-current')).toBe('page');
+  });
+
   it('uses live capabilities for specialized links and keeps pending appointments accessible', async () => {
     const { fixture, setupChanges, businessSetup } = await setup();
     const paths = () => fixture.componentInstance.navGroups().flatMap(group => group.items.map(item => item.path));
@@ -74,23 +106,108 @@ describe('console navigation', () => {
     setupChanges.next();
     expect(paths()).toContain('/appointments');
   });
-  it('offers only new and past conversations in the compact chat menu', async () => {
+  it('offers text files, new conversations and history in the floating chat menu', async () => {
     const { fixture } = await setup();
     const trigger = fixture.nativeElement.querySelector('app-assistant-composer button[aria-label="Opciones del chat"]') as HTMLButtonElement;
     expect(trigger).toBeTruthy();
     trigger.click();
     fixture.detectChanges();
     const actions = fixture.nativeElement.querySelectorAll('app-assistant-composer .ac__plus-menu [role="menuitem"]') as NodeListOf<HTMLButtonElement>;
-    expect(actions).toHaveLength(2);
-    expect(actions[0]?.textContent).toContain('Nueva conversación');
-    expect(actions[1]?.textContent).toContain('Conversaciones anteriores');
+    expect(actions).toHaveLength(3);
+    expect(actions[0]?.textContent).toContain('Agregar texto de un archivo');
+    expect(actions[1]?.textContent).toContain('Nueva conversación');
+    expect(actions[2]?.textContent).toContain('Conversaciones anteriores');
     expect(actions[0]?.disabled).toBe(false);
     expect(actions[1]?.disabled).toBe(false);
-    actions[0]?.click();
+    actions[1]?.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.assistant.open()).toBe(true);
     expect(fixture.componentInstance.assistant.mode()).toBe('full');
     expect(fixture.nativeElement.querySelector('#assistant-panel-title')?.textContent).toBe('Ago Asistente');
+  });
+
+  it('opens recent conversations from the panel header and restores focus on return', async () => {
+    const { fixture } = await setup();
+    fixture.componentInstance.assistant.openPanel('dock');
+    fixture.detectChanges();
+    const recent = () => fixture.nativeElement.querySelector('.assistant-panel__recent-btn') as HTMLButtonElement;
+    expect(recent().textContent?.trim()).toBe('Recientes');
+    recent().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const back = fixture.nativeElement.querySelector('[aria-label="Volver al chat"]') as HTMLButtonElement;
+    expect(document.activeElement).toBe(back);
+    expect(fixture.nativeElement.querySelector('#assistant-panel-title')?.textContent).toBe('Conversaciones de Ago');
+    back.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(recent());
+    expect(fixture.componentInstance.assistant.dockOpen()).toBe(true);
+  });
+
+  it('adds file content to the draft without sending it', async () => {
+    const { fixture } = await setup();
+    const assistant = fixture.componentInstance.assistant;
+    assistant.prompt.set('Resume este catálogo');
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('app-assistant-composer input[type="file"]') as HTMLInputElement;
+    const file = { name: 'catalogo.csv', size: 20, text: async () => 'SKU,Stock\nAGO,5' };
+    Object.defineProperty(input, 'files', { value: { item: () => file } });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(assistant.prompt()).toBe('Resume este catálogo\n\nSKU,Stock\nAGO,5');
+    expect(assistantStore.reply).not.toHaveBeenCalled();
+  });
+
+  it('keeps dictation as a draft and sends a voice turn only after confirmation', async () => {
+    type RecognitionResult = { resultIndex: number; results: Array<{ isFinal: boolean; 0: { transcript: string } }> };
+    let recognition: { onresult?: (event: RecognitionResult) => void };
+    class SpeechRecognitionStub {
+      onresult?: (event: RecognitionResult) => void;
+      start() { recognition = this; }
+      stop() {}
+      abort() {}
+    }
+    class UtteranceStub {
+      constructor(readonly text: string) {}
+    }
+    const speak = vi.fn();
+    const cancel = vi.fn();
+    vi.stubGlobal('SpeechRecognition', SpeechRecognitionStub);
+    vi.stubGlobal('SpeechSynthesisUtterance', UtteranceStub);
+    vi.stubGlobal('speechSynthesis', { speak, cancel });
+    const { fixture } = await setup();
+    const assistant = fixture.componentInstance.assistant;
+    const click = (label: string) => {
+      const button = fixture.nativeElement.querySelector(`app-assistant-composer button[aria-label="${label}"]`) as HTMLButtonElement;
+      button.click();
+      fixture.detectChanges();
+    };
+    const say = (transcript: string) => recognition.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript } }] });
+
+    click('Dictar');
+    say('Borrador dictado');
+    assistant.confirmDictation();
+    expect(assistant.prompt()).toBe('Borrador dictado');
+    expect(assistantStore.reply).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelector('.ac--floating .ac__actions') as HTMLElement;
+    expect(actions.querySelector('button[aria-label="Dictar"]')).not.toBeNull();
+    expect(actions.querySelector('button[aria-label="Enviar"]')).not.toBeNull();
+    expect(actions.querySelector('button[aria-label="Hablar con Ago"]')).toBeNull();
+
+    assistant.prompt.set('');
+    fixture.detectChanges();
+    click('Hablar con Ago');
+    say('Ayúdame con mis productos');
+    expect(assistantStore.reply).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    click('Enviar a Ago');
+    expect(assistantStore.reply).toHaveBeenCalledWith('Ayúdame con mis productos', [], 'products');
+    expect(assistant.dockOpen()).toBe(true);
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'Esta es la respuesta de Ago.', lang: 'es-PE' })));
+    assistant.close();
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it('closes the compact chat menu after an outside click or Escape', async () => {
@@ -148,6 +265,8 @@ describe('console navigation', () => {
     expect(product.getAttribute('aria-label')).toBe('Productos');
     product.dispatchEvent(new Event('focus'));
     expect(document.querySelector('[data-console-rail-tooltip]')?.textContent).toBe('Productos');
+    product.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('[data-console-rail-tooltip]')).toBeNull();
     product.dispatchEvent(new Event('blur'));
     expect(product.querySelector('span')?.getAttribute('aria-hidden')).toBe('true');
     const inventory = nav.querySelector('a[href="/inventory"]') as HTMLAnchorElement;
@@ -195,7 +314,7 @@ describe('console navigation', () => {
     }
   });
 
-  it('navigates straight to inventory from the rail without opening a submenu', async () => {
+  it('navigates to inventory from the active branch of the rail', async () => {
     const { fixture } = await setup();
     const router = TestBed.inject(Router);
     const nav = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
@@ -209,30 +328,28 @@ describe('console navigation', () => {
     expect(router.url).toBe('/inventory');
     expect(inventory.getAttribute('aria-current')).toBe('page');
     expect(nav.querySelectorAll('nav button')).toHaveLength(0);
-    expect(nav.querySelectorAll('nav ul ul')).toHaveLength(0);
+    expect(nav.querySelectorAll('nav ul ul')).toHaveLength(1);
     expect(nav.querySelector('a[href="/products/import"]')).toBeNull();
     expect(nav.querySelector('a[href="/seller/personality"]')).toBeNull();
     (nav.querySelector('[data-nav-toggle]') as HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(nav.querySelector('a[href="/inventory"]')).toBe(inventory);
+    expect(nav.querySelector('ul ul a[href="/inventory"]')?.getAttribute('aria-current')).toBe('page');
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Contraer navegación');
   });
 
-  it('groups sales, commerce, business, connections and results and uses dividers in the rail', async () => {
+  it('places daily operations and results before configuration and uses dividers in the rail', async () => {
     const { fixture } = await setup();
     const nav = fixture.nativeElement.querySelector('#console-navigation nav') as HTMLElement;
     const groups = Array.from(nav.children);
-    expect(groups).toHaveLength(6);
+    expect(groups).toHaveLength(3);
     for (const [index, label, routes] of [
-      [1, 'Ventas', ['/seller', '/messages', '/orders', '/shipping']],
-      [2, 'Catálogo y tienda', ['/products', '/inventory', '/coupons', '/store']],
-      [3, 'Negocio', ['/knowledge']],
-      [4, 'Conexiones', ['/channels', '/payments', '/integrations']],
-      [5, 'Resultados', ['/metrics']],
+      [0, undefined, ['/', '/orders', '/products', '/inventory', '/messages', '/coupons', '/metrics', '/store']],
+      [1, 'Configurar a Ago', ['/seller']],
+      [2, 'Conexiones', ['/channels', '/payments', '/integrations']],
     ] as const) {
       expect(groups[index].querySelector('p')?.textContent).toBe(label);
-      for (const route of routes) expect(groups[index].querySelector(`a[href="${route}"]`)).not.toBeNull();
+      expect(Array.from(groups[index].querySelectorAll('a'), link => link.getAttribute('href'))).toEqual(routes);
     }
     expect(nav.querySelectorAll('hr')).toHaveLength(0);
     fixture.componentInstance.toggleNavigation();
@@ -284,11 +401,16 @@ describe('console navigation', () => {
     const contextual = fixture.nativeElement.querySelector('aside[aria-label="Ajustes de sección"]') as HTMLElement;
     expect(contextual.textContent).toContain('General');
     expect(contextual.textContent).toContain('Equipo');
+    expect(contextual.querySelector('[role="searchbox"]')).toBeNull();
+    fixture.componentInstance.paletteQuery.set('equipo configuracion');
+    expect(fixture.componentInstance.filteredPalette()).toContainEqual(expect.objectContaining({ path: '/team' }));
+    fixture.componentInstance.paletteQuery.set('datos legales');
+    expect(fixture.componentInstance.filteredPalette()).toContainEqual(expect.objectContaining({ path: '/store?seccion=legal' }));
     for (const route of ['/payments', '/shipping', '/channels', '/integrations', '/plans']) {
       expect(contextual.querySelector(`a[href="${route}"]`)).toBeNull();
     }
     const global = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
-    expect(global.querySelector('a[href="/shipping"]')).not.toBeNull();
+    expect(global.querySelector('a[href="/orders"]')).not.toBeNull();
   });
   it('selects store subsections exactly and restores navigation when leaving settings', async () => {
     const { fixture, router } = await setup();
@@ -325,5 +447,36 @@ describe('console navigation', () => {
     shell.runPaletteAction(shell.searchResults()[0]);
     expect(navigate).toHaveBeenCalledWith('/products?q=Caf%C3%A9%20org%C3%A1nico');
     expect(shell.paletteRecent()[0].label).toBe('Café orgánico');
+  });
+
+  it('toggles the search filters, scopes order destinations and clears the query', async () => {
+    const { fixture } = await setup();
+    const shell = fixture.componentInstance;
+    shell.openPalette();
+    fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog[aria-labelledby="palette-title"]');
+    const filters = dialog.querySelector<HTMLElement>('#console-search-filters')!;
+    const toggle = dialog.querySelector<HTMLButtonElement>('[aria-controls="console-search-filters"]')!;
+    expect(filters.hidden).toBe(true);
+    toggle.click();
+    fixture.detectChanges();
+    expect(filters.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    Array.from(filters.querySelectorAll('button')).find(button => button.textContent === 'Pedidos')!.click();
+    fixture.detectChanges();
+    expect(filters.hidden).toBe(true);
+    expect(shell.searchResults().map(action => action.path)).toEqual(['/orders', '/shipping']);
+    shell.onPaletteQuery('sin coincidencias');
+    fixture.detectChanges();
+    expect(shell.searchResults()).toEqual([]);
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Limpiar búsqueda"]')!.click();
+    fixture.detectChanges();
+    expect(shell.paletteQuery()).toBe('');
+    expect(shell.paletteFilter()).toBe('pedidos');
+    expect(dialog.querySelector('[role="combobox"]')?.getAttribute('aria-activedescendant')).toBe('search-result-0');
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Quitar filtro: Pedidos"]')!.click();
+    fixture.detectChanges();
+    expect(shell.paletteFilter()).toBe('todos');
+    expect(dialog.querySelector('[aria-label="Categorías de búsqueda"]')).not.toBeNull();
   });
 });

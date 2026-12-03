@@ -1,18 +1,21 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
   input,
   model,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DsIconComponent, type DsIconName } from '@agopify/ui';
+import { DsButtonComponent, DsIconComponent, type DsIconName } from '@agopify/ui';
+import { ChatVoiceButton } from './chat-voice-button';
 
-export type AssistantComposerVariant = 'compact' | 'box';
+export type AssistantComposerVariant = 'compact' | 'floating' | 'box';
 
 export type AssistantComposerPlusItem = {
   id: string;
@@ -34,7 +37,7 @@ export const ASSISTANT_CHAT_MENU_ITEMS: AssistantComposerPlusItem[] = [
 @Component({
   selector: 'app-assistant-composer',
   standalone: true,
-  imports: [FormsModule, DsIconComponent],
+  imports: [FormsModule, DsButtonComponent, DsIconComponent, ChatVoiceButton],
   templateUrl: './assistant-composer.html',
   styleUrl: './assistant-composer.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +53,7 @@ export class AssistantComposer {
   readonly variant = input<AssistantComposerVariant>('box');
   readonly value = model('');
   readonly placeholder = input('Pregúntale a Ago');
+  readonly animatedHints = input<readonly [string, string] | null>(null);
   readonly ariaLabel = input('Asistente');
   readonly inputId = input('assistant-composer-input');
   readonly disabled = input(false);
@@ -79,6 +83,7 @@ export class AssistantComposer {
   readonly dictationStart = output<void>();
   readonly dictationCancel = output<void>();
   readonly dictationConfirm = output<void>();
+  readonly spoken = output<string>();
   readonly recentsClick = output<void>();
   readonly focused = output<void>();
   readonly blurred = output<void>();
@@ -86,7 +91,12 @@ export class AssistantComposer {
   readonly enter = output<KeyboardEvent>();
 
   private readonly inputRef = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('textFile');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly fileError = signal<string | null>(null);
+  readonly readingFile = signal(false);
+  readonly inputFocusedByPointer = signal(false);
 
   onDocumentPointerDown(event: PointerEvent): void {
     if (!this.plusOpen()) return;
@@ -104,7 +114,7 @@ export class AssistantComposer {
   }
 
   readonly canSend = computed(
-    () => this.value().trim().length > 0 && !this.busy() && !this.dictating() && !this.disabled(),
+    () => this.value().trim().length > 0 && !this.busy() && !this.dictating() && !this.disabled() && !this.readingFile(),
   );
 
   focus(): void {
@@ -114,7 +124,7 @@ export class AssistantComposer {
   onSubmit(event?: Event): void {
     event?.preventDefault();
     const text = this.value().trim();
-    if (!text || this.busy() || this.disabled() || this.dictating()) return;
+    if (!this.canSend()) return;
     this.submitted.emit(text);
   }
 
@@ -128,6 +138,13 @@ export class AssistantComposer {
 
   onPlus(item: AssistantComposerPlusItem): void {
     if (item.disabled) return;
+    if (item.id === 'add-text-file') {
+      this.fileError.set(null);
+      this.plusDismissed.emit();
+      this.inputRef()?.nativeElement.focus();
+      this.fileInput()?.nativeElement.click();
+      return;
+    }
     if (item.id === 'mention') {
       this.value.update((v) => (v.includes('@') ? v : `${v}@`.trimStart()));
       return;
@@ -137,5 +154,41 @@ export class AssistantComposer {
       return;
     }
     this.plusAction.emit(item.id);
+  }
+
+  async addTextFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.item(0);
+    input.value = '';
+    if (!file || this.readingFile()) return;
+    if (!/\.(txt|csv|md)$/i.test(file.name)) {
+      this.fileError.set('Elige un archivo TXT, CSV o Markdown.');
+      return;
+    }
+    const limit = this.maxlength() ?? 4000;
+    const limitError = `El archivo y tu mensaje deben sumar como máximo ${limit} caracteres.`;
+    if (file.size > limit * 4) {
+      this.fileError.set(limitError);
+      return;
+    }
+    this.readingFile.set(true);
+    try {
+      const content = (await file.text()).trim();
+      if (this.destroyRef.destroyed) return;
+      if (!content) {
+        this.fileError.set('El archivo está vacío.');
+        return;
+      }
+      const draft = this.value().trimEnd();
+      const message = [draft, content].filter(Boolean).join('\n\n');
+      if (message.length > limit) {
+        this.fileError.set(limitError);
+        return;
+      }
+      this.value.set(message);
+    } catch {
+      if (!this.destroyRef.destroyed) this.fileError.set('No se pudo leer el archivo. Inténtalo de nuevo.');
+    } finally {
+      if (!this.destroyRef.destroyed) this.readingFile.set(false);
+    }
   }
 }

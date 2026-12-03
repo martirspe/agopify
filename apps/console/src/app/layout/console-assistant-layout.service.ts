@@ -6,13 +6,14 @@ import type {
   AssistantPanelMessage,
   AssistantPanelMode,
 } from '../features/get-started/home-assistant.panel';
-import { ASSISTANT_CHAT_MENU_ITEMS } from '../features/get-started/assistant-composer';
+import { ASSISTANT_CHAT_MENU_ITEMS, type AssistantComposerPlusItem } from '../features/get-started/assistant-composer';
 import { ConsoleDictationSession } from '../features/get-started/console-dictation';
+import { ConsoleVoicePlayback } from '../features/get-started/console-voice-playback';
 
 const ASSISTANT_MODULES = new Set(['products', 'store', 'seller', 'channels', 'orders', 'integrations', 'billing', 'settings']);
 
 /**
- * Global console assistant host (Sidekick-style): floating composer + dock/full
+ * Global console assistant host: floating composer + dock/full
  * panel live in the shell so they persist across every `/*` view.
  */
 @Injectable({ providedIn: 'root' })
@@ -23,6 +24,7 @@ export class ConsoleAssistantLayoutService {
   private messageSeq = 0;
   private openHistoryRequest: (() => void) | null = null;
   private requestVersion = 0;
+  private readonly voicePlayback = new ConsoleVoicePlayback();
 
   readonly open = signal(false);
   readonly mode = signal<AssistantPanelMode>('dock');
@@ -30,19 +32,22 @@ export class ConsoleAssistantLayoutService {
   readonly messages = signal<AssistantPanelMessage[]>([]);
   readonly drafting = signal(false);
   readonly prompt = signal('');
-  readonly composerActive = signal(false);
   readonly plusOpen = signal(false);
   readonly generateApps = signal(false);
 
   readonly dictating = this.dictation.active;
   readonly dictationSupported = this.dictation.supported;
   readonly dictationError = this.dictation.error;
+  readonly promptLimit = 4000;
 
   /** True while the assistant sidebar sheet is open beside the main frame. */
   readonly dockOpen = computed(() => this.open() && this.mode() === 'dock');
   readonly fullOpen = computed(() => this.open() && this.mode() === 'full');
 
-  readonly plusItems = ASSISTANT_CHAT_MENU_ITEMS;
+  readonly plusItems: AssistantComposerPlusItem[] = [
+    { id: 'add-text-file', label: 'Agregar texto de un archivo', icon: 'fileText' },
+    ...ASSISTANT_CHAT_MENU_ITEMS,
+  ];
 
   registerHistoryOpener(opener: (() => void) | null): void {
     this.openHistoryRequest = opener;
@@ -62,6 +67,8 @@ export class ConsoleAssistantLayoutService {
   }
 
   close(): void {
+    if (this.dictating()) this.cancelDictation();
+    this.voicePlayback.stop();
     this.requestVersion++;
     this.open.set(false);
     this.drafting.set(false);
@@ -74,6 +81,7 @@ export class ConsoleAssistantLayoutService {
   }
 
   resetChat(): void {
+    this.voicePlayback.stop();
     this.requestVersion++;
     this.messages.set([]);
     this.drafting.set(false);
@@ -81,13 +89,14 @@ export class ConsoleAssistantLayoutService {
   }
 
   restoreConversation(conversation: AssistantConversation): void {
+    this.voicePlayback.stop();
     this.requestVersion++;
     this.drafting.set(false);
     this.title.set(conversation.title || 'Ago Asistente');
     this.messages.set(conversation.messages.map((m) => ({ ...m })));
   }
 
-  openWith(text: string, mode: AssistantPanelMode = 'dock'): void {
+  openWith(text: string, mode: AssistantPanelMode = 'dock', speakReply = false): void {
     const next = text.trim();
     if (!next) return;
     this.requestVersion++;
@@ -95,9 +104,9 @@ export class ConsoleAssistantLayoutService {
     this.mode.set(mode);
     this.title.set(next.slice(0, 72));
     this.messages.set([]);
-    this.prompt.set('');
+    if (!speakReply) this.prompt.set('');
     this.plusOpen.set(false);
-    this.appendUserAndReply(next);
+    this.appendUserAndReply(next, speakReply);
   }
 
   openRecentConversations(): void {
@@ -122,6 +131,12 @@ export class ConsoleAssistantLayoutService {
     this.appendUserAndReply(text);
   }
 
+  onVoiceSubmitted(text: string): void {
+    if (this.drafting() || !text.trim()) return;
+    if (this.open()) this.appendUserAndReply(text.trim(), true);
+    else this.openWith(text, 'dock', true);
+  }
+
   onPlus(id: string): void {
     this.plusOpen.set(false);
     switch (id) {
@@ -140,7 +155,6 @@ export class ConsoleAssistantLayoutService {
   togglePlus(event?: Event): void {
     event?.preventDefault();
     event?.stopPropagation();
-    this.composerActive.set(true);
     this.plusOpen.update((open) => !open);
   }
 
@@ -151,10 +165,9 @@ export class ConsoleAssistantLayoutService {
   startDictation(): void {
     if (this.dictating() || this.drafting()) return;
     this.plusOpen.set(false);
-    this.composerActive.set(true);
     this.dictation.start({
       getText: () => this.prompt(),
-      setText: (value) => this.prompt.set(value),
+      setText: (value) => this.prompt.set(value.slice(0, this.promptLimit)),
     });
   }
 
@@ -170,7 +183,7 @@ export class ConsoleAssistantLayoutService {
     this.dictation.destroy();
   }
 
-  private appendUserAndReply(text: string): void {
+  private appendUserAndReply(text: string, speakReply = false): void {
     if (this.drafting()) return;
     const user: AssistantPanelMessage = {
       id: `u-${++this.messageSeq}`,
@@ -179,10 +192,10 @@ export class ConsoleAssistantLayoutService {
     };
     this.messages.update((messages) => [...messages, user]);
     this.drafting.set(true);
-    void this.requestReply(text, this.requestVersion);
+    void this.requestReply(text, this.requestVersion, speakReply);
   }
 
-  private async requestReply(text: string, version: number): Promise<void> {
+  private async requestReply(text: string, version: number, speakReply: boolean): Promise<void> {
     try {
       const history = this.messages().slice(0, -1).slice(-8).map(({ role, text }) => ({ role, text: text.slice(0, 2000) }));
       const route = this.router.parseUrl(this.router.url).root.children[PRIMARY_OUTLET];
@@ -190,6 +203,7 @@ export class ConsoleAssistantLayoutService {
       const reply = await this.assistantApi.reply(text, history, module && ASSISTANT_MODULES.has(module) ? module : undefined);
       if (version !== this.requestVersion) return;
       this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', text: reply.text, status: reply.status, bullets: reply.bullets, actions: reply.actions }]);
+      if (speakReply) this.voicePlayback.speak(reply.text);
     } catch {
       if (version !== this.requestVersion) return;
       this.messages.update((messages) => [...messages, { id: `a-${++this.messageSeq}`, role: 'assistant', status: 'No pudimos conectar con el asistente', text: 'Revisa tu conexión e inténtalo de nuevo. Tu mensaje no se perdió.' }]);

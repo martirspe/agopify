@@ -83,14 +83,14 @@
         }
         <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()" class="form-grid">
           <label
-            >Atención<select
+            >Atención<ds-select><select
               formControlName="responseMode"
               [attr.disabled]="!canManage ? '' : null"
             >
               <option value="HUMAN_APPROVAL">Sugerencias con revisión humana</option>
               <option value="HUMAN_ONLY">Solo clasificar mensajes</option>
               <option value="AUTO" disabled>Automática · no disponible</option>
-            </select></label
+            </select></ds-select></label
           >
           <label
             >Reserva de stock (segundos)<input
@@ -166,17 +166,17 @@
             <div class="form-grid">
               <label>Nombre<input formControlName="name" maxlength="100" /></label
               ><label
-                >Tipo<select formControlName="mode">
+                >Tipo<ds-select><select formControlName="mode">
                   <option value="LIVE_LIQUIDATION">Liquidación LIVE</option>
                   <option value="LIVE_SALE">Venta LIVE</option>
-                </select></label
+                </select></ds-select></label
               ><label
-                >Vendedor<select formControlName="salesAgentId">
+                >Vendedor<ds-select><select formControlName="salesAgentId">
                   <option value="">Vendedor principal</option>
                   @for (agent of agents(); track agent.id) {
                     <option [value]="agent.id">{{ agent.name }}</option>
                   }
-                </select></label
+                </select></ds-select></label
               ><label
                 >Reserva (segundos)<input
                   type="number"
@@ -199,17 +199,17 @@
                   <legend>Producto {{ i + 1 }}</legend>
                   <div class="form-grid">
                     <label
-                      >Producto<select formControlName="productId" (change)="selectProduct(i)">
+                      >Producto<ds-select><select formControlName="productId" (change)="selectProduct(i)">
                         <option value="">Selecciona un producto</option>
                         @for (p of products(); track p.id) {
                           <option [value]="p.id">{{ p.name }}</option>
                         }
-                      </select></label
+                      </select></ds-select></label
                     >
                     @if (product(offer.controls.productId.value); as p) {
                       @if (p.variants?.length) {
                         <label
-                          >Variante<select formControlName="variantId">
+                          >Variante<ds-select><select formControlName="variantId">
                             <option value="">Selecciona una variante</option>
                             @for (v of p.variants; track v.id) {
                               @if (v.isAvailable) {
@@ -219,7 +219,7 @@
                                 </option>
                               }
                             }
-                          </select></label
+                          </select></ds-select></label
                         >
                       }
                       <p>
@@ -456,21 +456,21 @@
           {{ p.analytics.soldOut }} ofertas sin unidades disponibles ·
           {{ p.analytics.expired }} reservas vencidas
         </p>
-        <div class="table-wrap">
-          <table>
+        <div class="tw:console-index-table tw:console-table-scroll" role="region" aria-label="Resultados por producto" tabindex="0">
+          <table class="tw:console-table">
             <thead>
               <tr>
-                <th>Producto</th>
-                <th>Unidades vendidas</th>
-                <th>Ingresos de productos</th>
+                <th scope="col">Producto</th>
+                <th scope="col" class="tw:console-index-number">Unidades vendidas</th>
+                <th scope="col" class="tw:console-index-number">Ingresos de productos</th>
               </tr>
             </thead>
             <tbody>
               @for (offer of p.products; track offer.id) {
                 <tr>
                   <td>{{ offer.name }}</td>
-                  <td>{{ offer.unitsSold ?? 0 }}</td>
-                  <td>
+                  <td class="tw:console-index-number">{{ offer.unitsSold ?? 0 }}</td>
+                  <td class="tw:console-index-number">
                     {{
                       (p.analytics.revenueByProduct[offer.id] ?? 0) / 100 | currency: 'PEN' : 'S/'
                     }}
@@ -487,22 +487,22 @@
             panel.
           </p>
         }
-        <div class="table-wrap">
-          <table>
+        <div class="tw:console-index-table tw:console-table-scroll" role="region" aria-label="Reservas y pedidos" tabindex="0">
+          <table class="tw:console-table">
             <thead>
               <tr>
-                <th>Referencia</th>
-                <th>Unidades</th>
-                <th>Estado</th>
-                <th>Vence</th>
-                <th>Acciones</th>
+                <th scope="col">Referencia</th>
+                <th scope="col" class="tw:console-index-number">Unidades</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Vence</th>
+                <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody>
               @for (reservation of p.reservations; track reservation.id) {
                 <tr>
                   <td>{{ reservation.id.slice(-6) }}</td>
-                  <td>{{ reservation.quantity }}</td>
+                  <td class="tw:console-index-number">{{ reservation.quantity }}</td>
                   <td>{{ label(reservation.status) }}</td>
                   <td>{{ reservation.expiresAt | date: 'shortTime' }}</td>
                   <td>

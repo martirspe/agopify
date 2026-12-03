@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   ElementRef,
+  Injector,
   inject,
   signal,
 } from '@angular/core';
@@ -12,7 +13,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, map, startWith } from 'rxjs';
-import { DsToastComponent, DsToastService } from '@agopify/ui';
+import { DsLinkComponent, DsToastComponent, DsToastService } from '@agopify/ui';
 import {
   DsButtonComponent,
   DsCheckboxComponent,
@@ -41,9 +42,11 @@ import {
   ProductMetafield,
   ProductStatus,
   ServiceMode,
+  UpdateProductPayload,
 } from '../../core/api/catalog-api.service';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
+import { StoreApiService } from '../../core/api/store-api.service';
 import { resizeImage } from '../../core/media/resize-image';
 import { productCompleteness } from './product-completeness';
 
@@ -56,6 +59,8 @@ import {
   keyOf,
 } from './variant-combinations';
 import { CatalogListState, catalogCsv, catalogStock, filterCatalog } from './catalog-list';
+import { CatalogColumnDragDirective } from '../../shared/catalog-column-drag.directive';
+import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
 type VariantDraft = CombinationDraft;
 type VariantRow = { variant: VariantDraft; index: number; key: string };
 
@@ -68,6 +73,11 @@ const CREATE_KINDS = new Map<string, ProductKind>([
   ['fisico', 'PRODUCT'], ['digital', 'DIGITAL'], ['servicio', 'SERVICE'],
 ]);
 const MAX_FAQS = 10;
+const PUBLICATION_CHANNELS: ReadonlyArray<{ id: ProductChannelKind; label: string }> = [
+  { id: 'WHATSAPP', label: 'WhatsApp' },
+  { id: 'INSTAGRAM', label: 'Instagram' },
+  { id: 'STORE', label: 'Tienda web' },
+];
 
 type MediaDraft = { url: string; kind: 'image' | 'related'; alt: string; caption: string };
 
@@ -174,6 +184,8 @@ function toCents(amount: number): number {
   standalone: true,
   providers: [DsToastService],
   imports: [
+    CatalogColumnDragDirective,
+    DsLinkComponent,
     DsToastComponent,
     DsCheckboxComponent,
     DsSelectComponent,
@@ -225,12 +237,27 @@ export class ProductsPage {
           status: oneOf('estado', ['todos', 'activo', 'borrador', 'archivado', 'disponibles', 'pausados'], 'todos'),
           publication: oneOf('tienda', ['todos', 'visibles', 'ocultos', 'whatsapp', 'instagram'], 'todos'),
           inventory: oneOf('inventario', ['todos', 'agotados'] as const, 'todos'),
+          hideArchived: params.get('ocultarArchivados') === '1',
           sort: oneOf('orden', ['recientes', 'antiguos', 'nombre', 'nombre-desc'], 'recientes'),
           page: Number.isSafeInteger(page) && page > 0 ? page : 1, pageSize: [25, 50, 100].includes(size) ? size : 25 };
       }),
     ),
     { initialValue: { kind: 'todos', query: '', status: 'todos', publication: 'todos', sort: 'recientes', page: 1, pageSize: 25 } as CatalogListState },
   );
+  readonly listColumns = [
+    { id: 'estado', label: 'Estado' },
+    { id: 'inventario', label: 'Inventario' },
+    { id: 'categoria', label: 'Categoría' },
+    { id: 'canales', label: 'Canales' },
+  ] as const;
+  private readonly hiddenListColumns = toSignal(this.route.queryParamMap.pipe(
+    map(params => new Set((params.get('ocultarColumnas') ?? '').split(','))),
+  ), { initialValue: new Set<string>() });
+  private readonly listColumnOrder = toSignal(this.route.queryParamMap.pipe(
+    map(params => params.get('columnas')),
+  ), { initialValue: null });
+  readonly orderedListColumns = computed(() => orderCatalogColumns(this.listColumns, this.listColumnOrder()));
+  readonly shownListColumns = computed(() => this.orderedListColumns().filter(column => this.listColumnVisible(column.id)));
   readonly kindFilter = computed(() => this.listState().kind);
   readonly kindOptions: Array<{ id: KindFilter; label: string }> = [
     { id: 'todos', label: 'Todos los tipos' },
@@ -244,6 +271,9 @@ export class ProductsPage {
     { id: 'borrador', label: 'Borradores' },
     { id: 'archivado', label: 'Archivados' },
   ];
+  readonly currentStatusView = computed(() =>
+    this.statusViews.find(view => view.id === this.listState().status) ?? this.statusViews[0],
+  );
   readonly sortOptions: Array<{ id: CatalogListState['sort']; label: string }> = [
     { id: 'recientes', label: 'Más recientes' },
     { id: 'antiguos', label: 'Más antiguos' },
@@ -276,11 +306,6 @@ export class ProductsPage {
     return { todos: list.length, activo: active, borrador: draft, archivado: archived };
   });
   readonly filteredProducts = computed(() => filterCatalog(this.products(), this.listState()));
-  /** Kept for quick filters / specs; the index UI uses status views instead of metric cards. */
-  readonly catalogSummary = computed(() => ({
-    total: this.products().length,
-    soldOut: this.products().filter((product) => catalogStock(product) === 0).length,
-  }));
   readonly activeListFilters = computed(() => {
     const state = this.listState();
     const filters: Array<{ key: string; label: string }> = [];
@@ -291,6 +316,7 @@ export class ProductsPage {
       });
     }
     if (state.inventory === 'agotados') filters.push({ key: 'inventario', label: 'Inventario es Agotados' });
+    if (state.hideArchived && state.status !== 'archivado') filters.push({ key: 'ocultarArchivados', label: 'Sin archivados' });
     if (state.publication !== 'todos') {
       const pubLabel =
         state.publication === 'visibles' ? 'En tienda web'
@@ -354,6 +380,23 @@ export class ProductsPage {
   readonly listStart = computed(() => this.filteredProducts().length ? (this.currentPage() - 1) * this.listState().pageSize + 1 : 0);
   readonly listEnd = computed(() => Math.min(this.currentPage() * this.listState().pageSize, this.filteredProducts().length));
   readonly visibleProducts = computed(() => this.filteredProducts().slice(this.listStart() ? this.listStart() - 1 : 0, this.listEnd()));
+  private readonly selectedProductIds = signal<ReadonlySet<string>>(new Set());
+  readonly bulkSaving = signal(false);
+  readonly bulkPublicationOpen = signal(false);
+  readonly bulkPublicationRemoving = signal(false);
+  readonly bulkOrganization = signal<{ field: 'tags' | 'collectionIds'; action: 'add' | 'remove' } | null>(null);
+  readonly bulkOrganizationValue = signal('');
+  readonly bulkPublicationChannels = signal<ReadonlySet<ProductChannelKind>>(new Set());
+  readonly publicationChannels = computed(() =>
+    PUBLICATION_CHANNELS.filter(channel => channel.id !== 'STORE' || this.storeActive()),
+  );
+  readonly selectedProducts = computed(() =>
+    this.visibleProducts().filter(product => this.selectedProductIds().has(product.id)),
+  );
+  readonly selectedStatuses = computed(() => new Set(this.selectedProducts().map(product => this.productStatus(product))));
+  readonly allVisibleSelected = computed(() =>
+    this.visibleProducts().length > 0 && this.selectedProducts().length === this.visibleProducts().length,
+  );
   readonly hasListFilters = computed(() => this.activeListFilters().length > 0 || Boolean(this.listState().query.trim()));
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
@@ -361,6 +404,16 @@ export class ProductsPage {
   readonly deleting = signal(false);
   readonly editorOpen = signal(false);
   readonly editingId = signal<string | null>(null);
+  private readonly injector = inject(Injector);
+  private readonly editorStoreUrl = signal<string | null>(null);
+  readonly editedProduct = computed(() => this.products().find(product => product.id === this.editingId()));
+  readonly editedProductUrl = computed(() => {
+    const product = this.editedProduct();
+    const storeUrl = this.editorStoreUrl();
+    return product && storeUrl && this.channelFlags(product).store
+      ? `${storeUrl.replace(/\/$/, '')}/producto/${encodeURIComponent(product.handle)}`
+      : null;
+  });
   readonly editingVersion = signal<string | null>(null);
   readonly handleLocked = signal(false);
   readonly variantsEnabled = signal(false);
@@ -414,6 +467,11 @@ export class ProductsPage {
     });
   });
   readonly categories = signal<CatalogCategory[]>([]);
+  readonly categoryNames = computed(() => new Map(this.categories().map(category => [category.id, category.name])));
+
+  productCategoryLabel(product: ProductDto): string {
+    return this.categoryNames().get(product.categoryId ?? '') || product.categories[0] || '—';
+  }
   /** Selected category with full inherited metafields (loaded via categoryById). */
   readonly categoryDetail = signal<CatalogCategory | null>(null);
   readonly classificationError = signal(false);
@@ -789,11 +847,13 @@ export class ProductsPage {
       const kind = value ? CREATE_KINDS.get(value) : undefined;
       if (kind && !this.editorOpen()) this.openCreate(kind);
     });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.clearSelection());
     void this.load();
     void this.loadCategories();
   }
 
   async load(): Promise<void> {
+    this.clearSelection();
     this.loading.set(true);
     this.loadFailed.set(false);
     this.errorMessage.set(null);
@@ -915,6 +975,9 @@ export class ProductsPage {
   }
 
   openEdit(product: ProductDto): void {
+    if (this.channelFlags(product).store && !this.editorStoreUrl()) {
+      void this.loadEditorStoreUrl();
+    }
     this.editingId.set(product.id);
     this.editingVersion.set(product.updatedAt);
     this.handleLocked.set(true);
@@ -1076,6 +1139,71 @@ export class ProductsPage {
     this.draftDirty.set(false);
     this.productForm.markAsPristine();
     this.editorOpen.set(true);
+  }
+
+  private async loadEditorStoreUrl(): Promise<void> {
+    try {
+      const store = await this.injector.get(StoreApiService).get();
+      this.editorStoreUrl.set(store.url);
+    } catch {
+      this.editorStoreUrl.set(null);
+    }
+  }
+
+  async copyEditedProductLink(): Promise<void> {
+    const url = this.editedProductUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.notifications.success('Enlace del producto copiado');
+    } catch {
+      this.errorMessage.set('No se pudo copiar el enlace. Ábrelo desde Ver en tienda.');
+    }
+  }
+
+  duplicateEditedProduct(): void {
+    const product = this.editedProduct();
+    if (!product || this.editorPending()) return;
+    this.openEdit(product);
+    this.editingId.set(null);
+    this.editingVersion.set(null);
+    this.handleLocked.set(false);
+    const name = `${product.name.slice(0, 100)} (copia)`;
+    const baseHandle = `${product.handle.slice(0, 60)}-copia`;
+    let handle = baseHandle;
+    for (let suffix = 2; this.products().some(item => item.handle === handle); suffix++) {
+      handle = `${baseHandle}-${suffix}`;
+    }
+    this.productForm.patchValue({
+      name, handle, sku: '', status: 'DRAFT', channelStore: false, channelWhatsapp: false, channelInstagram: false,
+    });
+    this.variantDrafts.update(variants => variants.map(variant => ({
+      ...variant, id: undefined, expectedStockQty: undefined, sku: '',
+    })));
+    this.touchEditor();
+  }
+
+  async archiveEditedProduct(): Promise<void> {
+    const product = this.editedProduct();
+    if (!product || this.editorPending() || this.saving() || this.deleting() || this.uploading()) return;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    try {
+      const confirmed = await this.confirmDialog.confirm({
+        title: `¿Archivar «${product.name}»?`,
+        message: 'El producto dejará de estar disponible en los canales de venta.',
+        confirmLabel: 'Archivar producto',
+      });
+      if (!confirmed) return;
+      const updated = await this.api.update(product.id, { status: 'ARCHIVED', expectedUpdatedAt: product.updatedAt });
+      this.products.update(products => products.map(item => item.id === updated.id ? updated : item));
+      this.openEdit(updated);
+      this.notifications.success('Producto archivado');
+    } catch (error) {
+      this.errorMessage.set(this.mapSaveError(error));
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   closeEditor(): void {
@@ -1735,18 +1863,45 @@ export class ProductsPage {
     });
   }
 
+  listColumnVisible(column: string): boolean {
+    return !this.hiddenListColumns().has(column);
+  }
+
+  moveListColumn(move: { source: string; target: string }): void {
+    const columns = moveCatalogColumn(this.orderedListColumns(), this.listColumns, move);
+    if (columns === undefined) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { columnas: columns },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  toggleListColumn(column: string): void {
+    const hidden = this.listColumns.filter(option => option.id === column
+      ? this.listColumnVisible(option.id)
+      : !this.listColumnVisible(option.id));
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { ocultarColumnas: hidden.map(option => option.id).join(',') || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
   setListPage(page: number): void {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { pagina: page > 1 ? Math.min(page, this.totalPages()) : null }, queryParamsHandling: 'merge' });
   }
 
   clearListFilters(): void {
     this.closeFilterPanel();
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { q: null, tipo: null, estado: null, tienda: null, inventario: null, pagina: null }, queryParamsHandling: 'merge' });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { q: null, tipo: null, estado: null, tienda: null, inventario: null, ocultarArchivados: null, pagina: null }, queryParamsHandling: 'merge' });
   }
 
   showCatalogAttention(key: 'estado' | 'inventario' | 'tienda', value: string): void {
     void this.router.navigate([], { relativeTo: this.route,
-      queryParams: { q: null, tipo: null, estado: null, tienda: null, inventario: null, pagina: null, [key]: value },
+      queryParams: { q: null, tipo: null, estado: null, tienda: null, inventario: null, ocultarArchivados: null, pagina: null, [key]: value },
       queryParamsHandling: 'merge',
     });
   }
@@ -1754,9 +1909,9 @@ export class ProductsPage {
   readonly exportingPackage = signal(false);
 
   /** Spreadsheet of the current filtered list (not re-importable). */
-  exportCatalogCsv(): void {
+  exportCatalogCsv(products: ProductDto[] = this.filteredProducts()): void {
     const url = URL.createObjectURL(
-      new Blob([catalogCsv(this.filteredProducts())], {
+      new Blob([catalogCsv(products)], {
         type: 'text/csv;charset=utf-8',
       }),
     );
@@ -1765,6 +1920,197 @@ export class ProductsPage {
     link.download = 'catalogo-agopify.csv';
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  isProductSelected(id: string): boolean {
+    return this.selectedProductIds().has(id);
+  }
+
+  selectProduct(id: string, checked: boolean): void {
+    if (this.bulkSaving()) return;
+    this.selectedProductIds.update(ids => {
+      const next = new Set(ids);
+      checked ? next.add(id) : next.delete(id);
+      return next;
+    });
+  }
+
+  selectVisibleProducts(checked: boolean): void {
+    if (this.bulkSaving()) return;
+    this.selectedProductIds.set(new Set(checked ? this.visibleProducts().map(product => product.id) : []));
+  }
+
+  clearSelection(): void {
+    this.selectedProductIds.set(new Set());
+  }
+
+  openBulkPublication(remove = false): void {
+    if (this.bulkSaving() || !this.selectedStatuses().has('ACTIVE')) return;
+    this.bulkPublicationRemoving.set(remove);
+    this.bulkPublicationChannels.set(new Set());
+    this.bulkPublicationOpen.set(true);
+  }
+
+  toggleBulkPublicationChannel(channel: ProductChannelKind, checked: boolean): void {
+    this.bulkPublicationChannels.update(channels => {
+      const next = new Set(channels);
+      checked ? next.add(channel) : next.delete(channel);
+      return next;
+    });
+  }
+
+  async publishSelectedProducts(): Promise<void> {
+    if (!this.bulkPublicationOpen() || this.bulkSaving()) return;
+    const requested = this.publicationChannels().filter(channel => this.bulkPublicationChannels().has(channel.id));
+    if (!requested.length) return;
+
+    const publish = !this.bulkPublicationRemoving();
+    const targets = this.selectedProducts().filter(product =>
+      this.productStatus(product) === 'ACTIVE' &&
+      requested.some(channel => this.channelIsPublished(product, channel.id) !== publish),
+    );
+    this.bulkPublicationOpen.set(false);
+    if (!targets.length) {
+      this.notifications.success('Los canales elegidos ya tienen la visibilidad solicitada.');
+      return;
+    }
+
+    this.bulkSaving.set(true);
+    try {
+      await this.updateSelectedProducts(targets, product => ({
+        channelListings: PUBLICATION_CHANNELS.map(({ id }) => ({
+          channel: id,
+          isPublished: requested.some(item => item.id === id) ? publish : this.channelIsPublished(product, id),
+        })),
+      }));
+    } finally {
+      this.bulkSaving.set(false);
+    }
+  }
+
+  openBulkOrganization(field: 'tags' | 'collectionIds', action: 'add' | 'remove'): void {
+    if (this.bulkSaving() || !this.selectedProducts().length) return;
+    this.bulkOrganizationValue.set('');
+    this.bulkOrganization.set({ field, action });
+  }
+
+  async applyBulkOrganization(): Promise<void> {
+    const operation = this.bulkOrganization();
+    if (!operation || this.bulkSaving()) return;
+    const { field, action } = operation;
+    const isTag = field === 'tags';
+    const value = this.bulkOrganizationValue().trim().replace(/\s+/g, ' ');
+    if (!value || (isTag ? value.length > 40 : !this.collections().some(collection => collection.id === value))) return;
+
+    const matches = (item: string) => isTag ? item.toLocaleLowerCase('es') === value.toLocaleLowerCase('es') : item === value;
+    const targets = this.selectedProducts().filter(product =>
+      (product[field] ?? []).some(matches) === (action === 'remove'),
+    );
+    this.bulkOrganization.set(null);
+    if (action === 'add' && targets.some(product => (product[field]?.length ?? 0) >= (isTag ? 50 : 24))) {
+      this.errorMessage.set(isTag
+        ? 'Algún producto de la selección ya tiene el máximo de 50 etiquetas.'
+        : 'Algún producto de la selección ya pertenece al máximo de 24 colecciones.');
+      return;
+    }
+    if (!targets.length) {
+      this.notifications.success('La selección ya tiene el cambio solicitado.');
+      return;
+    }
+
+    this.bulkSaving.set(true);
+    try {
+      await this.updateSelectedProducts(targets, product => {
+        const values = product[field] ?? [];
+        return { [field]: action === 'add' ? [...values, value] : values.filter(item => !matches(item)) };
+      });
+    } finally {
+      this.bulkSaving.set(false);
+    }
+  }
+
+  async changeSelectedStatus(status: ProductStatus): Promise<void> {
+    if (this.bulkSaving()) return;
+    const targets = this.selectedProducts().filter(product => this.productStatus(product) !== status);
+    if (!targets.length) return;
+
+    this.bulkSaving.set(true);
+    try {
+      const action = { ACTIVE: 'Activar', ARCHIVED: 'Archivar', DRAFT: 'Pasar a borrador' }[status];
+      const confirmed = await this.confirmDialog.confirm({
+        title: `¿${action} ${targets.length === 1 ? '1 producto' : targets.length + ' productos'}?`,
+        message: status === 'ACTIVE'
+          ? 'Pasarán a estado activo. Puedes revisar en qué canales están publicados desde cada producto.'
+          : 'Dejarán de estar disponibles en los canales de venta. Puedes cambiar su estado desde el catálogo.',
+        confirmLabel: action,
+      });
+      if (!confirmed) return;
+
+      await this.updateSelectedProducts(targets, () => ({ status }));
+    } finally {
+      this.bulkSaving.set(false);
+    }
+  }
+
+  async deleteSelectedProducts(): Promise<void> {
+    const targets = this.selectedProducts();
+    if (this.bulkSaving() || !targets.length) return;
+    this.bulkSaving.set(true);
+    try {
+      const confirmed = await this.confirmDialog.confirm({
+        title: targets.length === 1 ? '¿Eliminar el producto seleccionado?' : `¿Eliminar ${targets.length} productos?`,
+        message: 'Se quitarán del catálogo, la tienda web y el inventario. Los pedidos anteriores conservan su detalle.',
+        confirmLabel: 'Eliminar',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+
+      const deleted = new Set<string>();
+      this.errorMessage.set(null);
+      for (const product of targets) {
+        try {
+          await this.api.remove(product.id);
+          deleted.add(product.id);
+        } catch {
+          // Keep failed deletions selected for retry.
+        }
+      }
+      this.products.update(products => products.filter(product => !deleted.has(product.id)));
+      this.selectedProductIds.update(ids => new Set([...ids].filter(id => !deleted.has(id))));
+      this.bookableProductId.update(id => id && deleted.has(id) ? null : id);
+      if (deleted.size) {
+        this.notifications.success(deleted.size === 1 ? '1 producto eliminado' : `${deleted.size} productos eliminados`);
+      }
+      const failed = targets.length - deleted.size;
+      if (failed) this.errorMessage.set(failed === 1
+        ? 'No se pudo eliminar 1 producto.'
+        : `No se pudieron eliminar ${failed} productos.`);
+    } finally {
+      this.bulkSaving.set(false);
+    }
+  }
+
+  private async updateSelectedProducts(
+    targets: ProductDto[],
+    payload: (product: ProductDto) => UpdateProductPayload,
+  ): Promise<void> {
+    this.errorMessage.set(null);
+    const saved = new Map<string, ProductDto>();
+    for (const product of targets) {
+      try {
+        const updated = await this.api.update(product.id, { ...payload(product), expectedUpdatedAt: product.updatedAt });
+        saved.set(product.id, updated);
+      } catch {
+        // Keep unsuccessful rows selected so they can be checked or retried.
+      }
+    }
+    this.products.update(products => products.map(product => saved.get(product.id) ?? product));
+    this.selectedProductIds.update(ids => new Set(targets.map(product => product.id).filter(id => ids.has(id) && !saved.has(id))));
+    const failed = targets.length - saved.size;
+    if (saved.size) this.notifications.success(saved.size === 1 ? '1 producto actualizado' : `${saved.size} productos actualizados`);
+    if (failed) this.errorMessage.set(failed === 1
+      ? 'No se pudo actualizar 1 producto. Revisa su estado y vuelve a intentarlo.'
+      : `No se pudieron actualizar ${failed} productos. Revisa su estado y vuelve a intentarlo.`);
   }
 
   /** Full package ZIP for «Importar catálogo» (backup before a DB reset). */
@@ -2167,14 +2513,16 @@ export class ProductsPage {
     if (this.productStatus(product) !== 'ACTIVE') {
       return { whatsapp: false, instagram: false, store: false };
     }
-    const listings = product.channelListings;
-    const published = (channel: ProductChannelKind, legacy?: boolean) =>
-      listings?.some((row) => row.channel === channel && row.isPublished) ?? Boolean(legacy);
     return {
-      whatsapp: published('WHATSAPP'),
-      instagram: published('INSTAGRAM'),
-      store: this.storeActive() && published('STORE', product.isPublishedOnStore),
+      whatsapp: this.channelIsPublished(product, 'WHATSAPP'),
+      instagram: this.channelIsPublished(product, 'INSTAGRAM'),
+      store: this.storeActive() && this.channelIsPublished(product, 'STORE'),
     };
+  }
+
+  private channelIsPublished(product: ProductDto, channel: ProductChannelKind): boolean {
+    return product.channelListings?.some(row => row.channel === channel && row.isPublished)
+      ?? (channel === 'STORE' && product.isPublishedOnStore);
   }
 
   channelSummary(product: ProductDto): string {

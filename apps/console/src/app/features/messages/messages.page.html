@@ -47,7 +47,7 @@
           [title]="query() || filterSales() || filterUnattended() ? 'No hay coincidencias' : 'Sin conversaciones todavía'"
           [body]="query() || filterSales() || filterUnattended() ? 'Prueba otra búsqueda o cambia los filtros.' : 'Conecta un canal para recibir aquí los mensajes de tus clientes.'"
         >
-          @if (query() || filterSales() || filterUnattended()) { <ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a routerLink="/channels" class="tw:console-action-link">Conectar un canal</a> }
+          @if (query() || filterSales() || filterUnattended()) { <ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a dsLink routerLink="/channels">Conectar un canal</a> }
         </ds-empty-state>
       } @else {
         <ul class="thread-list">
@@ -60,8 +60,12 @@
                 [attr.aria-current]="openedConversationId() === item.id ? true : null"
                 (click)="openConversation(item.id, true)"
               >
-                <span class="avatar" aria-hidden="true">
-                  {{ initials(item) }}
+                <span class="thread-item__identity">
+                  <span class="avatar" aria-hidden="true">{{ initials(item) }}</span>
+                  <span class="thread-item__channel" [attr.title]="channelLabel(item.channel.type)">
+                    <ds-icon [name]="channelIcon(item.channel.type)" [size]="0.75" aria-hidden="true" />
+                    <span class="tw:sr-only">{{ channelLabel(item.channel.type) }}</span>
+                  </span>
                 </span>
                 <span class="thread-item__body">
                   <span class="thread-item__top">
@@ -69,21 +73,19 @@
                     <time [attr.datetime]="item.updatedAt">{{ item.updatedAt | date: 'dd/MM · HH:mm' }}</time>
                   </span>
                   <span class="thread-item__preview">{{ preview(item) }}</span>
-                  <span class="thread-item__flags">
-                    <span class="thread-item__channel channel-identity">
-                      <ds-icon [name]="channelIcon(item.channel.type)" [size]="1" />
-                      {{ channelLabel(item.channel.type) }}
+                  @if (item.markedUnattended || item.markedAsSale || !item.agentEnabled) {
+                    <span class="thread-item__flags">
+                      @if (item.markedUnattended) {
+                        <span class="flag flag--alert">Sin atender</span>
+                      }
+                      @if (item.markedAsSale) {
+                        <span class="flag flag--sale">Venta</span>
+                      }
+                      @if (!item.agentEnabled) {
+                        <span class="flag">Atención manual</span>
+                      }
                     </span>
-                    @if (item.markedUnattended) {
-                      <span class="flag flag--alert">Sin atender</span>
-                    }
-                    @if (item.markedAsSale) {
-                      <span class="flag flag--sale">Venta</span>
-                    }
-                    @if (!item.agentEnabled) {
-                      <span class="flag">Atención manual</span>
-                    }
-                  </span>
+                  }
                 </span>
               </button>
             </li>
@@ -130,25 +132,28 @@
               </p>
             </div>
           </div>
-          <div class="thread-head__actions">
+          <div class="thread-head__actions" role="group" aria-label="Acciones de la conversación">
             <ds-button variant="secondary" [disabled]="updatingThread()" (click)="toggleAgent()">
-              <ds-icon [name]="thread.agentEnabled ? 'pause' : 'play'" />
+              <ds-icon [name]="thread.agentEnabled ? 'pause' : 'play'" [size]="1" />
               {{ thread.agentEnabled ? 'Pausar IA' : 'Reactivar IA' }}
             </ds-button>
             <ds-menu #conversationMenu class="thread-menu" label="Gestionar conversación" menuId="conversation-actions" mode="panel" variant="button" align="end">
-              <ds-icon dsMenuTrigger name="moreHorizontal" />
+              <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
               <div class="thread-menu__content">
-                <ds-button variant="ghost" [block]="true" (click)="conversationMenu.close(); openCreateOrder()">
-                  <ds-icon name="package" /> Crear pedido
-                </ds-button>
-                <ds-checkbox>
-                  <input type="checkbox" [checked]="thread.markedAsSale" [disabled]="updatingThread()" (change)="toggleSale($event)" />
-                  <span>Marcar como venta</span>
-                </ds-checkbox>
-                <ds-checkbox>
-                  <input type="checkbox" [checked]="thread.markedUnattended" [disabled]="updatingThread()" (change)="toggleUnattended($event)" />
-                  <span>Marcar sin atender</span>
-                </ds-checkbox>
+                <button type="button" class="thread-menu__action" (click)="conversationMenu.close(); openCreateOrder()">
+                  <ds-icon name="package" [size]="1" aria-hidden="true" />
+                  <span>Crear pedido</span>
+                </button>
+                <div class="thread-menu__flags">
+                  <ds-checkbox>
+                    <input type="checkbox" [checked]="thread.markedAsSale" [disabled]="updatingThread()" (change)="toggleSale($event)" />
+                    <span class="thread-menu__label"><ds-icon name="check" [size]="1" aria-hidden="true" />Marcar como venta</span>
+                  </ds-checkbox>
+                  <ds-checkbox>
+                    <input type="checkbox" [checked]="thread.markedUnattended" [disabled]="updatingThread()" (change)="toggleUnattended($event)" />
+                    <span class="thread-menu__label"><ds-icon name="clock" [size]="1" aria-hidden="true" />Marcar sin atender</span>
+                  </ds-checkbox>
+                </div>
               </div>
             </ds-menu>
           </div>
@@ -210,7 +215,7 @@
               }
               <p>{{ message.body }}</p>
               @if (messagePaymentLink(message); as paymentUrl) {
-                <a class="bubble__cta" [href]="paymentUrl" target="_blank" rel="noopener">
+                <a dsLink class="tw:mt-2" [href]="paymentUrl" target="_blank" rel="noopener">
                   <ds-icon name="externalLink" [size]="0.85" /> Pagar pedido
                 </a>
               }
@@ -304,21 +309,26 @@
           </details>
         } @else {
           <form class="composer" [formGroup]="composer" (ngSubmit)="send()">
-            <textarea
-              class="tw:console-field"
-              formControlName="text"
-              aria-label="Respuesta al cliente"
-              aria-describedby="composer-help"
-              rows="2"
-              placeholder="Escribe una respuesta…"
-              [readOnly]="sending()"
-            ></textarea>
-            <div class="composer__footer">
-              <span id="composer-help">{{ thread.agentEnabled ? 'La IA sigue activa al enviar. Puedes usar «Pausar IA».' : 'Atención manual. Usa «Reactivar IA» para devolverle el chat a Ago.' }}</span>
-              <ds-button type="submit" [disabled]="sending() || !composer.controls.text.value.trim()">
-                <ds-icon name="send" />
-                {{ sending() ? 'Enviando…' : 'Enviar' }}
-              </ds-button>
+            <div class="composer__box">
+              <textarea
+                appChatComposerInput
+                formControlName="text"
+                aria-label="Respuesta al cliente"
+                aria-describedby="composer-help"
+                rows="2"
+                placeholder="Escribe una respuesta…"
+                [readOnly]="sending()"
+              ></textarea>
+              <div class="composer__footer">
+                <span id="composer-help">{{ thread.agentEnabled ? 'La IA sigue activa al enviar. Puedes usar «Pausar IA».' : 'Atención manual. Usa «Reactivar IA» para devolverle el chat a Ago.' }}</span>
+                <div class="composer__actions">
+                  <app-chat-voice-button [disabled]="assistant.drafting()" (spoken)="assistant.onVoiceSubmitted($event)" />
+                  <ds-button type="submit" [disabled]="sending() || !composer.controls.text.value.trim()">
+                    <ds-icon name="send" [size]="1" />
+                    {{ sending() ? 'Enviando…' : 'Enviar' }}
+                  </ds-button>
+                </div>
+              </div>
             </div>
           </form>
         }

@@ -17,7 +17,7 @@ export const CONSOLE_CONTEXTS: ConsoleContext[] = [
       { label: 'Analítica de la tienda', path: '/tracking', icon: 'chartColumn' },
     ] },
   ] },
-  { id: 'settings', label: 'Ajustes', groups: [
+  { id: 'settings', label: 'Configuración', groups: [
     { label: 'Tu negocio', items: [
       { label: 'General', path: '/settings', icon: 'store' },
       { label: 'Equipo', path: '/team', icon: 'users' },

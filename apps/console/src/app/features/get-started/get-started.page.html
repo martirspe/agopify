@@ -1,11 +1,12 @@
-<section class="home" aria-labelledby="home-welcome-title" [attr.aria-hidden]="assistant.fullOpen() ? 'true' : null">
+<div class="home" [inert]="assistant.fullOpen()">
   @if (loading()) {
-    <div class="home-loading tw:grid tw:gap-4" aria-busy="true" role="status">
+    <div class="home-loading" aria-busy="true" role="status">
       <span class="tw:sr-only">Revisando tu avance…</span>
-      <div class="tw:h-10 tw:w-1/2 tw:rounded-lg tw:bg-canvas" aria-hidden="true"></div>
-      <div class="home-workspace" aria-hidden="true">
-        <div class="tw:console-list-panel tw:grid tw:gap-4 tw:p-5"><div class="tw:h-16 tw:rounded-lg tw:bg-canvas"></div><div class="tw:h-32 tw:rounded-lg tw:bg-canvas"></div></div>
-        <div class="tw:console-list-panel tw:p-5"><div class="tw:h-28 tw:rounded-lg tw:bg-canvas"></div></div>
+      <div class="home-loading__command tw:console-list-skeleton" aria-hidden="true">
+        <div></div><div></div><div></div>
+      </div>
+      <div class="home-loading__tasks tw:console-list-skeleton" aria-hidden="true">
+        <div></div><div></div><div></div>
       </div>
     </div>
   } @else if (errorMessage(); as error) {
@@ -18,15 +19,59 @@
     @let needsOffer = businessSetup()?.canManage && !offerPath();
     @let step = nextItem();
 
-    <header class="home-header" [class.home-header--initial]="needsOffer">
-      <div>
-        <h1 id="home-welcome-title" class="home__welcome">{{ businessName() }}</h1>
-        @if (needsOffer) {
-          <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Empieza a configurar tu negocio con Ago.</p>
-        } @else if (step) {
-          <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Completa la configuración para empezar a vender.</p>
-        }
-      </div>
+    <section class="home-command" aria-labelledby="home-welcome-title">
+      <header class="home-command__header">
+        <h1 id="home-welcome-title" class="home__welcome">
+          @if (needsOffer) {
+            {{ businessName() }}
+          } @else {
+            <span>Hola, {{ businessName() }}</span>
+            <span>¿En qué te ayudo hoy?</span>
+          }
+        </h1>
+      </header>
+      @if (!needsOffer) {
+        <section class="home-assistant-panel" aria-labelledby="home-assistant-title">
+          <h2 id="home-assistant-title" class="tw:sr-only">Ago Asistente</h2>
+          <div
+            class="home-assistant"
+            [class.home-assistant--active]="composerActive()"
+            (mousedown)="onComposerActivate()"
+            (focusin)="onComposerFocusIn()"
+            (focusout)="onComposerFocusOut($event)"
+          >
+            <div class="home-assistant__composer-wrap">
+              <app-assistant-composer
+                variant="box"
+                inputId="home-assistant-input"
+                ariaLabel="Ago Asistente"
+                [animatedHints]="assistantHints()"
+                [value]="prompt()"
+                (valueChange)="prompt.set($event)"
+                [active]="composerActive()"
+                [dictating]="homeDictating()"
+                [dictationSupported]="homeDictationSupported()"
+                [dictationError]="homeDictationError()"
+                [plusOpen]="homePlusOpen()"
+                [plusItems]="homePlusItems"
+                [generateApps]="generateApps()"
+                [showRecents]="true"
+                (submitted)="onHomeComposerSubmitted($event)"
+                (spoken)="assistant.onVoiceSubmitted($event)"
+                (plusToggle)="toggleHomePlus($event)"
+                (plusDismissed)="homePlusOpen.set(false)"
+                (plusAction)="onHomePlus($event)"
+                (generateAppsToggle)="toggleGenerateApps()"
+                (dictationStart)="startHomeDictation()"
+                (dictationCancel)="cancelHomeDictation()"
+                (dictationConfirm)="confirmHomeDictation()"
+                (recentsClick)="openRecentConversations()"
+                (activated)="onComposerActivate()"
+              />
+            </div>
+          </div>
+        </section>
+      }
       @if (needsOffer || managedOffer) {
         <section class="home-offer"
           [class.home-offer--initial]="needsOffer" [class.home-offer--editing]="editingOffer()"
@@ -58,7 +103,7 @@
               } @else {
                 <p class="tw:m-0 tw:text-body tw:text-muted">Elige el tipo de oferta que quieres configurar con Ago.</p>
               }
-              <div class="tw:flex tw:flex-wrap tw:gap-2" [class.home-offer__replies]="needsOffer"
+              <div class="tw:flex tw:flex-wrap tw:gap-2"
                 role="group" aria-label="Tipo de oferta">
                 @for (offer of offerChoices; track offer.kind) {
                   <ds-button variant="secondary" [disabled]="savingOffer()"
@@ -81,7 +126,26 @@
           }
         </section>
       }
-    </header>
+    </section>
+
+    <section class="home-orders tw:console-list-panel" aria-labelledby="home-orders-title">
+      <header class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+        <h2 id="home-orders-title" class="tw:m-0 tw:text-section tw:font-semibold">Pedidos por atender</h2>
+        <a dsLink variant="secondary" routerLink="/orders" [queryParams]="{ pestana: 'todos' }">Ver pedidos <ds-icon name="arrowRight" [size]="0.9" /></a>
+      </header>
+      @if (recentOrderTasks().length) {
+        <p class="tw:m-0 tw:text-caption tw:text-muted">Entre los últimos 100 pedidos del negocio</p>
+        <ul class="home-orders__list">
+          @for (task of recentOrderTasks(); track task.status) {
+            <li><a class="home-task home-order" routerLink="/orders" [queryParams]="{ pestana: 'todos', estado: task.status }">
+              <strong class="home-order__count">{{ task.count }}</strong><span>{{ task.label }}</span><ds-icon name="chevronRight" [size]="0.9" />
+            </a></li>
+          }
+        </ul>
+      } @else {
+        <p class="tw:m-0 tw:text-body tw:text-muted">{{ hasOrder() ? 'Entre los últimos 100 pedidos no hay pagos pendientes ni pedidos pagados o en preparación.' : 'Aquí podrás seguir tus pedidos desde el cobro hasta la entrega.' }}</p>
+      }
+    </section>
 
     @if (!needsOffer) {
       <div class="home-workspace">
@@ -127,12 +191,12 @@
           }
 
           @if (remainingSteps().length) {
-            <section class="tw:console-list-panel" aria-labelledby="home-cards-title">
-              <h3 id="home-cards-title" class="tw:m-0 tw:px-4 tw:py-3 tw:text-body tw:font-semibold tw:sm:px-5">Otros pasos pendientes</h3>
-              <ul class="tw:m-0 tw:list-none tw:p-0">
+            <section class="home-pending" aria-labelledby="home-cards-title">
+              <h3 id="home-cards-title" class="tw:m-0 tw:text-section tw:font-semibold">Otros pasos pendientes</h3>
+              <ul class="home-pending__list">
                 @for (task of remainingSteps(); track task.id) {
-                  <li class="tw:border-0 tw:border-t tw:border-solid tw:border-divider">
-                    <a class="home-task" [routerLink]="task.link" [queryParams]="task.queryParams">
+                  <li>
+                    <a class="home-task home-task--card tw:console-list-panel" [routerLink]="task.link" [queryParams]="task.queryParams">
                       <span class="home-icon" aria-hidden="true"><ds-icon [name]="task.icon" [size]="1" /></span>
                       <span class="tw:min-w-0">
                         <span class="tw:block tw:text-body tw:font-semibold">{{ task.title }}</span>
@@ -171,72 +235,19 @@
           }
         </section>
 
-        <div class="home-support tw:grid tw:min-w-0 tw:gap-4">
-          <section class="home-support__assistant tw:console-list-panel tw:grid tw:gap-4 tw:p-4 tw:sm:p-5" aria-labelledby="home-assistant-title">
-            <header class="tw:flex tw:items-start tw:gap-3">
-              <span class="home-icon home-icon--ago" aria-hidden="true"><ds-icon name="sparkles" [size]="1.1" /></span>
-              <div>
-                <h2 id="home-assistant-title" class="tw:m-0 tw:text-section tw:font-semibold">Ago Asistente</h2>
-                <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Cuéntame qué necesitas para preparar tu negocio.</p>
-              </div>
-            </header>
-            <div
-              class="home-assistant"
-              [class.home-assistant--active]="composerActive()"
-              (mousedown)="onComposerActivate()"
-              (focusin)="onComposerFocusIn()"
-              (focusout)="onComposerFocusOut($event)"
-            >
-              <div class="home-assistant__composer-wrap">
-                <app-assistant-composer
-                  variant="box"
-                  inputId="home-assistant-input"
-                  ariaLabel="Ago Asistente"
-                  placeholder="Escribe tu pregunta…"
-                  [value]="prompt()"
-                  (valueChange)="prompt.set($event)"
-                  [active]="composerActive()"
-                  [dictating]="homeDictating()"
-                  [dictationSupported]="homeDictationSupported()"
-                  [dictationError]="homeDictationError()"
-                  [plusOpen]="homePlusOpen()"
-                  [plusItems]="homePlusItems"
-                  [generateApps]="generateApps()"
-                  [showRecents]="true"
-                  (submitted)="onHomeComposerSubmitted($event)"
-                  (plusToggle)="toggleHomePlus($event)"
-                  (plusDismissed)="homePlusOpen.set(false)"
-                  (plusAction)="onHomePlus($event)"
-                  (generateAppsToggle)="toggleGenerateApps()"
-                  (dictationStart)="startHomeDictation()"
-                  (dictationCancel)="cancelHomeDictation()"
-                  (dictationConfirm)="confirmHomeDictation()"
-                  (recentsClick)="openRecentConversations()"
-                  (activated)="onComposerActivate()"
-                />
-              </div>
+        @if (agentReady() && canStartConversation()) {
+          <aside class="home-practice tw:console-list-panel" aria-labelledby="home-practice-title">
+            <div>
+              <h2 id="home-practice-title" class="tw:m-0 tw:text-body tw:font-semibold">Prueba cómo atiende Ago</h2>
+              <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Practica una conversación sin enviar mensajes a tus clientes.</p>
+              <p class="tw:mt-2 tw:mb-0 tw:text-caption tw:text-muted">Configuración de Ago: {{ agentScore() }}/{{ agentMaxScore() }} puntos</p>
             </div>
-            <div class="tw:flex tw:flex-wrap tw:gap-2" role="group" aria-label="Preguntas sugeridas">
-              @for (suggestion of suggestions(); track suggestion.label) {
-                <ds-button variant="secondary" (click)="applySuggestion(suggestion.prompt)">{{ suggestion.label }}</ds-button>
-              }
-            </div>
-          </section>
-
-          @if (agentReady() && canStartConversation()) {
-            <aside class="tw:console-list-panel tw:grid tw:gap-3 tw:p-4 tw:sm:p-5" aria-labelledby="home-practice-title">
-              <div>
-                <h2 id="home-practice-title" class="tw:m-0 tw:text-body tw:font-semibold">Prueba cómo atiende Ago</h2>
-                <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">Practica una conversación sin enviar mensajes a tus clientes.</p>
-                <p class="tw:mt-2 tw:mb-0 tw:text-caption tw:text-muted">Configuración de Ago: {{ agentScore() }}/{{ agentMaxScore() }} puntos</p>
-              </div>
-              <a dsLink variant="secondary" class="tw:justify-self-start" routerLink="/seller/profile" [queryParams]="{ playground: '1' }">
-                Probar Ago Atención <ds-icon name="arrowRight" [size]="0.9" />
-              </a>
-            </aside>
-          }
-        </div>
+            <a dsLink variant="secondary" class="tw:justify-self-start" routerLink="/seller/profile" [queryParams]="{ playground: '1' }">
+              Probar Ago Atención <ds-icon name="arrowRight" [size]="0.9" />
+            </a>
+          </aside>
+        }
       </div>
     }
   }
-</section>
+</div>

@@ -108,11 +108,11 @@
                 @if ((instructions.bankAccounts?.length ?? 0) > 1) {
                   <label class="field">
                     <span>Cuenta para transferir</span>
-                    <select name="bankDestination" [ngModel]="selectedBankAccount()?.destinationId" (ngModelChange)="bankDestinationId.set($event)" [disabled]="busy()">
+                    <ds-select><select name="bankDestination" [ngModel]="selectedBankAccount()?.destinationId" (ngModelChange)="bankDestinationId.set($event)" [disabled]="busy()">
                       @for (account of instructions.bankAccounts; track account.destinationId) {
                         <option [value]="account.destinationId">{{ account.bank }} · {{ (account.account ?? account.cci ?? '').slice(-4) }}</option>
                       }
-                    </select>
+                    </select></ds-select>
                   </label>
                 }
                 <p>Paga <strong>{{ o.totalCents | money }}</strong> a <strong>{{ selectedBankAccount()?.holder ?? instructions.holder }}</strong>. Verifica el titular antes de enviar el dinero.</p>

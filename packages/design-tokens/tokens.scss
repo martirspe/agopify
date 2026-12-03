@@ -114,6 +114,7 @@
   --ds-console-form-width: 61.25rem;
   /* Admin Next card (measured): 20px radius; soft ring + layered lift. */
   --ds-console-card-radius: 1.25rem;
+  --ds-console-home-card-radius: var(--ds-console-card-radius);
   --ds-console-card-shadow:
     rgb(0 0 0 / 24%) 0 0 2px 0,
     rgb(0 0 0 / 2%) 0 2px 12px 0,
@@ -184,6 +185,8 @@
     0 0.75rem 1rem -0.25rem rgb(0 0 0 / 6%),
     0 0 0 0.0625rem rgb(0 0 0 / 8%);
   --ds-shadow-lg: 0 16px 36px rgb(11 13 18 / 16%);
+  --ds-overlay-border: color-mix(in srgb, currentColor 9%, transparent);
+  --ds-shadow-overlay: 0 1px 2px rgb(0 0 0 / 5%), 0 8px 24px -8px rgb(0 0 0 / 18%);
 
   /* Motion */
   --ds-motion-fast: 150ms;

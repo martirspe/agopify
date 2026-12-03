@@ -18,7 +18,7 @@
         <app-manual-payment-settings [canManage]="canManage()" />
       } @else {
         <ds-form-section title="Mercado Pago" icon="wallet" description="Actívalo para ofrecer primero los pagos con confirmación automática en la tienda.">
-          <a dsSectionActions class="tw:console-action-secondary" routerLink="/integrations" [queryParams]="{ category: 'Payments' }">Ir a Integraciones</a>
+          <a dsLink variant="secondary" dsSectionActions routerLink="/integrations" [queryParams]="{ category: 'Payments' }">Ir a Integraciones</a>
           <dl class="tw:m-0 tw:grid tw:gap-4 tw:text-sm tw:sm:grid-cols-3">
             <div><dt class="tw:text-caption tw:text-muted">Cuenta</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ v.connected ? 'Conectada' : 'Sin conectar' }}</dd></div>
             <div><dt class="tw:text-caption tw:text-muted">Entorno guardado</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ v.connected ? (v.liveMode ? 'Producción' : 'Pruebas') : 'Sin configurar' }}</dd></div>

@@ -83,6 +83,50 @@ describe('catalog management', () => {
   afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
   const state: CatalogListState = { kind: 'todos', query: '', status: 'todos', publication: 'todos', sort: 'nombre', page: 1, pageSize: 25 };
 
+  it('closes search filters when focus moves to another toolbar menu', async () => {
+    const { page, fixture } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    page.products.set([product('active')]);
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    const search = root.querySelector<HTMLInputElement>('input[aria-controls="catalog-filter-panel"]')!;
+    for (const id of ['products-index-status', 'products-index-sort']) {
+      search.dispatchEvent(new FocusEvent('focus'));
+      fixture.detectChanges();
+      expect(root.querySelector('#catalog-filter-panel')).not.toBeNull();
+
+      root.querySelector(`button[aria-controls="${id}"]`)!
+        .dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(root.querySelector('#catalog-filter-panel')).toBeNull();
+    }
+  });
+
+  it('hides archived products and optional columns from the view options', async () => {
+    const { page, params, navigate, fixture } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    page.products.set([product('active'), { ...product('archived'), status: 'ARCHIVED' }]);
+    params.next(convertToParamMap({ ocultarArchivados: '1', ocultarColumnas: 'canales', columnas: 'categoria,estado' }));
+    fixture.detectChanges();
+
+    const view = fixture.nativeElement as HTMLElement;
+    expect(page.visibleProducts().map(item => item.id)).toEqual(['active']);
+    const heading = view.querySelector('.catalog-index-grid[aria-hidden="true"]')!;
+    expect([...heading.querySelectorAll('span')].map(cell => cell.textContent?.trim())).toEqual(['Producto', 'Categoría', 'Estado', 'Inventario', 'Precio']);
+    expect(view.textContent).not.toMatch(/\d+ resultados? de \d+/);
+    view.querySelector<HTMLButtonElement>('button[aria-label="Mover Categoría"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { columnas: 'estado,categoria,inventario,canales' } }));
+    const visibility = view.querySelector<HTMLButtonElement>('button[aria-label="Mostrar columna Canales"]')!;
+    expect(visibility.getAttribute('aria-pressed')).toBe('false');
+    visibility.click();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { ocultarColumnas: null } }));
+
+    params.next(convertToParamMap({ estado: 'archivado', ocultarArchivados: '1' }));
+    expect(page.visibleProducts().map(item => item.id)).toEqual(['archived']);
+  });
+
   it('finds sold-out physical items from their enabled variants without misclassifying services or sets', () => {
     const soldOut = { ...product('empty'), stockUnlimited: false, stockQty: 0 };
     const variantProduct = { ...product('variants'), stockQty: 0, variants: [
@@ -100,7 +144,6 @@ describe('catalog management', () => {
   it('opens the sold-out quick view and clears inventory filters without retaining a stale page or query', async () => {
     const { page, params, navigate, fixture } = await setup();
     page.products.set([{ ...product('empty'), stockUnlimited: false, stockQty: 0 }, product('unlimited')]);
-    expect(page.catalogSummary().soldOut).toBe(1);
     page.showCatalogAttention('inventario', 'agotados');
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ inventario: 'agotados', pagina: null, q: null, tipo: null }) }));
     params.next(convertToParamMap({ inventario: 'agotados', pagina: '99' }));
@@ -133,7 +176,13 @@ describe('catalog management', () => {
   async function setup() {
     const params = new BehaviorSubject(convertToParamMap({ pagina: '99', porPagina: '25' }));
     const navigate = vi.fn(async () => true);
-    const api = { list: async () => [], categories: async () => [], create: vi.fn(async (_payload: CreateProductPayload) => product('saved')) };
+    const api = {
+      list: async () => [],
+      listCollections: async () => [],
+      categories: async () => [],
+      create: vi.fn(async (_payload: CreateProductPayload) => product('saved')),
+      update: vi.fn(async (id: string, payload: UpdateProductPayload) => ({ ...product(id), status: payload.status ?? 'ACTIVE' })),
+    };
     TestBed.configureTestingModule({ imports: [ProductsPage], providers: [
       { provide: CatalogApiService, useValue: api },
       { provide: AuthApiService, useValue: { isManager: () => true } },
@@ -146,12 +195,137 @@ describe('catalog management', () => {
     return { page: fixture.componentInstance, fixture, params, navigate, api };
   }
 
+  it('selects visible rows without opening the editor and keeps failures selected after an archive', async () => {
+    const { page, fixture, params, api } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    expect(page.loadFailed()).toBe(false);
+    const first = product('first');
+    const second = product('second');
+    page.products.set([first, second]);
+    fixture.detectChanges();
+    const home = fixture.nativeElement as HTMLElement;
+    const checkboxes = home.querySelectorAll<HTMLInputElement>('input[data-index-selection]');
+    expect(checkboxes).toHaveLength(3);
+    const [all, row] = Array.from(checkboxes);
+    row.click();
+    fixture.detectChanges();
+    expect(page.editorOpen()).toBe(false);
+    expect(all.indeterminate).toBe(true);
+    all.click();
+    fixture.detectChanges();
+    expect(all.checked).toBe(true);
+
+    api.update.mockImplementation(async (id, payload) => {
+      if (id === second.id) throw new Error('unavailable');
+      return { ...first, status: payload.status ?? 'ACTIVE' };
+    });
+    await page.changeSelectedStatus('ARCHIVED');
+    expect(api.update).toHaveBeenCalledWith(first.id, { status: 'ARCHIVED', expectedUpdatedAt: first.updatedAt });
+    expect(page.products().find(item => item.id === first.id)?.status).toBe('ARCHIVED');
+    expect(page.selectedProducts().map(item => item.id)).toEqual([second.id]);
+    expect(page.errorMessage()).toContain('No se pudo actualizar 1 producto');
+
+    params.next(convertToParamMap({ q: 'second' }));
+    expect(page.selectedProducts()).toHaveLength(0);
+  });
+
+  it('adds selected channels only to active products and retains failed rows', async () => {
+    const { page, api } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const first = { ...product('first'), isPublishedOnStore: true };
+    const second = product('second');
+    const draft = { ...product('draft'), status: 'DRAFT' as const };
+    page.products.set([first, second, draft]);
+    page.selectVisibleProducts(true);
+    api.update.mockImplementation(async (id, payload) => {
+      if (id === second.id) throw new Error('unavailable');
+      return { ...first, channelListings: payload.channelListings };
+    });
+
+    page.openBulkPublication();
+    page.toggleBulkPublicationChannel('INSTAGRAM', true);
+    await page.publishSelectedProducts();
+
+    expect(api.update).toHaveBeenCalledTimes(2);
+    expect(api.update).toHaveBeenCalledWith(first.id, {
+      expectedUpdatedAt: first.updatedAt,
+      channelListings: [
+        { channel: 'WHATSAPP', isPublished: false },
+        { channel: 'INSTAGRAM', isPublished: true },
+        { channel: 'STORE', isPublished: true },
+      ],
+    });
+    expect(page.channelFlags(page.products()[0])).toEqual({ whatsapp: false, instagram: true, store: true });
+    expect(page.selectedProducts().map(item => item.id)).toEqual([second.id]);
+    expect(page.errorMessage()).toContain('No se pudo actualizar 1 producto');
+  });
+
+  it('retires only the requested channel and preserves existing collection memberships', async () => {
+    const { page, api } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const item = {
+      ...product('item'), isPublishedOnStore: true, collectionIds: ['existing'],
+      channelListings: [
+        { channel: 'STORE' as const, isPublished: true },
+        { channel: 'INSTAGRAM' as const, isPublished: true },
+      ],
+    };
+    page.collections.set([{ id: 'new', handle: 'new', title: 'Nueva colección', isPublished: false, sortOrder: 0 }]);
+    page.products.set([item]);
+    api.update.mockImplementation(async (_id, payload) => ({ ...item, ...payload, status: 'ACTIVE' }) as ProductDto);
+    page.selectVisibleProducts(true);
+    page.openBulkPublication(true);
+    page.toggleBulkPublicationChannel('INSTAGRAM', true);
+    await page.publishSelectedProducts();
+    expect(page.channelFlags(page.products()[0])).toEqual({ whatsapp: false, instagram: false, store: true });
+
+    page.selectVisibleProducts(true);
+    page.openBulkOrganization('collectionIds', 'add');
+    page.bulkOrganizationValue.set('new');
+    await page.applyBulkOrganization();
+    expect(api.update).toHaveBeenLastCalledWith(item.id, {
+      collectionIds: ['existing', 'new'], expectedUpdatedAt: item.updatedAt,
+    });
+  });
+
+  it('duplicates a published product as an unpublished draft with a distinct handle', async () => {
+    const { page, api } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const original = { ...product('original'), sku: 'ORIGINAL', isPublishedOnStore: true };
+    page.products.set([original, product('original-copia')]);
+    page.openEdit(original);
+    page.duplicateEditedProduct();
+
+    expect(page.editingId()).toBeNull();
+    expect(page.editorPending()).toBe(true);
+    expect(page.productForm.getRawValue()).toMatchObject({
+      handle: 'original-copia-2', sku: '', status: 'DRAFT',
+      channelStore: false, channelWhatsapp: false, channelInstagram: false,
+    });
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
   it('opens a digital draft from the onboarding link', async () => {
     const { page, params } = await setup();
     params.next(convertToParamMap({ nuevo: 'digital' }));
     expect(page.editorOpen()).toBe(true);
     expect(page.productForm.controls.kind.value).toBe('DIGITAL');
     expect(page.productForm.controls.status.value).toBe('DRAFT');
+  });
+
+  it('activates selected drafts from the selection toolbar', async () => {
+    const { page, fixture, api } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const draft = { ...product('draft'), status: 'DRAFT' as const, isAvailable: false };
+    page.products.set([draft]);
+    page.selectVisibleProducts(true);
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const activate = Array.from(buttons).find(button => button.textContent?.trim() === 'Activar productos')!;
+    activate.click();
+    await vi.waitFor(() => expect(page.products()[0].status).toBe('ACTIVE'));
+    expect(api.update).toHaveBeenCalledWith(draft.id, { status: 'ACTIVE', expectedUpdatedAt: draft.updatedAt });
   });
 
   it('locks native editor controls during save and preserves the draft after failure', async () => {
@@ -214,7 +388,7 @@ describe('catalog management', () => {
     expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeNull();
     const header = fixture.nativeElement.querySelector('ds-page-header') as HTMLElement;
     expect(header?.textContent ?? '').toContain('Productos');
-    expect(header?.textContent ?? '').not.toContain('Eliminar');
+    expect(header?.querySelector('ds-menu [role="menuitem"][data-danger]')?.textContent).toContain('Eliminar producto');
     expect(fixture.nativeElement.querySelector('.ds-page-header__back')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.publish-danger')?.textContent).toContain('Eliminar producto');
     page.productForm.controls.name.setValue('Nombre editado');

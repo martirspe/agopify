@@ -1,3 +1,5 @@
+@use '../../../styles/chat-composer' as chat;
+
 :host {
   display: flex;
   flex: 1 1 auto;
@@ -22,7 +24,6 @@
   ) minmax(0, 1fr);
   min-height: 0;
   border-top: var(--ds-border-width) solid var(--ds-color-divider);
-  background: var(--ds-console-workspace-bg);
 }
 
 .inbox__list,
@@ -88,10 +89,14 @@
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-3);
   overflow: auto;
   overscroll-behavior: contain;
   list-style: none;
+}
+
+.thread-list li + li {
+  margin-block-start: var(--ds-space-1);
 }
 
 .thread-item {
@@ -100,8 +105,8 @@
   width: 100%;
   gap: var(--ds-space-3);
   align-items: start;
-  padding: var(--ds-space-3);
-  border: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: var(--ds-border-width) solid transparent;
   border-radius: var(--ds-radius-md);
   background: transparent;
   color: var(--ds-color-text-primary);
@@ -111,12 +116,34 @@
 }
 
 .thread-item:hover {
-  background: var(--ds-color-bg);
+  background: var(--ds-color-surface-hover);
 }
 
 .thread-item.is-active {
-  background: color-mix(in srgb, var(--ds-color-primary) 12%, var(--ds-color-surface));
-  box-shadow: inset var(--ds-border-width) 0 0 var(--ds-color-text-primary);
+  background: var(--ds-color-bg);
+  border-color: var(--ds-color-divider);
+}
+
+.thread-item__identity {
+  position: relative;
+}
+
+.thread-item .avatar {
+  font-weight: 600;
+}
+
+.thread-item__channel {
+  position: absolute;
+  inset-inline-end: calc(-1 * var(--ds-space-1));
+  inset-block-end: 0;
+  display: grid;
+  width: var(--ds-space-5);
+  height: var(--ds-space-5);
+  place-items: center;
+  border: var(--ds-border-width) solid var(--ds-color-divider);
+  border-radius: 50%;
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text-secondary);
 }
 
 .thread-item:focus-visible,
@@ -158,13 +185,13 @@
 
 .thread-item__body {
   display: grid;
-  gap: var(--ds-space-1);
   min-width: 0;
+  line-height: var(--ds-space-5);
 }
 
 .thread-item__top {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--ds-space-2);
 }
@@ -181,11 +208,15 @@
   font-size: var(--ds-console-type-sm);
 }
 
-.thread-item__top time,
-.thread-item__channel {
-  flex-shrink: 0;
+.thread-item__top strong {
+  font-weight: 600;
+}
+
+.thread-item__top time {
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-caption);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .thread-item__preview {
@@ -193,6 +224,7 @@
 }
 
 .thread-item__flags {
+  margin-block-start: var(--ds-space-1);
   gap: var(--ds-space-1);
 }
 
@@ -228,12 +260,19 @@
 }
 
 .thread-head__identity,
-.thread-head__actions,
 .commerce-panel__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-2);
+}
+
+.thread-head__actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-type-sm);
 }
 
 .thread-head__identity {
@@ -263,13 +302,6 @@
 
 .thread-head__status {
   flex-basis: 100%;
-}
-
-.thread-menu__content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ds-space-2);
-  padding: var(--ds-space-2);
 }
 
 .thread-loading,
@@ -430,18 +462,6 @@
   white-space: pre-wrap;
 }
 
-.bubble__cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--ds-touch-target);
-  gap: var(--ds-space-2);
-  margin-top: var(--ds-space-2);
-  border-top: var(--ds-border-width) solid var(--ds-color-border);
-  color: var(--ds-color-text-primary);
-  font-weight: 700;
-}
-
 .bubble footer {
   display: flex;
   justify-content: flex-end;
@@ -466,17 +486,21 @@
   border-top: var(--ds-border-width) solid var(--ds-color-divider);
 }
 
-.composer {
+.composer__box {
+  @include chat.surface;
   display: grid;
   gap: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-3);
 }
 
-.composer textarea {
+.composer__box textarea {
+  @include chat.input;
+  box-sizing: border-box;
   width: 100%;
   height: auto;
   max-height: 20dvh;
   min-height: var(--ds-touch-target);
-  padding: var(--ds-space-2) var(--ds-space-3);
+  padding: var(--ds-space-1);
   resize: vertical;
 }
 
@@ -487,6 +511,13 @@
   gap: var(--ds-space-2);
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-caption);
+}
+
+.composer__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  flex-shrink: 0;
 }
 
 .window-notice {

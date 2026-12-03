@@ -1,8 +1,9 @@
 <app-console-workspace [trial]="!!trialLabel()" [collapsed]="railCollapsed()" [assistantInset]="assistantInsetStart()">
-  <a [href]="contentHref()" class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50 tw:console-action-link">Saltar al contenido</a>
+  <a dsLink [href]="contentHref()" class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50">Saltar al contenido</a>
   <app-console-sidebar [navigation]="navigation" [collapsed]="railCollapsed()" [mobileOpen]="mobileNavOpen()" [contextLocked]="!!context()" [trial]="!!trialLabel()" (closed)="closeNavigation()" />
   @if (context(); as c) {
-    <aside class="tw:console-context-sidebar tw:shrink-0 tw:text-navigation-foreground" aria-label="Ajustes de sección">
+    <aside class="tw:console-context-sidebar tw:shrink-0 tw:text-navigation-foreground"
+      animate.enter="console-context-enter" animate.leave="console-context-leave" aria-label="Ajustes de sección">
       <a
         routerLink="/"
         class="tw:console-context-back"
@@ -14,31 +15,6 @@
           <span class="tw:console-context-back__return">Volver</span>
         </span>
       </a>
-      <label class="tw:console-context-search">
-        <span class="tw:sr-only">Buscar en {{ c.label }}</span>
-        <span class="tw:console-context-search__field">
-          <span class="tw:console-context-search__icon" aria-hidden="true"><ds-icon name="search" [size]="1.25" /></span>
-          <input
-            type="text"
-            role="searchbox"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder="Buscar configuración"
-            [value]="contextQuery()"
-            (input)="contextQuery.set($any($event.target).value)"
-          />
-          @if (contextQuery()) {
-            <button
-              type="button"
-              class="tw:console-context-search__clear"
-              aria-label="Borrar texto de búsqueda"
-              (click)="contextQuery.set(''); $event.preventDefault()"
-            ><ds-icon name="circleX" [size]="1.25" /></button>
-          }
-        </span>
-      </label>
       <a
         class="tw:console-context-identity"
         [routerLink]="c.id === 'store' ? '/store' : '/settings'"
@@ -50,7 +26,7 @@
         </span>
       </a>
       <nav [attr.aria-label]="'Secciones de ' + c.label" class="tw:min-h-0 tw:flex-1 tw:overflow-y-auto">
-        @for (group of contextGroups(); track group.label) {
+        @for (group of c.groups; track group.label) {
           <div class="tw:console-context-section">
             <p>{{ group.label }}</p>
             @for (item of group.items; track item.label) {
@@ -59,11 +35,9 @@
                 [routerLink]="item.path"
                 [queryParams]="item.section && item.section !== 'temas' ? { seccion: item.section } : {}"
                 [attr.aria-current]="isContextActive(item) ? 'page' : null"
-              ><ds-icon [name]="item.icon" [size]="1.25" /><span>{{ item.label }}</span></a>
+              ><ds-icon [name]="item.icon" [size]="1" [strokeWidth]="1.75" aria-hidden="true" /><span>{{ item.label }}</span></a>
             }
           </div>
-        } @empty {
-          <p class="tw:m-0 tw:px-4 tw:text-caption tw:text-navigation-muted" role="status">No hay ajustes que coincidan.</p>
         }
       </nav>
     </aside>
@@ -98,7 +72,7 @@
         [title]="warning.title"
       >
         {{ warning.message }}
-        <a dsBannerAction class="tw:console-action-secondary" routerLink="/plans">
+        <a dsLink variant="secondary" dsBannerAction routerLink="/plans">
           Ver planes
           <ds-icon name="chevronRight" [size]="0.85" />
         </a>
@@ -113,18 +87,18 @@
     @if (showAssistantFloat()) {
       <div class="tw:console-assistant-float">
         <app-assistant-composer
-          variant="compact"
+          variant="floating"
           inputId="console-assistant-float-input"
           ariaLabel="Ago Asistente"
           placeholder="Pregúntale a Ago"
           [value]="assistant.prompt()"
           (valueChange)="assistant.prompt.set($event)"
-          [active]="assistant.composerActive()"
           [docked]="assistant.open()"
           [busy]="assistant.drafting()"
           [dictating]="assistant.dictating()"
           [dictationSupported]="assistant.dictationSupported()"
           [dictationError]="assistant.dictationError()"
+          [maxlength]="assistant.promptLimit"
           [plusOpen]="assistant.plusOpen()"
           [plusItems]="assistant.plusItems"
           [generateApps]="assistant.generateApps()"
@@ -139,9 +113,8 @@
           (dictationStart)="assistant.startDictation()"
           (dictationCancel)="assistant.cancelDictation()"
           (dictationConfirm)="assistant.confirmDictation()"
+          (spoken)="assistant.onVoiceSubmitted($event)"
           (dockToggle)="assistant.toggleDock()"
-          (focused)="assistant.composerActive.set(true)"
-          (activated)="assistant.composerActive.set(true)"
         />
       </div>
     }
@@ -158,6 +131,7 @@
       (newChat)="assistant.resetChat()"
       (restoreConversation)="assistant.restoreConversation($event)"
       (sent)="assistant.onPanelSent($event)"
+      (spoken)="assistant.onVoiceSubmitted($event)"
       (plusAction)="assistant.onPlus($event)"
     />
   }
@@ -167,7 +141,7 @@
   <app-console-brand-row [compact]="!!compact" [mobile]="!!mobile" [contextLocked]="!!contextLocked" (toggled)="toggleNavigation()" (closed)="closeNavigation()" />
   <button
     type="button"
-    class="tw:console-rail-search-field tw:w-full"
+    class="tw:console-rail-search-field"
     aria-label="Buscar páginas y acciones"
     aria-haspopup="dialog"
     [class.tw:console-rail-search]="compact"
@@ -176,8 +150,8 @@
     consoleRailTooltipKeys="CTRL,K"
     [consoleRailTooltipWhen]="!!compact"
     (click)="closeNavigation(); openPalette()"
-  ><ds-icon name="search" [size]="1" />@if (!compact) { <span>Buscar</span><kbd>Ctrl K</kbd> }</button>
-  <app-console-navigation-links [groups]="navGroups()" [compact]="!!compact" [active]="navigationActive" (navigated)="closeNavigation()" />
+  ><ds-icon name="search" [size]="1" [strokeWidth]="1.75" />@if (!compact) { <span>Buscar</span><kbd>Ctrl K</kbd> }</button>
+  <app-console-navigation-links [groups]="navGroups()" [compact]="!!compact" [mobile]="!!mobile" [active]="navigationActive" (navigated)="closeNavigation()" />
   <div class="tw:relative tw:z-1 tw:mt-auto tw:grid tw:min-w-0 tw:grid-cols-1 tw:gap-0 tw:pt-2">
     <ul
       class="tw:m-0 tw:grid tw:list-none tw:gap-0 tw:p-0"
@@ -201,17 +175,14 @@
     </ul>
     <!-- Admin order: footer links + account ABOVE the hairline; trial/subscribe pinned below. -->
     <div
-      class="tw:min-w-0 tw:pt-2"
+      class="tw:mt-1 tw:min-w-0 tw:pt-2"
       [class.tw:px-3]="!compact"
-      [class.tw:mt-1]="!compact"
-      [class.tw:border-0]="!compact"
-      [class.tw:border-t]="!compact && !trialLabel()"
-      [class.tw:border-solid]="!compact && !trialLabel()"
-      [class.tw:border-navigation-border]="!compact && !trialLabel()"
+      [class.console-account-divider]="!compact && !trialLabel()"
       [class.tw:flex]="compact"
-      [class.tw:justify-center]="compact"
+      [class]="compact ? 'tw:ps-[var(--console-rail-inset)]' : ''"
     >
       <ds-menu
+        class="console-profile-menu"
         label="Menú de cuenta"
         [menuId]="'console-account-menu' + (mobile ? '-mobile' : '')"
         tone="navigation"
@@ -223,25 +194,24 @@
           <span class="tw:grid tw:size-5 tw:shrink-0 tw:place-items-center tw:rounded-[0.35rem] tw:bg-primary tw:text-[10px] tw:font-bold tw:text-ink" aria-hidden="true">{{ userInitials() || '·' }}</span>
           @if (!compact) {
             <span class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-[13px] tw:font-medium tw:text-[color:var(--ds-console-nav-text-active)]">{{ businessName() }}</span>
-            <ds-icon name="chevronUp" [size]="0.85" />
+            <ds-icon class="console-profile-menu__chevron" name="chevronDown" [size]="0.85" />
           }
         </span>
-        <div class="tw:console-account-menu__store" role="presentation">
+        <div class="tw:console-account-menu__profile" role="presentation">
           <span class="tw:console-account-menu__avatar" aria-hidden="true">{{ userInitials() || '·' }}</span>
-          <span class="tw:console-account-menu__store-name">{{ businessName() }}</span>
+          <span class="tw:console-account-menu__profile-copy">
+            <span class="tw:console-account-menu__store-name">{{ businessName() }}</span>
+            @if (userName()) { <span class="tw:console-account-menu__profile-name">{{ userName() }}</span> }
+            @if (userEmail()) { <span class="tw:console-account-menu__profile-email">{{ userEmail() }}</span> }
+          </span>
         </div>
         <div class="tw:console-account-menu__section" role="group" [attr.aria-label]="userName() || 'Cuenta'">
-          <div class="tw:console-account-menu__profile" role="presentation">
-            <span class="tw:console-account-menu__avatar tw:console-account-menu__avatar--sm" aria-hidden="true">{{ userInitials() || '·' }}</span>
-            <span class="tw:console-account-menu__profile-copy">
-              <span class="tw:console-account-menu__profile-name">{{ userName() || 'Tu cuenta' }}</span>
-              @if (userEmail()) { <span class="tw:console-account-menu__profile-email">{{ userEmail() }}</span> }
-            </span>
-          </div>
           @for (item of accountItems; track item.path) {
             <a role="menuitem" class="tw:console-account-menu__item" [routerLink]="item.path" (click)="closeNavigation()"><ds-icon [name]="item.icon" [size]="1" /><span>{{ item.label }}</span></a>
           }
           <ds-appearance [menuItem]="true" />
+        </div>
+        <div class="tw:console-account-menu__section" role="group" aria-label="Sesión">
           <button role="menuitem" type="button" class="tw:console-account-menu__item" (click)="logout()"><ds-icon name="logOut" [size]="1" /><span>Cerrar sesión</span></button>
         </div>
       </ds-menu>
@@ -254,7 +224,7 @@
       @if (!compact) {
         <div class="tw:console-trial-notice" role="status">
           <p class="tw:console-trial-notice__label">{{ notice.label }}</p>
-          <a routerLink="/plans" class="tw:console-trial-notice__cta" (click)="closeNavigation()">{{ notice.action }}</a>
+          <a dsLink variant="secondary" routerLink="/plans" class="tw:relative tw:z-1 tw:mt-3 tw:w-full" (click)="closeNavigation()">{{ notice.action }}</a>
         </div>
       } @else {
         <ul class="tw:m-0 tw:grid tw:list-none tw:justify-items-center tw:gap-0 tw:p-0" aria-label="Suscripción">
@@ -276,35 +246,52 @@
 
 @if (paletteOpen()) {
   <dialog dsModal (dsModalClose)="closePalette()" aria-labelledby="palette-title" class="tw:console-scope tw:console-search-overlay" (click)="closePalette()">
-    <div class="tw:console-search-panel" role="document" (click)="$event.stopPropagation()">
+    <div class="tw:console-search-panel" role="document" (click)="$event.stopPropagation()" (keydown.escape)="closeSearchFilters($event)">
       <h2 id="palette-title" class="tw:sr-only">Buscar en {{ businessName() }}</h2>
       <div class="tw:console-search-panel__input-row">
         <ds-icon name="search" [size]="1.25" />
-        <input id="console-search" type="search" role="combobox" aria-label="Buscar" aria-autocomplete="list" aria-controls="console-search-results" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="2000" [attr.aria-expanded]="searchResults().length > 0" [attr.aria-activedescendant]="selectedSearchResult() ? 'search-result-' + paletteIndex() : null" class="tw:console-search-panel__input" placeholder="Buscar" [value]="paletteQuery()" (input)="onPaletteQuery($any($event.target).value)" (keydown)="onSearchKey($event)" autofocus />
+        @if (activeSearchFilter(); as filter) {
+          <button type="button" class="tw:console-search-panel__chip" [attr.aria-label]="'Quitar filtro: ' + filter.label" (click)="setSearchFilter('todos')">
+            {{ filter.label }} <ds-icon name="x" [size]="0.875" />
+          </button>
+        }
+        <input #searchInput id="console-search" type="search" role="combobox" aria-label="Buscar" aria-autocomplete="list" [attr.aria-controls]="paletteFiltersOpen() ? null : 'console-search-results'" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="2000" [attr.aria-expanded]="!paletteFiltersOpen() && searchResults().length > 0" [attr.aria-activedescendant]="!paletteFiltersOpen() && selectedSearchResult() ? 'search-result-' + activeSearchIndex() : null" class="tw:console-search-panel__input" placeholder="Buscar" [value]="paletteQuery()" (input)="onPaletteQuery(searchInput.value)" (keydown)="onSearchKey($event)" autofocus />
+        @if (paletteQuery()) {
+          <button type="button" class="tw:console-search-panel__icon-btn" aria-label="Limpiar búsqueda" (click)="clearPaletteQuery()"><ds-icon name="x" [size]="1" /></button>
+        }
         <button type="button" class="tw:console-search-panel__icon-btn" aria-label="Filtros" aria-controls="console-search-filters" [attr.aria-expanded]="paletteFiltersOpen()" (click)="paletteFiltersOpen.set(!paletteFiltersOpen())"><ds-icon name="slidersHorizontal" [size]="1" /></button>
       </div>
-      <div id="console-search-filters" class="tw:console-search-panel__chips" aria-label="Filtrar búsqueda">
-        @for (filter of searchFilters; track filter.id) {
-          @if (filter.id !== 'todos') {
-            <button type="button" class="tw:console-search-panel__chip" [attr.aria-pressed]="paletteFilter() === filter.id" (click)="setSearchFilter(paletteFilter() === filter.id ? 'todos' : filter.id)">{{ filter.label }}</button>
+      @if (!paletteFiltersOpen() && !activeSearchFilter() && !paletteQuery().trim()) {
+        <div class="tw:console-search-panel__chips" role="group" aria-label="Categorías de búsqueda">
+          @for (filter of searchFilters; track filter.id) {
+            @if (filter.id !== 'todos') {
+              <button type="button" class="tw:console-search-panel__chip" (click)="setSearchFilter(filter.id)">{{ filter.label }}</button>
+            }
           }
-        }
-      </div>
+        </div>
+      }
       <div class="tw:console-search-panel__body">
-        @if (paletteLoading() && (paletteQuery() || paletteFilter() === 'productos')) {
-          <p class="tw:console-search-panel__status" role="status" aria-busy="true">Buscando…</p>
-        }
-        @if (paletteError() && (paletteFilter() === 'productos' || paletteQuery())) {
-          <div class="tw:console-search-panel__status" role="status">
-            <span>No pudimos consultar los productos.</span>
-            <button type="button" class="tw:console-search-panel__chip" (click)="loadSearchProducts()">Reintentar</button>
-          </div>
-        }
-        @if (searchResults().length) {
-          <div id="console-search-results" role="listbox" aria-label="Resultados de búsqueda" class="tw:console-search-panel__results">
+        <div id="console-search-filters" class="tw:console-search-panel__results" role="group" aria-labelledby="console-search-filter-label" [hidden]="!paletteFiltersOpen()">
+          <p id="console-search-filter-label" class="tw:console-search-panel__group">Filtrar por</p>
+          @for (filter of searchFilters; track filter.id) {
+            <button type="button" class="tw:console-search-panel__result" [class.is-active]="paletteFilter() === filter.id" [attr.aria-pressed]="paletteFilter() === filter.id" (click)="setSearchFilter(filter.id)">{{ filter.label }}</button>
+          }
+        </div>
+        @if (!paletteFiltersOpen()) {
+          @if (paletteLoading() && searchShowsCatalog()) {
+            <p class="tw:console-search-panel__status" role="status">Buscando productos…</p>
+          }
+          @if (paletteError() && searchShowsCatalog()) {
+            <div class="tw:console-search-panel__status" role="status">
+              <span>No pudimos consultar los productos.</span>
+              <button type="button" class="tw:console-search-panel__chip" (click)="loadSearchProducts()">Reintentar</button>
+            </div>
+          }
+          <div id="console-search-results" role="listbox" aria-label="Resultados de búsqueda" class="tw:console-search-panel__results" [hidden]="!searchResults().length">
+            @let showingRecent = !paletteQuery().trim() && paletteFilter() === 'todos';
             @for (action of searchResults(); track action.id; let i = $index) {
-              @if (i === 0 || action.id.startsWith('product-') !== searchResults()[i - 1].id.startsWith('product-')) {
-                <p class="tw:console-search-panel__group" role="presentation">{{ action.id.startsWith('product-') ? 'Productos' : (!paletteQuery() && paletteFilter() === 'todos' ? 'Recientes' : 'Páginas y acciones') }}</p>
+              @if (i === 0 || (!showingRecent && action.id.startsWith('product-') !== searchResults()[i - 1].id.startsWith('product-'))) {
+                <p class="tw:console-search-panel__group" role="presentation">{{ showingRecent ? 'Recientes' : action.id.startsWith('product-') ? 'Productos' : 'Páginas y acciones' }}</p>
               }
               <button type="button" role="option" [id]="'search-result-' + i" [attr.aria-selected]="selectedSearchResult()?.id === action.id" tabindex="-1" class="tw:console-search-panel__result" [class.is-active]="selectedSearchResult()?.id === action.id" (click)="runPaletteAction(action)">
                 <ds-icon [name]="action.icon" [size]="1" />
@@ -315,20 +302,23 @@
               </button>
             }
           </div>
-        } @else if (!paletteLoading()) {
-          <div id="console-search-results" class="tw:console-search-panel__empty" role="status">
-            @if (!paletteQuery() && paletteFilter() === 'todos') {
-              <p>Busca cualquier cosa en {{ businessName() }}</p>
-            } @else {
-              <p>No encontramos coincidencias</p>
-            }
-          </div>
+          @if (!searchResults().length && !(searchShowsCatalog() && (paletteLoading() || paletteError()))) {
+            <div class="tw:console-search-panel__empty" role="status">
+              @if (!paletteQuery().trim() && paletteFilter() === 'todos') {
+                <p>Encuentra productos, secciones y ajustes.</p>
+              } @else {
+                <p>No encontramos coincidencias</p>
+              }
+            </div>
+          }
         }
       </div>
       <footer class="tw:console-search-panel__footer">
-        <button type="button" class="tw:console-search-panel__open" [disabled]="!selectedSearchResult()" (click)="selectedSearchResult() && runPaletteAction(selectedSearchResult()!)">
+        <span class="tw:console-search-panel__keys" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> Navegar</span>
+        <button type="button" class="tw:console-search-panel__icon-btn tw:ml-auto" aria-label="Cerrar búsqueda" (click)="closePalette()"><ds-icon name="x" [size]="1" /></button>
+        <button type="button" class="tw:console-search-panel__open" [disabled]="paletteFiltersOpen() || !selectedSearchResult()" (click)="openSelectedSearchResult()">
           <span>Abrir</span>
-          <kbd>↵</kbd>
+          <kbd aria-hidden="true">↵</kbd>
         </button>
       </footer>
     </div>

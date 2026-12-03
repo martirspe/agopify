@@ -42,7 +42,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
                 <span class="ds-page-header__back-fill" aria-hidden="true"></span>
                 <span class="ds-page-header__back-ring" aria-hidden="true"></span>
                 <span class="ds-page-header__back-content" aria-hidden="true">
-                  <ds-icon name="chevronLeft" [size]="1.25" />
+                  <ds-icon name="chevronLeft" [size]="1" />
                 </span>
               </a>
             } @else {
@@ -56,7 +56,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
                 <span class="ds-page-header__back-fill" aria-hidden="true"></span>
                 <span class="ds-page-header__back-ring" aria-hidden="true"></span>
                 <span class="ds-page-header__back-content" aria-hidden="true">
-                  <ds-icon name="chevronLeft" [size]="1.25" />
+                  <ds-icon name="chevronLeft" [size]="1" />
                 </span>
               </button>
             }
@@ -76,7 +76,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
                   >
                     @if (icon(); as iconName) {
                       <span class="ds-page-header__crumb-icon" aria-hidden="true">
-                        <ds-icon [name]="iconName" [size]="1.25" />
+                        <ds-icon [name]="iconName" [size]="0.875" />
                       </span>
                     }
                     <span class="ds-page-header__crumb-label">{{ parent }}</span>
@@ -90,7 +90,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
                   >
                     @if (icon(); as iconName) {
                       <span class="ds-page-header__crumb-icon" aria-hidden="true">
-                        <ds-icon [name]="iconName" [size]="1.25" />
+                        <ds-icon [name]="iconName" [size]="0.875" />
                       </span>
                     }
                     <span class="ds-page-header__crumb-label">{{ parent }}</span>
@@ -103,7 +103,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
           } @else {
             @if (icon(); as iconName) {
               <span class="ds-page-header__icon" aria-hidden="true">
-                <ds-icon [name]="iconName" [size]="1.25" />
+                <ds-icon [name]="iconName" [size]="1" />
               </span>
             }
             <h1 class="ds-page-header__title">{{ title() }}</h1>
@@ -124,11 +124,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       padding: 0;
     }
 
-    /*
-     * Admin .page-header (admin-next, measured): sticky 52px, transparent host,
-     * ::before workspace fill + ::after 1px hairline only when scrolled
-     * (dsStickyEdge ↔ Shopify scroll() timeline on ::after).
-     */
+    /* The workspace surface is stable. Only the divider responds to scroll. */
     .ds-page-header {
       /* Defeat console touch-target 2rem so header controls stay Admin 28px. */
       --ds-touch-target: 1.75rem;
@@ -145,36 +141,24 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       margin: 0;
       padding: 0;
       box-sizing: border-box;
-      background: transparent;
+      background: var(--ds-console-workspace-bg, var(--ds-color-surface));
       overflow: visible;
       border-block-end: 0;
-    }
-
-    .ds-page-header::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      background: var(--ds-console-workspace-bg, #fff);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity var(--ds-motion-fast, 120ms) var(--ds-ease-out, ease);
     }
 
     .ds-page-header::after {
       content: '';
       position: absolute;
       inset-inline: 0;
-      top: calc(var(--ds-page-header-height) - var(--ds-border-width));
-      height: 1px;
+      inset-block-end: 0;
+      block-size: var(--ds-border-width);
       z-index: 1;
-      background: var(--ds-page-header-divider, rgb(0 0 0 / 7%));
+      background: var(--ds-page-header-divider, var(--ds-color-divider));
       opacity: 0;
       pointer-events: none;
       transition: opacity var(--ds-motion-fast, 120ms) var(--ds-ease-out, ease);
     }
 
-    .ds-page-header.ds-sticky-edge--scrolled::before,
     .ds-page-header.ds-sticky-edge--scrolled::after {
       opacity: 1;
     }
@@ -230,8 +214,8 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
     }
 
     /*
-     * Admin circular back: secondary icon-only 28×28, pad 4, icon 20,
-     * white fill + soft ring shadow. !important beats console touch min-height.
+     * Circular back: 28px control with a 16px glyph.
+     * !important beats console touch min-height.
      */
     .ds-page-header__back {
       position: relative;
@@ -286,17 +270,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 1.25rem;
-      height: 1.25rem;
       line-height: 0;
-    }
-
-    .ds-page-header__back-content ds-icon,
-    .ds-page-header__back-content .ds-icon,
-    .ds-page-header__back-content svg {
-      display: block;
-      width: 1.25rem;
-      height: 1.25rem;
     }
 
     .ds-page-header__back:hover:not(:disabled):not(.is-disabled) .ds-page-header__back-fill {
@@ -341,8 +315,8 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       background: none;
       color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
       font-family: var(--ds-font-console, var(--ds-font-ui));
-      font-size: 0.8125rem; /* 13px */
-      font-weight: 500;
+      font-size: var(--ds-console-type-page);
+      font-weight: 400;
       line-height: 1.25rem; /* 20px */
       letter-spacing: -0.01em;
       text-decoration: none;
@@ -367,23 +341,14 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       pointer-events: none;
     }
 
-    .ds-page-header__crumb-icon {
+    .ds-page-header__crumb-icon,
+    .ds-page-header__icon {
       display: inline-flex;
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
-      width: 1.25rem;
-      height: 1.25rem;
       line-height: 0;
       color: inherit;
-    }
-
-    .ds-page-header__crumb-icon ds-icon,
-    .ds-page-header__crumb-icon .ds-icon,
-    .ds-page-header__crumb-icon svg {
-      display: block;
-      width: 1.25rem;
-      height: 1.25rem;
     }
 
     .ds-page-header__crumb-label {
@@ -406,22 +371,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
     }
 
     .ds-page-header__icon {
-      display: inline-flex;
-      flex-shrink: 0;
-      align-items: center;
-      justify-content: center;
-      width: 1.25rem;
-      height: 1.25rem;
-      line-height: 0;
       color: var(--ds-console-text, var(--ds-color-text-primary));
-    }
-
-    .ds-page-header__icon ds-icon,
-    .ds-page-header__icon .ds-icon,
-    .ds-page-header__icon svg {
-      display: block;
-      width: 1.25rem;
-      height: 1.25rem;
     }
 
     /* Admin h1.heading.has-breadcrumbs: 13px / 500 / line-height 28px */
@@ -430,7 +380,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       min-width: 0;
       overflow: hidden;
       font-family: var(--ds-font-console, var(--ds-font-ui));
-      font-size: 0.8125rem; /* 13px */
+      font-size: var(--ds-console-type-page);
       font-weight: var(--ds-console-type-page-weight, 500);
       line-height: 1.75rem; /* 28px */
       letter-spacing: -0.01em;
@@ -473,10 +423,6 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
     @media (max-width: 40rem) {
       .ds-page-header__actions {
         max-width: min(62%, 100%);
-      }
-
-      .ds-page-header__title {
-        font-size: 0.8125rem;
       }
     }
 
@@ -522,7 +468,7 @@ export class DsPageHeaderComponent {
    * strip (Productos / Admin index chrome). Put helper copy in the page body.
    */
   readonly description = input<string | null>(null);
-  /** Optional leading glyph (20×20). With parentTitle, sits on the parent crumb. */
+  /** Optional 16px leading glyph. With parentTitle, uses 14px on the parent crumb. */
   readonly icon = input<DsIconName | null>(null);
   /**
    * Parent section label shown before `/` (e.g. Productos). When set, renders the

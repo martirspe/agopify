@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent } from '@agopify/ui';
+import { DsLinkComponent, DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent } from '@agopify/ui';
 import type { PlatformOverview } from '../../core/api/platform-api.service';
 import { MetricsChartDirective } from '../../shared/metrics-chart.directive';
 
@@ -15,6 +15,7 @@ const states = [
 @Component({
   selector: 'app-platform-overview',
   imports: [
+    DsLinkComponent,
     DatePipe,
     NgTemplateOutlet,
     RouterLink,

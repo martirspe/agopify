@@ -1,25 +1,37 @@
-<ds-form-section title="Pagos con verificación manual" icon="wallet" description="Cobra directamente en tu cuenta. Confirma cada abono desde Pedidos antes de preparar la compra.">
+<ds-form-section title="Pagos manuales" icon="wallet" description="Ofrece pagos por QR o transferencia en tu tienda. Verifica cada abono en Pedidos antes de preparar el pedido.">
   @if (loading()) {
-    <p role="status">Cargando medios de pago…</p>
+    <div class="tw:console-list-skeleton" role="status" aria-busy="true" aria-label="Cargando medios de pago">
+      @for (row of [1, 2, 3]; track row) { <div aria-hidden="true"></div> }
+    </div>
   } @else if (loadFailed()) {
-    <p role="alert">No pudimos cargar los medios de pago.</p>
-    <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
+    <div class="manual-method__header">
+      <p class="tw:m-0 tw:text-sm" role="alert">No pudimos cargar los pagos manuales.</p>
+      <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
+    </div>
   } @else {
-    <form class="tw:grid tw:gap-4" (ngSubmit)="save()">
+    <form class="manual-payments" (ngSubmit)="save()">
+      @if (!canManage()) {
+        <p class="tw:m-0 tw:text-sm tw:text-muted">Solo el propietario o un administrador puede editar estos medios de pago.</p>
+      }
       @for (method of methods(); track method.kind) {
         <fieldset class="manual-method" [disabled]="!canManage() || saving() || readingQr()">
           <legend class="tw:sr-only">{{ method.label }}</legend>
           <ds-checkbox>
-            <input type="checkbox" [name]="method.kind" [(ngModel)]="method.enabled" (ngModelChange)="success.set('')" />
-            <span>{{ method.label }}</span>
+            <input type="checkbox" [name]="method.kind" [(ngModel)]="method.enabled" (ngModelChange)="success.set('')" [attr.aria-describedby]="method.kind + '-description'" />
+            <span class="tw:font-semibold">{{ method.label }}</span>
           </ds-checkbox>
+          <p class="manual-method__description" [id]="method.kind + '-description'">
+            {{ method.kind === 'bank_transfer' ? 'El cliente elige una cuenta bancaria al pagar.' : 'El cliente escanea tu código QR al pagar.' }}
+          </p>
           @if (method.enabled) {
             @if (method.kind === 'bank_transfer') {
               <div class="manual-method__details">
                 <div class="manual-method__header">
                   <div>
                     <strong>Cuentas bancarias</strong>
-                    <p>El cliente elegirá una cuenta al pagar.</p>
+                    @if (!method.bankAccounts.length) {
+                      <p>Añade al menos una cuenta para ofrecer este medio de pago.</p>
+                    }
                   </div>
                   <ds-button type="button" variant="secondary" [disabled]="!canManage() || saving() || method.bankAccounts.length >= 10" (click)="addAccount(method)">
                     <ds-icon name="plus" /> Añadir cuenta
@@ -49,8 +61,6 @@
                     </div>
                     <p>Completa al menos el número de cuenta o el CCI.</p>
                   </div>
-                } @empty {
-                  <p>Agrega una cuenta para activar la transferencia bancaria.</p>
                 }
               </div>
             } @else {
@@ -82,7 +92,9 @@
       @if (error(); as message) { <p class="tw:feedback tw:feedback-danger" role="alert">{{ message }}</p> }
       @if (success(); as message) { <p class="tw:feedback tw:feedback-success" role="status">{{ message }}</p> }
       @if (canManage()) {
-        <div><ds-button type="submit" variant="secondary" [disabled]="saving() || readingQr()">{{ saving() ? 'Guardando…' : 'Guardar pagos manuales' }}</ds-button></div>
+        <div class="manual-payments__actions">
+          <ds-button type="submit" variant="secondary" [disabled]="saving() || readingQr()">{{ saving() ? 'Guardando…' : 'Guardar pagos manuales' }}</ds-button>
+        </div>
       }
     </form>
   }

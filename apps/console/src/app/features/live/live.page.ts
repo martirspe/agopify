@@ -16,6 +16,7 @@ import {
   DsEmptyStateComponent,
   DsIconComponent,
   DsPageHeaderComponent,
+  DsSelectComponent,
 } from '@agopify/ui';
 import {
   LiveApiService,
@@ -84,6 +85,7 @@ export function parseLiveUpdate(block: string): InboxStreamEvent | null {
     DsEmptyStateComponent,
     DsIconComponent,
     DsPageHeaderComponent,
+    DsSelectComponent,
     IntegrationGateComponent,
   ],
   templateUrl: './live.page.html',

@@ -1,0 +1,49 @@
+<button
+  type="button"
+  class="voice-button ac__btn"
+  aria-label="Hablar con Ago"
+  aria-haspopup="dialog"
+  [title]="supported() ? 'Hablar con Ago' : 'La voz no está disponible en este navegador'"
+  [disabled]="disabled() || !supported()"
+  (click)="start()"
+>
+  <ds-icon name="audioLines" [size]="1" />
+</button>
+
+@if (open()) {
+  <dialog dsModal class="voice-dialog" [class.voice-dialog--expanded]="expanded()" aria-label="Hablar con Ago" (dsModalClose)="cancel()">
+    <header class="voice-dialog__header">
+      <button type="button" class="call-icon ac__btn" [attr.aria-label]="expanded() ? 'Restaurar vista' : 'Ampliar vista'" (click)="toggleExpanded()">
+        <ds-icon [name]="expanded() ? 'minimize2' : 'maximize2'" [size]="1" />
+      </button>
+      <button type="button" class="call-icon ac__btn" aria-label="Cerrar vista de voz" (click)="cancel()">
+        <ds-icon name="x" [size]="1" />
+      </button>
+    </header>
+    <div class="voice-dialog__content">
+      <div class="voice-dialog__avatar" [class.is-listening]="active()" aria-hidden="true">
+        <ds-icon name="sparkles" [size]="1.8" />
+      </div>
+      <h2>Hablar con Ago</h2>
+      @if (error(); as message) {
+        <p class="voice-dialog__status" role="alert">{{ message }}</p>
+      } @else {
+        <p class="voice-dialog__status" role="status">{{ active() ? 'Escuchando…' : 'Micrófono en pausa' }}</p>
+      }
+      @if (transcript(); as text) {
+        <section class="voice-dialog__transcript" aria-label="Transcripción" tabindex="0">{{ text }}</section>
+      }
+    </div>
+    <footer class="voice-dialog__footer">
+      <div class="voice-dialog__actions">
+        <button type="button" class="call-icon call-icon--large ac__btn" autofocus [attr.aria-label]="active() ? 'Pausar micrófono' : 'Activar micrófono'" (click)="toggleMicrophone()">
+          <ds-icon [name]="active() ? 'mic' : 'micOff'" [size]="1.25" />
+        </button>
+        <button type="button" class="call-icon call-icon--large call-icon--end ac__btn" aria-label="Terminar llamada" (click)="cancel()">
+          <ds-icon name="phoneOff" [size]="1.25" />
+        </button>
+      </div>
+      <ds-button type="button" label="Enviar a Ago" [disabled]="!transcript().trim() || disabled() || !!error()" (click)="confirm()">Enviar a Ago</ds-button>
+    </footer>
+  </dialog>
+}

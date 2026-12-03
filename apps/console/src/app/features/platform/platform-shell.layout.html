@@ -1,7 +1,8 @@
 <app-console-workspace [collapsed]="collapsed()">
   <a
+    dsLink
     href="#platform-main"
-    class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50 tw:console-action-link"
+    class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50"
     >Saltar al contenido</a
   >
   <app-console-sidebar [navigation]="navigation" [collapsed]="collapsed()" [mobileOpen]="mobileNavOpen()" (closed)="mobileNavOpen.set(false)" />
@@ -42,7 +43,7 @@
   />
   <button
     type="button"
-    class="tw:console-rail-search-field tw:w-full"
+    class="tw:console-rail-search-field"
     aria-label="Buscar páginas y acciones"
     aria-haspopup="dialog"
     [class.tw:console-rail-search]="compact"
@@ -52,7 +53,7 @@
     [consoleRailTooltipWhen]="!!compact"
     (click)="openSearch()"
   >
-    <ds-icon name="search" [size]="1" />
+    <ds-icon name="search" [size]="1" [strokeWidth]="1.75" />
     @if (!compact) {
       <span>Buscar</span><kbd>Ctrl K</kbd>
     }
@@ -66,11 +67,10 @@
   />
   <div class="tw:relative tw:z-1 tw:mt-auto tw:grid tw:min-w-0 tw:grid-cols-1 tw:gap-0 tw:pt-2">
     <div
-      class="tw:min-w-0 tw:pt-2"
+      class="tw:mt-1 tw:min-w-0 tw:pt-2"
       [class.tw:px-3]="!compact"
-      [class.tw:mt-1]="!compact"
       [class.tw:flex]="compact"
-      [class.tw:justify-center]="compact"
+      [class]="compact ? 'tw:ps-[var(--console-rail-inset)]' : ''"
     >
       <ds-menu
         label="Menú de cuenta"

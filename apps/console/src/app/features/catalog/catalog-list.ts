@@ -6,6 +6,7 @@ export type CatalogListState = {
   status: 'todos' | 'activo' | 'borrador' | 'archivado' | 'disponibles' | 'pausados';
   publication: 'todos' | 'visibles' | 'ocultos' | 'whatsapp' | 'instagram';
   inventory?: 'todos' | 'agotados';
+  hideArchived?: boolean;
   sort: 'recientes' | 'antiguos' | 'nombre' | 'nombre-desc';
   page: number;
   pageSize: number;
@@ -33,6 +34,7 @@ export function filterCatalog(products: ProductDto[], state: CatalogListState): 
   return products.filter(product => {
     if (kind && product.kind !== kind) return false;
     const status = product.status ?? (product.isAvailable ? 'ACTIVE' : 'DRAFT');
+    if (state.hideArchived && state.status !== 'archivado' && status === 'ARCHIVED') return false;
     if (state.status === 'activo' && status !== 'ACTIVE') return false;
     if (state.status === 'borrador' && status !== 'DRAFT') return false;
     if (state.status === 'archivado' && status !== 'ARCHIVED') return false;

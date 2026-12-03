@@ -1,11 +1,8 @@
 <div
-  class="tw:relative tw:z-1 tw:console-rail-logo-row tw:flex tw:h-10 tw:items-center tw:gap-1"
-  [attr.data-compact]="compact() || null"
-  [class.tw:mb-1]="!compact()"
+  class="tw:relative tw:z-1 tw:mb-0.5 tw:flex tw:h-10 tw:items-center tw:gap-1"
   [class.tw:justify-between]="!compact()"
-  [class.tw:justify-center]="compact()"
   [class.tw:px-3]="!compact()"
-  [class.tw:px-0]="compact()"
+  [class]="compact() ? 'tw:ps-[calc((var(--ds-console-rail-width)-var(--ds-console-nav-row-height))/2)]' : ''"
 >
   @if (compact()) {
     @if (contextLocked()) {
@@ -17,7 +14,7 @@
         <span class="tw:console-rail-expand__brand"><ds-icon name="sparkles" [size]="1.05" /></span>
       </span>
     } @else {
-      <!-- condensed: brand mark + expand icon on hover (60×40 row, control 32×30). -->
+      <!-- Anchor the compact control to the rail's final width. -->
       <button
         type="button"
         class="tw:console-rail-expand"

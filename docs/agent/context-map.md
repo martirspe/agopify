@@ -38,6 +38,9 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- La consola de negocio y Operaciones usa Inter variable local para UI y títulos; la sección Identidad visual de la constitución recoge Manrope y Satoshi para la marca.
+
+- La consola aplica un radio de 12 px a las tarjetas densas mediante `console-scope`; Inicio usa el radio de 20 px de `--ds-console-home-card-radius`.
 - The local runner starts API, marketing, console and store. Prisma deploy applies `0001_init` plus subsequent migrations. The test runner cleans up PostgreSQL and Qdrant but can leave test Redis active.
 - La bandeja conserva el estado de IA al enviar un mensaje manual. El operador toma el control con «Pausar IA» y el gateway verifica esa pausa antes de reservar o responder. Las referencias anteriores a la pausa automática al escribir describen otro comportamiento.
 - El router de modelos vive en `apps/api/src/ai-models/` y atiende a Ventas, Ago Asistente y Ago Guía. El mapa inicial de `docs/ai-core/REPOSITORY_AUDIT.md` conserva la ubicación anterior bajo `agent-runtime/models/`.

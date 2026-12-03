@@ -7,10 +7,7 @@ import {
   input,
 } from '@angular/core';
 
-/**
- * -style condensed-rail tooltip (dark chip + optional KeyboardKey badges).
- * Positions to the right of the host; delays like console (~100ms).
- */
+/** Labels and optional keyboard shortcuts for sidebar controls. */
 @Directive({
   selector: '[consoleRailTooltip]',
   standalone: true,
@@ -26,6 +23,7 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   readonly consoleRailTooltipWhen = input(true);
 
   private tip: HTMLElement | null = null;
+  private railObserver: ResizeObserver | null = null;
   private showTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly delayMs = 100;
 
@@ -38,6 +36,8 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
 
   @HostListener('pointerleave')
   @HostListener('pointerdown')
+  @HostListener('keydown.escape')
+  @HostListener('blur')
   onLeave(): void {
     this.clearTimer();
     this.hide();
@@ -47,11 +47,6 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   onFocus(): void {
     if (!this.consoleRailTooltipWhen()) return;
     this.show();
-  }
-
-  @HostListener('blur')
-  onBlur(): void {
-    this.hide();
   }
 
   ngOnDestroy(): void {
@@ -68,10 +63,9 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
 
   private show(): void {
     const label = this.consoleRailTooltip().trim();
-    if (!label) return;
- // One tip at a time ( popover behavior).
+    if (!this.consoleRailTooltipWhen() || !label) return;
+    this.hide();
     document.querySelectorAll('[data-console-rail-tooltip]').forEach((node) => node.remove());
-    this.tip = null;
 
     const tip = document.createElement('div');
     tip.className = 'console-rail-tooltip';
@@ -101,26 +95,26 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
 
     document.body.appendChild(tip);
     this.tip = tip;
-    this.position(tip);
+    const rail = this.host.nativeElement.closest('#console-navigation');
+    this.position(tip, rail);
+    if (rail && typeof ResizeObserver !== 'undefined') {
+      this.railObserver = new ResizeObserver(() => this.position(tip, rail));
+      this.railObserver.observe(rail);
+    }
   }
 
-  private position(tip: HTMLElement): void {
+  private position(tip: HTMLElement, rail: Element | null): void {
+    if (!tip.isConnected) return;
     const rect = this.host.nativeElement.getBoundingClientRect();
     const tipRect = tip.getBoundingClientRect();
-    /*
- anchors past the full rail column (60px), not the 32px control:
- tip x≈65 → gap ≈5px after rail.right. Positioning from control.right
- (e.g. 46+8=54) overlaps the rail and “chocan”.
- */
-    const rail = this.host.nativeElement.closest('#console-navigation');
-    const railRight = rail?.getBoundingClientRect().right ?? rect.right;
- const gap = 5; /* : tip at 65 after rail 60 */
-    let left = Math.max(rect.right, railRight) + gap;
+    const railRect = rail?.getBoundingClientRect();
+    const gap = 6;
+    let left = Math.max(rect.right, railRect?.right ?? rect.right) + gap;
     let top = rect.top + (rect.height - tipRect.height) / 2;
 
     const maxLeft = window.innerWidth - tipRect.width - 8;
     if (left > maxLeft) {
-      left = Math.max(8, Math.min(rect.left, rail?.getBoundingClientRect().left ?? rect.left) - tipRect.width - gap);
+      left = Math.max(8, Math.min(rect.left, railRect?.left ?? rect.left) - tipRect.width - gap);
     }
     top = Math.min(Math.max(8, top), window.innerHeight - tipRect.height - 8);
 
@@ -129,6 +123,8 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   }
 
   private hide(): void {
+    this.railObserver?.disconnect();
+    this.railObserver = null;
     this.tip?.remove();
     this.tip = null;
   }

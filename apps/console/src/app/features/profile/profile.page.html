@@ -48,7 +48,7 @@
                   @if (emailAvailable()) {
                     <ds-button variant="secondary" [disabled]="busy() || loadError()" (click)="verifyEmail()">Enviar enlace de verificación</ds-button>
                   }
-                  <a routerLink="/auth/verify-email" class="tw:console-action-secondary">Verificar con código</a>
+                  <a dsLink variant="secondary" routerLink="/auth/verify-email">Verificar con código</a>
                 </div>
               }
             </section>
@@ -216,8 +216,8 @@
               </div>
               @if (isManager) {
                 <nav class="tw:flex tw:flex-wrap tw:gap-2" aria-label="Accesos del negocio">
-                  <a routerLink="/settings" class="tw:console-action-secondary">Ajustes del negocio</a>
-                  <a routerLink="/team" class="tw:console-action-secondary">Equipo</a>
+                  <a dsLink variant="secondary" routerLink="/settings">Ajustes del negocio</a>
+                  <a dsLink variant="secondary" routerLink="/team">Equipo</a>
                 </nav>
               }
             </ds-form-section>
@@ -245,7 +245,7 @@
                 {{ p.emailVerifiedAt ? 'Correo confirmado' : 'Correo por confirmar' }}
               </span>
               @if (!p.emailVerifiedAt) {
-                <a routerLink="/profile/security" class="tw:console-action-secondary">Verificar correo</a>
+                <a dsLink variant="secondary" routerLink="/profile/security">Verificar correo</a>
               }
             </div>
           </div>

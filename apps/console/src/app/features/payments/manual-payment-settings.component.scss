@@ -1,8 +1,25 @@
+.manual-payments {
+  display: grid;
+}
+
+.manual-payments__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: var(--ds-space-3);
+}
+
 .manual-method {
   min-inline-size: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--ds-space-3) 0;
   border: 0;
+  border-block-end: var(--ds-border-width) solid var(--ds-color-divider);
+}
+
+.manual-method__description {
+  margin: var(--ds-space-1) 0 0;
+  color: var(--ds-color-text-secondary);
+  font-size: 0.8125rem;
 }
 
 .manual-method__details,
@@ -13,7 +30,10 @@
 }
 
 .manual-method__details {
-  padding-block-start: var(--ds-space-3);
+  margin-block-start: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-bg);
 }
 
 .manual-method__field,
@@ -35,6 +55,7 @@
 .qr-attachment__text > span {
   margin: 0;
   color: var(--ds-color-text-secondary);
+  font-size: 0.8125rem;
 }
 
 .bank-account,
@@ -64,8 +85,7 @@
 
 .qr-attachment:hover:not(:has(input:disabled)),
 .qr-attachment:focus-within {
-  border-color: currentColor;
-  background: var(--ds-color-bg);
+  background: var(--ds-color-surface-hover);
 }
 
 .qr-attachment:focus-within {

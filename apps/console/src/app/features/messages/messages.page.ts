@@ -29,6 +29,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { auditTime, tap } from 'rxjs';
 import { InboxStreamService } from '../../core/api/inbox-stream.service';
+import { ChatComposerInputDirective } from '../../shared/chat-composer-input.directive';
+import { ChatVoiceButton } from '../get-started/chat-voice-button';
+import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
 import {
   ConversationDetail,
   ConversationListItem,
@@ -54,6 +57,8 @@ const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
     ReactiveFormsModule,
     DatePipe,
     RouterLink,
+    ChatComposerInputDirective,
+    ChatVoiceButton,
     DsButtonComponent,
     DsCheckboxComponent,
     DsEmptyStateComponent,
@@ -76,6 +81,7 @@ export class MessagesPage {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly assistant = inject(ConsoleAssistantLayoutService);
   private readonly inboxStream = inject(InboxStreamService);
   private readonly messageList = viewChild<ElementRef<HTMLElement>>('messageList');
   private readonly inboxSearch = viewChild<ElementRef<HTMLInputElement>>('inboxSearch');
@@ -609,12 +615,18 @@ export class MessagesPage {
   }
 
   preview(item: ConversationListItem): string {
-    return item.messages[0]?.body ?? 'Sin mensajes';
+    return item.messages[0]?.body.replace(/(^|\s)([*_~])([^\s*_~](?:[^\n]*?[^\s*_~])?)\2(?=\s|[.,;:!?·)]|$)/g, '$1$3').replace(/\s+/g, ' ').trim() || 'Sin mensajes';
   }
 
   initials(item: ConversationListItem | ConversationDetail): string {
-    const names = item.contactName?.trim().split(/\s+/).filter(Boolean);
-    if (names?.length) return names.slice(0, 2).map(name => Array.from(name)[0]).join('').toUpperCase();
+    const initials = item.contactName
+      ?.replace(/\([^)]*\)/gu, ' ')
+      .split(/\s+/u)
+      .flatMap((word) => word.match(/\p{L}\p{M}*/u) ?? [])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
+    if (initials) return initials;
     return item.contactPhone?.replace(/\D/g, '').slice(-2) || '?';
   }
 

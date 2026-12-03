@@ -22,11 +22,14 @@ import {
   PlaygroundMessageDto,
   PlaygroundSessionDto,
 } from '../../core/api/agents-api.service';
+import { ChatComposerInputDirective } from '../../shared/chat-composer-input.directive';
+import { ChatVoiceButton } from '../get-started/chat-voice-button';
+import { ConsoleVoicePlayback } from '../get-started/console-voice-playback';
 
 @Component({
   selector: 'app-seller-playground',
   standalone: true,
-  imports: [DatePipe, NgTemplateOutlet, DsBannerComponent, DsButtonComponent, DsChoiceCardComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective],
+  imports: [DatePipe, NgTemplateOutlet, ChatComposerInputDirective, ChatVoiceButton, DsBannerComponent, DsButtonComponent, DsChoiceCardComponent, DsDisclosureComponent, DsIconComponent, DsModalDirective],
   templateUrl: './seller-playground.component.html',
   styleUrl: './seller-playground.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +38,7 @@ export class SellerPlaygroundComponent implements OnInit {
   private readonly api = inject(AgentsApiService);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly voicePlayback = new ConsoleVoicePlayback();
 
   readonly agentId = input<string | null>(null);
   readonly agentName = input('tu agente');
@@ -58,6 +62,7 @@ export class SellerPlaygroundComponent implements OnInit {
   private followReply = true;
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.voicePlayback.stop());
     afterNextRender(() => {
       const viewport = this.document.defaultView?.visualViewport;
       if (!viewport) return;
@@ -146,6 +151,7 @@ export class SellerPlaygroundComponent implements OnInit {
   async reset(): Promise<void> {
     const session = this.session();
     if (!session || this.sending()) return;
+    this.voicePlayback.stop();
     this.focusAfterAction();
     this.resetting.set(true);
     this.failedText.set('');
@@ -183,7 +189,7 @@ export class SellerPlaygroundComponent implements OnInit {
     this.followReply = message.bottom <= viewport.bottom + 24 && message.bottom >= viewport.top;
   }
 
-  async send(rawText?: string): Promise<void> {
+  async send(rawText?: string, speakReply = false): Promise<void> {
     const session = this.session();
     const text = (rawText ?? this.draft()).trim();
     if (!session || !text || this.sending() || this.loading()) return;
@@ -192,7 +198,7 @@ export class SellerPlaygroundComponent implements OnInit {
     this.followReply = true;
     this.pendingText.set(text);
     this.failedText.set('');
-    if (rawText === undefined || this.draft().trim() === text) this.draft.set('');
+    if (!speakReply && (rawText === undefined || this.draft().trim() === text)) this.draft.set('');
     this.sending.set(true);
     this.error.set(null);
     try {
@@ -205,6 +211,9 @@ export class SellerPlaygroundComponent implements OnInit {
         this.session.set(result.session);
       }
       this.lastTools.set(this.asToolTraces(result?.lastAgentReply?.tools));
+      if (speakReply && !this.destroyRef.destroyed && result?.lastAgentReply) {
+        this.voicePlayback.speak(result.lastAgentReply.replyText);
+      }
     } catch (error) {
       this.failedText.set(text);
       if (!this.draft().trim()) this.draft.set(text);

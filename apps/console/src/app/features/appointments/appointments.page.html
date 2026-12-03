@@ -15,7 +15,7 @@
         <div class="tw:feedback tw:feedback-success" role="status">
           <span>{{ success() }}</span>
           @if (changedConversationId(); as conversationId) {
-            <a routerLink="/messages" [queryParams]="{ conversation: conversationId }" class="tw:console-action-secondary">
+            <a dsLink variant="secondary" routerLink="/messages" [queryParams]="{ conversation: conversationId }">
               Avisar al cliente
             </a>
           }
@@ -110,7 +110,7 @@
                       </div>
                       <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:@xl:col-span-full tw:@4xl:col-span-1 tw:@4xl:justify-end">
                         @if (slot.bookedConversationId) {
-                          <a routerLink="/messages" [queryParams]="{ conversation: slot.bookedConversationId }" class="tw:console-action-secondary">Ver conversación</a>
+                          <a dsLink variant="secondary" routerLink="/messages" [queryParams]="{ conversation: slot.bookedConversationId }">Ver conversación</a>
                         }
                         @if (slot.bookedAt && !slot.releasedAt) {
                           <ds-button variant="secondary" [disabled]="busy()" (click)="openReschedule(slot)"
@@ -190,11 +190,11 @@
           <div class="tw:grid tw:gap-3">
             @if (!options().channels.length) {
               <p class="tw:m-0 tw:text-body">Conecta un canal de WhatsApp para que Ago pueda ofrecer citas.</p>
-              <a routerLink="/channels" class="tw:console-action-secondary tw:justify-self-start">Ver canales</a>
+              <a dsLink variant="secondary" routerLink="/channels" class="tw:justify-self-start">Ver canales</a>
             }
             @if (!options().services.length) {
               <p class="tw:m-0 tw:text-body">Publica en WhatsApp un servicio con duración y precio fijo, sin variantes.</p>
-              <a routerLink="/products" class="tw:console-action-secondary tw:justify-self-start">Ver productos</a>
+              <a dsLink variant="secondary" routerLink="/products" class="tw:justify-self-start">Ver productos</a>
             }
           </div>
         } @else {

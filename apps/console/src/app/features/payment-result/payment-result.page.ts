@@ -53,7 +53,7 @@ export class PaymentResultPage {
   readonly copy = COPY[this.state];
 
   constructor() {
-    inject(Title).setTitle(this.copy.title);
+    inject(Title).setTitle(`${this.copy.title} — Agopify`);
     inject(Meta).updateTag({ name: 'robots', content: 'noindex, nofollow' });
   }
 }

@@ -186,6 +186,7 @@
           <label class="tw:sr-only" for="playground-input">Mensaje de prueba</label>
           <textarea
             #composer
+            appChatComposerInput
             id="playground-input"
             rows="1"
             [placeholder]="pendingText() ? 'Escribe tu siguiente mensaje…' : 'Escribe como comprador…'"
@@ -195,13 +196,14 @@
             (input)="onDraft(composer.value)"
             (keydown)="onComposerKeydown($event)"
           ></textarea>
+          <app-chat-voice-button [disabled]="!canCompose()" (spoken)="send($event, true)" />
           <ds-button
             type="submit"
             label="Enviar mensaje"
             [variant]="canCompose() && draft().trim() ? 'primary' : 'secondary'"
             [disabled]="!canCompose() || !draft().trim()"
           >
-            <ds-icon name="arrowUp" [size]="1.125" /> <span class="playground__send-label">Enviar</span>
+            <ds-icon name="arrowUp" [size]="1" /> <span class="playground__send-label">Enviar</span>
           </ds-button>
         </form>
         <div class="playground__footer-note">

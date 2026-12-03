@@ -79,28 +79,6 @@
   block-size: calc(var(--ds-space-12) * 4);
 }
 
-.daily-table {
-  border-collapse: collapse;
-  inline-size: 100%;
-  font-size: var(--ds-type-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.daily-table th,
-.daily-table td {
-  padding: var(--ds-space-1) var(--ds-space-2);
-  text-align: start;
-  border-block-end: var(--ds-border-width) solid var(--ds-color-divider);
-}
-
-.daily-table tbody th {
-  font-weight: normal;
-}
-
-.daily-table tr > :last-child {
-  text-align: end;
-}
-
 @media (min-width: 80rem) {
   .overview {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

@@ -208,9 +208,8 @@
   }
 
   &:focus {
-    outline: 2px solid var(--ds-color-focus-ring);
-    outline-offset: 2px;
-    border-color: var(--ds-color-focus-ring);
+    outline: 2px solid transparent;
+    box-shadow: var(--ds-console-field-shadow-focus);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-color-focus-ring) 22%, transparent);
   }
 

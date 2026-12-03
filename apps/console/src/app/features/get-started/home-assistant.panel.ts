@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -51,6 +53,7 @@ export type {
 })
 export class HomeAssistantPanel {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly assistantStore = inject(ConsoleAssistantApiService);
   private readonly dictation = new ConsoleDictationSession();
@@ -65,6 +68,7 @@ export class HomeAssistantPanel {
   readonly modeChange = output<AssistantPanelMode>();
   readonly newChat = output<void>();
   readonly sent = output<string>();
+  readonly spoken = output<string>();
   readonly plusAction = output<string>();
   readonly restoreConversation = output<AssistantConversation>();
 
@@ -85,6 +89,8 @@ export class HomeAssistantPanel {
   readonly dictationError = this.dictation.error;
 
   private readonly composer = viewChild(AssistantComposer);
+  private readonly recentButton = viewChild<ElementRef<HTMLButtonElement>>('recentButton');
+  private readonly historyBack = viewChild<ElementRef<HTMLButtonElement>>('historyBack');
   private readonly renameInputRef = viewChild<ElementRef<HTMLInputElement>>('renameInput');
 
   readonly placeholder = 'Pregúntale a Ago';
@@ -146,13 +152,14 @@ export class HomeAssistantPanel {
     this.renamingId.set(null);
     void this.assistantStore.ensureLoaded();
     this.view.set('history');
+    afterNextRender(() => this.historyBack()?.nativeElement.focus(), { injector: this.injector });
   }
 
   closeHistory(): void {
     this.menuConversationId.set(null);
     this.renamingId.set(null);
     this.view.set('chat');
-    queueMicrotask(() => this.focusInput());
+    afterNextRender(() => this.recentButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   onNewChat(): void {

@@ -9,7 +9,7 @@
   flex-direction: column;
   background: var(--ds-color-surface);
   color: var(--ds-console-text);
-  font-family: var(--ds-font-ui);
+  font-family: var(--ds-font-console);
   /* visible so Memoria / history menus are not clipped; thread scrolls itself */
   overflow: visible;
 }
@@ -60,16 +60,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 2.625rem; /* ~42px — seamless with body, no divider */
-  padding: 0.75rem 0.75rem 0.125rem;
-  border-bottom: 0;
+  gap: var(--ds-space-2);
+  min-height: var(--ds-page-header-height);
+  padding-inline: var(--ds-space-3);
   flex-shrink: 0;
-}
-
-.assistant-panel__header--history {
-  padding: 0.75rem;
-  gap: 0.5rem;
 }
 
 /* Lead = back + title, left-aligned like console-context-back (not centered). */
@@ -96,34 +90,51 @@
 }
 
 .assistant-panel__chrome-btn {
-  display: grid;
+  display: inline-flex;
   flex-shrink: 0;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--ds-console-header-button-height);
+  block-size: var(--ds-console-header-button-height);
   padding: 0;
-  border: 1px solid var(--ds-console-border);
-  border-radius: 9999px;
+  border: var(--ds-border-width) solid color-mix(in srgb, var(--ds-console-text) 10%, var(--ds-color-surface));
+  border-radius: var(--ds-radius-pill);
   background: var(--ds-color-surface);
+  box-shadow: var(--ds-console-header-secondary-shadow);
   color: var(--ds-console-text);
   cursor: pointer;
   appearance: none;
 }
 
-.assistant-panel__chrome-btn:hover {
+.assistant-panel__chrome-btn:hover,
+.assistant-panel__chrome-btn[aria-expanded='true'] {
   background: var(--ds-color-surface-hover);
 }
 
 .assistant-panel__chrome-btn:focus-visible {
-  outline: 2px solid #3573f6;
-  outline-offset: 1px;
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: var(--ds-border-width);
+}
+
+.assistant-panel__recent-btn {
+  inline-size: auto;
+  gap: var(--ds-space-1);
+  padding-inline: var(--ds-space-2) var(--ds-space-3);
+  font: 500 var(--ds-console-type-sm)/var(--ds-space-5) var(--ds-font-console);
+}
+
+@media (pointer: coarse) {
+  .assistant-panel__chrome-btn {
+    min-inline-size: var(--ds-touch-target);
+    min-block-size: var(--ds-touch-target);
+  }
 }
 
 .assistant-panel__header-actions {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.125rem;
+  gap: var(--ds-space-1);
   flex-shrink: 0;
   margin-inline-start: auto;
   z-index: 12;
@@ -891,16 +902,6 @@
 .assistant-panel__composer .assistant-panel__icon-btn:focus-visible {
   outline: 2px solid #3573f6;
   outline-offset: 1px;
-}
-
-.assistant-panel__send {
-  background: #303030;
-  color: #fff;
-  border-radius: 9999px;
-}
-
-.assistant-panel__send:hover:not(:disabled) {
-  background: #1a1a1a;
 }
 
 /* Plus menu: open upward into the thread, right-aligned to the + control. */

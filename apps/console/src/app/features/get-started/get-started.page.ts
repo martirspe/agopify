@@ -139,6 +139,12 @@ export class GetStartedPage implements OnInit {
   readonly offerError = signal('');
   private readonly products = signal<ProductDto[]>([]);
   private readonly ordersForSetup = signal<OrderDto[]>([]);
+  readonly recentOrderTasks = computed(() => [
+    { status: 'PAID', label: 'Pagados por atender' },
+    { status: 'PENDING_PAYMENT', label: 'Con pago pendiente' },
+    { status: 'FULFILLING', label: 'En preparación o agendados' },
+  ].map(task => ({ ...task, count: this.ordersForSetup().filter(order => order.status === task.status).length }))
+    .filter(task => task.count > 0));
   readonly offerPath = computed(() => {
     const kind = this.businessSetup()?.offerKind;
     return kind ? OFFER_PATHS[kind] : null;
@@ -344,14 +350,11 @@ export class GetStartedPage implements OnInit {
     this.items().filter(item => !item.done && item.id !== this.nextItem()?.id),
   );
 
-  readonly suggestions = computed(() => {
+  readonly assistantHints = computed<readonly [string, string]>(() => {
     const service = this.businessSetup()?.offerKind === 'SERVICE';
     return [
-      {
-        label: service ? 'Describir mi servicio' : 'Describir un producto',
-        prompt: service ? 'Ayúdame a escribir una descripción de mi servicio.' : 'Ayúdame a escribir una descripción de producto.',
-      },
-      { label: 'Revisar mi catálogo', prompt: 'Ayúdame a revisar mi catálogo.' },
+      service ? 'Ayúdame a describir mi servicio' : 'Ayúdame a describir un producto',
+      '¿Cómo puedo mejorar mi catálogo?',
     ];
   });
 
@@ -526,11 +529,6 @@ export class GetStartedPage implements OnInit {
   onHomePlus(id: string): void {
     this.homePlusOpen.set(false);
     this.assistant.onPlus(id);
-  }
-
-  applySuggestion(prompt: string): void {
-    this.homePlusOpen.set(false);
-    this.openAssistantWith(prompt);
   }
 
   onHomeComposerSubmitted(text: string): void {

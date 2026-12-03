@@ -1,7 +1,7 @@
 <section [class.plans--renewal]="expired()" class="plans tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:gap-5">
   @if (canManage()) {
     <nav aria-label="Suscripción" class="tw:flex tw:justify-end">
-      <a routerLink="/billing" class="tw:console-action-secondary">Historial de facturación</a>
+      <a dsLink variant="secondary" routerLink="/billing">Historial de facturación</a>
     </nav>
   }
   @if (expired()) {
@@ -48,7 +48,7 @@
             @if (overview(); as data) {
               {{ data.currentPlan.name }}. {{ periodLabel(data) }}
             }
-            <a dsBannerAction class="tw:console-action-secondary" routerLink="/">Volver al inicio</a>
+            <a dsLink variant="secondary" dsBannerAction routerLink="/">Volver al inicio</a>
           </ds-banner>
         } @else {
           <ds-banner tone="success">{{ success }}</ds-banner>
@@ -100,7 +100,7 @@
     @if (expired() && !data.checkoutEnabled && canManage()) {
       <ds-banner tone="warning" title="El pago en línea no está disponible">
         Podemos ayudarte a reactivar tu suscripción.
-        <a dsBannerAction class="tw:console-action-secondary" routerLink="/help">Pedir ayuda</a>
+        <a dsLink variant="secondary" dsBannerAction routerLink="/help">Pedir ayuda</a>
       </ds-banner>
     }
 
@@ -288,7 +288,7 @@
               }
 
               @if (plan.priceCents === null) {
-                <a routerLink="/help" class="plan-card__cta tw:console-action-secondary">Pedir cotización</a>
+                <a dsLink variant="secondary" routerLink="/help" class="plan-card__cta">Pedir cotización</a>
               } @else {
                 <ds-button
                   class="plan-card__cta"
@@ -316,12 +316,12 @@
       @if (expired()) {
         <div class="renewal-links">
           @if (hasCustomPlan()) {
-            <a class="tw:console-action-secondary" routerLink="/help">Consultar plan a medida</a>
+            <a dsLink variant="secondary" routerLink="/help">Consultar plan a medida</a>
           }
           <ds-button variant="secondary" [disabled]="loading() || saving() || !!activeCheckout()" (click)="load()">
             Actualizar estado
           </ds-button>
-          <a class="tw:console-action-secondary" routerLink="/">Volver al inicio</a>
+          <a dsLink variant="secondary" routerLink="/">Volver al inicio</a>
         </div>
       }
     </section>

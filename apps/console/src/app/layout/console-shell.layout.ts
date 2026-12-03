@@ -33,6 +33,7 @@ import {
   DsIconName,
   DsBannerComponent,
   DsBannerTone,
+  DsLinkComponent,
   DsMenuComponent,
   DsModalDirective,
 } from '@agopify/ui';
@@ -53,6 +54,7 @@ type ConsoleNavItem = {
   /** Shown only while this integration is active. */
   integration?: IntegrationKey;
   managerOnly?: boolean;
+  parentPath?: string;
 };
 
 type ConsoleNavGroup = {
@@ -60,6 +62,8 @@ type ConsoleNavGroup = {
   label: string | null;
   items: ConsoleNavItem[];
 };
+
+type SearchFilter = 'todos' | 'productos' | 'pedidos' | 'vendedor' | 'conexiones' | 'ajustes';
 
 type PaletteAction = {
   id: string;
@@ -80,6 +84,7 @@ type QuotaWarning = {
   selector: 'app-console-shell',
   standalone: true,
   imports: [
+    DsLinkComponent,
     DsAppearanceComponent,
     RouterOutlet,
     ConsoleWorkspaceComponent,
@@ -122,19 +127,23 @@ export class ConsoleShellLayout {
   /** User preference for condensed rail (Ctrl+B / toggle). */
   readonly navCollapsed = signal(false);
   readonly paletteQuery = signal('');
-  readonly contextQuery = signal('');
-  readonly paletteFilter = signal<'todos' | 'productos' | 'vendedor' | 'conexiones' | 'ajustes'>('todos');
+  readonly paletteFilter = signal<SearchFilter>('todos');
   readonly paletteFiltersOpen = signal(false);
   readonly paletteIndex = signal(0);
   readonly paletteLoading = signal(false);
   readonly paletteError = signal(false);
   readonly paletteProducts = signal<ProductDto[]>([]);
+  private paletteProductsLoaded = false;
   readonly paletteRecent = signal<PaletteAction[]>([]);
   readonly searchFilters = [
     { id: 'todos', label: 'Todo' }, { id: 'productos', label: 'Productos' },
+    { id: 'pedidos', label: 'Pedidos' },
     { id: 'vendedor', label: 'Ago Atención' }, { id: 'conexiones', label: 'Conexiones' },
     { id: 'ajustes', label: 'Ajustes' },
   ] as const;
+  readonly activeSearchFilter = computed(() =>
+    this.searchFilters.find(filter => filter.id === this.paletteFilter() && filter.id !== 'todos'),
+  );
   /** Usage limits and expiry guidance for members without billing permissions. */
   readonly quotaWarning = signal<QuotaWarning | null>(null);
   readonly canReactivate = signal(false);
@@ -165,34 +174,27 @@ export class ConsoleShellLayout {
 
   private readonly baseNavGroups: ConsoleNavGroup[] = [
     {
-      id: 'start',
+      id: 'main',
       label: null,
-      items: [{ label: 'Inicio', path: '/', icon: 'home' }],
-    },
-    {
-      id: 'sell',
-      label: 'Ventas',
       items: [
-        { label: 'Ago Atención', path: '/seller', icon: 'bot' },
-        { label: 'Mensajes', path: '/messages', icon: 'message' },
+        { label: 'Inicio', path: '/', icon: 'home' },
         { label: 'Pedidos', path: '/orders', icon: 'shoppingBag' },
-        { label: 'Reservas', path: '/appointments', icon: 'calendar', managerOnly: true },
-        { label: 'Envíos', path: '/shipping', icon: 'truck' },
-      ],
-    },
-    {
-      id: 'catalog',
-      label: 'Catálogo y tienda',
-      items: [
+        { label: 'Envíos', path: '/shipping', icon: 'truck', parentPath: '/orders' },
         { label: 'Productos', path: '/products', icon: 'package' },
-        { label: 'Inventario', path: '/inventory', icon: 'list' },
+        { label: 'Inventario', path: '/inventory', icon: 'layers', parentPath: '/products' },
+        { label: 'Mensajes', path: '/messages', icon: 'message' },
+        { label: 'Reservas', path: '/appointments', icon: 'calendar', managerOnly: true },
         { label: 'Descuentos', path: '/coupons', icon: 'ticketPercent', integration: 'store' },
+        { label: 'Métricas', path: '/metrics', icon: 'chartColumn' },
       ],
     },
     {
       id: 'business',
-      label: 'Negocio',
-      items: [{ label: 'Conocimiento', path: '/knowledge', icon: 'bookOpen' }],
+      label: 'Configurar a Ago',
+      items: [
+        { label: 'Ago Atención', path: '/seller', icon: 'bot' },
+        { label: 'Conocimiento', path: '/knowledge', icon: 'bookOpen', parentPath: '/seller' },
+      ],
     },
     {
       id: 'connect',
@@ -203,15 +205,10 @@ export class ConsoleShellLayout {
         { label: 'Integraciones', path: '/integrations', icon: 'plug' },
       ],
     },
-    {
-      id: 'results',
-      label: 'Resultados',
-      items: [{ label: 'Métricas', path: '/metrics', icon: 'chartColumn' }],
-    },
   ];
 
   private readonly baseFooterItems: ConsoleNavItem[] = [
-    { label: 'Ajustes', path: '/settings', icon: 'settings' },
+    { label: 'Configuración', path: '/settings', icon: 'settings' },
   ];
   readonly accountItems: ConsoleNavItem[] = [
     { label: 'Mi cuenta', path: '/profile', icon: 'user' },
@@ -261,7 +258,12 @@ export class ConsoleShellLayout {
             (!item.integration || this.integrations.isActive(item.integration)),
         ),
         ...this.activeIntegrations()
-          .filter((integration) => integration.group === group.id && integration.sidebar !== false)
+          .filter((integration) => {
+            const section = integration.group === 'catalog' || integration.group === 'results'
+              ? 'main'
+              : integration.group;
+            return section === group.id && integration.sidebar !== false;
+          })
           .map((integration) => ({
             label: integration.navLabel,
             path: integration.path.split('?')[0],
@@ -318,7 +320,6 @@ export class ConsoleShellLayout {
     }
     return 'var(--ds-console-sidebar-width, 13.75rem)';
   });
-  readonly contextGroups = computed(() => this.context()?.groups.map(group => ({ ...group, items: group.items.filter(item => normalizeSearch(item.label).includes(normalizeSearch(this.contextQuery()))) })).filter(group => group.items.length) ?? []);
   readonly contextLocation = computed(() => this.context()?.groups.flatMap(group => group.items).find(item => this.isContextActive(item))?.label);
   isContextActive(item: ContextLink): boolean { return isContextLinkActive(item, this.currentUrl()); }
 
@@ -417,7 +418,7 @@ export class ConsoleShellLayout {
       label: 'Inventario',
       hint: 'Stock por SKU',
       path: '/inventory',
-      icon: 'list',
+      icon: 'layers',
     },
     {
       id: 'coupons',
@@ -508,14 +509,27 @@ export class ConsoleShellLayout {
   readonly searchResults = computed(() => {
     const filter = this.paletteFilter();
     const q = normalizeSearch(this.paletteQuery());
-    const sections = this.filteredPalette().filter(action => filter === 'todos' || filter === 'productos' && ['/products', '/inventory', '/coupons'].includes(action.path) || filter === 'vendedor' && action.path.startsWith('/seller') || filter === 'conexiones' && ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path) || filter === 'ajustes' && (action.id.startsWith('context-') || ['/profile', '/help', '/plans', '/billing'].includes(action.path)));
+    const sections = this.filteredPalette().filter(action => {
+      switch (filter) {
+        case 'todos': return true;
+        case 'productos': return ['/products', '/products/import', '/inventory', '/coupons'].includes(action.path);
+        case 'pedidos': return ['/orders', '/shipping'].includes(action.path);
+        case 'vendedor': return action.path.startsWith('/seller') || action.path === '/knowledge';
+        case 'conexiones': return action.id.startsWith('integration-') || ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path);
+        case 'ajustes': return action.id.startsWith('context-') || ['/profile', '/help', '/plans', '/billing'].includes(action.path);
+      }
+    });
     const unique = [...new Map(sections.map(action => [action.path, action])).values()];
- /* búsqueda: empty query shows centered prompt (or Recientes only). */
     if (!q && filter === 'todos') return this.paletteRecent().filter(action => this.isOperationalLinkVisible(action.path)).slice(0, 7);
     const products: PaletteAction[] = (filter === 'todos' || filter === 'productos') && (q || filter === 'productos') ? this.paletteProducts().filter(product => q.split(/\s+/).every(token => normalizeSearch(product.name + ' ' + (product.sku ?? '') + ' ' + (product.brand ?? '') + ' ' + (product.variants ?? []).map(variant => variant.sku ?? '').join(' ')).includes(token))).slice(0, 12).map(product => ({ id: `product-${product.id}`, label: product.name, hint: `Producto${product.sku ? ' · ' + product.sku : ''} · Ver en el catálogo`, path: '/products?q=' + encodeURIComponent(product.name), icon: 'package' })) : [];
     return [...products, ...unique.slice(0, 15)];
   });
-  readonly selectedSearchResult = computed(() => this.searchResults()[Math.min(this.paletteIndex(), Math.max(0, this.searchResults().length - 1))]);
+  readonly searchShowsCatalog = computed(() =>
+    this.paletteFilter() === 'productos' ||
+    (this.paletteFilter() === 'todos' && !!this.paletteQuery().trim()),
+  );
+  readonly activeSearchIndex = computed(() => Math.min(this.paletteIndex(), this.searchResults().length - 1));
+  readonly selectedSearchResult = computed(() => this.searchResults()[this.activeSearchIndex()]);
 
   constructor() {
     effect(() => {
@@ -540,7 +554,6 @@ export class ConsoleShellLayout {
       } else if (previousContext && !next) {
         this.navCollapsed.set(previousCollapsed);
       }
-      this.contextQuery.set('');
       previousContext = next;
     });
     const entryUrl = this.router.currentNavigation()?.finalUrl?.toString() ?? this.currentUrl();
@@ -646,30 +659,72 @@ export class ConsoleShellLayout {
   openPalette(): void {
     this.paletteOpen.set(true);
     this.paletteQuery.set('');
-    this.paletteFilter.set('todos'); this.paletteIndex.set(0); this.paletteFiltersOpen.set(false);
-    void this.loadSearchProducts();
+    this.paletteFilter.set('todos');
+    this.paletteIndex.set(0);
+    this.paletteFiltersOpen.set(false);
+    this.paletteError.set(false);
+    this.paletteProducts.set([]);
+    this.paletteProductsLoaded = false;
   }
   async loadSearchProducts(): Promise<void> {
     if (this.paletteLoading()) return;
-    this.paletteLoading.set(true); this.paletteError.set(false);
-    try { this.paletteProducts.set(await this.catalog.list()); }
+    this.paletteLoading.set(true);
+    this.paletteError.set(false);
+    try {
+      this.paletteProducts.set(await this.catalog.list());
+      this.paletteProductsLoaded = true;
+    }
     catch { this.paletteError.set(true); }
     finally { this.paletteLoading.set(false); }
   }
-  setSearchFilter(filter: 'todos' | 'productos' | 'vendedor' | 'conexiones' | 'ajustes'): void {
-    this.paletteFilter.set(filter); this.paletteIndex.set(0); this.paletteFiltersOpen.set(false);
+  setSearchFilter(filter: SearchFilter): void {
+    this.paletteFilter.set(filter);
+    this.paletteFiltersOpen.set(false);
+    this.paletteIndex.set(0);
+    this.loadCatalogForSearch();
+    this.focusPaletteInput();
+  }
+
+  closeSearchFilters(event: Event): void {
+    if (!this.paletteFiltersOpen()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.paletteFiltersOpen.set(false);
+    this.focusPaletteInput();
+  }
+
+  clearPaletteQuery(): void {
+    this.onPaletteQuery('');
+    this.focusPaletteInput();
+  }
+
+  private focusPaletteInput(): void {
     this.element.nativeElement.querySelector<HTMLInputElement>('#console-search')?.focus();
   }
+
+  private loadCatalogForSearch(): void {
+    if (this.paletteOpen() && this.searchShowsCatalog() && !this.paletteProductsLoaded && !this.paletteError()) {
+      void this.loadSearchProducts();
+    }
+  }
   onSearchKey(event: KeyboardEvent): void {
+    if (event.isComposing || this.paletteFiltersOpen()) return;
     if (event.key === 'Enter') {
-      event.preventDefault(); const action = this.selectedSearchResult(); if (action) this.runPaletteAction(action); return;
+      event.preventDefault();
+      this.openSelectedSearchResult();
+      return;
     }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || !this.searchResults().length) return;
     if ((event.key === 'Home' || event.key === 'End') && !event.ctrlKey) return;
     event.preventDefault();
     const total = this.searchResults().length;
-    this.paletteIndex.set(event.key === 'Home' ? 0 : event.key === 'End' ? total - 1 : (this.paletteIndex() + (event.key === 'ArrowDown' ? 1 : -1) + total) % total);
-    this.element.nativeElement.querySelector('#search-result-' + this.paletteIndex())?.scrollIntoView({ block: 'nearest' });
+    this.paletteIndex.set(event.key === 'Home' ? 0 : event.key === 'End' ? total - 1 : (this.activeSearchIndex() + (event.key === 'ArrowDown' ? 1 : -1) + total) % total);
+    this.element.nativeElement.querySelector('#search-result-' + this.activeSearchIndex())?.scrollIntoView({ block: 'nearest' });
+  }
+
+  openSelectedSearchResult(): void {
+    const action = this.selectedSearchResult();
+    if (action) this.runPaletteAction(action);
   }
 
   closeNavigation(): void {
@@ -683,7 +738,9 @@ export class ConsoleShellLayout {
 
   onPaletteQuery(value: string): void {
     this.paletteQuery.set(value);
+    this.paletteFiltersOpen.set(false);
     this.paletteIndex.set(0);
+    this.loadCatalogForSearch();
   }
 
   runPaletteAction(action: PaletteAction): void {

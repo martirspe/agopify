@@ -113,7 +113,8 @@ export class DsMenuComponent {
   onPanelFocusOut(event: FocusEvent) {
     if (this.mode() !== 'panel' || !this.open()) return;
     const target = event.relatedTarget as Node | null;
-    if (!target || (!this.panel()?.contains(target) && !this.trigger()?.contains(target))) this.close(false);
+    // Reordering a focused row can briefly leave no focus target. Native light dismissal still handles outside clicks.
+    if (target && !this.panel()?.contains(target) && !this.trigger()?.contains(target)) this.close(false);
   }
 
   onMenuKey(event: KeyboardEvent) {

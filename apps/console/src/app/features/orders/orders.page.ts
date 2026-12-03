@@ -83,6 +83,7 @@ export class OrdersPage {
   readonly detailFailed = signal(false);
   readonly detailId = signal('');
   readonly loading = signal(true);
+  readonly refreshing = signal(false);
   readonly loadFailed = signal(false);
   readonly saving = signal(false);
   readonly view = signal<ViewMode>('table');
@@ -161,7 +162,7 @@ export class OrdersPage {
       this.query.set(state.query);
       this.statusFilter.set(state.status);
       const filters = JSON.stringify([state.tab, state.query, state.status]);
-      if (initialized && filters !== previousFilters) void this.load();
+      if (initialized && filters !== previousFilters) void this.load(true);
       previousFilters = filters;
       initialized = true;
     });
@@ -189,9 +190,10 @@ export class OrdersPage {
     }
   }
 
-  async load(): Promise<void> {
+  async load(keepControls = false): Promise<void> {
     const request = ++this.listRequest;
-    this.loading.set(true);
+    this.refreshing.set(keepControls);
+    this.loading.set(!keepControls);
     this.loadFailed.set(false);
     this.errorMessage.set(null);
     try {
@@ -207,7 +209,10 @@ export class OrdersPage {
     } catch {
       if (request === this.listRequest) this.loadFailed.set(true);
     } finally {
-      if (request === this.listRequest) this.loading.set(false);
+      if (request === this.listRequest) {
+        this.loading.set(false);
+        this.refreshing.set(false);
+      }
     }
   }
 

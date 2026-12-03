@@ -100,28 +100,6 @@
   block-size: calc(var(--ds-space-12) * 3);
 }
 
-.metrics-table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  font-size: var(--ds-type-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.metrics-table th,
-.metrics-table td {
-  padding: var(--ds-space-2);
-  text-align: start;
-  border-block-end: var(--ds-border-width) solid var(--ds-color-divider);
-}
-
-.metrics-table tbody th {
-  font-weight: normal;
-}
-
-.metrics-table tr > :last-child {
-  text-align: end;
-}
-
 .message-totals {
   display: flex;
   flex-wrap: wrap;

@@ -31,7 +31,7 @@
           }
         </ul>
       </div>
-      <a class="tw:console-action-secondary tw:w-fit" routerLink="/platform/tenants">
+      <a dsLink variant="secondary" class="tw:w-fit" routerLink="/platform/tenants">
         Ver todos los negocios<ds-icon name="chevronRight" [size]="1" />
       </a>
     } @else {
@@ -56,7 +56,7 @@
       }
       <ng-container [ngTemplateOutlet]="dailyTable" [ngTemplateOutletContext]="{ $implicit: expirations }" />
       @if (overview().expiring > 0) {
-        <a class="tw:console-action-secondary tw:w-fit" routerLink="/platform/tenants" [queryParams]="{ state: 'expiring' }">
+        <a dsLink variant="secondary" class="tw:w-fit" routerLink="/platform/tenants" [queryParams]="{ state: 'expiring' }">
           Ver negocios por vencer<ds-icon name="chevronRight" [size]="1" />
         </a>
       }
@@ -83,7 +83,7 @@
       description="Abre la suscripción del negocio para registrar el pago recibido."
       icon="creditCard"
     >
-      <a class="tw:console-action-secondary tw:w-fit" routerLink="/platform/tenants">
+      <a dsLink variant="secondary" class="tw:w-fit" routerLink="/platform/tenants">
         Buscar negocio<ds-icon name="chevronRight" [size]="1" />
       </a>
     </ds-form-section>
@@ -92,15 +92,15 @@
 
 <ng-template #dailyTable let-points>
   <ds-disclosure title="Ver datos por fecha">
-    <table class="daily-table">
+    <table class="tw:console-table">
       <thead>
-        <tr><th scope="col">Fecha (hora de Lima)</th><th scope="col">Negocios</th></tr>
+        <tr><th scope="col">Fecha (hora de Lima)</th><th scope="col" class="tw:console-index-number">Negocios</th></tr>
       </thead>
       <tbody>
         @for (point of points; track point.date) {
           <tr>
             <th scope="row">{{ point.date | date: 'dd/MM/yyyy' : 'UTC' }}</th>
-            <td>{{ number.format(point.count) }}</td>
+            <td class="tw:console-index-number">{{ number.format(point.count) }}</td>
           </tr>
         }
       </tbody>

@@ -2,6 +2,153 @@
 
 ## [Unreleased]
 
+- El menú de cuenta de la consola agrupa el negocio y el perfil en una sola cabecera, con una sección propia para cerrar sesión.
+
+- Los menús de opciones de la consola se ajustan al texto y permiten que las etiquetas largas ocupen más de una línea. Los buscadores de Productos e Inventario usan un fondo suave al enfocar. El menú de filtros de Productos distingue las opciones activas de las que están en reposo.
+
+- Los campos de texto de la consola señalan el foco con una sombra suave o un cambio de fondo. El buscador global integra el campo en la cabecera y abre con el cursor listo para escribir.
+
+- Cobros presenta los pagos manuales por método, con instrucciones breves para el cliente y los campos de QR o cuenta bancaria agrupados en cada opción.
+
+- El buscador global de la consola abre directamente en el campo de búsqueda y usa tonos neutros. Ofrece categorías rápidas, un selector de filtros y un chip para quitar el filtro aplicado sin borrar la consulta. Incluye accesos a Pedidos y Envíos, navegación por teclado y estados de catálogo independientes.
+
+- Al contraer o expandir la barra lateral, se mantienen el orden y las filas de la rama activa. Los iconos quedan anclados y el encabezado de cada grupo cede su espacio al separador en el mismo paso.
+
+- La barra lateral usa márgenes laterales simétricos y conserva el eje de los iconos al contraerse.
+
+- La búsqueda global del sidebar también encuentra las opciones de Configuración y Tienda web. Sus paneles dejan de mostrar un buscador separado. Los iconos de la barra contraída quedan centrados en sus filas.
+
+- Inicio, Pedidos y Productos abren la navegación principal. Buscar y las filas del sidebar comparten sus bordes.
+
+- El panel lateral de Configuración abre y cierra gradualmente. La búsqueda y las opciones usan la misma escala de iconos y texto que el menú principal.
+
+- Los tooltips del sidebar mantienen su alineación durante el cambio de ancho y se pueden cerrar con Escape.
+
+- Los submenús ceden su espacio gradualmente al cerrarse y los iconos de navegación conservan su eje al cambiar el ancho de la barra lateral.
+
+- El botón de contraer se acerca al borde derecho del sidebar, y el control de navegación usa un realce circular.
+
+- La barra lateral mantiene el mismo espacio antes de la primera opción y entre grupos al contraerse o expandirse.
+
+- El buscador, las opciones y los submenús de la barra lateral comparten el mismo ancho.
+
+- Los realces de la barra lateral usan esquinas de 11 px en enlaces, submenús y búsqueda.
+
+- El acceso a los ajustes del negocio se llama «Configuración» en la barra lateral.
+
+- Los accesos diarios de la consola forman un bloque continuo debajo de Buscar. Configurar a Ago y Conexiones conservan sus encabezados. La lupa comparte tamaño con los iconos del menú y la etiqueta Buscar se alinea con los enlaces.
+
+- La barra lateral de la consola suaviza el realce de los iconos y la apertura de los submenús con transiciones que respetan la preferencia de movimiento reducido. Los enlaces conservan el mismo peso tipográfico al navegar y el indicador del submenú activo usa el color primario.
+
+- Las cabeceras y migas de pan de la consola unifican el tamaño de sus iconos. Al desplazar el contenido aparece un separador inferior y se conserva el fondo.
+
+- La navegación de negocios despliega submenús contextuales para Pedidos, Productos y Ago Atención y ofrece accesos directos en la barra contraída.
+
+- Productos e Inventario alinean el inicio de la tabla a 8 px de la cabecera.
+
+- La barra de filtros de Productos e Inventario se resalta como una sola superficie al pasar el cursor.
+
+- El menú de conversación en Mensajes alinea sus opciones y distingue la creación de pedidos de los interruptores de estado.
+
+- Las acciones de cada conversación en Mensajes comparten altura y alineación. El menú de gestión queda junto al control de atención automática.
+
+- La consola de negocios y la plataforma comparten el fondo del área de trabajo. Los avatares de Mensajes omiten las etiquetas entre paréntesis al mostrar las iniciales.
+
+- Todas las vistas de la consola muestran títulos de pestaña específicos con el separador « — » y la marca Agopify, incluidas las secciones de Ago y operaciones.
+
+- El seed de desarrollo añade conversaciones de WhatsApp e Instagram en Mensajes para Casa Norte.
+
+- Productos e Inventario reducen la altura del buscador y el espaciado de la tabla en escritorio.
+
+- La bandeja de Mensajes alinea contacto, hora y vista previa en dos líneas, muestra el canal junto al avatar y reserva espacio para los estados cuando corresponden.
+
+- Productos e Inventario permiten arrastrar toda la fila de una columna y ver una vista previa del movimiento. Aplicar filtros conserva la posición de la tabla.
+- Los modales de consola y los desplegables compartidos usan un contorno suave basado en la caja de Ago.
+
+- Los selectores de la consola y la tienda comparten el margen de la flecha, un panel compacto de escritorio y el desplegable nativo en pantallas estrechas y táctiles.
+- Inventario conserva abierto su panel al arrastrar columnas y usa un solo tirador por fila, con soporte de teclado.
+
+- Inventario y Productos comparten la presentación del buscador, las filas, la paginación y el icono de opciones de vista. El panel agrupa el orden, un filtro rápido y la visibilidad de las columnas.
+
+- La consola unifica la tipografía de UI y títulos en Inter variable y ajusta los pesos de los botones y la navegación.
+
+- Inventario agrupa el orden y las columnas en un panel compacto. Las columnas se pueden mostrar, ocultar y mover.
+
+- El menú lateral muestra Resultados antes de la configuración de Ago y las conexiones, y coloca Envíos junto a Pedidos.
+
+- Inventario permite fijar el stock disponible de varios productos y variantes de la página con una vista previa y un solo guardado.
+
+- Inventario usa un icono de capas apiladas en sus accesos y retira el resumen de existencias y la ayuda sobre sets del pie de la vista.
+
+- Inventario adopta el fondo, la cabecera y la lista compacta de Productos, con búsqueda y filtro de stock juntos y opciones de vista al alcance.
+
+- El panel de Ago muestra «Recientes» en su cabecera y unifica los controles de memoria, ampliación y cierre.
+
+- «Hablar con Ago» abre una vista de llamada con indicador de escucha, pausa de micrófono, transcripción y confirmación antes del envío.
+
+- Los botones de acción secundarios de la cabecera conservan su forma de píldora y su tamaño al pasar el cursor.
+
+- «Hablar con Ago» llega a Inicio, al panel, al editor de tienda, a Mensajes y a la prueba del agente. La lista de Mensajes mejora la lectura del contacto, la hora, el canal y el último mensaje.
+
+- Las cajas de conversación de Inicio, el panel de Ago, el editor de tienda, Mensajes y la prueba de Ago comparten un contorno suave, una sombra ligera y un campo limpio al hacer clic.
+
+- Inicio centra el saludo y Ago, adapta su espaciado vertical, unifica el redondeado de las tarjetas y mantiene el menú de Ago visible en pantallas estrechas.
+
+- Se restaura el hover del sidebar de la rama principal.
+
+- Los sidebars de negocio y plataforma comparten el control de búsqueda, con un hover de mayor contraste al expandir y un resaltado discreto al contraer.
+
+- El sidebar de la consola unifica el espaciado, el centrado de iconos y los estados de selección y foco.
+
+- Productos usa la insignia de estado compartida, con un verde suave para «Activo» y tonos neutros para borradores y archivados.
+
+- La barra flotante de Ago ajusta el espaciado, el contorno y la sombra, con áreas de hover circulares de 28 px en escritorio. Permite incorporar texto de archivos, dictar, enviar una consulta por voz con respuesta hablada y abrir el panel lateral.
+
+- Las acciones masivas de Productos permiten retirar publicaciones por canal, agregar o quitar etiquetas y colecciones, y eliminar productos con confirmación.
+
+- Productos muestra el pie de paginación solo cuando los resultados ocupan más de una página.
+
+- El editor de Productos ofrece acciones para abrir y compartir la ficha pública, duplicar como borrador, archivar y eliminar.
+- La tabla de Productos suaviza los separadores y los oculta al seleccionar toda la página, con el mismo espaciado en todos los estados de selección.
+
+- Productos alinea las casillas y los precios con los mismos márgenes de la tabla. Las casillas seleccionadas usan un fondo neutro y una marca de alto contraste.
+
+- La selección de Productos usa casillas compactas del sistema, un fondo neutro y un menú de acciones compacto. Un espacio breve separa la cabecera y los resaltados de las filas.
+
+- La barra de filtros de Productos usa el mismo espaciado alrededor de los controles y entre ellos.
+
+- El hover de Productos funde los separadores contiguos con el fondo de la fila. La cabecera conserva su altura al mostrar las acciones masivas.
+
+- Productos permite publicar la selección activa en WhatsApp, Instagram o la tienda web, conservando los canales ya publicados.
+
+- Los controles de vista y orden del catálogo comparten el hover y el tamaño de los menús de filtros de la consola.
+
+- Los filtros de Productos distinguen el hover, el foco de teclado y la selección. El resaltado de «Limpiar filtros» queda separado de la línea divisoria.
+
+- Los botones de acción de la consola comparten tipografía, radio y altura de escritorio. Los controles táctiles conservan un área de interacción ampliada.
+
+- Productos muestra la categoría configurada en el editor y distingue el resaltado de las filas de sus separadores.
+
+- Productos permite seleccionar los registros de la página, exportar la selección, activarla, pasarla a borrador o archivarla.
+
+- Productos abre con estado, búsqueda y orden en una sola barra. Las columnas del catálogo comparten la misma alineación. Las acciones de cabecera comparten altura y se ajustan a la longitud de sus etiquetas. En pantallas amplias se puede exportar el CSV desde la cabecera.
+
+- Las tablas y los listados de la consola comparten cabeceras, densidad de filas, separadores y alineación de cifras.
+
+- Los CTA de la consola reutilizan los componentes de botón y enlace. Esto incluye Publicar, Enviar en Ago, el aviso de prueba y el acceso al pago desde Mensajes.
+
+- Inicio sitúa a Ago Asistente directamente sobre el área principal, con un saludo personalizado y ejemplos animados dentro del campo. Los pedidos por atender y las tareas de configuración se muestran en tarjetas adaptables.
+
+- Descuentos presenta una acción para iniciar la primera promoción y reúne los cuatro beneficios en un selector. El listado permite buscar por nombre o código y filtrar por método con los criterios en el enlace.
+
+- La barra lateral expandida aprovecha 198 px para cada enlace de navegación.
+
+- La consola unifica la altura de línea de los textos, da más jerarquía a los importes y suaviza la sombra de los botones principales. Productos muestra filas más compactas en escritorio.
+
+- Las acciones de cabecera usan píldoras de 28 px, texto de 12 px y una zona táctil vertical ampliada. En Productos, «Agregar producto» usa fondo negro y texto blanco.
+
+- Inicio destaca los pedidos recientes por atender y enlaza con cada lista filtrada. La navegación reúne la configuración de Ago, y el detalle del pedido muestra el estado del cobro junto al total.
+
 - Métricas del negocio: añade una vista de evolución diaria con seis indicadores, comparaciones con el período anterior al mismo corte horario y gráficos de pedidos y mensajes.
 
 - Ago Atención actualiza el índice de búsqueda cuando un producto cambia de estado, para retirar los borradores y archivados de las recomendaciones.

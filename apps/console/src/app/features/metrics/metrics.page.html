@@ -5,7 +5,7 @@
         <ds-icon name="rotateCcw" [size]="0.9" />Actualizar
       </ds-button>
       @if (summary()?.unattendedOpen) {
-        <a routerLink="/messages" [queryParams]="{ unattended: '1' }" class="tw:console-action-secondary">Atender</a>
+        <a dsLink variant="secondary" routerLink="/messages" [queryParams]="{ unattended: '1' }">Atender</a>
       }
     </div>
   </ds-page-header>
@@ -67,7 +67,7 @@
 
       @if (isEmpty(data)) {
         <ds-empty-state title="Sin actividad en este período" body="Los indicadores se actualizarán cuando se registren conversaciones, mensajes o pedidos.">
-          <a routerLink="/" class="tw:console-action-link">Ver primeros pasos</a>
+          <a dsLink routerLink="/">Ver primeros pasos</a>
         </ds-empty-state>
       }
 
@@ -89,15 +89,15 @@
             <div class="metrics-trend" aria-hidden="true"></div>
           }
           <ds-disclosure title="Ver datos por fecha">
-            <table class="metrics-table">
+            <table class="tw:console-table">
               <thead>
-                <tr><th scope="col">Fecha</th><th scope="col">{{ selectedMetric().label }}</th></tr>
+                <tr><th scope="col">Fecha</th><th scope="col" class="tw:console-index-number">{{ selectedMetric().label }}</th></tr>
               </thead>
               <tbody>
                 @for (day of data.daily; track day.date) {
                   <tr>
                     <th scope="row">{{ day.date | date:'dd/MM/yyyy':'UTC' }}</th>
-                    <td>{{ formatMetric(day[selectedMetric().key], selectedMetric().key, data.currency) }}</td>
+                    <td class="tw:console-index-number">{{ formatMetric(day[selectedMetric().key], selectedMetric().key, data.currency) }}</td>
                   </tr>
                 }
               </tbody>
@@ -115,7 +115,7 @@
           }
           <div class="metrics-detail-footer">
             <p class="metrics-caption">Pedidos pagados por cada 100 conversaciones <strong>{{ data.conversionRate }}</strong></p>
-            <a routerLink="/orders" class="tw:console-action-secondary">Ver pedidos</a>
+            <a dsLink variant="secondary" routerLink="/orders">Ver pedidos</a>
           </div>
         </ds-form-section>
 
@@ -130,7 +130,7 @@
               <div><dt>Entrantes</dt><dd>{{ data.inboundMessages }}</dd></div>
               <div><dt>Respuestas de Ago</dt><dd>{{ data.agentMessages }}</dd></div>
             </dl>
-            <a routerLink="/messages" class="tw:console-action-secondary">Ver mensajes</a>
+            <a dsLink variant="secondary" routerLink="/messages">Ver mensajes</a>
           </div>
         </ds-form-section>
       </div>
@@ -139,7 +139,7 @@
         <div class="metrics-detail-footer">
           <p class="metrics-caption"><strong>{{ data.unattendedOpen }}</strong> Conversaciones sin atender al actualizar el panel.</p>
           @if (data.unattendedOpen > 0) {
-            <a routerLink="/messages" [queryParams]="{ unattended: '1' }" class="tw:console-action-secondary">Ver pendientes</a>
+            <a dsLink variant="secondary" routerLink="/messages" [queryParams]="{ unattended: '1' }">Ver pendientes</a>
           }
         </div>
       </ds-form-section>

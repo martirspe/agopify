@@ -17,7 +17,7 @@
     <ds-toast />
   }
 
-  @if (!loading() && !loadFailed() && (summary().total > 0 || hasFilters())) {
+  @if (!loading() && !refreshing() && !loadFailed() && (summary().total> 0 || hasFilters())) {
     <section class="tw:mb-4 tw:grid tw:gap-3 tw:sm:grid-cols-3" aria-label="Resumen de pedidos en esta vista">
       <div class="tw:console-metric"><span>Pedidos mostrados<small>{{ hasFilters() ? 'Con los filtros actuales' : tab() === 'new' ? 'Borradores, por pagar y pagados' : 'Todos los estados' }}</small></span><strong>{{ summary().total }}</strong></div>
       <div class="tw:console-metric"><span>Por cobrar<small>En esta vista</small></span><strong class="tw:text-warning-text">{{ summary().awaitingPayment }}</strong></div>
@@ -29,7 +29,7 @@
     <div role="status" aria-busy="true" aria-label="Cargando pedidos" class="tw:console-list-skeleton">@for (row of [1, 2, 3, 4]; track row) { <div aria-hidden="true"></div> }</div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar los pedidos" body="Revisa tu conexión y vuelve a intentarlo."><ds-button variant="secondary" (click)="bootstrap()">Reintentar</ds-button></ds-empty-state>
-  } @else if (filteredOrders().length === 0 && !hasFilters()) {
+  } @else if (!refreshing() && filteredOrders().length === 0 && !hasFilters()) {
     <ds-empty-state
       [title]="tab() === 'new' ? 'No hay pedidos pendientes' : 'Aún no hay pedidos'"
       [body]="tab() === 'new' ? 'Aquí aparecen los borradores y pedidos por cobrar o preparar. Puedes revisar el historial o crear una nueva venta.' : 'Los pedidos de tu tienda y tus conversaciones aparecerán aquí. También puedes crear uno manualmente.'"
@@ -38,7 +38,7 @@
       <ds-button type="button" (click)="openCreate()">Crear pedido</ds-button>
     </ds-empty-state>
   } @else {
-  <div class="orders__index tw:min-w-0 tw:overflow-hidden tw:rounded-card tw:border tw:border-solid tw:border-border tw:bg-surface">
+  <div class="orders__index tw:console-index-table">
   <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:bg-canvas tw:px-3 tw:py-2">
     <div class="tabs" role="group" aria-label="Vista de pedidos">
       <button
@@ -65,7 +65,7 @@
     </div>
   </div>
 
-  <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:p-3">
+  <div class="tw:console-index-toolbar tw:flex tw:flex-wrap tw:items-center tw:gap-2">
     <label class="tw:console-filter-search">
       <span class="tw:sr-only">Buscar pedidos</span>
       <ds-icon name="search" [size]="1" class="tw:shrink-0 tw:text-muted" aria-hidden="true" />
@@ -100,11 +100,14 @@
         @if (query()) { <button type="button" class="tw:console-filter-chip tw:min-h-touch tw:wrap-anywhere tw:cursor-pointer" (click)="removeSearch()" aria-label="Quitar filtro de búsqueda">Búsqueda: {{ query() }}<ds-icon name="x" /></button> }
         @if (statusFilter() !== 'ALL') { <button type="button" class="tw:console-filter-chip tw:min-h-touch tw:cursor-pointer" (click)="removeStatusFilter()" aria-label="Quitar filtro de estado">{{ statusFilterLabel() }}<ds-icon name="x" /></button> }
       </div>
-      <button type="button" class="tw:console-action-secondary" (click)="clearFilters()">Limpiar filtros</button>
+      <ds-button variant="secondary" type="button" (click)="clearFilters()">Limpiar filtros</ds-button>
     </div>
   }
 
-  @if (filteredOrders().length === 0) {
+  <p class="tw:m-0 tw:px-4 tw:py-2 tw:text-caption tw:text-muted">Más recientes primero · Hasta 100 pedidos por consulta</p>
+  @if (refreshing()) {
+    <div role="status" class="tw:p-4 tw:text-body tw:text-muted">Actualizando pedidos…</div>
+  } @else if (filteredOrders().length === 0) {
       <ds-empty-state title="No hay coincidencias" body="No encontramos pedidos con esta búsqueda y estado. Limpia los filtros para volver a la lista."><ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button></ds-empty-state>
   } @else if (view() === 'kanban') {
     <div class="kanban tw:m-4" tabindex="0" role="region" aria-label="Pedidos por estado">
@@ -142,21 +145,21 @@
       }
     </div>
   } @else {
-    <div class="table-wrap tw:console-index-table tw:border-0! tw:rounded-none! tw:hidden tw:md:block" role="region" aria-label="Pedidos, tabla desplazable" tabindex="0">
-      <table>
+    <div class="tw:console-table-scroll tw:hidden tw:md:block" role="region" aria-label="Pedidos, tabla desplazable" tabindex="0">
+      <table class="tw:console-table">
         <thead>
           <tr>
-            <th>Pedido</th>
-            <th>Cliente</th>
-            <th>Estado</th>
-            <th>Pago</th>
-            <th>Total</th>
-            <th>Creado</th>
+            <th scope="col">Pedido</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Pago</th>
+            <th scope="col" class="tw:console-index-number">Total</th>
+            <th scope="col">Creado</th>
           </tr>
         </thead>
         <tbody>
           @for (order of filteredOrders(); track order.id) {
-            <tr (click)="openOrder(order.id)">
+            <tr class="tw:cursor-pointer" (click)="openOrder(order.id)">
               <td><button type="button" class="tw:console-nav-link tw:cursor-pointer tw:border-0 tw:bg-transparent tw:text-foreground" (click)="$event.stopPropagation(); openOrder(order.id)" [attr.aria-label]="'Ver pedido ' + order.id.slice(-6).toUpperCase()">#{{ order.id.slice(-6).toUpperCase() }}</button></td>
               <td>
                 {{ order.customerName || order.customerPhone || '—' }}
@@ -167,7 +170,7 @@
                 </span>
               </td>
               <td><span class="tw:console-filter-chip" [class.tw:text-success-text]="latestPayment(order)?.status === 'SUCCEEDED'" [class.tw:text-warning-text]="latestPayment(order)?.status === 'PENDING'" [class.tw:text-danger-text]="latestPayment(order)?.status === 'FAILED' || latestPayment(order)?.status === 'CANCELLED'">{{ latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro de pago' }}</span></td>
-              <td class="tw:font-semibold tw:tabular-nums tw:whitespace-nowrap">{{ formatMoney(order.totalCents, order.currency) }}</td>
+              <td class="tw:console-index-number tw:font-semibold tw:whitespace-nowrap">{{ formatMoney(order.totalCents, order.currency) }}</td>
               <td>{{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
             </tr>
           }
@@ -196,10 +199,10 @@
       <header class="drawer__head">
         <div>
           <p class="orders__eyebrow">Pedido</p>
-          <h2>#{{ (selected()?.id || detailId()).slice(-6).toUpperCase() }}</h2>
+          <h2 class="tw:text-detail tw:font-semibold">#{{ (selected()?.id || detailId()).slice(-6).toUpperCase() }}</h2>
         </div>
         <button type="button" class="icon-btn" [disabled]="saving()" (click)="closeDetail()">
-          Cerrar
+          Volver a pedidos
         </button>
       </header>
 
@@ -217,7 +220,8 @@
         @if (errorMessage(); as error) { <ds-banner tone="critical" class="tw:lg:col-span-2">{{ error }}</ds-banner> }
         <div class="tw:console-card tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-4 tw:lg:col-span-2">
           <div class="tw:grid tw:gap-2"><span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span><time [attr.datetime]="order.createdAt" class="tw:text-caption tw:text-muted">Creado el {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</time></div>
-          <div class="tw:grid tw:gap-1 tw:text-right"><span class="tw:text-caption tw:text-muted">Total del pedido</span><strong class="tw:text-page">{{ formatMoney(order.totalCents, order.currency) }}</strong></div>
+          <div class="tw:grid tw:gap-1"><span class="tw:text-caption tw:text-muted">Pago</span><strong>{{ order.paymentState === 'manual_review' ? 'En revisión' : latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro' }}</strong></div>
+          <div class="tw:grid tw:gap-1 tw:text-right"><span class="tw:text-caption tw:text-muted">Total del pedido</span><strong class="tw:text-detail tw:tabular-nums">{{ formatMoney(order.totalCents, order.currency) }}</strong></div>
         </div>
 
         <section class="tw:console-card"><h3>Cliente</h3><dl class="meta">

@@ -357,8 +357,8 @@
         <app-platform-overview [overview]="data" [canGrantBilling]="api.can('billing.grant')" />
       }
     } @else if (section() === 'tenants') {
-      <div class="tw:console-list-panel">
-        <div class="tw:console-data-row tw:hidden tw:bg-canvas tw:text-caption tw:font-medium tw:text-muted tw:md:grid" aria-hidden="true">
+      <div class="tw:console-index-table">
+        <div class="tw:console-index-heading tw:hidden tw:grid-cols-12 tw:items-center tw:gap-4 tw:md:grid" aria-hidden="true">
           <span class="tw:col-span-6">Negocio</span><span class="tw:col-span-2">Plan y estado</span><span class="tw:col-span-2">Vencimiento</span><span class="tw:col-span-2">Acciones</span>
         </div>
         @for (tenant of tenants(); track tenant.id) {
@@ -376,9 +376,9 @@
                 ? (tenant.planExpiresAt | date: 'dd/MM/yyyy' : '-0500')
                 : 'Sin vencimiento'
             }}</span
-            ><a
+><a dsLink variant="secondary"
               [routerLink]="['/platform/tenants', tenant.id]"
-              class="tw:console-action-secondary tw:md:col-span-2"
+              class="tw:md:col-span-2"
               [attr.aria-label]="'Gestionar ' + tenant.name"
               >Gestionar</a
             >
@@ -391,8 +391,8 @@
         }
       </div>
     } @else if (section() === 'operators') {
-      <div class="tw:console-list-panel">
-        <div class="tw:console-data-row tw:hidden tw:bg-canvas tw:text-caption tw:font-medium tw:text-muted tw:md:grid" aria-hidden="true">
+      <div class="tw:console-index-table">
+        <div class="tw:console-index-heading tw:hidden tw:grid-cols-12 tw:items-center tw:gap-4 tw:md:grid" aria-hidden="true">
           <span class="tw:col-span-7">Operador</span><span class="tw:col-span-3">Rol</span><span class="tw:col-span-2">Acciones</span>
         </div>
         @for (user of operators(); track user.id) {
@@ -551,8 +551,8 @@
       @if (!detail()) {
         <p class="tw:m-0 tw:text-body tw:text-muted">Historial de pagos de suscripción y chats extra de los negocios.</p>
       }
-      <div class="tw:console-list-panel">
-        <div class="tw:console-data-row tw:hidden tw:bg-canvas tw:text-caption tw:font-medium tw:text-muted tw:md:grid" aria-hidden="true"><span class="tw:col-span-6">Negocio y referencia</span><span class="tw:col-span-3">Concepto y estado</span><span class="tw:col-span-3 tw:text-right">Importe</span></div>
+      <div class="tw:console-index-table">
+        <div class="tw:console-index-heading tw:hidden tw:grid-cols-12 tw:items-center tw:gap-4 tw:md:grid" aria-hidden="true"><span class="tw:col-span-6">Negocio y referencia</span><span class="tw:col-span-3">Concepto y estado</span><span class="tw:col-span-3 tw:text-right">Importe</span></div>
         @for (payment of payments(); track payment.id) {
           <article
             class="tw:console-data-row tw:border-0 tw:border-t tw:border-solid tw:border-divider"
@@ -587,7 +587,7 @@
     }
     @if (detail() || section() === 'tenants' || section() === 'payments' || section() === 'audit') {
       <nav
-        class="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-3 tw:text-caption tw:text-muted"
+        class="tw:console-index-pagination tw:justify-end tw:text-muted"
         aria-label="Paginación"
       >
         <span role="status">{{ total() }} registros · Página {{ page() }}</span
