@@ -3,19 +3,24 @@ import { SalesAgentRuntimeService } from '../agent-runtime/sales-agent-runtime.s
 import { SalesAgentToolsService } from '../agent-runtime/sales-agent-tools.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { createTestAiModelRouter } from '../ai-models/ai-model.test-utils';
 
 describe('LIVE clarification and business truth', () => {
   const findFirst = jest.fn();
   const createOrder = jest.fn();
-  const runtime = () =>
-    new SalesAgentRuntimeService(
+  const runtime = () => {
+    const config = new ConfigService({ OPENAI_API_KEY: 'fixture-key' });
+    return new SalesAgentRuntimeService(
       { salesAgent: { findFirst } } as unknown as PrismaService,
-      new ConfigService({ OPENAI_API_KEY: 'fixture-key' }),
+      config,
       {
         createOrderWithOptionalLink: createOrder,
       } as unknown as SalesAgentToolsService,
       {} as KnowledgeService,
+      undefined,
+      createTestAiModelRouter(config),
     );
+  };
   beforeEach(() => {
     findFirst.mockResolvedValue({ isActive: true, name: 'Fixture seller' });
     createOrder.mockClear();

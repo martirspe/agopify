@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Ago Atención actualiza el índice de búsqueda cuando un producto cambia de estado, para retirar los borradores y archivados de las recomendaciones.
+
 - Consola de negocios: el área de trabajo usa un fondo gris suave y los paneles tienen esquinas más compactas.
 
 - Ago Atención muestra alternativas disponibles tras una preferencia de regalo, responde con la ficha breve al elegir un producto, cotiza el envío sin generar un pedido y atiende las solicitudes de fotos aunque haya un pago pendiente.

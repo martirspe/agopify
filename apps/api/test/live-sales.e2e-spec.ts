@@ -497,13 +497,14 @@ describe('LIVE sales (isolated PostgreSQL)', () => {
     expect(panel.messages[0].suggestedReply).toBeNull();
   });
   it('binds OAuth to the initiating browser, consumes state once and saves refresh rotation on failed validation', async () => {
+    const credentialsKey = randomBytes(32);
     config.set('TIKTOK_CLIENT_KEY', 'fixture-client');
     config.set('TIKTOK_CLIENT_SECRET', 'fixture-secret');
     config.set(
       'TIKTOK_REDIRECT_URI',
       'https://api.example.test/api/v1/integrations/tiktok-live/oauth/callback',
     );
-    config.set('PAYMENT_CREDENTIALS_KEY', Buffer.alloc(32, 9).toString('hex'));
+    config.set('TIKTOK_CREDENTIALS_KEY', credentialsKey.toString('hex'));
     const integration = app.get(TikTokIntegrationService);
     const client = app.get(TikTokClient);
     const tokens = {
@@ -551,7 +552,7 @@ describe('LIVE sales (isolated PostgreSQL)', () => {
       });
       expect(row.healthStatus).toBe('DEGRADED');
       const stored = JSON.parse(
-        decryptSecret(Buffer.alloc(32, 9), row.credentialsEncrypted!),
+        decryptSecret(credentialsKey, row.credentialsEncrypted!),
       ) as { refresh_token: string };
       expect(stored.refresh_token).toBe('fixture-new-refresh');
       const view = await integration.view(tenantIds[0]);

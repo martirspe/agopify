@@ -537,8 +537,10 @@ describe('AI Sales Engine integration (e2e)', () => {
       ).not.toContain(productA);
       await prisma.product.updateMany({
         where: { tenantId: tenantA, id: productA },
-        data: { status: 'ACTIVE', basePriceCents: 15000 },
+        data: { status: 'ACTIVE' },
       });
+      await search.flush();
+      expect(await search.candidates(tenantA, 'zapatillas', 'product')).toContain(productA);
       // Remove test points only, never a shared collection.
       await nativeFetch(
         `http://qdrant:6333/collections/${search.collection}/points/delete?wait=true`,
@@ -558,50 +560,60 @@ describe('AI Sales Engine integration (e2e)', () => {
     } finally {
       fetchSpy.mockRestore();
       config.set('OPENAI_API_KEY', '');
+      await prisma.product.updateMany({
+        where: { tenantId: tenantA, id: productA },
+        data: { status: 'ACTIVE', basePriceCents: 15000 },
+      });
+      await prisma.productVariant.updateMany({
+        where: { product: { tenantId: tenantA, id: productA } },
+        data: { priceCents: 15000 },
+      });
     }
   }, 30000);
   it('semantic index outbox rolls back with writes and ignores price/stock-only changes', async () => {
-    const job = await prisma.salesSearchJob.findFirstOrThrow({
-      where: { tenantId: tenantA, sourceId: productA },
+    const product = await prisma.product.create({
+      data: {
+        tenantId: tenantA,
+        handle: 'index-outbox-fixture',
+        name: 'Index outbox fixture',
+        status: 'ACTIVE',
+        basePriceCents: 15000,
+        stockQty: 2,
+      },
     });
-    await prisma.product.updateMany({
-      where: { tenantId: tenantA, id: productA },
-      data: { stockQty: 1, basePriceCents: 15100 },
-    });
-    expect(
-      (
-        await prisma.salesSearchJob.findFirstOrThrow({
-          where: { id: job.id, tenantId: tenantA },
-        })
-      ).revision,
-    ).toBe(job.revision);
-    await expect(
-      prisma.$transaction(async (tx) => {
-        await tx.product.updateMany({
-          where: { id: productA, tenantId: tenantA },
-          data: { name: 'Rolled back semantic change' },
-        });
-        throw new Error('fixture rollback');
-      }),
-    ).rejects.toThrow('fixture rollback');
-    expect(
-      (
-        await prisma.salesSearchJob.findFirstOrThrow({
-          where: { id: job.id, tenantId: tenantA },
-        })
-      ).revision,
-    ).toBe(job.revision);
-    await prisma.product.updateMany({
-      where: { tenantId: tenantA, id: productA },
-      data: { descriptionShort: 'Semantic update' },
-    });
-    expect(
-      (
-        await prisma.salesSearchJob.findFirstOrThrow({
-          where: { id: job.id, tenantId: tenantA },
-        })
-      ).revision,
-    ).toBe(job.revision + 1);
+    const productWhere = { tenantId: tenantA, id: product.id };
+    const jobWhere = { tenantId: tenantA, sourceId: product.id, documentType: 'product' };
+    const revision = async () => (await prisma.salesSearchJob.findFirstOrThrow({ where: jobWhere })).revision;
+    try {
+      const initialRevision = await revision();
+      await prisma.product.updateMany({
+        where: productWhere,
+        data: { stockQty: 1, basePriceCents: 15100 },
+      });
+      expect(await revision()).toBe(initialRevision);
+      await expect(
+        prisma.$transaction(async (tx) => {
+          await tx.product.updateMany({
+            where: productWhere,
+            data: { name: 'Rolled back semantic change' },
+          });
+          throw new Error('fixture rollback');
+        }),
+      ).rejects.toThrow('fixture rollback');
+      expect(await revision()).toBe(initialRevision);
+      await prisma.product.updateMany({
+        where: productWhere,
+        data: { descriptionShort: 'Semantic update' },
+      });
+      expect(await revision()).toBe(initialRevision + 1);
+      await prisma.product.updateMany({ where: productWhere, data: { status: 'ARCHIVED' } });
+      expect(await revision()).toBe(initialRevision + 2);
+    } finally {
+      await prisma.$transaction([
+        prisma.product.deleteMany({ where: productWhere }),
+        prisma.salesSearchJob.deleteMany({ where: jobWhere }),
+      ]);
+    }
   });
   it('approved FAQ retrieval is isolated, refreshes on edit and removes unpublished sources', async () => {
     const faqA = await prisma.knowledgeFaq.create({
