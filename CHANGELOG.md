@@ -4,6 +4,10 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- El editor enriquecido limita la altura de descripciones extensas, conserva el desplazamiento dentro del texto y reduce el espacio inicial bajo la cinta de opciones.
+- La descripción breve admite hasta 300 caracteres con un campo más cómodo; los tooltips de la cinta mantienen una posición consistente también en el menú compacto.
+- En pantallas pequeñas, la cinta del editor reúne todas sus acciones en «Más acciones»; en contenedores amplios se muestran todas las herramientas completas y los tooltips compactos permanecen dentro del panel.
+
 - El stock de un grupo con una sola variante se edita con `ds-quantity`; los controles de paginación aparecen solo cuando hay varias páginas y el pie resume el conteo con jerarquía compacta.
 
 - Las filas de variantes reservan una columna para expandir grupos, mantienen «Detalles» alineado cuando hay varias combinaciones y unifican las acciones destructivas de texto con forma pill.

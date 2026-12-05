@@ -517,7 +517,7 @@
 }
 
 .field .product-short-description {
-  min-height: var(--ds-space-12);
+  min-height: calc(var(--ds-space-12) + var(--ds-space-6));
 }
 
 .field__meta {

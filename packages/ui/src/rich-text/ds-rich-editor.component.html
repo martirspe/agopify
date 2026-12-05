@@ -39,11 +39,11 @@
 </div>
 <ng-template #formatTools let-suffix>
   <div class="rich-group" role="group" aria-label="Formato de texto">
-    <button type="button" class="rich-tool" [attr.title]="suffix ? 'Negrita' : null" aria-label="Negrita" [disabled]="disabled() || sourceMode()" (click)="command('bold')"><strong>B</strong></button>
-    <button type="button" class="rich-tool" [attr.title]="suffix ? 'Cursiva' : null" aria-label="Cursiva" [disabled]="disabled() || sourceMode()" (click)="command('italic')"><em>I</em></button>
-    <button type="button" class="rich-tool" [attr.title]="suffix ? 'Subrayado' : null" aria-label="Subrayado" [disabled]="disabled() || sourceMode()" (click)="command('underline')"><u>U</u></button>
+    <button type="button" class="rich-tool" aria-label="Negrita" [disabled]="disabled() || sourceMode()" (click)="command('bold')"><strong>B</strong></button>
+    <button type="button" class="rich-tool" aria-label="Cursiva" [disabled]="disabled() || sourceMode()" (click)="command('italic')"><em>I</em></button>
+    <button type="button" class="rich-tool" aria-label="Subrayado" [disabled]="disabled() || sourceMode()" (click)="command('underline')"><u>U</u></button>
     <ds-menu #color [class.is-open]="color.open()" variant="icon" label="Color del texto" [menuId]="'rich-description-color' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
-      <span dsMenuTrigger class="rich-menu-trigger" [attr.title]="suffix ? color.label() : null"><u>A</u><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Color del texto</span></span>
+      <span dsMenuTrigger class="rich-menu-trigger"><u>A</u><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Color del texto</span></span>
       @for (option of colors; track option.value) {
         <button type="button" class="ds-menu-panel-action" (click)="color.close(false); command('foreColor', option.value)">{{ option.label }}</button>
       }
@@ -52,7 +52,7 @@
 </ng-template>
 <ng-template #alignmentTools let-suffix>
   <ds-menu #alignment [class.is-open]="alignment.open()" variant="icon" label="Alineación" [menuId]="'rich-description-alignment' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
-    <span dsMenuTrigger class="rich-menu-trigger" [attr.title]="suffix ? alignment.label() : null"><ds-icon name="richAlignLeft" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Alineación</span></span>
+    <span dsMenuTrigger class="rich-menu-trigger"><ds-icon name="richAlignLeft" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Alineación</span></span>
     <button type="button" class="ds-menu-panel-action" (click)="alignment.close(false); command('justifyLeft')">Alinear a la izquierda</button>
     <button type="button" class="ds-menu-panel-action" (click)="alignment.close(false); command('justifyCenter')">Centrar</button>
     <button type="button" class="ds-menu-panel-action" (click)="alignment.close(false); command('justifyRight')">Alinear a la derecha</button>
@@ -60,11 +60,11 @@
 </ng-template>
 <ng-template #extraTools let-suffix>
   <div class="rich-group" role="group" aria-label="Insertar contenido">
-    <button type="button" class="rich-tool" [attr.title]="suffix ? 'Insertar enlace' : null" aria-label="Insertar enlace" [disabled]="disabled() || sourceMode()" (click)="openInsert('link')"><ds-icon name="richLink" [size]="0.95" /></button>
-    <button type="button" class="rich-tool" [attr.title]="suffix ? 'Insertar imagen' : null" aria-label="Insertar imagen" [disabled]="disabled() || sourceMode()" (click)="openInsert('image')"><ds-icon name="image" [size]="0.95" /></button>
-    <button type="button" class="rich-tool" [attr.title]="suffix ? 'Insertar video' : null" aria-label="Insertar video" [disabled]="disabled() || sourceMode()" (click)="openInsert('video')"><ds-icon name="richVideo" [size]="0.95" /></button>
+    <button type="button" class="rich-tool" aria-label="Insertar enlace" [disabled]="disabled() || sourceMode()" (click)="openInsert('link')"><ds-icon name="richLink" [size]="0.95" /></button>
+    <button type="button" class="rich-tool" aria-label="Insertar imagen" [disabled]="disabled() || sourceMode()" (click)="openInsert('image')"><ds-icon name="image" [size]="0.95" /></button>
+    <button type="button" class="rich-tool" aria-label="Insertar video" [disabled]="disabled() || sourceMode()" (click)="openInsert('video')"><ds-icon name="richVideo" [size]="0.95" /></button>
     <ds-menu #table [class.is-open]="table.open()" variant="icon" label="Insertar tabla" [menuId]="'rich-description-table' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
-      <span dsMenuTrigger class="rich-menu-trigger" [attr.title]="suffix ? table.label() : null"><ds-icon name="richTable" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Insertar tabla</span></span>
+      <span dsMenuTrigger class="rich-menu-trigger"><ds-icon name="richTable" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Insertar tabla</span></span>
       <button type="button" class="ds-menu-panel-action" (click)="table.close(false); insertTable(2)">2 columnas</button>
       <button type="button" class="ds-menu-panel-action" (click)="table.close(false); insertTable(3)">3 columnas</button>
     </ds-menu>
@@ -72,10 +72,10 @@
   <div class="rich-list-row">
     <div class="rich-group" role="group" aria-label="Listas y sangría">
       @for (tool of listTools; track tool.command) {
-        <button type="button" class="rich-tool" [attr.title]="suffix ? tool.label : null" [attr.aria-label]="tool.label" [disabled]="disabled() || sourceMode()" (click)="command(tool.command)"><ds-icon [name]="tool.icon" [size]="0.95" /></button>
+        <button type="button" class="rich-tool" [attr.aria-label]="tool.label" [disabled]="disabled() || sourceMode()" (click)="command(tool.command)"><ds-icon [name]="tool.icon" [size]="0.95" /></button>
       }
     </div>
-    <button type="button" class="rich-tool" [attr.title]="suffix ? 'Limpiar formato' : null" aria-label="Limpiar formato" [disabled]="disabled() || sourceMode()" (click)="command('removeFormat')"><ds-icon name="richClear" [size]="0.95" /></button>
+    <button type="button" class="rich-tool" aria-label="Limpiar formato" [disabled]="disabled() || sourceMode()" (click)="command('removeFormat')"><ds-icon name="richClear" [size]="0.95" /></button>
   </div>
 </ng-template>
 @if (sourceMode()) {

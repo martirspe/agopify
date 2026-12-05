@@ -95,7 +95,7 @@ const PUBLICATION_CHANNELS: ReadonlyArray<{ id: ProductChannelKind; label: strin
 type MediaDraft = { url: string; kind: 'image' | 'related'; alt: string; caption: string };
 
 const MAX_MEDIA = 12;
-const SHORT_DESCRIPTION_LIMIT = 160;
+const SHORT_DESCRIPTION_LIMIT = 300;
 /** Swatches aligned to Shopify Admin color chips (Sandalias). */
 const COLOR_SWATCHES: Record<string, string> = {
   negro: '#1a1a1a',
