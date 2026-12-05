@@ -1,0 +1,34 @@
+<ds-menu
+  class="console-profile-menu"
+  label="Menú de cuenta"
+  [menuId]="menuId()"
+  tone="navigation"
+  [attr.data-compact]="compact() || null"
+  [consoleRailTooltip]="triggerText()"
+  [consoleRailTooltipWhen]="compact()"
+>
+  <span dsMenuTrigger class="tw:console-account-trigger" [class.tw:console-account-trigger--compact]="compact()">
+    <span class="tw:grid tw:size-5 tw:shrink-0 tw:place-items-center tw:rounded-[0.35rem] tw:bg-primary tw:text-avatar tw:font-bold tw:text-ink" aria-hidden="true">{{ initials() || '·' }}</span>
+    @if (!compact()) {
+      <span class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-compact tw:font-medium tw:text-[color:var(--ds-console-nav-text-active)]">{{ triggerText() }}</span>
+      <ds-icon class="console-profile-menu__chevron" name="chevronDown" [size]="0.85" />
+    }
+  </span>
+  <div class="tw:console-account-menu__profile" role="presentation">
+    <span class="tw:console-account-menu__avatar" aria-hidden="true">{{ initials() || '·' }}</span>
+    <span class="tw:console-account-menu__profile-copy">
+      <span class="tw:console-account-menu__store-name">{{ title() }}</span>
+      @if (userName()) { <span class="tw:console-account-menu__profile-name">{{ userName() }}</span> }
+      @if (userEmail()) { <span class="tw:console-account-menu__profile-email">{{ userEmail() }}</span> }
+    </span>
+  </div>
+  <div class="tw:console-account-menu__section" role="group" [attr.aria-label]="userName() || 'Cuenta'">
+    @for (item of items(); track item.path) {
+      <a role="menuitem" class="tw:console-account-menu__item" [routerLink]="item.path" (click)="navigated.emit()"><ds-icon [name]="item.icon" [size]="1" /><span>{{ item.label }}</span></a>
+    }
+    <ds-appearance [menuItem]="true" />
+  </div>
+  <div class="tw:console-account-menu__section" role="group" aria-label="Sesión">
+    <button role="menuitem" type="button" class="tw:console-account-menu__item" [disabled]="logoutDisabled()" (click)="logoutRequested.emit()"><ds-icon name="logOut" [size]="1" /><span>Cerrar sesión</span></button>
+  </div>
+</ds-menu>

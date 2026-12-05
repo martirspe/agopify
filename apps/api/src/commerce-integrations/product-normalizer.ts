@@ -9,6 +9,15 @@ import type {
   NormalizedProduct,
 } from './commerce-platform.types';
 
+export function externalVariantKey(
+  variant: NormalizedProduct['variants'][number],
+): string {
+  return (
+    variant.options.slice(0, 3).map(({ name, value }) => `${name}=${value}`).join('|') ||
+    variant.externalVariantId
+  );
+}
+
 function cents(value: number | undefined, fallback = 0): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.max(0, Math.round(value));
@@ -60,7 +69,14 @@ export function normalizeExternalProduct(
   return {
     tenantId: context.tenantId,
     title: title ?? 'Producto',
-    slug: product.slug?.trim() || slugify(product.title),
+    slug: product.slug?.trim() || slugify(product.title ?? ''),
+    contentFields: [
+      ...(title ? ['name'] as const : []),
+      ...(product.description !== undefined ? ['descriptionFull'] as const : []),
+      ...(product.shortDescription !== undefined || product.description !== undefined ? ['descriptionShort'] as const : []),
+      ...(product.brand !== undefined ? ['brand'] as const : []),
+      ...(product.categories !== undefined ? ['categories'] as const : []),
+    ],
     description: description ?? undefined,
     shortDescription:
       catalogShortDescription(

@@ -34,6 +34,14 @@ El backend es dueño del paso de envío: mientras haya `pendingLines`, reanuda e
 
 ## Arquitectura implementada
 
+### Mensajes de voz de WhatsApp
+
+El webhook firmado guarda el mensaje y su referencia a Meta en el inbox durable antes de responder. El worker descarga el audio con las credenciales del canal, envía el archivo a OpenAI con la clave existente `OPENAI_API_KEY` y guarda la transcripción como mensaje del comprador. El archivo original se procesa en memoria. La transcripción sigue las mismas reglas de historial y retención que el texto del chat.
+
+Se admiten las notas Ogg/Opus y los adjuntos MP3 o MP4 de audio de hasta 16 MiB. Ante un formato no admitido, una transcripción vacía o un fallo de servicio, la bandeja indica que el audio quedó sin transcripción. Si Ago está activo, pide al comprador que lo reenvíe o escriba su consulta. El control de pausa del operador sigue aplicándose. El ingreso de audio usa el worker durable también en canales con modo heredado.
+
+La descarga y la transcripción admiten un reintento cada una ante fallos temporales. Al reintentar una descarga se obtiene una URL nueva de Meta. El reintento de transcripción usa el archivo que ya está en memoria y respeta `Retry-After` cuando cabe en el presupuesto de tiempo. Los presupuestos son de 17 segundos para Meta y 35 segundos para OpenAI. Los fallos de autorización, los formatos no admitidos y las transcripciones vacías pasan directamente al mensaje de respaldo.
+
 Meta → firma existente → resolución del canal/tenant → constraint `Message.inboundKey` → inbox PostgreSQL (`enginePending`) + buffer Redis → ventana de silencio → lease Redis + advisory lock PostgreSQL → contexto/memoria → runtime existente + herramientas → validación → estado/outbox durable → envío Meta → confirmación/handoff.
 
 `SalesGatewayService` sondea cada 500 ms. Agrupa hasta 20 mensajes consecutivos, sin bloquear el webhook durante generación. El siguiente lote permanece en la base para el próximo turno. Un turno se persiste `STARTED` antes de cualquier acción comercial y pasa a `READY` junto con estado y consumo del lote, con compare-and-set. Antes de llamar comercio y antes de enviar se comprueba que el operador no pausó la conversación. El lease PostgreSQL es obligatorio incluso cuando Redis funciona: protege expiraciones, pérdida del caché y múltiples instancias. Las operaciones del runtime tienen límites de tiempo; el lock PostgreSQL tiene un máximo de 120 segundos.

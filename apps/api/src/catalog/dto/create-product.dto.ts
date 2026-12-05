@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsISO31661Alpha2,
   IsOptional,
   IsObject,
   IsString,
@@ -476,6 +477,18 @@ export class OptionDefinitionDto {
 
 /** Fields shared by create and update for templates, sets, inventory and services. */
 export class ProductExtrasDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  shippingPackageId?: string | null;
+
+  @ApiPropertyOptional({ description: 'ISO 3166-1 alpha-2 country code' })
+  @IsOptional()
+  @IsISO31661Alpha2()
+  @Matches(/^[A-Z]{2}$/)
+  countryOfOrigin?: string | null;
+
   @ApiPropertyOptional({ description: 'Classification category; null keeps only merchant collection labels' })
   @IsOptional()
   @IsString()

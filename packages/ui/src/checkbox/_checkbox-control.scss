@@ -1,31 +1,13 @@
 // Shared boolean control surfaces.
-// Console switch measured from Shopify Admin Preferencias crop (1× CSS px):
-//   track 32×16 (#101010 on), thumb 12×12, inset 2px, travel 16px, flat white thumb.
-// Storefront / auth keep the classic box via `native-checkboxes`.
+// Storefront keeps its box via `native-checkboxes`.
 
-@mixin switch-tokens {
-  --ds-switch-track-width: 2rem; /* 32px */
-  --ds-switch-track-height: 1rem; /* 16px */
-  --ds-switch-thumb-size: 0.75rem; /* 12px */
-  --ds-switch-thumb-offset: 0.125rem; /* 2px */
-  --ds-switch-travel: calc(
-    var(--ds-switch-track-width) - var(--ds-switch-thumb-size) - (var(--ds-switch-thumb-offset) * 2)
-  ); /* 16px */
-  /* Off track must stay visibly grey on white cards (not near-white). */
-  --ds-switch-off: var(--ds-toggle-track-off, #b0b0b0);
-  --ds-switch-off-hover: var(--ds-toggle-track-off-hover, #a3a3a3);
-  --ds-switch-on: var(--ds-toggle-track-on, #101010);
-  --ds-switch-on-hover: var(--ds-toggle-track-on-hover, #0a0a0a);
-  --ds-switch-thumb: #ffffff;
-  --ds-switch-thumb-shadow: 0 0 0 1px rgb(0 0 0 / 6%);
-  --ds-switch-thumb-disabled: var(--ds-toggle-thumb-disabled, #f0f0f0);
-  --ds-switch-disabled-track: var(--ds-toggle-track-disabled, #d6d6d6);
-  --ds-switch-motion: 50ms cubic-bezier(0.25, 0.1, 0.25, 1);
-}
-
-/** Native input painted as switch (console natives outside ds-checkbox). */
 @mixin switch-control {
-  @include switch-tokens;
+  --ds-switch-track-width: var(--ds-space-8);
+  --ds-switch-track-height: var(--ds-space-4);
+  --ds-switch-thumb-size: var(--ds-space-3);
+  --ds-switch-thumb-offset: calc((var(--ds-switch-track-height) - var(--ds-switch-thumb-size)) / 2);
+  --ds-switch-thumb-travel: calc(var(--ds-switch-track-width) - var(--ds-switch-track-height));
+  --ds-switch-motion: calc(var(--ds-motion-fast) / 2);
 
   appearance: none;
   position: relative;
@@ -35,90 +17,101 @@
   height: var(--ds-switch-track-height);
   min-width: var(--ds-switch-track-width);
   min-height: 0;
-  padding: 0;
   margin: 0;
+  padding: 0;
   flex-shrink: 0;
   border: 0;
-  border-radius: 999px;
-  background-color: var(--ds-switch-off);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-toggle-track-off, #b0b0b0);
   vertical-align: middle;
   cursor: pointer;
-  user-select: none;
-  transition: background-color var(--ds-switch-motion);
+  transition:
+    background-color var(--ds-switch-motion) var(--ds-ease-out);
 
   &::before {
     content: '';
     position: absolute;
-    top: var(--ds-switch-thumb-offset);
-    left: var(--ds-switch-thumb-offset);
+    inset-block-start: var(--ds-switch-thumb-offset);
+    inset-inline-start: var(--ds-switch-thumb-offset);
     width: var(--ds-switch-thumb-size);
     height: var(--ds-switch-thumb-size);
-    border-radius: 999px;
-    background-color: var(--ds-switch-thumb);
-    box-shadow: var(--ds-switch-thumb-shadow);
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-on-ink, #fff);
+    box-shadow: 0 0 0 var(--ds-border-width) color-mix(in srgb, var(--ds-color-ink) 10%, transparent);
     pointer-events: none;
-    transition: transform var(--ds-switch-motion);
-    transform: translate(0);
+    transition:
+      inset-inline-start var(--ds-switch-motion) var(--ds-ease-out),
+      background-color var(--ds-switch-motion) var(--ds-ease-out);
   }
 
   &:hover:not(:disabled) {
-    background-color: var(--ds-switch-off-hover);
+    background: var(--ds-toggle-track-off-hover, #a3a3a3);
   }
 
-  &:checked {
-    background-color: var(--ds-switch-on);
+  &:is(:checked, [aria-checked='true'], :indeterminate) {
+    background: var(--ds-toggle-track-on, #101010);
 
     &::before {
-      transform: translateX(var(--ds-switch-travel));
-      background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
+      inset-inline-start: calc(var(--ds-switch-thumb-offset) + var(--ds-switch-thumb-travel));
+      background: var(--ds-toggle-thumb-on, var(--ds-color-on-ink, #fff));
     }
 
     &:hover:not(:disabled) {
-      background-color: var(--ds-switch-on-hover);
+      background: var(--ds-toggle-track-on-hover, #0a0a0a);
     }
   }
 
-  &:indeterminate {
-    background-color: color-mix(in srgb, var(--ds-switch-on) 55%, var(--ds-switch-off));
-
-    &::before {
-      transform: translateX(calc(var(--ds-switch-travel) / 2));
-      background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
-    }
+  &:indeterminate::before {
+    inset-inline-start: calc(var(--ds-switch-thumb-offset) + var(--ds-switch-thumb-travel) / 2);
   }
 
   &[aria-invalid='true'] {
-    box-shadow: 0 0 0 0.125rem var(--ds-color-danger);
+    box-shadow: inset 0 0 0 calc(2 * var(--ds-border-width)) var(--ds-color-danger);
   }
 
-  &:focus { outline: none; }
-
   &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 0.125rem var(--ds-color-focus-ring, rgba(80, 131, 240, 1));
+    outline: calc(2 * var(--ds-border-width)) solid var(--ds-color-focus-ring);
+    outline-offset: calc(2 * var(--ds-border-width));
   }
 
   &:disabled {
-    background-color: var(--ds-switch-disabled-track);
-    cursor: default;
-    opacity: 1;
-    pointer-events: none;
+    background: var(--ds-toggle-track-disabled, #d6d6d6);
+    cursor: not-allowed;
 
-    &::before {
-      background-color: var(--ds-switch-thumb-disabled);
-    }
+    &::before { background: var(--ds-toggle-thumb-disabled, #f0f0f0); }
   }
 
   @media (forced-colors: active) {
-    appearance: auto;
-    background-color: Canvas;
-    border: 1px solid ButtonText;
-    &::before { display: none; }
-    &:checked, &:indeterminate { background-color: Canvas; }
+    forced-color-adjust: none;
+    background: Canvas;
+    outline-offset: var(--ds-border-width);
+    outline-color: Highlight;
+    border: var(--ds-border-width) solid ButtonText;
+
+    &:hover:not(:disabled) {
+      background: Canvas;
+    }
+
+    &:is(:checked, [aria-checked='true'], :indeterminate) {
+      background: Highlight;
+      border-color: Highlight;
+
+      &::before { background: HighlightText; }
+      &:hover:not(:disabled) { background: Highlight; }
+    }
+
+    &::before {
+      inset-block-start: calc(var(--ds-switch-thumb-offset) - var(--ds-border-width));
+      margin-inline-start: calc(-1 * var(--ds-border-width));
+      background: ButtonText;
+      box-shadow: none;
+    }
+
+    &:disabled { opacity: 0.55; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    transition: none;
+    &,
     &::before { transition: none; }
   }
 }
@@ -154,11 +147,6 @@
     border-color: ButtonText;
     &:checked, &:indeterminate { background-color: Canvas; border-color: ButtonText; }
   }
-}
-
-/** Kept for API compat; ds-checkbox now paints via track/thumb spans. */
-@mixin control {
-  @include switch-control;
 }
 
 @mixin checkbox-control {
@@ -197,49 +185,68 @@
   }
 }
 
+@mixin compact-checkbox-control {
+  @include box-control;
+
+  --ds-color-selected: var(--ds-color-text-primary);
+  --ds-color-on-selected: var(--ds-color-surface);
+  width: var(--ds-space-4);
+  height: var(--ds-space-4);
+  min-width: var(--ds-space-4);
+  border-radius: calc(var(--ds-space-1) + 2 * var(--ds-border-width));
+
+  &::before {
+    content: '';
+    box-sizing: border-box;
+    width: var(--ds-space-2);
+    height: var(--ds-space-1);
+    border: solid var(--ds-color-on-selected);
+    border-width: 0 0 calc(1.5 * var(--ds-border-width)) calc(1.5 * var(--ds-border-width));
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--ds-border-width))) rotate(-45deg);
+    pointer-events: none;
+  }
+
+  &:checked::before { opacity: 1; }
+
+  &:indeterminate::before {
+    height: calc(2 * var(--ds-border-width));
+    border: 0;
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-on-selected);
+    opacity: 1;
+    transform: none;
+  }
+
+  &:focus-visible {
+    outline: calc(2 * var(--ds-border-width)) solid var(--ds-color-focus-ring);
+    outline-offset: var(--ds-border-width);
+  }
+
+  &:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  @media (forced-colors: active) {
+    &::before { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@mixin console-checkboxes {
+  input[type='checkbox']:not(ds-checkbox input, [role='switch']) {
+    @include compact-checkbox-control;
+  }
+
+  input[type='checkbox'][role='switch']:not(ds-checkbox input),
+  button.ds-switch[role='switch'] {
+    @include switch-control;
+  }
+}
+
 @mixin native-console-switches {
   [class~='tw:console-scope'] input[type='checkbox']:not(ds-checkbox input, [data-index-selection]) {
     @include switch-control;
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: var(--ds-switch-thumb-offset);
-      left: var(--ds-switch-thumb-offset);
-      width: var(--ds-switch-thumb-size);
-      height: var(--ds-switch-thumb-size);
-      border-radius: 999px;
-      background-color: var(--ds-switch-thumb);
-      clip-path: none;
-      box-shadow: var(--ds-switch-thumb-shadow);
-      transform: translate(0);
-      pointer-events: none;
-      transition: transform var(--ds-switch-motion);
-    }
-
-    &:checked::before {
-      transform: translateX(var(--ds-switch-travel));
-      background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
-      clip-path: none;
-    }
-
-    &:indeterminate::before {
-      transform: translateX(calc(var(--ds-switch-travel) / 2));
-      background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
-      height: var(--ds-switch-thumb-size);
-      clip-path: none;
-    }
-
-    &:disabled::before {
-      background-color: var(--ds-switch-thumb-disabled);
-    }
-
-    @media (forced-colors: active) {
-      &::before { display: none; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      &::before { transition: none; }
-    }
   }
 }

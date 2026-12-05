@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, TemplateRef, computed, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { PRIMARY_OUTLET, Router } from '@angular/router';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
 import type {
@@ -25,10 +26,14 @@ export class ConsoleAssistantLayoutService {
   private openHistoryRequest: (() => void) | null = null;
   private requestVersion = 0;
   private readonly voicePlayback = new ConsoleVoicePlayback();
+  private readonly contextMedia = inject(DOCUMENT).defaultView?.matchMedia?.('(width < 75rem)');
+  private readonly contextState = signal<{ content: TemplateRef<unknown>; onClose: (restoreFocus: boolean) => void } | null>(null);
 
+  readonly context = this.contextState.asReadonly();
+  readonly contextSheet = signal(this.contextMedia?.matches ?? false);
   readonly open = signal(false);
   readonly mode = signal<AssistantPanelMode>('dock');
-  readonly title = signal('Ago Asistente');
+  readonly title = signal('Ago');
   readonly messages = signal<AssistantPanelMessage[]>([]);
   readonly drafting = signal(false);
   readonly prompt = signal('');
@@ -48,6 +53,23 @@ export class ConsoleAssistantLayoutService {
     { id: 'add-text-file', label: 'Agregar texto de un archivo', icon: 'fileText' },
     ...ASSISTANT_CHAT_MENU_ITEMS,
   ];
+
+  constructor() {
+    const update = (event: MediaQueryListEvent) => this.contextSheet.set(event.matches);
+    this.contextMedia?.addEventListener('change', update);
+    inject(DestroyRef).onDestroy(() => this.contextMedia?.removeEventListener('change', update));
+  }
+
+  openContext(content: TemplateRef<unknown>, onClose: (restoreFocus: boolean) => void): void {
+    this.closeContext(false);
+    this.contextState.set({ content, onClose });
+  }
+
+  closeContext(restoreFocus = true): void {
+    const active = this.contextState();
+    this.contextState.set(null);
+    active?.onClose(restoreFocus);
+  }
 
   registerHistoryOpener(opener: (() => void) | null): void {
     this.openHistoryRequest = opener;
@@ -85,14 +107,14 @@ export class ConsoleAssistantLayoutService {
     this.requestVersion++;
     this.messages.set([]);
     this.drafting.set(false);
-    this.title.set('Ago Asistente');
+    this.title.set('Ago');
   }
 
   restoreConversation(conversation: AssistantConversation): void {
     this.voicePlayback.stop();
     this.requestVersion++;
     this.drafting.set(false);
-    this.title.set(conversation.title || 'Ago Asistente');
+    this.title.set(conversation.title || 'Ago');
     this.messages.set(conversation.messages.map((m) => ({ ...m })));
   }
 

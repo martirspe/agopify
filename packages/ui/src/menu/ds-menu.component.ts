@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   ViewEncapsulation,
 } from '@angular/core';
@@ -29,10 +30,12 @@ export class DsMenuComponent {
   readonly menuId = input.required<string>();
   readonly tone = input<'surface' | 'navigation'>('surface');
   readonly mode = input<'menu' | 'panel'>('menu');
-  readonly variant = input<'plain' | 'button'>('plain');
+  readonly variant = input<'plain' | 'button' | 'field' | 'icon'>('plain');
   readonly align = input<'start' | 'end'>('start');
+  readonly matchTrigger = input(false);
   readonly disabled = input(false);
   readonly open = signal(false);
+  readonly opened = output<void>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   constructor() {
     const destroy = inject(DestroyRef);
@@ -41,8 +44,18 @@ export class DsMenuComponent {
       if (!win) return;
       const resize = () => this.close(false);
       const scroll = (event: Event) => { if (this.open() && !this.panel()?.contains(event.target as Node)) this.close(false); };
+      const panel = this.panel();
+      const observer = panel && this.mode() === 'panel' && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => { if (this.open()) this.positionPanel(); })
+        : undefined;
+      if (panel) observer?.observe(panel);
       win.addEventListener('resize', resize); win.addEventListener('scroll', scroll, true);
-      destroy.onDestroy(() => { win.removeEventListener('resize', resize); win.removeEventListener('scroll', scroll, true); this.close(false); });
+      destroy.onDestroy(() => {
+        observer?.disconnect();
+        win.removeEventListener('resize', resize);
+        win.removeEventListener('scroll', scroll, true);
+        this.close(false);
+      });
     });
   }
 
@@ -55,14 +68,25 @@ export class DsMenuComponent {
     if (this.open()) this.close(); else this.show();
   }
 
-  private show(last = false) {
-    if (this.disabled()) return;
+  show(last = false) {
+    if (this.open() || this.disabled()) return;
+    const panel = this.panel();
+    const trigger = this.trigger();
+    if (!panel || !trigger || trigger.matches(':disabled') || typeof panel.showPopover !== 'function') return;
+    panel.showPopover();
+    this.open.set(true);
+    this.opened.emit();
+    if (this.matchTrigger()) panel.style.width = `${trigger.getBoundingClientRect().width}px`;
+    this.positionPanel();
+    const targets = this.mode() === 'panel' ? this.controls() : this.actions();
+    (last ? targets.at(-1) : targets[0])?.focus({ preventScroll: true });
+  }
+
+  private positionPanel() {
     const panel = this.panel();
     const trigger = this.trigger();
     const win = this.host.nativeElement.ownerDocument.defaultView;
     if (!panel || !trigger || !win) return;
-    panel.showPopover();
-    this.open.set(true);
     // Positioning is measured; visual decisions remain in semantic CSS tokens.
     const gap = parseFloat(win.getComputedStyle(panel).paddingLeft) || 8;
     const rect = trigger.getBoundingClientRect();
@@ -70,7 +94,7 @@ export class DsMenuComponent {
     const left = this.align() === 'end' ? rect.right - bounds.width : rect.left;
     panel.style.left = `${Math.max(gap, Math.min(left, win.innerWidth - bounds.width - gap))}px`;
     // Header/surface menus open below; bottom-rail navigation prefers above.
-    const below = rect.bottom + gap;
+    const below = this.matchTrigger() ? rect.top : rect.bottom + gap;
     const above = rect.top - bounds.height - gap;
     const fitsBelow = below + bounds.height <= win.innerHeight - gap;
     const fitsAbove = above >= gap;
@@ -87,8 +111,6 @@ export class DsMenuComponent {
           ? below
           : above;
     panel.style.top = `${Math.max(gap, Math.min(top, win.innerHeight - bounds.height - gap))}px`;
-    const targets = this.mode() === 'panel' ? this.controls() : this.actions();
-    (last ? targets.at(-1) : targets[0])?.focus();
   }
 
   close(restore = true) {

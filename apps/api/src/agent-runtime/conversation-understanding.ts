@@ -1,6 +1,8 @@
 import { normalizeText, ConversationTurn } from './conversation-context';
 import type { CatalogProductView } from './sales-agent-tools.service';
 import type { SalesState } from './sales-state';
+import { isBareAffirmative, isBareDecline, normalizeShortReply, understandConversationTurn } from '../common/conversation-replies';
+import type { ConversationContinuation } from '../common/conversation-replies';
 
 /**
  * Deterministic turn understanding for AI Core.
@@ -17,6 +19,7 @@ export type AgentPendingAsk =
 export type TurnUnderstanding = {
   normalized: string;
   pendingAsk: AgentPendingAsk;
+  continuation: ConversationContinuation;
   /** Affirmative answer to "¿te lo preparo / reserve / link?". */
   confirmsPurchase: boolean;
   /** Explicit no / not that one / later. */
@@ -41,27 +44,18 @@ const QUANTITY_WORDS: Record<string, number> = {
   seis: 6,
 };
 
-const AFFIRMATIVE_CORE =
-  /^(si+|claro|claro que si|ok|okey|oki|dale|ya|ya pues|ya dale|listo|va|de una|obvio|perfecto|bueno|porfa|por favor|si por favor|si porfa|si dale|si claro|si ya|sale|claro al toke|al toke|de una pues|vamos|hagamoslo|dale pues)$/;
-
 const AFFIRMATIVE_WITH_TAIL =
   /^(si+|claro|dale|ya|listo|va|de una|obvio|perfecto|bueno|porfa|por favor|sale|al toke|vamos)(?:\s+(?:que\s+si|pues|porfa|por favor|al toke|estoy\s+apurad[oa]|rapido|ya))*(?:\s+(?:quiero(?:\s+(?:solo|solamente))?(?:\s+(?:un[oa]|\d{1,2}|dos|tres|cuatro|cinco|seis|ese|este|esa|esta|el|la))?|(?:solo|solamente)\s+(?:un[oa]|\d{1,2}|dos|tres|cuatro|cinco|seis)|lo\s+quiero|la\s+quiero|l[oa]\s+(?:llevo|compro|pido|reservo)|me\s+l[oa]\s+(?:llevo|compro)|asi\s+es|asi\s+mismo))?$/;
 
-const DECLINE =
-  /^(?:no+|no gracias|ahora no|luego|despues|mas tarde|dejalo|dejalo asi|paso|mejor no|no por ahora|todavia no)(?:\s+(?:gracias|luego|despues|mas tarde|por ahora|todavia|mejor))*$/;
-
 /** Seller closed with a purchase offer. */
 export const PREPARE_PURCHASE_ASK =
-  /\b(te\s+(?:l[oa]s?\s+)?(prepar|separ|reserv|apart|envi|mand|pid)[oea]|l[oa]s?\s+(quieres|llevas|separo|preparo|reservo)|prepar[oe]\s+(el|tu)\s+pedido|para\s+la\s+compra|proceder\s+con\s+(la\s+compra|el\s+pago)|llevarl[oa]s?|hacer\s+(el|tu)\s+pedido|te\s+animas|pase\s+el\s+link|pasar\s+el\s+link|link\s+(?:para|de)\s+(?:que\s+)?(?:puedas\s+)?(?:hacer\s+)?(?:el\s+)?pago|te\s+paso\s+el\s+link|te\s+l[oa]\s+arm[oe]|lo\s+armamos|seguimos\s+con\s+(?:la\s+)?compra)\b/;
+  /\b(te gustaria hacer el pedido|cuantas unidades te gustaria pedir|te\s+(?:l[oa]s?\s+)?(prepar|separ|reserv|apart|envi|mand|pid)[oea]|l[oa]s?\s+(quieres|llevas|separo|preparo|reservo)|prepar[oe]\s+(el|tu)\s+pedido|para\s+la\s+compra|proceder\s+con\s+(la\s+compra|el\s+pago)|llevarl[oa]s?|hacer\s+(el|tu)\s+pedido|te\s+animas|pase\s+el\s+link|pasar\s+el\s+link|link\s+(?:para|de)\s+(?:que\s+)?(?:puedas\s+)?(?:hacer\s+)?(?:el\s+)?pago|te\s+paso\s+el\s+link|te\s+l[oa]\s+arm[oe]|lo\s+armamos|seguimos\s+con\s+(?:la\s+)?compra)\b/;
 
 const CHOOSE_OPTION_ASK =
   /\b(cual\s+(?:prefieres|te\s+gusta|te\s+gustaria|elegis|eligen|quieres|te\s+queda|te\s+interesa)|cual\s+de\s+(?:estas|estos|ellos|ellas)|te\s+quedo\s+con|con\s+cual\s+te\s+quedas)\b/;
 
 export function scrubBuyerReply(text: string): string {
-  return normalizeText(text)
-    .replace(/[\p{P}\p{S}\p{Extended_Pictographic}]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizeShortReply(text);
 }
 
 export function detectAgentPendingAsk(
@@ -70,8 +64,9 @@ export function detectAgentPendingAsk(
   const last = [...history].reverse().find((turn) => turn.role === 'agent');
   if (!last || last.paymentLink) return 'none';
   const text = normalizeText(last.text);
-  if (text.includes('distrito')) return 'district';
+  if (/\b(?:a que distrito|cual es tu distrito|escribeme el distrito)\b/.test(text)) return 'district';
   if (PREPARE_PURCHASE_ASK.test(text)) return 'prepare_purchase';
+  if (text.includes('distrito')) return 'district';
   if (CHOOSE_OPTION_ASK.test(text)) return 'choose_option';
   return 'none';
 }
@@ -93,11 +88,14 @@ export function parseBuyerQuantity(text: string): number | null {
 
 export function isPurchaseAffirmativeText(text: string): boolean {
   const reply = scrubBuyerReply(text);
-  return AFFIRMATIVE_CORE.test(reply) || AFFIRMATIVE_WITH_TAIL.test(reply);
+  return isBareAffirmative(reply) || AFFIRMATIVE_WITH_TAIL.test(reply) ||
+    /^(?:si+\s+)?prepara(?:me|nos)?\s+(?:el|mi|nuestro)\s+pedido(?:\s+por favor)?$/.test(reply) ||
+    (/^si+\s+quiero\s/.test(reply) && parseBuyerQuantity(reply) !== null &&
+      !/\b(?:siempre que|solo si|pero|aunque|no)\b/.test(reply));
 }
 
 export function isDeclineText(text: string): boolean {
-  return DECLINE.test(scrubBuyerReply(text));
+  return isBareDecline(scrubBuyerReply(text));
 }
 
 /** Option-pick cues that should resolve against recommended products, not a new search. */
@@ -140,7 +138,7 @@ export function isOptionSelectionOnly(text: string): boolean {
 /** Strong anaphora that already commits the current SKU (skip prepare → ask district). */
 export function isPurchaseCommitAnaphora(text: string): boolean {
   const q = scrubBuyerReply(text);
-  return /\b(?:l[oa]s?\s+quiero|l[oa]s?\s+(?:llevo|compro|pido)|(?:dame|pasame|mandame|enviame)\s+(?:el\s+)?link|quiero\s+comprar(?:lo|la|los|las))\b/.test(
+  return /\b(?:l[oa]s?\s+quiero|l[oa]s?\s+(?:llevo|compro|pido)|(?:dame|pasame|mandame|enviame)\s+(?:el\s+)?link|quiero\s+comprar(?:lo|la|los|las)|prepara(?:me|nos)?\s+(?:el|mi|nuestro)\s+pedido)\b/.test(
     q,
   );
 }
@@ -259,12 +257,22 @@ export function understandBuyerTurn(
   text: string,
   history: ConversationTurn[],
 ): TurnUnderstanding {
-  const normalized = scrubBuyerReply(text);
   const pendingAsk = detectAgentPendingAsk(history);
-  const bareAffirmative = AFFIRMATIVE_CORE.test(normalized);
-  const affirms = isPurchaseAffirmativeText(text);
+  const lastAgent = history.findLast((entry) => entry.role === 'agent');
+  const pending = pendingAsk === 'prepare_purchase' ? { kind: 'offer' as const }
+    : pendingAsk === 'choose_option' ? { kind: 'choice' as const, optionCount: lastAgent?.productIds?.length }
+    : undefined;
+  const { normalized, affirms: bareAffirmative, continuation } = understandConversationTurn(text, pending);
+  const affirms = continuation.kind === 'accept' || isPurchaseAffirmativeText(text);
+  const quantityAnswer = pendingAsk === 'prepare_purchase' && lastAgent &&
+      /\bcuantas unidades\b/.test(scrubBuyerReply(lastAgent.text))
+    ? normalized.match(/^(?:si+\s+)?(\d{1,2}|un[oa]|dos|tres|cuatro|cinco|seis)(?:\s+[\p{L}]+)?(?:\s+por favor)?$/u)
+    : null;
+  const quantity = quantityAnswer
+    ? QUANTITY_WORDS[quantityAnswer[1]] ?? Number(quantityAnswer[1])
+    : parseBuyerQuantity(text);
   const confirmsPurchase =
-    pendingAsk === 'prepare_purchase' && affirms && !isDeclineText(text);
+    pendingAsk === 'prepare_purchase' && (affirms || Boolean(quantityAnswer && quantity)) && continuation.kind !== 'decline';
   const rejectingPackOffer =
     (pendingAsk === 'prepare_purchase' || pendingAsk === 'choose_option') &&
     /\bno\b/.test(normalized) &&
@@ -272,14 +280,12 @@ export function understandBuyerTurn(
   return {
     normalized,
     pendingAsk,
+    continuation,
     confirmsPurchase,
-    declinesOffer:
-      rejectingPackOffer ||
-      (isDeclineText(text) &&
-        (pendingAsk === 'prepare_purchase' || pendingAsk === 'choose_option')),
-    quantity: parseBuyerQuantity(text),
+    declinesOffer: rejectingPackOffer || continuation.kind === 'decline',
+    quantity,
     bareAffirmative,
-    looksLikeOptionPick: looksLikeOptionPick(text),
+    looksLikeOptionPick: continuation.kind === 'select' || looksLikeOptionPick(text),
     asksSellerPick: asksSellerRecommendation(text),
   };
 }

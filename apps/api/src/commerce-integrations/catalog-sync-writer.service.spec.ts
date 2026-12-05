@@ -28,7 +28,7 @@ function setup(updatedAt: Date, descriptionShort: string) {
     basePriceCents: 1000,
     compareAtPriceCents: null,
     currency: 'PEN',
-    brand: null,
+    brand: null as string | null,
     sku: null,
     stockUnlimited: true,
     stockQty: null,
@@ -109,6 +109,7 @@ describe('CatalogSyncWriterService', () => {
     expect(prisma.productVariant.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          product: { tenantId: 'tenant' },
           productId_combinationKey: {
             productId: 'product',
             combinationKey: 'Color=<b>Azul</b>',
@@ -140,6 +141,51 @@ describe('CatalogSyncWriterService', () => {
     expect(prisma.product.update.mock.calls[1][0].data).toMatchObject({
       descriptionShort: 'Texto del comercio',
       descriptionFull: 'Acero inoxidable. Incluye funda.',
+    });
+  });
+
+  it('follows the source by default, keeps explicit local rich text and records the external version', async () => {
+    const { prisma, writer, product, current, mapping } = setup(lastSyncedAt, 'Texto anterior');
+    current.descriptionFull = '<!--agopify:html--><p><strong>Mi texto</strong></p>';
+    Object.assign(mapping.metadata, { contentFieldModes: { descriptionFull: 'local' } });
+    await writer.upsertNormalizedProduct('tenant', 'integration', {
+      ...product, title: 'Nuevo título', description: 'Nueva descripción',
+    }, 'source');
+    expect(prisma.commerceIntegrationResource.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ tenantId: 'tenant' }) }),
+    );
+    expect(prisma.product.update.mock.calls[0][0].data).toMatchObject({
+      name: 'Nuevo título', descriptionFull: current.descriptionFull,
+    });
+    expect(prisma.commerceIntegrationResource.update.mock.calls[0][0].data.metadata.sourceCopy).toMatchObject({
+      name: 'Nuevo título', descriptionFull: 'Nueva descripción',
+    });
+  });
+
+  it('ignores observations older than the last synchronized revision', async () => {
+    const { prisma, writer, product, mapping } = setup(lastSyncedAt, 'Texto anterior');
+    Object.assign(mapping, { externalUpdatedAt: new Date('2026-03-01') });
+    const result = await writer.upsertNormalizedProduct('tenant', 'integration', {
+      ...product, source: { ...product.source, externalUpdatedAt: '2026-02-01T00:00:00.000Z' },
+    });
+    expect(result.operation).toBe('unchanged');
+    expect(prisma.product.update).not.toHaveBeenCalled();
+    expect(prisma.productVariant.upsert).not.toHaveBeenCalled();
+    expect(prisma.commerceIntegrationResource.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps omitted fields and applies explicit empty values', async () => {
+    const { prisma, writer, product, current, mapping } = setup(lastSyncedAt, 'Texto anterior');
+    current.brand = 'Marca local';
+    Object.assign(mapping.metadata, { sourceCopy: { brand: 'Marca anterior' } });
+    await writer.upsertNormalizedProduct('tenant', 'integration', {
+      ...product, title: 'Nuevo título', description: undefined, contentFields: ['name', 'descriptionFull'],
+    }, 'source');
+    expect(prisma.product.update.mock.calls[0][0].data).toMatchObject({
+      name: 'Nuevo título', brand: 'Marca local', descriptionFull: null,
+    });
+    expect(prisma.commerceIntegrationResource.update.mock.calls[0][0].data.metadata.sourceCopy).toMatchObject({
+      brand: 'Marca anterior', descriptionFull: null,
     });
   });
 });

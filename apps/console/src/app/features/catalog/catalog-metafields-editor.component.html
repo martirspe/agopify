@@ -1,0 +1,35 @@
+@if (heading(); as title) {
+  <header class="catalog-metafields__header">
+    <h3 class="catalog-metafields__heading" [id]="headingId()">{{ title }}</h3>
+    @if (addLabel(); as actionLabel) {
+      <ds-button variant="secondary" type="button" [disabled]="fields().length >= 50" (click)="fieldAdd.emit()">{{ actionLabel }}</ds-button>
+    }
+  </header>
+}
+
+@if (fields().length) {
+  <ul class="catalog-metafields" [attr.aria-label]="label()">
+    @for (field of fields(); track $index; let index = $index) {
+      <li class="catalog-metafields__row">
+        <div class="catalog-metafields__fields">
+          <label class="catalog-metafields__label">
+            <span>{{ showNamespace() && field.namespace ? 'Clave · ' + field.namespace : 'Clave' }}</span>
+            <input class="tw:console-field" [value]="field.key" maxlength="64"
+              (input)="update(index, 'key', $any($event.target).value)" />
+          </label>
+          <label class="catalog-metafields__label">
+            <span>Valor</span>
+            <input class="tw:console-field" [value]="field.value" maxlength="2000"
+              (input)="update(index, 'value', $any($event.target).value)" />
+          </label>
+        </div>
+        <ds-button class="console-cta-icon" variant="danger-icon" type="button"
+          [label]="'Quitar metacampo ' + (field.key || index + 1)" (click)="fieldRemove.emit(index)">
+          <ds-icon name="trash" [size]="0.875" aria-hidden="true" />
+        </ds-button>
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="catalog-metafields__empty">{{ emptyMessage() }}</p>
+}

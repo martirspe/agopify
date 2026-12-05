@@ -1,3 +1,4 @@
+import { ConsoleAccountMenuComponent } from '../../layout/console-account-menu.component';
 import { ConsoleSidebarComponent } from '../../layout/console-sidebar.component';
 import {
   ChangeDetectionStrategy,
@@ -15,7 +16,7 @@ import {
   type ConsoleNavigationItem,
 } from '../../layout/console-navigation-links.component';
 import { ConsoleRailTooltipDirective } from '../../layout/console-rail-tooltip.directive';
-import { DsAppearanceComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsBannerComponent, DsLinkComponent } from '@agopify/ui';
+import { DsIconComponent, DsModalDirective, DsBannerComponent, DsLinkComponent } from '@agopify/ui';
 import { PlatformApiService, platformError } from '../../core/api/platform-api.service';
 import type { PlatformPage } from './platform.page';
 
@@ -23,7 +24,7 @@ import type { PlatformPage } from './platform.page';
   selector: 'app-platform-shell',
   standalone: true,
   imports: [
-    DsAppearanceComponent,
+    ConsoleAccountMenuComponent,
     DsLinkComponent,
     RouterOutlet,
     ConsoleWorkspaceComponent,
@@ -32,7 +33,6 @@ import type { PlatformPage } from './platform.page';
     ConsoleNavigationLinksComponent,
     ConsoleRailTooltipDirective,
     DsIconComponent,
-    DsMenuComponent,
     DsModalDirective,
     DsBannerComponent,
   ],

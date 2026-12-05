@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DsButtonComponent, DsIconComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsIconComponent } from '@agopify/ui';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { ConversionApiService, ConversionSummary } from '../../core/api/conversion-api.service';
 
 @Component({
   selector: 'app-conversion-settings',
-  imports: [ReactiveFormsModule, DsButtonComponent, DsIconComponent],
+  imports: [DsNotifyDirective, ReactiveFormsModule, DsButtonComponent, DsIconComponent],
   templateUrl: './conversion-settings.component.html',
   styleUrl: './conversion-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

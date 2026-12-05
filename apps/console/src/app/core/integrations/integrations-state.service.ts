@@ -38,7 +38,7 @@ export const INTEGRATIONS: IntegrationInfo[] = [
   {
     key: 'instagram',
     name: 'Instagram Direct',
-    summary: 'Ago Atención responde los mensajes directos de tu cuenta profesional de Instagram.',
+    summary: 'Ago responde los mensajes directos de tu cuenta profesional de Instagram.',
     path: '/channels?canal=instagram',
     navLabel: 'Instagram',
     icon: 'instagram',

@@ -195,9 +195,7 @@
                   [class.show]="detailOpen() === 1"
                 >
                   <div class="accordion-content">
-                    <p class="font-geist lh-22 letter-space--3 cl-text-5">
-                      {{ catalog()?.descriptionFull ?? product().descriptionShort }}
-                    </p>
+                    <ds-rich-text class="font-geist lh-22 letter-space--3 cl-text-5" [value]="catalog()?.descriptionFull ?? product().descriptionShort" />
                   </div>
                 </div>
               </div>

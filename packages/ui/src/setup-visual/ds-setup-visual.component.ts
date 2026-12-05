@@ -3,7 +3,7 @@ import { DsIconComponent, DsIconName } from '../icon/ds-icon.component';
 
 type SetupKind = 'seller' | 'product' | 'channel' | 'chat' | 'order';
 const SETUP_VISUALS: Record<SetupKind, { icon: DsIconName; label: string }> = {
-  seller: { icon: 'bot', label: 'Ago Atención' },
+  seller: { icon: 'bot', label: 'Ago' },
   product: { icon: 'package', label: 'Tu catálogo' },
   channel: { icon: 'whatsapp', label: 'Tus canales' },
   chat: { icon: 'message', label: 'Conversaciones' },

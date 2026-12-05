@@ -37,6 +37,7 @@ export type ProductMediaDto = {
   sortOrder: number;
 };
 
+export type ShippingPackage = { id: string; name: string; lengthMm: number; widthMm: number; heightMm: number; weightGrams: number; isDefault: boolean };
 export type ProductDetails = {
   useCases?: string[];
   exclusions?: string[];
@@ -145,6 +146,24 @@ export type InventoryRow = {
 
 export type InventoryUpdate = { productId: string; variantId?: string; stockQty: number | null };
 
+export type CatalogContentField = 'name' | 'descriptionShort' | 'descriptionFull' | 'brand' | 'categories';
+export type CatalogFieldMode = 'inherit' | 'local' | 'source';
+export type CatalogFieldAction = CatalogFieldMode | 'restoreLocal';
+
+export type ProductContentPolicy = {
+  sourceName: string;
+  sourceVersion: string;
+  lastSyncedAt: string | null;
+  defaultMode: 'preserve' | 'source';
+  fields: Array<{
+    field: CatalogContentField;
+    mode: CatalogFieldMode;
+    sourceAvailable: boolean;
+    sourceValue: string | string[] | null;
+    archivedLocalAvailable: boolean;
+  }>;
+};
+
 export type ProductDto = {
   categoryId?: string | null;
   attributeValues?: AttributeValueMap | null;
@@ -180,6 +199,8 @@ export type ProductDto = {
   sku: string | null;
   line: string | null;
   tags?: string[];
+  shippingPackageId?: string | null;
+  countryOfOrigin?: string | null;
   weightGrams?: number | null;
   lengthMm?: number | null;
   widthMm?: number | null;
@@ -238,6 +259,8 @@ export type CreateProductPayload = ProductExtrasPayload & {
   taxable?: boolean;
   vendor?: string | null;
   tags?: string[];
+  shippingPackageId?: string | null;
+  countryOfOrigin?: string | null;
   weightGrams?: number | null;
   lengthMm?: number | null;
   widthMm?: number | null;
@@ -272,6 +295,8 @@ export type UpdateProductPayload = ProductExtrasPayload & {
   taxable?: boolean;
   vendor?: string | null;
   tags?: string[];
+  shippingPackageId?: string | null;
+  countryOfOrigin?: string | null;
   weightGrams?: number | null;
   lengthMm?: number | null;
   widthMm?: number | null;
@@ -360,6 +385,11 @@ export class CatalogApiService {
     return firstValueFrom(this.http.get<CatalogCategory>(`${this.root}/categories/${encodeURIComponent(categoryId)}`));
   }
 
+  shippingPackages(): Promise<ShippingPackage[]> { return firstValueFrom(this.http.get<ShippingPackage[]>(this.root + '/shipping-packages')); }
+  saveShippingPackage(value: Omit<ShippingPackage, 'id'>, id?: string): Promise<ShippingPackage> {
+    return firstValueFrom(id ? this.http.patch<ShippingPackage>(this.root + '/shipping-packages/' + id, value) : this.http.post<ShippingPackage>(this.root + '/shipping-packages', value));
+  }
+  removeShippingPackage(id: string): Promise<unknown> { return firstValueFrom(this.http.delete(this.root + '/shipping-packages/' + id)); }
   listCollections(): Promise<CollectionDto[]> {
     return firstValueFrom(this.http.get<CollectionDto[]>(`${this.root}/collections`));
   }
@@ -470,5 +500,22 @@ export class CatalogApiService {
     return firstValueFrom(
       this.http.get<ProductDto>(`${this.base}/${productId}`),
     );
+  }
+
+  getContentPolicy(productId: string): Promise<ProductContentPolicy | null> {
+    return firstValueFrom(this.http.get<ProductContentPolicy | null>(
+      `${this.base}/${encodeURIComponent(productId)}/sync-content`,
+    ));
+  }
+
+  updateContentPolicy(productId: string, body: {
+    field: CatalogContentField;
+    mode: CatalogFieldAction;
+    productVersion: string;
+    sourceVersion: string;
+  }): Promise<ProductContentPolicy | null> {
+    return firstValueFrom(this.http.patch<ProductContentPolicy | null>(
+      `${this.base}/${encodeURIComponent(productId)}/sync-content`, body,
+    ));
   }
 }

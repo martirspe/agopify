@@ -8,7 +8,7 @@
 </aside>
 @if (mobileOpen()) {
   <dialog dsModal (dsModalClose)="closed.emit()" aria-label="Navegación de consola"
-    class="tw:console-scope tw:fixed tw:inset-y-0 tw:left-0 tw:right-auto tw:m-0 tw:flex tw:h-dvh tw:max-h-none tw:w-context-sidebar tw:max-w-full tw:flex-col tw:gap-2 tw:overflow-y-auto tw:border-0 tw:bg-navigation tw:p-2 tw:text-navigation-foreground tw:shadow-dropdown tw:backdrop:bg-overlay">
+    class="ds-dialog-surface ds-dialog-surface--native tw:console-scope tw:console-mobile-drawer tw:fixed tw:inset-y-0 tw:left-0 tw:right-auto tw:m-0 tw:flex tw:h-dvh tw:max-h-none tw:max-w-full tw:flex-col tw:gap-2 tw:overflow-hidden">
     <ng-container [ngTemplateOutlet]="navigation()" [ngTemplateOutletContext]="{ mobile: true, compact: false }" />
   </dialog>
 }

@@ -7,7 +7,7 @@ import {
   input,
 } from '@angular/core';
 
-/** Labels and optional keyboard shortcuts for sidebar controls. */
+/** Console hints for navigation and contextual controls. */
 @Directive({
   selector: '[consoleRailTooltip]',
   standalone: true,
@@ -21,6 +21,7 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   readonly consoleRailTooltipKeys = input<string>('');
   /** When false, native behavior stays quiet (expanded labels visible). */
   readonly consoleRailTooltipWhen = input(true);
+  readonly consoleRailTooltipContext = input(false);
 
   private tip: HTMLElement | null = null;
   private railObserver: ResizeObserver | null = null;
@@ -35,6 +36,15 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   }
 
   @HostListener('pointerleave')
+  onPointerLeave(): void {
+    this.clearTimer();
+    if (this.consoleRailTooltipContext() && this.tip) {
+      this.showTimer = setTimeout(() => this.hide(), this.delayMs * 2);
+    } else {
+      this.hide();
+    }
+  }
+
   @HostListener('pointerdown')
   @HostListener('keydown.escape')
   @HostListener('blur')
@@ -47,6 +57,11 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   onFocus(): void {
     if (!this.consoleRailTooltipWhen()) return;
     this.show();
+  }
+
+  @HostListener('click')
+  onContextClick(): void {
+    if (this.consoleRailTooltipContext()) this.show();
   }
 
   ngOnDestroy(): void {
@@ -62,6 +77,7 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   }
 
   private show(): void {
+    this.clearTimer();
     const label = this.consoleRailTooltip().trim();
     if (!this.consoleRailTooltipWhen() || !label) return;
     this.hide();
@@ -71,6 +87,12 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
     tip.className = 'console-rail-tooltip';
     tip.setAttribute('role', 'tooltip');
     tip.setAttribute('data-console-rail-tooltip', '');
+    if (this.consoleRailTooltipContext()) {
+      tip.classList.add('console-rail-tooltip--context');
+      tip.setAttribute('aria-hidden', 'true');
+      tip.addEventListener('pointerenter', () => this.clearTimer());
+      tip.addEventListener('pointerleave', () => this.onLeave());
+    }
 
     const text = document.createElement('span');
     text.className = 'console-rail-tooltip__label';
@@ -107,6 +129,15 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
     if (!tip.isConnected) return;
     const rect = this.host.nativeElement.getBoundingClientRect();
     const tipRect = tip.getBoundingClientRect();
+    if (this.consoleRailTooltipContext()) {
+      const gap = 8;
+      const left = Math.min(Math.max(gap, rect.left + (rect.width - tipRect.width) / 2), window.innerWidth - tipRect.width - gap);
+      const above = rect.top - tipRect.height - gap;
+      const top = above >= gap ? above : Math.min(rect.bottom + gap, window.innerHeight - tipRect.height - gap);
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.max(gap, Math.round(top))}px`;
+      return;
+    }
     const railRect = rail?.getBoundingClientRect();
     const gap = 6;
     let left = Math.max(rect.right, railRect?.right ?? rect.right) + gap;

@@ -6,6 +6,8 @@ Deterministic layer that interprets the buyer turn **before** catalog search or 
 
 Architecture priority #3: **determinism first** for references, yes/no to closing questions, and quantity. The model must not rediscover the catalog when state already holds a selection.
 
+The public web guide uses the shared `AiModelRouter` with `public_guide_reply` and its own conversation rules in `console-assistant/public-ago-guidance.ts`. The guide uses the latest exchange to interpret a confirmation and the public plan catalog to compare limits. Buyer conversation state, catalog tools and checkout belong to the sales runtime. The public guide's multi-turn regressions run in `console-assistant.service.spec.ts`.
+
 ## Turn pipeline
 
 1. `observeBuyer` — facts, intents, quantity, topic change  
@@ -30,7 +32,9 @@ Affirmatives (`sí`, `dale`, `sí sólo uno`, `lo quiero`, …) against `prepare
 
 While district/checkout is pending, “quiero ver foto” / “muéstrame el producto” still sends the selected product image and re-asks the district — the presentation request is never ignored. FAQ questions use published knowledge. Discount / oferta / cupón questions use **only** active coupons in vigencia (`listActivePublishedDiscounts`) or a catalog sale price (`compareAt`); if none, the agent says there are no published active discounts — never invents %.
 
-**Option selection and checkout (B7):** a product name or ordinal by itself shows a short catalog card. “Quiero el X” / “quiero esa” pins that SKU and asks “¿Te lo preparo?”. A delivery inquiry can prompt for a district or return a quote. A district reply can complete checkout when confirmed purchase lines are already waiting for delivery. Standing alone, it supplies a destination for a quote.
+**Option selection and checkout (B7):** a product name or ordinal by itself shows a short catalog card. “Quiero el X” / “quiero esa” pins that SKU and asks “¿Te gustaría hacer el pedido?”. If the destination is already known and only the quantity is needed, Ago asks “¿Cuántas unidades te gustaría pedir?” and accepts direct replies such as “3 bolsas” or “2 pares”. A delivery inquiry can prompt for a district or return a quote. A district reply can complete checkout when confirmed purchase lines are already waiting for delivery. Standing alone, it supplies a destination for a quote.
+
+**Shipping and payment blockers (E9).** A known district without a configured rate requires coordination with the team. If pickup is configured, offer it explicitly and keep the selected items and quantities while the buyer chooses. With shipping still unquoted, show the catalog subtotal and hand off before creating the order or a payment link. When the order has a verified total and only payment is unavailable, keep the registered order and hand off with its reference.
 
 ## Product references (recommended list only)
 

@@ -50,7 +50,13 @@ export function mergeCustomerMemory(
       ...fact,
       scope: 'customer',
     };
-    if (!next.answeredQuestions[key]) next.answeredQuestions[key] = fact.value;
+    next.answeredQuestions[key] = fact.value;
+    if (
+      next.summary?.confirmedFacts &&
+      Object.hasOwn(next.summary.confirmedFacts, key)
+    ) {
+      next.summary.confirmedFacts[key] = fact.value;
+    }
   }
   return next;
 }

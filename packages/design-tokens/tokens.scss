@@ -106,7 +106,13 @@
   --ds-console-rail-width: 3.75rem;
   --ds-console-nav-row-height: 1.875rem;
   --ds-console-nav-icon-size: 1.25rem;
-  --ds-console-control-height: 2rem;
+  --ds-console-control-height: 2.25rem;
+  --ds-console-mobile-dock-item-size: 3.5rem;
+  --ds-console-mobile-dock-group-width: 15.5rem;
+  --ds-console-mobile-dock-group-item-height: 3rem;
+  --ds-console-mobile-dock-padding: var(--ds-space-2);
+  --ds-console-mobile-dock-offset: var(--ds-space-3);
+  --ds-console-mobile-drawer-width: 22.5rem;
   --ds-menu-width: 18.75rem; /* menú de cuenta popover 300px */
   --ds-console-home-width: 61rem;
   /* Index views fill the console frame; keep token for optional narrow layouts. */
@@ -167,13 +173,36 @@
   --ds-console-assistant-width: 22.25rem;
   --ds-console-text: #101010;
   --ds-console-text-secondary: #4a4a4a;
-  --ds-console-welcome-size: 1.75rem; /* Home hero 28px */
+  --ds-console-welcome-size: clamp(1.625rem, 1.55rem + 0.25vw, 1.75rem);
   --ds-console-identity-size: 2rem;
-  --ds-console-detail-title-size: 1.25rem;
-  --ds-console-type-sm: 0.8125rem; /* 13px body */
-  --ds-console-type-lg: 0.9375rem; /* 15px heading / empty title */
-  --ds-console-type-page: 0.8125rem; /* Page title 13px */
-  --ds-console-type-page-weight: 500;
+  --ds-console-detail-title-size: clamp(1.25rem, 1.125rem + 0.4vw, 1.5rem);
+  --ds-console-type-sm: var(--ds-console-type-compact);
+  --ds-console-type-lg: 0.9375rem;
+  --ds-console-type-page: clamp(1rem, 0.95rem + 0.2vw, 1.125rem);
+  --ds-console-weight-normal: 400;
+  --ds-console-weight-label: 450;
+  --ds-console-weight-medium: 500;
+  --ds-console-weight-semibold: 600;
+  --ds-console-weight-bold: 700;
+  --ds-console-type-page-weight: var(--ds-console-weight-semibold);
+  --ds-console-type-compact: 0.8125rem;
+  --ds-console-search-font-size: var(--ds-console-type-compact);
+  --ds-console-page-header-size: var(--ds-console-type-compact);
+  --ds-console-page-header-weight: var(--ds-console-weight-medium);
+  --ds-console-page-header-leading: calc(var(--ds-space-6) + var(--ds-space-1));
+  --ds-console-type-breadcrumb: var(--ds-console-type-compact);
+  --ds-console-type-caption: var(--ds-type-caption);
+  --ds-console-type-avatar: 0.625rem;
+  --ds-console-type-stat: 1.5rem;
+  --ds-console-type-hero: clamp(1.5rem, 1rem + 2vw, 2.25rem);
+  --ds-console-type-touch-input: 1rem;
+  --ds-console-input-font-size: var(--ds-console-type-sm);
+  --ds-console-compact-input-font-size: var(--ds-console-type-compact);
+  --ds-console-leading-body: var(--ds-space-5);
+  --ds-console-leading-section: 1.375rem;
+  --ds-console-leading-support: 1.125rem;
+  --ds-console-leading-title: 1.25;
+  --ds-console-leading-breadcrumb: var(--ds-space-5);
   --ds-console-action-bg: #1a1a1a;
   --ds-console-action-padding: var(--ds-space-2) var(--ds-space-3);
   --ds-shadow-sm: 0 1px 2px rgb(11 13 18 / 6%);
@@ -191,6 +220,7 @@
   /* Motion */
   --ds-motion-fast: 150ms;
   --ds-motion-base: 220ms;
+  --ds-console-motion-feedback: 200ms;
   --ds-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -198,5 +228,6 @@
   :root {
     --ds-motion-fast: 0ms;
     --ds-motion-base: 0ms;
+    --ds-console-motion-feedback: 0ms;
   }
 }

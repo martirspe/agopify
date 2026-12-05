@@ -14,6 +14,7 @@ import {
   listingPublished,
 } from '../catalog/product-visibility';
 import { PrismaService } from '../prisma/prisma.service';
+import { CommerceSyncService } from '../commerce-integrations/commerce-sync.service';
 import { OrderShipping, OrdersService } from '../orders/orders.service';
 import { orderReference, releaseOrder } from '../orders/settlement';
 import { PaymentsService } from '../payments/payments.service';
@@ -443,6 +444,7 @@ export type CatalogProductView = {
     priceCents: number;
     priceLabel: string;
     stockLabel: string;
+    stockQty?: number | null;
     isAvailable: boolean;
   }>;
 };
@@ -455,6 +457,7 @@ export class SalesAgentToolsService {
     private readonly config: ConfigService,
     @Optional() private readonly payments?: PaymentsService,
     @Optional() private readonly semantic?: SalesSearchService,
+    @Optional() private readonly commerceSync?: CommerceSyncService,
   ) {}
 
   /**
@@ -1165,14 +1168,32 @@ export class SalesAgentToolsService {
   ): OrderLine[] {
     const lines = pending.flatMap((line): OrderLine[] => {
       const product = products.find((item) => item.id === line.productId);
-      if (!product) return [];
+      if (!product?.isAvailable) return [];
       const variant = line.variantId
         ? product.variants.find((item) => item.id === line.variantId)
         : undefined;
-      if (line.variantId && !variant) return [];
+      if (line.variantId && !variant?.isAvailable) return [];
       return [{ product, variant, quantity: line.quantity }];
     });
     return lines.length === pending.length ? lines : [];
+  }
+
+  /** Allocate tracked units across lines in cart order, including shared product stock. */
+  availablePendingQuantities(lines: OrderLine[]): number[] {
+    const remaining = new Map<string, number>();
+    return lines.map(({ product, variant, quantity }) => {
+      if (product.isService || product.isDigital) return quantity;
+      const variantStock = variant?.stockQty;
+      const stock = variantStock ?? (product.stockUnlimited ? null : product.stockQty);
+      if (stock == null) return quantity;
+      const key = variant && variantStock != null
+        ? `variant:${variant.id}`
+        : `product:${product.id}`;
+      const available = remaining.get(key) ?? Math.max(0, stock);
+      const allocated = Math.min(quantity, available);
+      remaining.set(key, available - allocated);
+      return allocated;
+    });
   }
 
   /** Trace of the delivery step; an `ask` stores the lines so the next turn can finish the order. */
@@ -1192,6 +1213,14 @@ export class SalesAgentToolsService {
         },
       };
     }
+    if (plan.kind === 'unavailable') {
+      return {
+        name: 'quote_shipping',
+        status: 'skipped',
+        summary: 'No hay una tarifa de envío para el distrito indicado',
+        data: { ubigeo: plan.place.code },
+      };
+    }
     if (plan.kind === 'ask') {
       return {
         name: 'quote_shipping',
@@ -1205,6 +1234,7 @@ export class SalesAgentToolsService {
             productId: line.product.id,
             variantId: line.variant?.id ?? null,
             quantity: Math.max(1, line.quantity),
+            quotedUnitCents: line.variant?.priceCents ?? line.product.basePriceCents,
           })),
         },
       };
@@ -1226,6 +1256,8 @@ export class SalesAgentToolsService {
     customerPhone?: string | null;
     createPaymentLink: boolean;
     delivery?: DeliveryQuote;
+    channelId?: string | null;
+    assertOwned?: () => Promise<void>;
   }): Promise<{
     traces: AgentToolTrace[];
     orderId?: string;
@@ -1235,6 +1267,8 @@ export class SalesAgentToolsService {
     orderDraftHash?: string;
     dryRun: boolean;
     replayed?: boolean;
+    externalCatalogUnverified?: boolean;
+    externalCatalogPriceUpdated?: boolean;
     /** Link was requested but no provider/credentials (or generation failed). */
     paymentLinkUnavailable?: boolean;
   }> {
@@ -1320,18 +1354,127 @@ export class SalesAgentToolsService {
       };
     }
 
-    const paymentsReady = params.createPaymentLink
-      ? await this.canCreatePaymentLink(params.tenantId)
-      : false;
-    const createPaymentLink = params.createPaymentLink && paymentsReady;
-
     try {
       const before = idempotency
-        ? await this.prisma.order.findUnique({
-            where: { checkoutKey: idempotency.checkoutKey },
+        ? await this.prisma.order.findFirst({
+            where: {
+              checkoutKey: idempotency.checkoutKey,
+              tenantId: params.tenantId,
+            },
             select: { id: true },
           })
         : null;
+      if (!before) {
+        const sources = await this.prisma.commerceIntegrationResource.findMany({
+          where: {
+            tenantId: params.tenantId,
+            resourceType: 'PRODUCT',
+            internalId: { in: lines.map((line) => line.product.id) },
+            integration: { tenantId: params.tenantId },
+          },
+          select: {
+            id: true,
+            internalId: true,
+            syncStatus: true,
+            lastSyncedAt: true,
+            integration: { select: { status: true } },
+          },
+        });
+        const now = Date.now();
+        const maxAgeMinutes =
+          this.config.get<number>('SALES_EXTERNAL_CATALOG_MAX_AGE_MINUTES') ??
+          1440;
+        const needsVerification = sources.filter((source) => {
+          const age = source.lastSyncedAt
+            ? now - source.lastSyncedAt.getTime()
+            : Infinity;
+          return (
+            source.syncStatus !== 'active' ||
+            !['CONNECTED', 'SYNCING'].includes(source.integration.status) ||
+            age < 0 ||
+            age > maxAgeMinutes * 60_000
+          );
+        });
+        const signal = AbortSignal.timeout(3000);
+        for (const source of needsVerification) {
+          const selections = lines
+            .filter((line) => line.product.id === source.internalId)
+            .map((line) => ({
+              productId: line.product.id,
+              variantId: line.variant?.id ?? null,
+              quantity: line.quantity,
+              unitCents: line.unitCents,
+              currency: line.product.currency,
+            }));
+          const verified =
+            selections.length > 0 &&
+            !signal.aborted &&
+            (await this.commerceSync?.verifyCheckoutSelection(
+              params.tenantId,
+              source.id,
+              selections,
+              signal,
+            ));
+          if (verified === 'price_updated') {
+            return {
+              dryRun: false,
+              externalCatalogPriceUpdated: true,
+              traces: [{
+                name: 'create_order',
+                status: 'skipped',
+                summary: 'Precio externo actualizado. Se requiere confirmación.',
+                data: { code: 'external_catalog_price_updated' },
+              }],
+            };
+          }
+          if (verified === true) {
+            // Hydrate again through the conversation channel before trusting the local offer.
+            const current = await this.getProducts(
+              params.tenantId,
+              [selections[0].productId],
+              params.channelId,
+            );
+            const currentLines = this.orderLinesFromPending(
+              selections,
+              current,
+            );
+            if (
+              !signal.aborted &&
+              currentLines.length === selections.length &&
+              currentLines.every(
+                (line, index) =>
+                  (line.variant?.priceCents ?? line.product.basePriceCents) ===
+                    selections[index].unitCents &&
+                  line.product.currency === selections[index].currency,
+              )
+            )
+              continue;
+          }
+          return {
+            externalCatalogUnverified: true,
+            dryRun: false,
+            traces: [
+              {
+                name: 'create_order',
+                status: 'skipped',
+                summary: 'Disponibilidad externa pendiente de verificación',
+                data: {
+                  code: 'external_catalog_unverified',
+                  sourceStatus: source.integration.status,
+                  syncAgeSeconds: source.lastSyncedAt
+                    ? Math.floor((now - source.lastSyncedAt.getTime()) / 1000)
+                    : null,
+                },
+              },
+            ],
+          };
+        }
+        if (needsVerification.length) await params.assertOwned?.();
+      }
+      const paymentsReady = params.createPaymentLink
+        ? await this.canCreatePaymentLink(params.tenantId)
+        : false;
+      const createPaymentLink = params.createPaymentLink && paymentsReady;
       const order = await this.ordersService.create(
         params.tenantId,
         {
@@ -1600,6 +1743,7 @@ export class SalesAgentToolsService {
           label: parts.join(' / ') || 'Variante',
           priceCents: variant.priceCents,
           priceLabel: moneyLabel(product.currency, variant.priceCents),
+          stockQty: stockless ? null : variant.stockQty,
           stockLabel:
             isService || isDigital
             ? stockLabel

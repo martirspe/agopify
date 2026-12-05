@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type DsBannerTone = 'info' | 'success' | 'warning' | 'critical';
 
-/** Page-level notice with tonal edge; actions stay projected. */
+/** Page-level notice with a tonal background and projected actions. */
 @Component({
   selector: 'ds-banner',
   standalone: true,
@@ -31,24 +31,19 @@ export type DsBannerTone = 'info' | 'success' | 'warning' | 'critical';
       padding: var(--ds-space-3) var(--ds-space-4);
       border: var(--ds-border-width) solid var(--ds-color-border);
       border-radius: var(--ds-radius-sm);
-      border-left-width: 0.25rem;
       background: var(--ds-color-surface);
       color: var(--ds-color-text-primary);
     }
     .ds-banner[data-tone='info'] {
-      border-left-color: var(--ds-color-info);
       background: color-mix(in srgb, var(--ds-color-info) 8%, var(--ds-color-surface));
     }
     .ds-banner[data-tone='success'] {
-      border-left-color: var(--ds-color-success-text);
       background: color-mix(in srgb, var(--ds-color-success-text) 8%, var(--ds-color-surface));
     }
     .ds-banner[data-tone='warning'] {
-      border-left-color: var(--ds-color-warning);
       background: color-mix(in srgb, var(--ds-color-warning) 12%, var(--ds-color-surface));
     }
     .ds-banner[data-tone='critical'] {
-      border-left-color: var(--ds-color-danger);
       background: color-mix(in srgb, var(--ds-color-danger) 8%, var(--ds-color-surface));
     }
     .ds-banner__body {

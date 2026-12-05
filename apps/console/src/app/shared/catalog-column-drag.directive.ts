@@ -11,6 +11,7 @@ interface ColumnPreview {
   selector: '[appCatalogColumnDrag]',
   exportAs: 'catalogColumnDrag',
   host: {
+    'data-reorder-list': '',
     '(pointerdown)': 'start($event)',
     '(pointermove)': 'move($event)',
     '(pointerup)': 'release($event)',
@@ -28,12 +29,19 @@ export class CatalogColumnDragDirective {
   readonly columnMove = output<{ source: string; target: string }>();
 
   private rowAt(element: EventTarget | null): HTMLElement | null {
-    const row = (element as Element | null)?.closest<HTMLElement>('[data-catalog-column]');
-    return row && this.host.contains(row) ? row : null;
+    let row = (element as Element | null)?.closest<HTMLElement>('[data-catalog-column]');
+    while (row && this.host.contains(row)) {
+      if (row.closest('[data-reorder-list]') === this.host) return row;
+      row = row.parentElement?.closest<HTMLElement>('[data-catalog-column]');
+    }
+    return null;
   }
 
   start(event: PointerEvent): void {
     if (event.button !== 0 || !event.isPrimary) return;
+    const origin = event.target as Element;
+    if (origin.closest('[data-reorder-list]') !== this.host) return;
+    if (this.host.hasAttribute('data-handle-only') && !origin.closest('.console-catalog-view__grip')) return;
     const row = this.rowAt(event.target);
     if (!row) return;
     const target = (event.target as Element).closest('button') ?? row;
@@ -81,6 +89,7 @@ export class CatalogColumnDragDirective {
 
   onKeydown(event: KeyboardEvent): void {
     if (!(event.target as Element).closest('.console-catalog-view__grip')) return;
+    if ((event.target as Element).closest('[data-reorder-list]') !== this.host) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     const row = this.rowAt(event.target);
     const adjacent = event.key === 'ArrowUp' ? row?.previousElementSibling : row?.nextElementSibling;

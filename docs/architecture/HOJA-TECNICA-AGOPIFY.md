@@ -104,7 +104,7 @@ El usuario puede editar su nombre, consultar su correo, cambiar su contraseña c
 
 El token de acceso del negocio dura quince minutos. El refresh token es aleatorio, se almacena mediante hash, rota al renovarse y tiene una duración predeterminada de treinta días. Cerrar sesión revoca el refresh token del dispositivo. Cambiar contraseña mantiene el dispositivo actual y revoca las demás sesiones de negocio.
 
-La estrategia JWT de negocio valida firma y expiración y obtiene el rol del propio token; no vuelve a consultar la membresía en cada petición. Un acceso ya emitido puede conservar su autorización hasta expirar después de un cambio de rol o retiro de membresía.
+La estrategia JWT de negocio valida firma y expiración. En cada petición busca la membresía por negocio y usuario, toma el rol vigente de PostgreSQL y comprueba la suspensión del negocio. Si el token incluye `sid`, también exige una sesión de negocio vigente. La implementación y sus pruebas están en [JwtStrategy](../../apps/api/src/auth/jwt.strategy.ts) y [jwt.strategy.spec.ts](../../apps/api/src/auth/jwt.strategy.spec.ts).
 
 ### 4.5 Operadores de plataforma
 

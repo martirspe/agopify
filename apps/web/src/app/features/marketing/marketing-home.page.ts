@@ -38,7 +38,7 @@ import { installMarketingSeo } from './marketing-seo';
 export class MarketingHomePage implements OnDestroy {
   readonly consoleUrl = environment.consoleUrl;
   readonly navigation = [
-    { href: '#demo', label: 'Ago Atención', icon: 'message' },
+    { href: '#demo', label: 'Ago', icon: 'message' },
     { href: '#tienda', label: 'Tienda online', icon: 'store' },
     { href: '#producto', label: 'Integraciones', icon: 'plug' },
     { href: '#planes', label: 'Planes', icon: 'creditCard' },

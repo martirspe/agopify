@@ -1,14 +1,34 @@
+import { DsToastService } from '@agopify/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter, Router } from '@angular/router';
-import { NEVER } from 'rxjs';
+import { Component, inject, viewChild } from '@angular/core';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { BehaviorSubject, NEVER } from 'rxjs';
 import { InboxStreamService } from '../../core/api/inbox-stream.service';
 import { MessagingApiService, type ConversationDetail, type MessageTemplate } from '../../core/api/messaging-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { MessagesPage } from './messages.page';
+import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
 import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
-import { signal } from '@angular/core';
+import { HomeAssistantPanel } from '../get-started/home-assistant.panel';
+
+@Component({
+  imports: [MessagesPage, HomeAssistantPanel],
+  template: `
+    <app-messages-page />
+    @if (layout.context(); as context) {
+      <app-home-assistant-panel id="console-assistant-panel" mode="dock"
+        [contextContent]="context.content" (closed)="layout.closeContext()" />
+    }
+  `,
+})
+class MessagesTestHost {
+  readonly layout = inject(ConsoleAssistantLayoutService);
+  readonly page = viewChild.required(MessagesPage);
+}
+
+const customerMessage = { id: 'message', body: '¿Tienen café?', createdAt: '2026-10-06T00:00:00Z', direction: 'INBOUND', authorType: 'CUSTOMER' };
 
 const thread = (id: string): ConversationDetail => ({
   id, contactName: 'Cliente de prueba', contactPhone: null, status: 'OPEN', agentEnabled: true,
@@ -19,6 +39,7 @@ const thread = (id: string): ConversationDetail => ({
 });
 
 async function setup(fail = false) {
+  const queryParamMap = new BehaviorSubject(convertToParamMap({}));
   const api = {
     listConversations: vi.fn(async () => { if (fail) throw new Error('unavailable'); return []; }),
     listTemplates: vi.fn<(id: string) => Promise<MessageTemplate[]>>(async () => []),
@@ -27,18 +48,22 @@ async function setup(fail = false) {
     updateConversation: vi.fn<() => Promise<void>>(async () => { throw new Error('unavailable'); }),
     sendMessage: vi.fn(async () => ({ notice: 'Respuesta enviada. IA pausada.' })),
   };
-  const assistant = { drafting: signal(false), onVoiceSubmitted: vi.fn() };
-  TestBed.configureTestingModule({ imports: [MessagesPage], providers: [
+  const assistant = {
+    inboxReply: vi.fn<ConsoleAssistantApiService['inboxReply']>(async () => ({ text: 'Hola, voy a verificarlo.' })),
+    ensureLoaded: vi.fn(async () => undefined),
+  };
+  TestBed.configureTestingModule({ imports: [MessagesTestHost], providers: [
     provideRouter([]),
+    { provide: ActivatedRoute, useValue: { queryParamMap } },
     { provide: MessagingApiService, useValue: api },
     { provide: OrdersApiService, useValue: { listProducts: async () => [] } },
     { provide: InboxStreamService, useValue: { events: () => NEVER } },
-    { provide: ConsoleAssistantLayoutService, useValue: assistant },
+    { provide: ConsoleAssistantApiService, useValue: assistant },
   ] });
   vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-  const fixture = TestBed.createComponent(MessagesPage);
+  const fixture = TestBed.createComponent(MessagesTestHost);
   fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-  return { fixture, page: fixture.componentInstance, api, assistant };
+  return { fixture, page: fixture.componentInstance.page(), api, assistant, queryParamMap };
 }
 
 beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))));
@@ -80,8 +105,11 @@ describe('inbox recovery and selection', () => {
     vi.stubGlobal('speechSynthesis', { speak: vi.fn() });
     vi.stubGlobal('SpeechSynthesisUtterance', class {});
     const { page, api, fixture, assistant } = await setup();
+    api.getConversation.mockResolvedValue({ ...thread('qa'), messages: [customerMessage] });
     await page.openConversation('qa');
     page.composer.controls.text.setValue('Borrador para el cliente');
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.thread-head__assistant').click();
     fixture.detectChanges();
     const voice: HTMLButtonElement = fixture.nativeElement.querySelector('button[aria-label="Hablar con Ago"]');
     voice.click();
@@ -95,11 +123,96 @@ describe('inbox recovery and selection', () => {
     fixture.detectChanges();
     expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Micrófono en pausa');
     expect(dialog.querySelector('[aria-label="Transcripción"]')?.textContent).toContain('Ayúdame a organizar mis pedidos');
-    expect(assistant.onVoiceSubmitted).not.toHaveBeenCalled();
+    expect(assistant.inboxReply).not.toHaveBeenCalled();
     confirm.click();
-    expect(assistant.onVoiceSubmitted).toHaveBeenCalledWith('Ayúdame a organizar mis pedidos');
+    expect(assistant.inboxReply).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'question', question: 'Ayúdame a organizar mis pedidos',
+    }));
     expect(api.sendMessage).not.toHaveBeenCalled();
     expect(page.composer.controls.text.value).toBe('Borrador para el cliente');
+  });
+
+  it('inserts an Ago draft without sending it or losing the existing reply', async () => {
+    const { fixture, page, api, assistant } = await setup();
+    const root: HTMLElement = fixture.nativeElement;
+    const click = (label: string) => [...root.querySelectorAll('button')]
+      .find(button => button.textContent?.trim() === label)!.click();
+    expect(root.querySelector('.thread-head__assistant')).toBeNull();
+    api.getConversation.mockResolvedValue({ ...thread('qa'), messages: [customerMessage] });
+    await page.openConversation('qa');
+    page.composer.controls.text.setValue('Gracias por escribir.');
+    fixture.detectChanges();
+    click('Ayuda de Ago');
+    fixture.detectChanges();
+    expect(root.querySelector('app-messages-page app-home-assistant-panel')).toBeNull();
+    expect(root.querySelector('app-home-assistant-panel#console-assistant-panel')).not.toBeNull();
+    expect(assistant.ensureLoaded).not.toHaveBeenCalled();
+    click('Redactar respuesta');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(assistant.inboxReply).toHaveBeenCalledWith({
+      action: 'draft', transcript: [{ speaker: 'customer', text: customerMessage.body }], question: undefined,
+    });
+    expect(page.composer.controls.text.value).toBe('Gracias por escribir.');
+    click('Añadir a la respuesta');
+    fixture.detectChanges();
+    expect(page.composer.controls.text.value).toBe('Gracias por escribir.\n\nHola, voy a verificarlo.');
+    expect(root.querySelector('#console-assistant-panel')).toBeNull();
+    expect(api.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('ignores a pending result after switching conversations', async () => {
+    const { fixture, page, api, assistant } = await setup();
+    const root: HTMLElement = fixture.nativeElement;
+    api.getConversation.mockImplementation(async id => ({
+      ...thread(id),
+      messages: [{ ...customerMessage, id, body: id === 'first' ? '¿Tienen café?' : '¿Tienen té?' }],
+    }));
+    let resolveReply!: (reply: { text: string }) => void;
+    assistant.inboxReply.mockReturnValue(new Promise(resolve => { resolveReply = resolve; }));
+    await page.openConversation('first');
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('.thread-head__assistant')!.click();
+    fixture.detectChanges();
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Resumir chat')!.click();
+    expect(assistant.inboxReply).toHaveBeenCalledOnce();
+    await page.openConversation('second');
+    fixture.detectChanges();
+    expect(root.querySelector('app-home-assistant-panel#console-assistant-panel')).not.toBeNull();
+    resolveReply({ text: 'Resumen del primer chat' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('#console-assistant-panel')?.textContent).not.toContain('Resumen del primer chat');
+    assistant.inboxReply.mockResolvedValue({ text: 'El cliente preguntó por el té.' });
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Resumir chat')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(assistant.inboxReply).toHaveBeenLastCalledWith(expect.objectContaining({
+      transcript: [{ speaker: 'customer', text: '¿Tienen té?' }],
+    }));
+    expect(root.querySelector('#console-assistant-panel')?.textContent).toContain('El cliente preguntó por el té.');
+  });
+
+  it('prevents inserting a draft after a new customer message arrives', async () => {
+    const { fixture, page, api } = await setup();
+    const root: HTMLElement = fixture.nativeElement;
+    api.getConversation.mockResolvedValue({ ...thread('qa'), messages: [customerMessage] });
+    await page.openConversation('qa');
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('.thread-head__assistant')!.click();
+    fixture.detectChanges();
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Redactar respuesta')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('#console-assistant-panel')?.textContent).toContain('Añadir a la respuesta');
+    page.selected.update(thread => thread && ({
+      ...thread,
+      messages: [...thread.messages, { ...customerMessage, id: 'new', body: 'Me interesa llevar dos.' }],
+    }));
+    fixture.detectChanges();
+    expect(root.querySelector('#console-assistant-panel')?.textContent).toContain('Hay mensajes nuevos.');
+    expect(root.querySelector('#console-assistant-panel')?.textContent).not.toContain('Añadir a la respuesta');
+    expect(page.composer.controls.text.value).toBe('');
   });
 
   const template: MessageTemplate = { id: 'approved', name: 'follow_up', language: 'es_PE', category: 'MARKETING', body: 'Hola {{1}}, pedido {{2}}', description: 'follow_up (es_PE)', parameterNames: ['1', '2'], namedParameters: false, unsupportedReason: null };
@@ -257,6 +370,47 @@ describe('inbox recovery and selection', () => {
     expect(fixture.nativeElement.textContent).toContain('Sin conversaciones todavía');
   });
 
+  it('keeps the inbox in place when the URL changes only the open conversation', async () => {
+    const { fixture, page, api, queryParamMap } = await setup();
+
+    queryParamMap.next(convertToParamMap({ conversation: 'first' }));
+    await fixture.whenStable();
+    queryParamMap.next(convertToParamMap({ conversation: 'second' }));
+    await fixture.whenStable();
+
+    expect(page.selected()?.id).toBe('second');
+    expect(api.listConversations).toHaveBeenCalledTimes(1);
+
+    queryParamMap.next(convertToParamMap({ conversation: 'second', q: 'Mateo' }));
+    await fixture.whenStable();
+
+    expect(api.listConversations).toHaveBeenCalledTimes(2);
+    expect(api.listConversations).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'Mateo' }));
+  });
+
+  it('reserves the thread layout while another conversation is loading', async () => {
+    const { fixture, page, api } = await setup();
+    await page.openConversation('first');
+    let finish!: (value: ConversationDetail) => void;
+    api.getConversation.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+
+    const opening = page.openConversation('second');
+    fixture.detectChanges();
+
+    const pane = fixture.nativeElement.querySelector('.inbox__thread') as HTMLElement;
+    expect(pane.querySelector('.thread-head[aria-hidden="true"]')).not.toBeNull();
+    expect(pane.querySelector('.thread-log[aria-hidden="true"]')).not.toBeNull();
+    expect(pane.querySelector('.composer[aria-hidden="true"]')).not.toBeNull();
+    expect(pane.querySelector('textarea')).toBeNull();
+
+    finish(thread('second'));
+    await opening;
+    fixture.detectChanges();
+
+    expect(pane.querySelector('.thread-log[role="log"]')).not.toBeNull();
+    expect(pane.querySelector('textarea')).not.toBeNull();
+  });
+
   it('keeps the last selected conversation when an earlier request resolves late', async () => {
     const { page, api } = await setup();
     let finishFirst!: (value: ConversationDetail) => void;
@@ -278,7 +432,8 @@ describe('inbox recovery and selection', () => {
     fixture.detectChanges();
     expect(page.selected()?.agentEnabled).toBe(true);
     expect(page.updatingThread()).toBe(false);
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('No pudimos actualizar');
+    await Promise.resolve();
+    expect(TestBed.inject(DsToastService).errorAnnouncement()).toContain('No pudimos actualizar');
   });
 
   it('can return to the list while a thread request is still pending', async () => {

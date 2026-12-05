@@ -21,6 +21,7 @@ import { ConsoleAssistantService } from './console-assistant.service';
 import {
   CONSOLE_ASSISTANT_CONVERSATION_ID,
   ConsoleAssistantReplyDto,
+  InboxAssistantReplyDto,
   PublicAssistantReplyDto,
   ImportConsoleAssistantConversationsDto,
   RenameConsoleAssistantConversationDto,
@@ -68,6 +69,12 @@ export class ConsoleAssistantController {
     @Body() dto: ConsoleAssistantReplyDto,
   ) {
     return this.assistant.reply(user.userId, user.tenantId, dto);
+  }
+
+  @RateLimit('console-assistant-inbox-reply', 20)
+  @Post('inbox/reply')
+  inboxReply(@Body() dto: InboxAssistantReplyDto) {
+    return this.assistant.inboxReply(dto);
   }
 
   @RateLimit('console-assistant-prefs', 30)

@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
+  DsNotifyDirective,
   DsButtonComponent,
   DsConfirmService,
   DsDisclosureComponent,
@@ -23,6 +24,7 @@ import {
   CommerceIntegrationsApiService,
   CommercePlatformDescriptor,
   CommerceSyncExecution,
+  CommerceSyncSettings,
 } from '../../core/api/commerce-integrations-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 
@@ -34,6 +36,7 @@ type ConnectablePlatform = 'magento' | 'woocommerce';
   selector: 'app-commerce-integrations-page',
   standalone: true,
   imports: [
+    DsNotifyDirective,
     DatePipe,
     ReactiveFormsModule,
     DsButtonComponent,
@@ -104,6 +107,7 @@ export class CommerceIntegrationsPage {
   });
 
   readonly settingsForm = this.fb.nonNullable.group({
+    catalogContentMode: this.fb.nonNullable.control<CommerceSyncSettings['catalogContentMode']>('preserve'),
     automaticSyncEnabled: [true],
     syncProducts: [true],
     syncVariants: [true],
@@ -343,12 +347,21 @@ export class CommerceIntegrationsPage {
   async saveSettings(): Promise<void> {
     const connection = this.selected();
     if (!connection || !this.canManage() || this.busy() || this.settingsForm.pristine) return;
+    const settings = this.settingsForm.getRawValue();
+    if (settings.catalogContentMode === 'source' && connection.syncSettings.catalogContentMode !== 'source') {
+      const confirmed = await this.confirmDialog.confirm({
+        title: 'Seguir el contenido de la tienda externa',
+        message: 'La próxima sincronización aplicará el contenido del origen a los productos vinculados. Puedes conservar campos específicos en Agopify desde cada producto.',
+        confirmLabel: 'Seguir la tienda',
+      });
+      if (!confirmed || this.selected()?.id !== connection.id || this.busy()) return;
+    }
     this.busy.set(true);
     this.operation.set('settings');
     try {
       const updated = await this.api.updateSettings(
         connection.id,
-        this.settingsForm.getRawValue(),
+        settings,
       );
       this.detail.set(updated);
       this.settingsForm.markAsPristine();

@@ -18,6 +18,7 @@ import { asWhatsAppMetadata } from '../channels/whatsapp-metadata';
 import { OrderEmailService } from '../checkout/order-email.service';
 import { InboxEventsService } from './inbox-events.service';
 import { SalesGatewayService } from './sales-gateway.service';
+import { WHATSAPP_AUDIO_PENDING } from './whatsapp-audio';
 import {
   toMessageTemplate,
   renderTemplateBody,
@@ -315,9 +316,8 @@ export class ConversationsService {
     channelId?: string;
     fromPhone: string;
     contactName?: string;
-    text: string;
     externalMessageId?: string;
-  }) {
+  } & ({ text: string; audioMediaId?: never } | { audioMediaId: string; text?: never })) {
     const channel = await this.prisma.channel.findFirst({
       where: {
         type: 'WHATSAPP',
@@ -339,6 +339,7 @@ export class ConversationsService {
       contactPhone: params.fromPhone,
       contactName: params.contactName,
       text: params.text,
+      audioMediaId: params.audioMediaId,
       externalMessageId: params.externalMessageId,
     });
   }
@@ -371,7 +372,8 @@ export class ConversationsService {
       threadId: string;
       contactPhone: string | null;
       contactName?: string;
-      text: string;
+      text?: string;
+      audioMediaId?: string;
       externalMessageId?: string;
     },
   ) {
@@ -379,7 +381,7 @@ export class ConversationsService {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: channel.tenantId }, select: { suspendedAt: true } });
     if (!tenant || tenant.suspendedAt) return { paused: true };
     const agentMode = await this.resolveChannelAiRuntimeMode(channel);
-    const durable = this.salesGateway.usesDurablePath(agentMode);
+    const durable = Boolean(params.audioMediaId) || this.salesGateway.usesDurablePath(agentMode);
     if (params.externalMessageId && await this.salesGateway.isDuplicate(channel.tenantId, channel.id, params.externalMessageId)) return { duplicate: true };
     if (params.externalMessageId) {
       const duplicate = await this.prisma.message.findFirst({ where: { externalId: params.externalMessageId, direction: 'INBOUND', conversation: { tenantId: channel.tenantId, channelId: channel.id } }, select: { id: true } });
@@ -397,6 +399,9 @@ export class ConversationsService {
     if (!existingConversation) {
       await this.planLimits.assertCanStartConversation(channel.tenantId);
     }
+
+    const text = params.audioMediaId ? WHATSAPP_AUDIO_PENDING : params.text;
+    if (!text) return { ignored: true };
 
     const captured = await this.prisma.$transaction(async (tx) => {
     const conversation = await tx.conversation.upsert({
@@ -429,7 +434,8 @@ export class ConversationsService {
         conversationId: conversation.id,
         direction: 'INBOUND',
         authorType: 'BUYER',
-        body: params.text,
+        body: text,
+        ...(params.audioMediaId ? { metadata: { source: 'whatsapp_audio', mediaId: params.audioMediaId } } : {}),
         externalId: params.externalMessageId,
         inboundKey: params.externalMessageId ? `${channel.tenantId}/${channel.id}/${params.externalMessageId}` : undefined,
         enginePending: durable,
@@ -477,7 +483,7 @@ export class ConversationsService {
       tenantId,
       channelId: channel.id,
       conversationId: conversation.id,
-      inboundText: params.text,
+      inboundText: text,
       mode: 'production',
       customerName: conversation.contactName,
       customerPhone: conversation.contactPhone ?? params.contactPhone,

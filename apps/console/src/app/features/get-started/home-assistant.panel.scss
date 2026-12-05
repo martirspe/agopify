@@ -7,11 +7,36 @@
 .assistant-panel {
   display: flex;
   flex-direction: column;
-  background: var(--ds-color-surface);
-  color: var(--ds-console-text);
-  font-family: var(--ds-font-console);
   /* visible so Memoria / history menus are not clipped; thread scrolls itself */
   overflow: visible;
+}
+
+.assistant-panel--contextual {
+  overflow: hidden;
+}
+
+.assistant-panel--sheet {
+  max-height: 85dvh;
+  border-radius: var(--ds-console-frame-radius) var(--ds-console-frame-radius) 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-panel--contextual {
+    --assistant-enter-x: var(--ds-space-2);
+    animation: assistant-panel-enter var(--ds-motion-base) var(--ds-ease-out);
+  }
+
+  .assistant-panel--sheet {
+    --assistant-enter-x: 0px;
+    --assistant-enter-y: var(--ds-space-3);
+  }
+}
+
+@keyframes assistant-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate(var(--assistant-enter-x, 0), var(--assistant-enter-y, 0));
+  }
 }
 
 /* Expanded: same box as the main console frame (flush to rail, inset 4px). */
@@ -56,16 +81,6 @@
   }
 }
 
-.assistant-panel__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-space-2);
-  min-height: var(--ds-page-header-height);
-  padding-inline: var(--ds-space-3);
-  flex-shrink: 0;
-}
-
 /* Lead = back + title, left-aligned like console-context-back (not centered). */
 .assistant-panel__history-lead {
   display: inline-flex;
@@ -75,59 +90,11 @@
   flex: 1 1 auto;
 }
 
-.assistant-panel__history-title {
-  margin: 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ds-console-text);
-  font-size: 0.8125rem; /* 13px — same scale as console section chrome */
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.25rem;
-  text-align: start;
-}
-
-.assistant-panel__chrome-btn {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--ds-console-header-button-height);
-  block-size: var(--ds-console-header-button-height);
-  padding: 0;
-  border: var(--ds-border-width) solid color-mix(in srgb, var(--ds-console-text) 10%, var(--ds-color-surface));
-  border-radius: var(--ds-radius-pill);
-  background: var(--ds-color-surface);
-  box-shadow: var(--ds-console-header-secondary-shadow);
-  color: var(--ds-console-text);
-  cursor: pointer;
-  appearance: none;
-}
-
-.assistant-panel__chrome-btn:hover,
-.assistant-panel__chrome-btn[aria-expanded='true'] {
-  background: var(--ds-color-surface-hover);
-}
-
-.assistant-panel__chrome-btn:focus-visible {
-  outline: 2px solid var(--ds-color-focus-ring);
-  outline-offset: var(--ds-border-width);
-}
-
 .assistant-panel__recent-btn {
   inline-size: auto;
   gap: var(--ds-space-1);
   padding-inline: var(--ds-space-2) var(--ds-space-3);
-  font: 500 var(--ds-console-type-sm)/var(--ds-space-5) var(--ds-font-console);
-}
-
-@media (pointer: coarse) {
-  .assistant-panel__chrome-btn {
-    min-inline-size: var(--ds-touch-target);
-    min-block-size: var(--ds-touch-target);
-  }
+  font: var(--ds-console-weight-medium) var(--ds-console-type-sm)/var(--ds-space-5) var(--ds-font-console);
 }
 
 .assistant-panel__header-actions {
@@ -174,7 +141,7 @@
 .assistant-panel__history-empty {
   margin: 2rem 0.5rem;
   color: var(--ds-console-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
   line-height: 1.35;
   text-align: center;
 }
@@ -189,8 +156,8 @@
   margin: 0 0 0.375rem;
   padding-inline: 0.5rem;
   color: var(--ds-console-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-semibold);
   letter-spacing: -0.01em;
   line-height: 1rem;
 }
@@ -251,8 +218,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-normal);
   letter-spacing: -0.01em;
   line-height: 1.25rem;
 }
@@ -260,8 +227,8 @@
 .assistant-panel__history-item-time {
   flex-shrink: 0;
   color: #8a8a8a;
-  font-size: 0.75rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
   transition: opacity 120ms ease;
@@ -328,8 +295,8 @@
   background: transparent;
   color: var(--ds-console-text);
   font-family: inherit;
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-normal);
   letter-spacing: -0.01em;
   line-height: 1.25rem;
   text-align: start;
@@ -340,12 +307,12 @@
   background: var(--ds-color-surface-hover);
 }
 
-.assistant-panel__history-menu-item--danger {
+.assistant-panel__history-menu-item[data-danger] {
   color: var(--ds-color-danger-text);
 }
 
-.assistant-panel__history-menu-item--danger:hover {
-  background: color-mix(in srgb, #8e0b21 8%, var(--ds-color-surface));
+.assistant-panel__history-menu-item[data-danger]:hover {
+  background: color-mix(in srgb, var(--ds-color-danger-text) 9%, var(--ds-color-surface));
 }
 
 .assistant-panel__history-menu-divider {
@@ -374,7 +341,7 @@
   background: var(--ds-color-surface);
   color: var(--ds-console-text);
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
   letter-spacing: -0.01em;
   line-height: 1.25rem;
   outline: none;
@@ -435,8 +402,8 @@
 }
 
 .assistant-panel__memory-title {
-  font-size: 0.8125rem; /* 13px */
-  font-weight: 600;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-semibold);
   letter-spacing: -0.01em;
   line-height: 1.25rem;
 }
@@ -444,8 +411,8 @@
 .assistant-panel__memory-hint {
   margin: 0.5rem 0 0;
   color: var(--ds-console-text-secondary);
-  font-size: 0.75rem; /* 12px subdued */
-  font-weight: 400;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-normal);
   letter-spacing: -0.01em;
   line-height: 1.25rem;
 }
@@ -457,7 +424,7 @@
   height: 1.75rem;
   padding: 0;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--ds-radius-pill);
   background: transparent;
   color: var(--ds-console-text);
   cursor: pointer;
@@ -580,8 +547,8 @@
 .assistant-panel__empty-title {
   margin: 0;
   color: var(--ds-console-text);
-  font-size: 1.125rem; /* 18px */
-  font-weight: 600;
+  font-size: var(--ds-console-type-page);
+  font-weight: var(--ds-console-weight-semibold);
   letter-spacing: -0.02em;
   line-height: 1.35;
 }
@@ -598,8 +565,8 @@
   padding: 0.5rem 0.75rem; /* 8px 12px */
   border-radius: 0.75rem; /* 12px */
   background: var(--ds-console-border);
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.25rem;
   white-space: pre-wrap;
   text-wrap: pretty;
@@ -619,8 +586,8 @@
   gap: 0.375rem;
   margin: 0;
   color: var(--ds-console-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.25rem;
 }
 
@@ -633,20 +600,10 @@
   gap: 0.5rem;
 }
 
-.assistant-panel__text {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 400;
-  line-height: 1.45;
-  letter-spacing: -0.01em;
-  white-space: pre-wrap;
-  text-wrap: pretty;
-}
-
 .assistant-panel__bullets {
   margin: 0;
   padding-inline-start: 1.25rem;
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
   line-height: 1.45;
 }
 
@@ -666,11 +623,11 @@
   max-width: 100%;
   min-height: 1.75rem;
   padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
+  border-radius: var(--ds-radius-pill);
   background: var(--ds-color-bg);
   color: var(--ds-console-text) !important;
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-medium);
   line-height: 1rem;
   text-decoration: none;
   letter-spacing: -0.01em;
@@ -764,8 +721,8 @@
   background: transparent;
   color: var(--ds-console-text);
   font-family: inherit;
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-compact-input-font-size);
+  font-weight: var(--ds-console-weight-normal);
   letter-spacing: -0.01em;
   line-height: 1.25rem;
   box-shadow: none;
@@ -864,7 +821,7 @@
 .assistant-panel__dictation-error {
   margin: 0;
   color: var(--ds-color-danger-text);
-  font-size: 0.75rem;
+  font-size: var(--ds-console-type-caption);
   line-height: 1rem;
 }
 
@@ -949,8 +906,8 @@
   background: transparent;
   color: var(--ds-console-text);
   font-family: inherit;
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.25rem;
   letter-spacing: -0.01em;
   text-align: start;
@@ -1014,8 +971,8 @@
   border-radius: 0.375rem;
   background: #00000014;
   color: var(--ds-console-text-secondary);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-medium);
   line-height: 1;
 }
 
@@ -1048,51 +1005,4 @@
   color: var(--ds-console-text-secondary);
   flex-shrink: 0;
   cursor: default;
-}
-
-.assistant-panel__switch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  width: 2rem;
-  min-width: 2rem;
-  height: 1rem;
-  min-height: 1rem;
-  max-width: 2rem;
-  max-height: 1rem;
-  padding: 0 0.0625rem;
-  border: 0.0625rem solid #606060;
-  border-radius: 9999px;
-  background: var(--ds-color-surface);
-  cursor: pointer;
-  flex-shrink: 0;
-  appearance: none;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
-}
-
-.assistant-panel__switch[aria-checked='true'] {
-  border-color: transparent;
-  background: #101010;
-}
-
-.assistant-panel__switch-thumb {
-  position: absolute;
-  top: 50%;
-  left: 0.125rem;
-  width: 1rem;
-  height: 0.75rem;
-  border-radius: 9999px;
-  background: #606060;
-  translate: 0 -50%;
-  transition:
-    translate 120ms ease,
-    background-color 120ms ease;
-}
-
-.assistant-panel__switch[aria-checked='true'] .assistant-panel__switch-thumb {
-  background: var(--ds-color-surface);
-  translate: 0.75rem -50%;
 }

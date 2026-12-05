@@ -1,0 +1,15 @@
+<div class="ds-quantity">
+  <ng-content select="[data-quantity-prefix]" />
+  <ng-content select="input" />
+  <div class="ds-quantity__actions">
+    <ng-content select="[data-quantity-suffix]" />
+    <button type="button" class="ds-quantity__step"
+      [attr.aria-label]="decreaseLabel()" [disabled]="disabled() || !canDecrease()" (click)="step(-1)">
+      <ds-icon name="minus" [size]="0.875" aria-hidden="true" />
+    </button>
+    <button type="button" class="ds-quantity__step"
+      [attr.aria-label]="increaseLabel()" [disabled]="disabled()" (click)="step(1)">
+      <ds-icon name="plus" [size]="0.875" aria-hidden="true" />
+    </button>
+  </div>
+</div>

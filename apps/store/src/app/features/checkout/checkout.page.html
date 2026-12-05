@@ -20,7 +20,21 @@
   }
 
   @if (!cart.ready() || (liveToken && !liveExpiresAt())) {
-    <p aria-busy="true">Cargando tu carrito…</p>
+    <div class="store-loading checkout__layout" role="status" aria-busy="true" aria-label="Cargando tu carrito">
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+        <span class="store-loading__field"></span>
+        <span class="store-loading__field"></span>
+        <span class="store-loading__field"></span>
+      </div>
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+        <span class="store-loading__value"></span>
+        <span class="store-loading__field"></span>
+      </div>
+    </div>
   } @else if (store()?.checkout?.mode !== 'online') {
     <div class="store-empty"><h2>Coordina tu pedido con la tienda</h2><p>Vuelve al carrito para enviar tu selección por WhatsApp.</p><a class="store-btn store-btn--primary" routerLink="/carrito">Ver mi carrito</a></div>
   } @else if (store(); as s) {

@@ -2,11 +2,7 @@
 
 ## Marca y localización
 
-| Superficie | Español | Inglés |
-| --- | --- | --- |
-| Consola del negocio | Ago Asistente | Ago Assistant |
-| Web comercial de Agopify | Ago Guía | Ago Guide |
-| Atención en canales | Ago Atención | Ago Customer Assistant |
+Ago es el nombre visible del asistente en la web comercial, la consola y los canales, tanto en español como en inglés. Cada superficie explica su función en el texto de la interfaz.
 
 Los nombres de la interfaz se escriben en español mediante los textos de Angular y las respuestas de la API, que son también el mecanismo actual para el copy de estas superficies. Ago identifica al interlocutor en los ejemplos. Las altas nuevas precargan Ago como nombre y saludo editables. El runtime sigue usando `SalesAgent.name` e `initialMessage` del agente asignado. Las cuentas existentes conservan sus datos, incluido cualquier nombre o saludo configurado. Ventas está disponible para compradores. [Reservas](RESERVATIONS_PILOT.md) está disponible en el piloto de WhatsApp para canales con horarios cargados. La derivación humana forma parte de la atención actual.
 
@@ -14,19 +10,19 @@ La [web legal](../../apps/web/src/app/features/legal/legal-content.ts) adopta el
 
 ## Flujos observados en el código
 
-### Ago Asistente · consola autenticada
+### Ago en la consola autenticada
 
 - [Entrada Angular](../../apps/console/src/app/layout/console-assistant-layout.service.ts) → [API](../../apps/api/src/console-assistant/console-assistant.controller.ts) → [servicio](../../apps/api/src/console-assistant/console-assistant.service.ts) → `AiModelRouter`. La API toma usuario y tenant de `CurrentUser`. La [estrategia JWT](../../apps/api/src/auth/jwt.strategy.ts) comprueba membresía vigente, suspensión y sesión cuando el token incluye su identificador. El diagnóstico está disponible para miembros autenticados. Cada módulo aplica sus permisos al abrir una acción sugerida.
 - El servicio proyecta a estados de preparación el nombre del negocio, el recuento de productos activos y canales conectados, la descripción y el saludo configurados y la existencia de pruebas. El modelo recibe estados y sugerencias, más el módulo visible validado como pista. La API acepta hasta ocho turnos recientes del cliente. Las preferencias y el historial guardado se leen por `userId + tenantId`. Las mutaciones del historial comprueban la propiedad de la conversación.
 - La respuesta orienta y ofrece enlaces internos fijos. El modelo solo redacta texto. En una caída del modelo se conservan el diagnóstico y las acciones sugeridas. Las pruebas de [servicio](../../apps/api/src/console-assistant/console-assistant.service.spec.ts), [JWT](../../apps/api/src/auth/jwt.strategy.spec.ts) y [HTTP](../../apps/api/test/ago-experiences.e2e-spec.ts) ejercitan la fuente del contexto, los fallos y el aislamiento del historial.
 
-### Ago Guía · visitante de la web comercial
+### Ago en la web comercial
 
 - [Acciones flotantes](../../apps/web/src/app/features/marketing/marketing-floating-actions.component.ts) → `POST /api/v1/console-assistant/public/reply` → `publicGuidance` → `AiModelRouter` cuando la guía determinista cede. La ruta aplica un máximo de ocho solicitudes por minuto por cliente. La ruta fija el alcance público incluso cuando se envía un token de negocio. El DTO permite un mensaje y hasta 40 turnos con los roles usuario y asistente. El navegador conserva la conversación en `sessionStorage`.
 - Las fuentes son el catálogo publicado de planes y el conocimiento estático sobre canales, catálogo, tienda y puesta en marcha de Agopify. El historial aportado ayuda a interpretar referencias y cantidades. Sus roles y textos son datos del visitante. Las respuestas guiadas y las sugerencias de navegación se calculan en el servidor. La web admite únicamente los enlaces conocidos de planes, demo y registro.
 - La demo y parte de las guías funcionan por reglas. Si el proveedor falla, la API responde desde el conocimiento público estático. Ante fallo HTTP, la web restaura la pregunta para que se pueda reenviar. Las pruebas de [API](../../apps/api/test/ago-experiences.e2e-spec.ts) y [web](../../apps/web/src/app/features/marketing/marketing-floating-actions.component.spec.ts) cubren perfil público, historial, acciones y recuperación.
 
-### Ago Atención · cliente de WhatsApp o Instagram
+### Ago en WhatsApp e Instagram
 
 - [Webhook](../../apps/api/src/channels/channels.controller.ts) → firma Meta sobre el cuerpo original → [ingesta](../../apps/api/src/conversations/conversations.service.ts) → canal por número o cuenta → tenant y conversación → [gateway persistente](../../apps/api/src/conversations/sales-gateway.service.ts) → [runtime de ventas](../../apps/api/src/agent-runtime/sales-agent-runtime.service.ts) → respuesta y entrega por adaptador del canal. El webhook manual de WhatsApp también verifica el negocio, WABA y teléfono de la conexión registrada. Instagram filtra ecos y requiere la integración activa. Ambos pasan por la misma ingesta y gateway. Los modos heredados se conservan para operación.
 - Los mensajes entrantes tienen una clave de deduplicación por tenant, canal e ID externo. La bandeja persistente y el bloqueo de PostgreSQL limitan los efectos de entregas repetidas y de workers simultáneos. Redis acelera el procesamiento. Antes de ejecutar comercio y antes de enviar, el gateway vuelve a comprobar la pausa. Una entrega incierta queda pendiente de revisión.
@@ -36,15 +32,26 @@ La [web legal](../../apps/web/src/app/features/legal/legal-content.ts) adopta el
 
 ### Tienda pública de cada negocio
 
-El comprador llega al host del negocio. El [servidor de la tienda](../../apps/store/src/server.ts) resuelve el tenant y acota el proxy a las operaciones públicas previstas. La tienda muestra contenido publicado y permite carrito, checkout, consulta de pedidos con el acceso previsto por el flujo y contacto mediante el canal configurado. Estas operaciones pertenecen a los servicios de tienda, pedidos y pagos. La tienda carece de una entrada a Ago Guía. El acceso cruzado se ejercita en [storefront-isolation](../../apps/api/test/storefront-isolation.e2e-spec.ts).
+El comprador llega al host del negocio. El [servidor de la tienda](../../apps/store/src/server.ts) resuelve el tenant y acota el proxy a las operaciones públicas previstas. La tienda muestra contenido publicado y permite carrito, checkout, consulta de pedidos con el acceso previsto por el flujo y contacto mediante el canal configurado. Estas operaciones pertenecen a los servicios de tienda, pedidos y pagos. La tienda carece de una entrada al asistente de la web comercial. El acceso cruzado se ejercita en [storefront-isolation](../../apps/api/test/storefront-isolation.e2e-spec.ts).
 
 ## Política de ejecución entregada
 
-Ago Asistente y Ago Guía etiquetan sus llamadas como `merchant_coach_reply` y `public_guide_reply`. Los dos usan el [presupuesto compartido del router](../../apps/api/src/ai-models/ai-model.router.ts), con hasta 12 segundos por intento y 13 segundos para toda la llamada, incluido el alternativo. Un intento tardío recibe únicamente el tiempo restante. El adaptador OpenAI limita la solicitud con ese tiempo. El router devuelve el control al vencer el plazo, incluso si un proveedor futuro no respeta el límite. En ese caso, el límite de consumo dentro del proveedor depende de que su adaptador implemente cancelación. La prueba del [router](../../apps/api/src/ai-models/ai-model.router.spec.ts) avanza un reloj simulado y verifica el presupuesto de ambos consumidores.
+| Entrada real | Operación autorizada | Límite aplicado | Evidencia |
+|---|---|---|---|
+| Web pública, `publicReply` | Orientar con planes y conocimiento público | El token de negocio no amplía el contexto. Una respuesta del proveedor con `tool_calls` se descarta completa y activa la guía local | `ago-experiences.e2e-spec.ts` |
+| Consola, `reply` e `inboxReply` | Diagnosticar el negocio autenticado o redactar un borrador | El historial pertenece a usuario y tenant. Una propuesta de herramienta del modelo activa el fallback de la experiencia, incluido borrador vacío en inbox | `ago-experiences.e2e-spec.ts`, `console-assistant.service.spec.ts` |
+| Comprador, `SalesGatewayService` | Consultar catálogo y tramitar compras confirmadas por los servicios de comercio | El registro de lectura acota las consultas al tenant y el pedido a la conversación | `sales-tool-registry.service.spec.ts`, `sales-engine.e2e-spec.ts` |
+| Playground, `PlaygroundService` | Probar una venta con el catálogo del negocio | La entrada fija `mode: 'playground'` y la creación de pedido se simula sin cobro ni pedido real | `sales-agent-tools.service.spec.ts`, casos de dry-run |
+
+`common/conversation-replies.ts` interpreta las respuestas de seguimiento con un contrato común para una oferta o una elección pendiente. Devuelve aceptación, rechazo, índice de la opción, solicitud de aclaración o un turno independiente. Los perfiles entregan la interacción que conocen y pueden reconstruirla a partir de la última pregunta si el historial contiene solo texto. En la web, Ago usa las opciones públicas conocidas. En consola, aplica el resultado al diagnóstico verificado. En canales, aporta las opciones de catálogo presentadas y aplica las condiciones de compra en su runtime. El intérprete recibe únicamente el texto y la forma de la interacción pendiente. El acceso a datos y la autorización de herramientas se aplican en cada perfil.
+
+Los perfiles de consola y web etiquetan sus llamadas como `merchant_coach_reply` y `public_guide_reply`. Los dos usan el [presupuesto compartido del router](../../apps/api/src/ai-models/ai-model.router.ts), con hasta 12 segundos por intento y 13 segundos para toda la llamada, incluido el alternativo. Un intento tardío recibe únicamente el tiempo restante. El adaptador OpenAI limita la solicitud con ese tiempo. El router devuelve el control al vencer el plazo, incluso si un proveedor futuro no respeta el límite. En ese caso, el límite de consumo dentro del proveedor depende de que su adaptador implemente cancelación. La prueba del [router](../../apps/api/src/ai-models/ai-model.router.spec.ts) avanza un reloj simulado y verifica el presupuesto de ambos consumidores.
 
 Las dos experiencias usan una generación de texto con, como máximo, un proveedor alternativo. Sus límites de salida son 500 tokens en consola y 350 en web. El historial de entrada se acota por DTO. Los límites son de tiempo, intentos y tokens, con un costo real dependiente del proveedor. El runtime de ventas conserva los límites de los flujos que ya usa, entre ellos 600 tokens por llamada de respuesta y hasta dos rondas de herramientas. El presupuesto total se activa por solicitud. Se puede retirar de cualquiera de los dos consumidores sin migración ni cambio de configuración.
 
 ## Criterios de evolución y evaluación
+
+La comparación pública reutiliza las cifras de la sesión al retomar los planes. La consola responde consultas de puesta en marcha con el diagnóstico verificado y enlaza al siguiente paso. En ventas, una pregunta hipotética sobre recojo consulta la disponibilidad y conserva la selección pendiente para el siguiente turno.
 
 Ago Core evoluciona en el monolito. La ruta pública, el guard de sesión y la resolución por canal son límites de confianza. Conforme aparezcan consumidores adicionales, el servidor debe proyectar un contexto de ejecución con la experiencia, el actor autorizado, el tenant y la conversación cuando correspondan, y las capacidades habilitadas. Al modelo se le proporciona la proyección mínima para su tarea. El texto del usuario, los turnos aportados, los documentos recuperados y los resultados de herramientas carecen de autoridad para cambiar ese contexto.
 

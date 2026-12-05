@@ -1,11 +1,24 @@
-<div class="toast-region" role="status" aria-atomic="true">
-  @if (notifications.toast(); as toast) {
-    <div class="toast">
-      <span class="toast-mark" aria-hidden="true"><ds-icon name="check" [size]="1.125" /></span>
+<div class="toast-region" aria-label="Notificaciones">
+  <div class="sr-only" role="status" aria-atomic="true">{{ notifications.politeAnnouncement() }}</div>
+  <div class="sr-only" role="alert" aria-atomic="true">{{ notifications.errorAnnouncement() }}</div>
+  @for (toast of notifications.toasts(); track toast.id) {
+    <div class="toast" [attr.data-tone]="toast.tone"
+      animate.enter="toast-entering" animate.leave="toast-leaving"
+      (pointerenter)="notifications.setPaused(toast.id, 'pointer', true)"
+      (pointerleave)="notifications.setPaused(toast.id, 'pointer', false)"
+      (focusin)="notifications.setPaused(toast.id, 'focus', true)"
+      (focusout)="onFocusOut($event, toast.id)">
+      <span class="toast-mark" aria-hidden="true"><ds-icon [name]="icons[toast.tone]" [size]="1" /></span>
       <div class="toast-copy">
         <strong>{{ toast.message }}</strong>
         @if (toast.detail) { <span>{{ toast.detail }}</span> }
+        @if (toast.action) {
+          <div class="toast-action"><ng-container [ngTemplateOutlet]="toast.action" /></div>
+        }
       </div>
+      <button type="button" class="toast-close" (click)="notifications.dismiss(toast.id)" aria-label="Cerrar notificación">
+        <ds-icon name="x" [size]="1" />
+      </button>
     </div>
   }
 </div>

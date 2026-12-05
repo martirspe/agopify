@@ -48,12 +48,17 @@ Multi-tenant SaaS: AI sales agents on WhatsApp/Instagram ("del hola al pago") pl
 - `npm run lint` (api eslint with `--fix` + web dev build; it rewrites files)
 - `npm run prisma:generate`
 
+## UI/UX reference-based implementation
+- When the user requests an equivalent Agopify view and supplies a visual or interactive reference via @, a browser tab, a screenshot, or a URL, read [the UI/UX implementation protocol](docs/engineering/UI_UX_IMPLEMENTATION_PROTOCOL.md) in full before making changes.
+- Inspect the supplied reference directly and use its observable workflows and interaction patterns as input. Follow the product constitution and use original Agopify layouts, components, tokens and copy. Compare the resulting workflows and record visual, interactive and technical verification.
+
 ## Verification
 - Build every affected app and run the narrowest relevant test first. Run everything only for cross-surface, contract, config or build changes.
 - CI (`.github/workflows/ci.yml`) runs Prisma generation, all four builds, theme validation/tests, store runtime tests and console tests. Run API unit/e2e locally in the isolated Docker test DB when touched.
 - Product-relevant changes get an entry in `CHANGELOG.md` → `[Unreleased]`.
 
 ## Documentation
+- Evolución de Ago y comercio: leer `AGOPIFY_EVOLUTION_MASTER_PLAN.md` por sección, consultar `docs/architecture/AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md` y `AGOPIFY_IMPLEMENTATION_ROADMAP.md` en ese directorio. Reanudar desde `docs/architecture/AGOPIFY_IMPLEMENTATION_STATUS.md` y registrar ahí pruebas, bloqueos y siguiente unidad. Integration Core conserva su autoridad sobre adaptadores, sincronización y catálogo normalizado.
 - Product/UX authority: `PROJECT CONSTITUTION.md` (read by section)
 - Marketing landing brief (commercial craft): `docs/product/MARKETING-LANDING-BRIEF.md`
 - Store integration plan (proposal; code wins): `docs/commerce/plan-tienda-web.md`

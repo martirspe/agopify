@@ -5,6 +5,7 @@
       class="ds-page-frame__save"
       label="Acciones del inventario"
       layout="capsule"
+      [attr.aria-busy]="saving()"
     >
       <span dsActionStatus role="status">{{ saving() ? 'Guardando cambios…' : pendingCount() === 1 ? '1 cambio pendiente' : pendingCount() + ' cambios pendientes' }}</span>
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discard()">Descartar</ds-button>
@@ -19,11 +20,11 @@
     </div>
   </ds-page-header>
   <div class="ds-page-frame__body console-catalog-list-body tw:grid tw:w-full tw:min-w-0 tw:gap-5">
-  @if (errorMessage() && !loadFailed(); as error) {
-    <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ error }} Tus cambios siguen disponibles para volver a intentar.</span></div>
+  @if (!loadFailed() && errorMessage(); as error) {
+    <ng-container [dsNotify]="error" dsNotifyTone="error" dsNotifyDetail="Tus cambios siguen disponibles para volver a intentar." />
   }
   @if (successMessage(); as success) {
-    <div class="tw:feedback tw:feedback-success" role="status"><ds-icon name="check" /><span>{{ success }}</span></div>
+    <ng-container [dsNotify]="success" dsNotifyTone="success" />
   }
   @if (hasInvalidQty()) {
     <div class="tw:feedback tw:feedback-warning" role="status">
@@ -39,7 +40,21 @@
 
   @if (loading()) {
     <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando inventario">
-      <div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1, 2, 3, 4, 5]; track row) { <div></div> }</div>
+      <div class="tw:console-list-skeleton" aria-hidden="true">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="tw:console-skeleton-row" aria-hidden="true">
+            <span class="tw:console-skeleton tw:size-10"></span>
+            <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
+            <div class="tw:hidden tw:sm:block">
+              <span class="tw:console-skeleton tw:h-2.5 tw:w-16"></span>
+            </div>
+            <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+          </div>
+        }
+      </div>
     </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar el inventario" body="Revisa tu conexión e inténtalo de nuevo.">
@@ -71,7 +86,7 @@
             }
             <label class="console-catalog-filter-field">
               <span class="tw:sr-only">Buscar en inventario</span>
-              <input type="search" data-focus-chrome="parent" aria-label="Buscar en inventario"
+              <input type="search" class="tw:console-search-input-feedback" data-focus-chrome="parent" aria-label="Buscar en inventario"
                 placeholder="Buscar y filtrar" maxlength="200" autocomplete="off"
                 [value]="query()" (input)="setFilter('q', $any($event.target).value)" />
             </label>
@@ -94,7 +109,7 @@
                   <ds-icon name="arrowUp" [size]="1" [class.tw:rotate-180]="descending()" />
                 </ds-button>
               </div>
-              <ds-checkbox class="console-catalog-view__stock">
+              <ds-checkbox appearance="checkbox" class="console-catalog-view__stock">
                 <input type="checkbox" [checked]="lowOnly()" (change)="setFilter('stock', $any($event.target).checked ? 'bajo' : '')" />
                 <span class="tw:inline-flex tw:items-center tw:gap-2"><ds-icon name="package" [size]="0.95" aria-hidden="true" />Solo stock bajo</span>
               </ds-checkbox>
@@ -213,7 +228,7 @@
                 <div class="tw:grid tw:gap-1 tw:text-caption tw:font-medium">
                   <label [for]="'stock-' + track(row)" class="tw:md:sr-only">Disponible</label>
                   <span class="tw:flex tw:items-center tw:gap-2">
-                    <input [id]="'stock-' + track(row)" type="number" min="0" [max]="maxStockQuantity" step="1" inputmode="numeric" class="tw:console-field tw:w-20 tw:max-w-full tw:text-center tw:tabular-nums" [attr.aria-label]="'Stock de ' + row.name + (row.option ? ' ' + row.option : '')" [attr.aria-invalid]="invalidQty(row) ? 'true' : null" [attr.aria-describedby]="invalidQty(row) ? 'stock-error-' + track(row) : null" [disabled]="saving() || d.unlimited" [value]="d.unlimited ? '' : d.qty" (input)="setQty(row, $any($event.target).value)" />
+                    <ds-quantity><input [id]="'stock-' + track(row)" type="number" min="0" [max]="maxStockQuantity" step="1" inputmode="numeric" class="tw:console-field tw:tabular-nums" [attr.aria-label]="'Stock de ' + row.name + (row.option ? ' ' + row.option : '')" [attr.aria-invalid]="invalidQty(row) ? 'true' : null" [attr.aria-describedby]="invalidQty(row) ? 'stock-error-' + track(row) : null" [disabled]="saving() || d.unlimited" [value]="d.unlimited ? '' : d.qty" (input)="setQty(row, $any($event.target).value)" /></ds-quantity>
                   </span>
                 </div>
                 @if (invalidQty(row)) { <span [id]="'stock-error-' + track(row)" class="tw:text-caption tw:text-danger-text" role="alert">Ingresa un número entero entre 0 y 100 000.</span> }
@@ -234,9 +249,9 @@
         <nav aria-label="Páginas del inventario" class="tw:console-index-pagination console-catalog-pagination">
           <span role="status">{{ pageStart() }}–{{ pageEnd() }} de {{ visible().length }}</span>
           <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-            <ds-button type="button" variant="secondary" label="Página anterior" [disabled]="currentPage() <= 1" (click)="setPage(currentPage() - 1)"><ds-icon name="chevronLeft" [size]="0.9" /></ds-button>
+            <ds-button class="console-cta-icon" type="button" variant="secondary" label="Página anterior" [disabled]="currentPage() <= 1" (click)="setPage(currentPage() - 1)"><ds-icon name="chevronLeft" [size]="0.9" /></ds-button>
             <span>Página {{ currentPage() }} de {{ totalPages() }}</span>
-            <ds-button type="button" variant="secondary" label="Página siguiente" [disabled]="currentPage() >= totalPages()" (click)="setPage(currentPage() + 1)"><ds-icon name="chevronRight" [size]="0.9" /></ds-button>
+            <ds-button class="console-cta-icon" type="button" variant="secondary" label="Página siguiente" [disabled]="currentPage() >= totalPages()" (click)="setPage(currentPage() + 1)"><ds-icon name="chevronRight" [size]="0.9" /></ds-button>
           </div>
         </nav>
         }
@@ -250,13 +265,14 @@
 
 @if (bulkStockOpen()) {
   <dialog dsModal (dsModalClose)="bulkStockOpen.set(false)" class="tw:console-scope tw:modal-frame" aria-labelledby="inventory-bulk-title">
-    <form class="tw:grid tw:w-full tw:max-w-lg tw:gap-4 tw:rounded-lg tw:border tw:border-solid tw:border-border tw:bg-surface tw:p-4 tw:shadow-dropdown"
+    <ds-toast class="console-dialog-toast" />
+    <form class="ds-dialog-surface ds-dialog-surface--padded tw:grid tw:w-full tw:max-w-lg tw:gap-4"
       (submit)="$event.preventDefault(); stageBulkStock()">
-      <h2 id="inventory-bulk-title" class="tw:m-0 tw:text-section tw:font-semibold">Fijar stock disponible</h2>
+      <h2 id="inventory-bulk-title" class="tw:m-0 tw:text-section tw:font-medium">Fijar stock disponible</h2>
       <label class="tw:grid tw:gap-2">
         Nueva cantidad por registro
-        <input class="tw:console-field" type="number" min="0" [max]="maxStockQuantity" step="1" inputmode="numeric" required autofocus
-          aria-describedby="inventory-bulk-hint" [value]="bulkStockQty()" (input)="bulkStockQty.set($any($event.target).value)" />
+        <ds-quantity><input class="tw:console-field" type="number" min="0" [max]="maxStockQuantity" step="1" inputmode="numeric" required autofocus
+          aria-describedby="inventory-bulk-hint" [value]="bulkStockQty()" (input)="bulkStockQty.set($any($event.target).value)" /></ds-quantity>
       </label>
       <p id="inventory-bulk-hint" class="tw:m-0 tw:text-caption tw:text-muted">La cantidad reemplaza el stock disponible de los registros seleccionados. Los ajustes se aplican cuando pulses «Guardar» en Inventario.</p>
       <ul class="tw:console-list-panel tw:m-0 tw:max-h-48 tw:list-none tw:overflow-y-auto! tw:p-0" aria-label="Vista previa del ajuste">
@@ -271,7 +287,7 @@
           </li>
         }
       </ul>
-      <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+      <div class="ds-dialog-actions">
         <ds-button type="button" variant="secondary" (click)="bulkStockOpen.set(false)">Cancelar</ds-button>
         <ds-button type="submit" [disabled]="!bulkStockQtyValid() || !selectedRows().length">Preparar cambios</ds-button>
       </div>

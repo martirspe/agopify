@@ -12,16 +12,27 @@
   </ds-page-header>
   <div class="tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-page tw:gap-5">
 
-  @if (errorMessage() && !loadFailed(); as error) {
-    <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ error }}</span></div>
+  @if (!loadFailed() && errorMessage(); as error) {
+    <ng-container [dsNotify]="error" dsNotifyTone="error" />
   }
   @if (successMessage(); as success) {
-    <div class="tw:feedback tw:feedback-success" role="status"><ds-icon name="check" /><span>{{ success }}</span></div>
+    <ng-container [dsNotify]="success" dsNotifyTone="success" />
   }
 
   @if (loading()) {
     <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando integraciones de catálogo">
-      <div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1, 2, 3, 4]; track row) { <div></div> }</div>
+      <div class="tw:console-list-skeleton" aria-hidden="true">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <div class="tw:console-skeleton-row" aria-hidden="true">
+            <span class="tw:console-skeleton tw:size-10"></span>
+            <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
+            <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+          </div>
+        }
+      </div>
     </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar el catálogo externo" body="Revisa tu conexión e inténtalo de nuevo.">
@@ -139,7 +150,7 @@
                 }
               </div>
               @if (selectedPlatform(); as platform) {
-                <p class="tw:m-0 tw:text-sm tw:text-muted">{{ platform.summary }}</p>
+                <p class="tw:m-0 tw:text-body tw:text-muted">{{ platform.summary }}</p>
                 <div class="tw:flex tw:flex-wrap tw:gap-1.5">
                   @for (capability of platform.capabilities; track capability) {
                     <span class="tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted">{{ capabilityLabel(capability) }}</span>
@@ -150,12 +161,12 @@
               <fieldset class="tw:m-0 tw:grid tw:gap-5 tw:border-0 tw:p-0" [disabled]="!canManage() || busy() || !encryptionConfigured()">
                 <legend class="tw:sr-only">Datos de conexión</legend>
                 <div class="tw:grid tw:gap-2">
-                  <label for="commerce-name" class="tw:text-sm tw:font-semibold">Nombre interno</label>
+                  <label for="commerce-name" class="tw:text-compact tw:font-label">Nombre interno</label>
                   <input id="commerce-name" class="tw:console-field" formControlName="name" autocomplete="off" [attr.aria-invalid]="!!fieldError('name')" [attr.aria-describedby]="fieldError('name') ? 'commerce-name-error' : null" />
                   @if (fieldError('name'); as error) { <p id="commerce-name-error" class="tw:m-0 tw:text-caption tw:text-danger-text">{{ error }}</p> }
                 </div>
                 <div class="tw:grid tw:gap-2">
-                  <label for="commerce-baseUrl" class="tw:text-sm tw:font-semibold">URL de la tienda</label>
+                  <label for="commerce-baseUrl" class="tw:text-compact tw:font-label">URL de la tienda</label>
                   <input id="commerce-baseUrl" class="tw:console-field" formControlName="baseUrl" placeholder="https://tu-tienda.com" autocomplete="url" spellcheck="false" [attr.aria-invalid]="!!fieldError('baseUrl')" [attr.aria-describedby]="fieldError('baseUrl') ? 'commerce-baseUrl-help commerce-baseUrl-error' : 'commerce-baseUrl-help'" />
                   <p id="commerce-baseUrl-help" class="tw:m-0 tw:text-caption tw:text-muted">Solo HTTPS. No uses direcciones locales ni redes privadas.</p>
                   @if (fieldError('baseUrl'); as error) { <p id="commerce-baseUrl-error" class="tw:m-0 tw:text-caption tw:text-danger-text">{{ error }}</p> }
@@ -163,23 +174,23 @@
 
                 @if (platformChoice() === 'magento') {
                   <div class="tw:grid tw:gap-2">
-                    <label for="commerce-accessToken" class="tw:text-sm tw:font-semibold">Access token</label>
+                    <label for="commerce-accessToken" class="tw:text-compact tw:font-label">Access token</label>
                     <input id="commerce-accessToken" class="tw:console-field" type="password" formControlName="accessToken" autocomplete="new-password" spellcheck="false" [attr.aria-describedby]="'commerce-accessToken-help'" />
                     <p id="commerce-accessToken-help" class="tw:m-0 tw:text-caption tw:text-muted">Token Bearer de la REST API de Magento / Adobe Commerce. Se guarda cifrado y no vuelve a mostrarse.</p>
                   </div>
                 } @else {
                   <div class="tw:grid tw:gap-2 tw:sm:grid-cols-2">
                     <div class="tw:grid tw:gap-2">
-                      <label for="commerce-consumerKey" class="tw:text-sm tw:font-semibold">Consumer key</label>
+                      <label for="commerce-consumerKey" class="tw:text-compact tw:font-label">Consumer key</label>
                       <input id="commerce-consumerKey" class="tw:console-field" type="password" formControlName="consumerKey" autocomplete="new-password" spellcheck="false" />
                     </div>
                     <div class="tw:grid tw:gap-2">
-                      <label for="commerce-consumerSecret" class="tw:text-sm tw:font-semibold">Consumer secret</label>
+                      <label for="commerce-consumerSecret" class="tw:text-compact tw:font-label">Consumer secret</label>
                       <input id="commerce-consumerSecret" class="tw:console-field" type="password" formControlName="consumerSecret" autocomplete="new-password" spellcheck="false" />
                     </div>
                   </div>
                   <div class="tw:grid tw:gap-2">
-                    <label for="commerce-webhookSecret" class="tw:text-sm tw:font-semibold">Webhook secret (opcional)</label>
+                    <label for="commerce-webhookSecret" class="tw:text-compact tw:font-label">Webhook secret (opcional)</label>
                     <input id="commerce-webhookSecret" class="tw:console-field" type="password" formControlName="webhookSecret" autocomplete="new-password" spellcheck="false" [attr.aria-describedby]="'commerce-webhookSecret-help'" />
                     <p id="commerce-webhookSecret-help" class="tw:m-0 tw:text-caption tw:text-muted">Si lo omites, se usará el consumer secret para verificar firmas de webhook.</p>
                   </div>
@@ -199,7 +210,7 @@
             <aside class="tw:grid tw:gap-4" aria-label="Ayuda para conectar">
               @if (platformChoice() === 'magento') {
                 <ds-disclosure title="Cómo obtener el token de Magento">
-                  <ol class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-sm tw:text-muted">
+                  <ol class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-body tw:text-muted">
                     <li>En Magento, crea una Integration con acceso a Catalog y Inventory.</li>
                     <li>Activa la integración y copia el Access Token.</li>
                     <li>Pega aquí la URL pública HTTPS de tu tienda y el token.</li>
@@ -207,7 +218,7 @@
                 </ds-disclosure>
               } @else {
                 <ds-disclosure title="Cómo crear claves de WooCommerce">
-                  <ol class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-sm tw:text-muted">
+                  <ol class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-body tw:text-muted">
                     <li>Ve a WooCommerce → Ajustes → Avanzado → REST API.</li>
                     <li>Crea una clave con permisos de lectura.</li>
                     <li>Copia consumer key y secret. Después podrás pegar la URL de webhook de Agopify.</li>
@@ -215,7 +226,7 @@
                 </ds-disclosure>
               }
               <ds-disclosure title="¿Qué ocurre con mis productos actuales?">
-                <p class="tw:m-0 tw:text-sm tw:text-muted">Los productos creados a mano se conservan. Los importados se identifican por la tienda de origen y no duplican entradas ya sincronizadas.</p>
+                <p class="tw:m-0 tw:text-body tw:text-muted">Los productos creados a mano se conservan. Los importados se identifican por la tienda de origen y no duplican entradas ya sincronizadas.</p>
               </ds-disclosure>
             </aside>
           </form>
@@ -227,7 +238,7 @@
                   <div class="tw:flex tw:items-start tw:justify-between tw:gap-2">
                     <div>
                       <p class="tw:m-0 tw:font-semibold">{{ platform.name }}</p>
-                      <p class="tw:m-0 tw:mt-1 tw:text-sm tw:text-muted">{{ platform.summary }}</p>
+                      <p class="tw:m-0 tw:mt-1 tw:text-body tw:text-muted">{{ platform.summary }}</p>
                     </div>
                     <span class="tw:shrink-0 tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:font-semibold tw:text-muted">Próximamente</span>
                   </div>
@@ -252,7 +263,7 @@
               <ds-button dsSectionActions variant="secondary" [disabled]="!canManage() || busy()" (click)="testSelected()">
                 {{ operation() === 'test' ? 'Probando…' : 'Probar conexión' }}
               </ds-button>
-              <dl class="tw:m-0 tw:grid tw:gap-4 tw:text-sm tw:sm:grid-cols-3">
+              <dl class="tw:m-0 tw:grid tw:gap-4 tw:text-body tw:sm:grid-cols-3">
                 <div>
                   <dt class="tw:text-caption tw:text-muted">Tienda externa</dt>
                   <dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ current.externalStoreName || 'Sin nombre' }}</dd>
@@ -280,7 +291,7 @@
                 <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ current.lastError }}</span></div>
               }
               @if (current.latestSync; as latest) {
-                <p class="tw:m-0 tw:text-sm tw:text-muted" role="status">
+                <p class="tw:m-0 tw:text-body tw:text-muted" role="status">
                   Última ejecución: {{ syncTypeLabel(latest.syncType) }} · {{ statusLabel(latest.status) }}
                   · {{ latest.totalItems }} ítems
                   ({{ latest.createdItems }} nuevos, {{ latest.updatedItems }} actualizados, {{ latest.failedItems }} fallidos)
@@ -309,16 +320,32 @@
 
             <form class="tw:grid tw:gap-4" [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
               <ds-form-section title="Preferencias de sincronización" description="Controlan qué se importa en las próximas ejecuciones.">
+                <div class="tw:grid tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-lg tw:border tw:border-divider tw:bg-canvas tw:p-3 tw:sm:grid-cols-2 tw:sm:gap-x-4">
+                  <label for="commerce-content-mode" class="tw:text-compact tw:font-label">Origen del contenido</label>
+                  <ds-select class="tw:min-w-0">
+                    <select id="commerce-content-mode" formControlName="catalogContentMode" aria-describedby="commerce-content-mode-help">
+                      <option value="preserve">Conservar las ediciones de Agopify</option>
+                      <option value="source">Seguir mi tienda externa</option>
+                    </select>
+                  </ds-select>
+                  <p id="commerce-content-mode-help" class="tw:m-0 tw:text-caption tw:text-muted tw:sm:col-span-2">
+                    @if (settingsForm.controls.catalogContentMode.value === 'source') {
+                      La próxima sincronización actualizará nombres, descripciones, marcas y categorías importadas. Los campos marcados para conservar en Agopify mantienen su versión.
+                    } @else {
+                      Los campos de contenido que edites en Agopify se conservan. El resto sigue los cambios de la tienda externa.
+                    }
+                  </p>
+                </div>
                 <div class="tw:grid tw:gap-3 tw:sm:grid-cols-2">
-                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" formControlName="automaticSyncEnabled" /> Sync automática habilitada</label>
-                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" formControlName="syncProducts" /> Productos</label>
-                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" formControlName="syncVariants" /> Variantes</label>
-                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" formControlName="syncInventory" /> Inventario</label>
-                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" formControlName="syncPrices" /> Precios</label>
-                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" formControlName="syncImages" /> Imágenes</label>
+                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-compact"><input type="checkbox" formControlName="automaticSyncEnabled" /> Sync automática habilitada</label>
+                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-compact"><input type="checkbox" formControlName="syncProducts" /> Productos</label>
+                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-compact"><input type="checkbox" formControlName="syncVariants" /> Variantes</label>
+                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-compact"><input type="checkbox" formControlName="syncInventory" /> Inventario</label>
+                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-compact"><input type="checkbox" formControlName="syncPrices" /> Precios</label>
+                  <label class="tw:flex tw:items-center tw:gap-2 tw:text-compact"><input type="checkbox" formControlName="syncImages" /> Imágenes</label>
                 </div>
                 <div class="tw:grid tw:gap-2">
-                  <label for="commerce-deletion" class="tw:text-sm tw:font-semibold">Si un producto desaparece en la tienda</label>
+                  <label for="commerce-deletion" class="tw:text-compact tw:font-label">Si un producto desaparece en la tienda</label>
                   <ds-select>
                     <select id="commerce-deletion" formControlName="deletionPolicy">
                       <option value="unpublish">Despublicarlo en Agopify</option>
@@ -336,7 +363,7 @@
             <ds-form-section title="Sincronización" description="Las importaciones corren en segundo plano. Los números son reales de cada ejecución." icon="rotateCcw">
               <div class="tw:grid tw:gap-3 tw:sm:grid-cols-[1fr_auto] tw:sm:items-end">
                 <div class="tw:grid tw:gap-2">
-                  <label for="commerce-sync-kind" class="tw:text-sm tw:font-semibold">Tipo de sincronización</label>
+                  <label for="commerce-sync-kind" class="tw:text-compact tw:font-label">Tipo de sincronización</label>
                   <ds-select>
                     <select id="commerce-sync-kind" [value]="syncKind()" (change)="setSyncKind($any($event.target).value)">
                       <option value="INITIAL">Importación inicial</option>
@@ -370,7 +397,7 @@
                       <div class="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
                         <div class="tw:min-w-0">
                           <p class="tw:m-0 tw:font-semibold">{{ syncTypeLabel(item.syncType) }} · {{ statusLabel(item.status) }}</p>
-                          <p class="tw:m-0 tw:mt-1 tw:text-sm tw:text-muted">
+                          <p class="tw:m-0 tw:mt-1 tw:text-body tw:text-muted">
                             {{ item.createdAt | date:'short' }}
                             · {{ item.totalItems }} ítems
                             · {{ item.createdItems }} nuevos
@@ -379,7 +406,7 @@
                             @if (item.durationMs != null) { · {{ item.durationMs }} ms }
                           </p>
                           @if (item.errorSummary) {
-                            <p class="tw:m-0 tw:mt-1 tw:text-sm tw:text-danger-text">{{ item.errorSummary }}</p>
+                            <p class="tw:m-0 tw:mt-1 tw:text-body tw:text-danger-text">{{ item.errorSummary }}</p>
                           }
                         </div>
                         @if (item.status === 'FAILED' || item.status === 'PARTIAL') {

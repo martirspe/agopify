@@ -8,7 +8,21 @@
     <p class="checkout-assurance"><app-icon name="lock" /><span><strong>Compra como invitado</strong><small>Sin crear una cuenta.</small></span></p>
   </div>
   @if (!ready()) {
-    <p class="muted" aria-busy="true">Cargando tu selección…</p>
+    <div class="store-loading checkout-layout" role="status" aria-busy="true" aria-label="Cargando tu selección">
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+        <span class="store-loading__field"></span>
+        <span class="store-loading__field"></span>
+        <span class="store-loading__field"></span>
+      </div>
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+        <span class="store-loading__value"></span>
+        <span class="store-loading__field"></span>
+      </div>
+    </div>
   } @else if (!online()) {
     <div class="empty">
       <h2>Los pedidos de esta tienda se coordinan por WhatsApp.</h2>

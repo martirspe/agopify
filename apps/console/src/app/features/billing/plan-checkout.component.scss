@@ -24,7 +24,7 @@
   margin: 0 0 var(--ds-space-1);
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-caption);
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
   letter-spacing: 0.04em;
   display: flex;
   align-items: center;
@@ -56,7 +56,7 @@
   width: var(--ds-touch-target);
   height: var(--ds-touch-target);
   border: 1px solid var(--ds-color-border);
-  border-radius: var(--ds-radius-sm);
+  border-radius: var(--ds-radius-pill);
   background: transparent;
   color: var(--ds-color-text-secondary);
   cursor: pointer;
@@ -149,7 +149,7 @@
   background: var(--ds-color-surface);
   color: var(--ds-color-text-primary);
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
   cursor: pointer;
 }
 
@@ -177,7 +177,7 @@
   display: grid;
   gap: var(--ds-space-2);
   font-size: var(--ds-type-sm);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .yape input {
@@ -216,7 +216,7 @@
 .checkout__method-label {
   margin: 0;
   font-size: var(--ds-type-sm);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 .checkout__renewal {
   grid-column: 1 / -1;

@@ -62,6 +62,7 @@ export const routes: Routes = [
       { path: 'tiktok-live', title: 'TikTok LIVE — Agopify', loadComponent: () => import('./features/live/live.page').then((m) => m.LivePage) },
       {
         path: 'products', title: 'Productos — Agopify',
+        canDeactivate: [(component: import('./features/catalog/products.page').ProductsPage) => component.canLeaveEditor()],
         loadComponent: () =>
           import('./features/catalog/products.page').then((m) => m.ProductsPage),
       },
@@ -98,7 +99,7 @@ export const routes: Routes = [
       },
       {
         path: 'seller/:section',
-        title: (route) => `${SELLER_SECTIONS.find(section => section.id === route.paramMap.get('section'))?.label ?? SELLER_SECTIONS[0].label} — Ago Atención — Agopify`,
+        title: (route) => `${SELLER_SECTIONS.find(section => section.id === route.paramMap.get('section'))?.label ?? SELLER_SECTIONS[0].label} — Ago — Agopify`,
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         canDeactivate: [(component: import('./features/seller/seller.page').SellerPage, _route, _state, nextState) => component.canLeave(nextState.url)],
         loadComponent: () =>
@@ -137,8 +138,9 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/inventory/inventory.page').then((m) => m.InventoryPage),
       },
+      { path: 'coupons', pathMatch: 'full', redirectTo: 'discounts' },
       {
-        path: 'coupons', title: 'Descuentos — Agopify',
+        path: 'discounts', title: 'Descuentos — Agopify',
         loadComponent: () =>
           import('./features/coupons/coupons.page').then((m) => m.CouponsPage),
       },

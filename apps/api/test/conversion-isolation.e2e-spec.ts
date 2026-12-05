@@ -46,6 +46,9 @@ describe('Conversion tenant isolation (e2e)', () => {
         data: {
           slug,
           name: `Fixture ${suffix}`,
+          planTier: 'GROW',
+          planTrial: false,
+          planExpiresAt: null,
           storefront: {
             create: { status: 'PUBLISHED', displayName: `Fixture ${suffix}` },
           },
@@ -61,7 +64,11 @@ describe('Conversion tenant isolation (e2e)', () => {
                 status: 'ACTIVE',
                 channelListings: {
                   create: [
-                    { channel: 'STORE', isPublished: true, publishedAt: new Date() },
+                    {
+                      channel: 'STORE',
+                      isPublished: true,
+                      publishedAt: new Date(),
+                    },
                     { channel: 'WHATSAPP', isPublished: true },
                     { channel: 'INSTAGRAM', isPublished: true },
                   ],
@@ -75,7 +82,11 @@ describe('Conversion tenant isolation (e2e)', () => {
                 status: 'ACTIVE',
                 channelListings: {
                   create: [
-                    { channel: 'STORE', isPublished: true, publishedAt: new Date() },
+                    {
+                      channel: 'STORE',
+                      isPublished: true,
+                      publishedAt: new Date(),
+                    },
                     { channel: 'WHATSAPP', isPublished: true },
                     { channel: 'INSTAGRAM', isPublished: true },
                   ],
@@ -128,6 +139,20 @@ describe('Conversion tenant isolation (e2e)', () => {
     ).toBe(3);
   });
   it('cannot restore or unsubscribe another tenant capability', async () => {
+    const options = await app.inject({
+      method: 'GET',
+      url: `/api/v1/storefront/${slugB}/recovery/options`,
+    });
+    expect(options.statusCode).toBe(200);
+    expect(options.json()).toMatchObject({ email: true });
+
+    const ownCart = await app.inject({
+      method: 'POST',
+      url: `/api/v1/storefront/${slugA}/recovery/restore`,
+      payload: { token },
+    });
+    expect(ownCart.statusCode).toBe(200);
+
     for (const action of ['restore', 'revoke', 'activity']) {
       const result = await app.inject({
         method: 'POST',
@@ -140,6 +165,9 @@ describe('Conversion tenant isolation (e2e)', () => {
         },
       });
       expect(result.statusCode).toBe(404);
+      expect(result.json()).toMatchObject({
+        message: 'Este enlace ya no está disponible.',
+      });
     }
   });
   it('restores authoritative prices and reduces quantities to current stock', async () => {

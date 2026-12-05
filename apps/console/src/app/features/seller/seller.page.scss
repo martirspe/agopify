@@ -39,7 +39,7 @@
   font-family: var(--ds-font-display);
   font-size: var(--ds-console-detail-title-size);
   letter-spacing: -0.03em;
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
 }
 .seller-section-heading p {
   margin: var(--ds-space-1) 0 0;
@@ -102,7 +102,7 @@
 .agent-bar__select span {
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-caption);
-  font-weight: 500;
+  font-weight: var(--ds-console-weight-medium);
 }
 
 
@@ -149,10 +149,10 @@
 
   dd {
     margin: 0;
-    font-size: var(--ds-marketing-type-subheading);
+    font-size: var(--ds-console-detail-title-size);
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
+    font-weight: var(--ds-console-weight-bold);
   }
 }
 @container (max-width: 30rem) {
@@ -188,7 +188,7 @@
   flex-shrink: 0;
   margin: 0;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .channel-list {
@@ -208,7 +208,7 @@
 }
 .channel-status {
   color: var(--ds-color-text-secondary);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .seller__form {
@@ -234,7 +234,7 @@ label {
   display: grid;
   gap: var(--ds-space-2);
   font-size: var(--ds-type-sm);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 textarea {
@@ -303,7 +303,7 @@ input[aria-invalid='true'] {
 .seller-profile-section__heading h3 {
   margin: 0;
   font-size: var(--ds-type-lg);
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
   letter-spacing: -0.015em;
 }
 .seller-profile-section__heading ds-icon {
@@ -326,7 +326,7 @@ input[aria-invalid='true'] {
 .seller-welcome-preview small {
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-caption);
-  font-weight: 450;
+  font-weight: var(--ds-console-weight-label);
   line-height: 1.5;
 }
 .seller__form--profile #seller-name-error {
@@ -346,7 +346,7 @@ input[aria-invalid='true'] {
   gap: var(--ds-space-2);
   padding: var(--ds-space-2) var(--ds-space-3);
   font-size: var(--ds-type-sm);
-  font-weight: 650;
+  font-weight: var(--ds-console-weight-semibold);
 }
 .seller-welcome-preview__avatar {
   display: grid;
@@ -434,8 +434,4 @@ input[aria-invalid='true'] {
   flex-basis: 100%;
   border-top: var(--ds-border-width) solid var(--ds-color-divider);
   padding-top: var(--ds-space-3);
-}
-
-.seller-toast {
-  --ds-toast-top-offset: var(--ds-page-header-height);
 }

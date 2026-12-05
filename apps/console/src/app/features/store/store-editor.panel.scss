@@ -98,7 +98,7 @@
   color: var(--ds-color-text-primary);
   font: inherit;
   font-size: var(--ds-type-sm);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
   text-align: left;
   cursor: pointer;
 
@@ -159,7 +159,7 @@
   width: var(--ds-touch-target);
   height: var(--ds-touch-target);
   border: 0;
-  border-radius: var(--ds-radius-sm);
+  border-radius: var(--ds-radius-pill);
   background: transparent;
   color: var(--ds-color-text-secondary);
   cursor: pointer;
@@ -174,9 +174,13 @@
     cursor: default;
   }
 
-  &--danger:hover:not(:disabled) {
-    color: var(--ds-color-danger);
+  &[data-danger] {
+    color: var(--ds-color-danger-text);
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--ds-color-danger-text) 9%, var(--ds-color-surface));
+    }
   }
+
 }
 
 .tag {
@@ -185,7 +189,7 @@
   border-radius: var(--ds-radius-sm);
   background: var(--ds-color-divider);
   color: var(--ds-color-text-secondary);
-  font-size: 0.7rem;
+  font-size: var(--ds-console-type-caption);
 }
 
 .library {
@@ -214,7 +218,7 @@
   align-items: center;
   justify-content: center;
   min-height: var(--ds-touch-target);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 
   &:disabled {
     opacity: 0.5;
@@ -236,7 +240,7 @@
 
   span {
     color: var(--ds-color-text-secondary);
-    font-size: 0.8rem;
+    font-size: var(--ds-console-type-compact);
   }
 }
 
@@ -244,8 +248,8 @@
   margin: var(--ds-space-2) 0 0;
   padding: var(--ds-space-2) var(--ds-space-5);
   color: var(--ds-color-text-secondary);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-bold);
   text-transform: uppercase;
 }
 
@@ -272,8 +276,8 @@
 .field,
 .faq__row {
   label {
-    font-size: 0.82rem;
-    font-weight: 700;
+    font-size: var(--ds-console-type-compact);
+    font-weight: var(--ds-console-weight-bold);
   }
 
   textarea {
@@ -293,7 +297,7 @@
   gap: var(--ds-space-2);
   justify-content: space-between;
   color: var(--ds-color-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--ds-console-type-caption);
 }
 
 .field__count {
@@ -323,7 +327,7 @@
   justify-content: center;
   border: 1px dashed var(--ds-color-border);
   color: var(--ds-color-text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .image-field__actions {
@@ -366,8 +370,8 @@
     justify-content: center;
     padding-inline: var(--ds-space-1);
     font: inherit;
-    font-size: 0.82rem;
-    font-weight: 600;
+    font-size: var(--ds-console-type-compact);
+    font-weight: var(--ds-console-weight-semibold);
   }
 }
 
@@ -380,8 +384,8 @@
 
 .field__label {
   padding: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-bold);
 }
 
 .image-field--logo {
@@ -456,19 +460,19 @@
 }
 
 .field .choice__item {
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .choice__item--compact {
   flex-direction: column;
   gap: var(--ds-space-2);
-  font-size: 0.8rem;
+  font-size: var(--ds-console-type-compact);
 }
 
 .choice__sample {
   flex: none;
   width: 2.5rem;
-  font-size: 1.5rem;
+  font-size: var(--ds-console-type-stat);
   text-align: center;
 
   &--modern {
@@ -490,8 +494,8 @@
 
   small {
     color: var(--ds-color-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 400;
+    font-size: var(--ds-console-type-caption);
+    font-weight: var(--ds-console-weight-normal);
   }
 }
 

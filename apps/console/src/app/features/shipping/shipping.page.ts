@@ -1,4 +1,5 @@
 import {
+  DsQuantityComponent, DsNotifyDirective,
   DsButtonComponent,
   DsCheckboxComponent,
   DsEmptyStateComponent,
@@ -29,7 +30,7 @@ const CARRIER_TIER_LABELS = ['Hasta 20 km', 'Hasta 100 km', 'Hasta 400 km', 'Has
 @Component({
   selector: 'app-shipping-page',
   standalone: true,
-  imports: [DsCheckboxComponent, DsFormSectionComponent, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent, ReactiveFormsModule, DsButtonComponent, DsEmptyStateComponent, DsIconComponent, DsPageHeaderComponent],
+  imports: [DsQuantityComponent, DsNotifyDirective, DsCheckboxComponent, DsFormSectionComponent, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent, ReactiveFormsModule, DsButtonComponent, DsEmptyStateComponent, DsIconComponent, DsPageHeaderComponent],
   templateUrl: './shipping.page.html',
   styleUrl: './shipping.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

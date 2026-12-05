@@ -8,6 +8,43 @@
   ],
   "cases": [
     {
+      "id": "E4-pickup-question-preserves-pending-grocery",
+      "gap": "E4",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "text": "¿Y si lo recojo?",
+      "selected": "coffee",
+      "recommended": ["coffee"],
+      "pendingLines": [{ "productId": "coffee", "variantId": null, "quantity": 2 }],
+      "expected": { "replyIncludes": ["recojo no está habilitado", "2 × Café de Altura"], "hasCheckout": false, "handoff": false }
+    },
+    {
+      "id": "E9-grocery-missing-shipping-after-destination",
+      "gap": "E9",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "shippingUnconfigured": true,
+      "selected": "coffee",
+      "recommended": ["coffee"],
+      "turns": [
+        { "role": "buyer", "text": "Soy de Lima, Cercado" },
+        { "role": "buyer", "text": "2 bolsas" }
+      ],
+      "expected": { "replyIncludes": ["2 × Café de Altura", "S/ 56.00", "está por confirmar"], "handoff": true, "replyExcludes": ["¿Te lo preparo?", "¿Te gustaría hacer el pedido?"], "hasCheckout": false }
+    },
+    {
+      "id": "E9-footwear-explicit-order-missing-shipping",
+      "gap": "E9",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "shippingUnconfigured": true,
+      "selected": "shoe-a",
+      "recommended": ["shoe-a"],
+      "history": ["Soy de Lima, Cercado", "Quiero dos pares"],
+      "text": "Sí, prepárame el pedido",
+      "expected": { "replyIncludes": ["2 × Zapatilla Runner A", "S/ 360.00", "está por confirmar"], "handoff": true, "replyExcludes": ["¿Te lo preparo?", "¿Te gustaría hacer el pedido?"], "hasCheckout": false }
+    },
+    {
       "id": "F2-practical-gift-footwear",
       "gap": "F2",
       "vertical": "footwear",
@@ -144,6 +181,19 @@
         "referenceId": "shoe-b",
         "stage": "PRODUCT_SELECTED",
         "replyExcludes": ["cuéntame qué producto buscas"]
+      }
+    },
+    {
+      "id": "A1-ordinal-2do-beauty",
+      "gap": "A1",
+      "vertical": "beauty",
+      "text": "El 2do",
+      "recommended": ["perfume-a", "perfume-b"],
+      "catalog": "beauty",
+      "expected": {
+        "referenceId": "perfume-b",
+        "stage": "PRODUCT_SELECTED",
+        "hasCheckout": false
       }
     },
     {
@@ -386,7 +436,7 @@
       "recommended": ["shoe-a"],
       "catalog": "footwear",
       "agentHistory": [
-        "La Zapatilla Runner A cuesta S/ 180. ¿Te lo preparo?"
+        "La Zapatilla Runner A cuesta S/ 180. ¿Te gustaría hacer el pedido?"
       ],
       "expected": {
         "referenceId": "shoe-a",
@@ -499,6 +549,24 @@
       "expected": {
         "hasCheckout": false,
         "selectedAbsent": true,
+        "replyExcludes": ["link de pago"],
+        "handoff": false
+      }
+    },
+    {
+      "id": "B5-affirmative-choice-needs-selection-beauty",
+      "gap": "B5",
+      "vertical": "beauty",
+      "text": "Sí, claro",
+      "recommended": ["perfume-a", "perfume-b"],
+      "catalog": "beauty",
+      "agentHistory": [
+        "Te mostré dos opciones. ¿Cuál prefieres?"
+      ],
+      "expected": {
+        "hasCheckout": false,
+        "selectedAbsent": true,
+        "replyIncludes": ["opciones"],
         "replyExcludes": ["link de pago"],
         "handoff": false
       }
@@ -643,7 +711,7 @@
         "referenceId": "perfume-a",
         "stage": "PRODUCT_SELECTED",
         "hasCheckout": false,
-        "replyIncludes": ["Perfume Floral A", "preparo"],
+        "replyIncludes": ["Perfume Floral A", "te gustaría hacer el pedido"],
         "replyExcludes": ["distrito", "cuéntame qué producto buscas"],
         "handoff": false
       }
@@ -662,7 +730,7 @@
         "referenceId": "shoe-a",
         "stage": "PRODUCT_SELECTED",
         "hasCheckout": false,
-        "replyIncludes": ["Zapatilla Runner A", "preparo"],
+        "replyIncludes": ["Zapatilla Runner A", "te gustaría hacer el pedido"],
         "replyExcludes": ["distrito", "cuéntame qué producto buscas"],
         "handoff": false
       }

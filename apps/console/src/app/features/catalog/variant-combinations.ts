@@ -15,6 +15,26 @@ export type CombinationDraft = {
 const normalize = (value: string) => value.trim().normalize('NFKC').toLocaleLowerCase('es');
 export const keyOf = (pairs: OptionPair[]) => JSON.stringify(pairs.map((pair) => [normalize(pair.name), normalize(pair.value)]).sort(([a], [b]) => a.localeCompare(b)));
 
+export function orderVariantDrafts(axes: VariantAxis[], drafts: CombinationDraft[]): CombinationDraft[] {
+  const ranks = new Map(axes.map((axis, index) => [normalize(axis.name), {
+    index,
+    values: new Map(axis.values.split(/[\n,]/).map((value, position) => [normalize(value), position])),
+  }]));
+  const axisRank = (name: string) => ranks.get(normalize(name))?.index ?? axes.length;
+  const valueRank = (pair: OptionPair) => ranks.get(normalize(pair.name))?.values.get(normalize(pair.value)) ?? Number.MAX_SAFE_INTEGER;
+  return drafts.map(draft => ({
+    ...draft, options: [...draft.options].sort((a, b) => axisRank(a.name) - axisRank(b.name)),
+  })).sort((a, b) => {
+    for (const [index, pair] of a.options.entries()) {
+      const other = b.options[index];
+      if (!other) return 1;
+      const difference = axisRank(pair.name) - axisRank(other.name) || valueRank(pair) - valueRank(other);
+      if (difference) return difference;
+    }
+    return a.options.length - b.options.length;
+  });
+}
+
 export function readOptions(variant: { options?: OptionPair[] | null; option1Name?: string | null; option1Value?: string | null; option2Name?: string | null; option2Value?: string | null; option3Name?: string | null; option3Value?: string | null }): OptionPair[] {
   if (variant.options) return variant.options.map((pair) => ({ ...pair }));
   return [[variant.option1Name, variant.option1Value], [variant.option2Name, variant.option2Value], [variant.option3Name, variant.option3Value]]

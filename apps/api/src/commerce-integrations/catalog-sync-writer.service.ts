@@ -8,8 +8,9 @@ import {
   cleanCatalogText,
 } from '../catalog/catalog-copy';
 import { PrismaService } from '../prisma/prisma.service';
+import { catalogContentFields, followsCatalogSource, jsonObject, type CatalogContentMode } from './catalog-content-policy';
 import type { NormalizedProduct } from './commerce-platform.types';
-import { handleForExternalProduct } from './product-normalizer';
+import { externalVariantKey, handleForExternalProduct } from './product-normalizer';
 
 export type CatalogWriteResult = {
   operation: 'created' | 'updated' | 'unchanged';
@@ -19,14 +20,6 @@ export type CatalogWriteResult = {
 
 function copyHash(value: string | string[] | null): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
-}
-
-function jsonObject(
-  value: Prisma.JsonValue | null | undefined,
-): Prisma.JsonObject {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value
-    : {};
 }
 
 /**
@@ -41,10 +34,12 @@ export class CatalogSyncWriterService {
     tenantId: string,
     integrationId: string,
     product: NormalizedProduct,
+    contentMode: CatalogContentMode = 'preserve',
   ): Promise<CatalogWriteResult> {
     const existingMap =
       await this.prisma.commerceIntegrationResource.findUnique({
         where: {
+          tenantId,
           integrationId_resourceType_externalId: {
             integrationId,
             resourceType: 'PRODUCT',
@@ -52,6 +47,16 @@ export class CatalogSyncWriterService {
           },
         },
       });
+    const remoteUpdatedAt = product.source.externalUpdatedAt
+      ? new Date(product.source.externalUpdatedAt)
+      : null;
+    const externalUpdatedAt = remoteUpdatedAt && Number.isFinite(remoteUpdatedAt.getTime())
+      ? remoteUpdatedAt
+      : existingMap?.externalUpdatedAt ?? null;
+    if (existingMap?.internalId && existingMap.externalUpdatedAt && externalUpdatedAt &&
+        externalUpdatedAt < existingMap.externalUpdatedAt) {
+      return { operation: 'unchanged', productId: existingMap.internalId };
+    }
 
     const handle = handleForExternalProduct(
       product.source.platform,
@@ -73,17 +78,21 @@ export class CatalogSyncWriterService {
         .map((category) => category.name)
         .slice(0, 20),
     };
+    const previousMetadata = jsonObject(existingMap?.metadata);
+    const observedFields = new Set(product.contentFields ?? catalogContentFields);
+    const previousCopy = jsonObject(previousMetadata.lastImportedCopy);
     const lastImportedCopy = {
-      name: copyHash(incomingCopy.name),
-      descriptionShort: copyHash(incomingCopy.descriptionShort),
-      descriptionFull: copyHash(incomingCopy.descriptionFull),
-      brand: copyHash(incomingCopy.brand),
-      categories: copyHash(incomingCopy.categories),
+      ...previousCopy,
+      ...Object.fromEntries([...observedFields].map(field => [field, copyHash(incomingCopy[field])])),
     };
     const metadata = {
-      ...jsonObject(existingMap?.metadata),
+      ...previousMetadata,
       platform: product.source.platform,
       lastImportedCopy,
+      sourceCopy: {
+        ...jsonObject(previousMetadata.sourceCopy),
+        ...Object.fromEntries([...observedFields].map(field => [field, incomingCopy[field]])),
+      },
     } as Prisma.InputJsonObject;
     const commercialData = {
       basePriceCents: product.priceCents,
@@ -104,48 +113,61 @@ export class CatalogSyncWriterService {
         where: { id: existingMap.internalId, tenantId },
       });
       if (current) {
-        const previousCopy = jsonObject(
-          jsonObject(existingMap.metadata).lastImportedCopy,
-        );
         const editedSinceSync =
           existingMap.lastSyncedAt !== null &&
           current.updatedAt > existingMap.lastSyncedAt;
-        const wasEdited = (field: keyof typeof incomingCopy) =>
+        const modifiedLocally = (field: keyof typeof incomingCopy) =>
           typeof previousCopy[field] === 'string'
             ? copyHash(current[field]) !== previousCopy[field]
             : editedSinceSync;
-        // Legacy mappings have no source baseline. Keep local text when an edit
-        // happened after the last sync, and clean it with the same catalog rules.
-        const copy = {
-          name: wasEdited('name')
-            ? (cleanCatalogLabel(current.name) ?? incomingCopy.name)
-            : incomingCopy.name,
-          descriptionFull: wasEdited('descriptionFull')
-            ? cleanCatalogText(current.descriptionFull)
-            : incomingCopy.descriptionFull,
-          descriptionShort: wasEdited('descriptionShort')
-            ? catalogShortDescription(
-                cleanCatalogText(current.descriptionShort),
-                null,
-              )
-            : incomingCopy.descriptionShort,
-          brand: wasEdited('brand')
-            ? cleanCatalogLabel(current.brand)
-            : incomingCopy.brand,
-          categories: wasEdited('categories')
-            ? current.categories.flatMap((category) => {
-                const label = cleanCatalogLabel(category);
-                return label ? [label] : [];
-              })
-            : incomingCopy.categories,
+        const fieldModes = jsonObject(jsonObject(existingMap.metadata).contentFieldModes);
+        const previouslyPreserved = jsonObject(jsonObject(existingMap.metadata).preservedCopy);
+        const preserve = (field: keyof typeof incomingCopy) =>
+          fieldModes[field] === 'local' ||
+          (!followsCatalogSource(fieldModes[field], contentMode) &&
+            (previouslyPreserved[field] === true || modifiedLocally(field)));
+        // Historical imports sometimes stored HTML in plain fields. Clean only
+        // those unversioned values; authored content must keep its formatting.
+        const legacyCopy = {
+          name: () => cleanCatalogLabel(current.name) ?? incomingCopy.name,
+          descriptionFull: () => current.descriptionFull?.startsWith('<!--agopify:')
+            ? current.descriptionFull
+            : cleanCatalogText(current.descriptionFull),
+          descriptionShort: () => catalogShortDescription(cleanCatalogText(current.descriptionShort), null),
+          brand: () => cleanCatalogLabel(current.brand),
+          categories: () => current.categories.flatMap(category => {
+            const label = cleanCatalogLabel(category);
+            return label ? [label] : [];
+          }),
         };
+        const copy = Object.fromEntries(catalogContentFields.map(field => {
+          if (!observedFields.has(field)) return [field, current[field]];
+          if (!preserve(field)) return [field, incomingCopy[field]];
+          const legacy = fieldModes[field] !== 'local' && typeof previousCopy[field] !== 'string';
+          return [field, legacy ? legacyCopy[field]() : current[field]];
+        })) as typeof incomingCopy;
+        const preservedCopy = Object.fromEntries(
+          catalogContentFields.filter(field => observedFields.has(field)
+            ? preserve(field) && (previouslyPreserved[field] === true || typeof previousCopy[field] === 'string' ||
+              !isDeepStrictEqual(copy[field], incomingCopy[field]))
+            : previouslyPreserved[field] === true).map(field => [field, true]),
+        );
+        const savedLocalCopy = { ...jsonObject(jsonObject(existingMap.metadata).savedLocalCopy) };
+        for (const field of catalogContentFields) {
+          if (observedFields.has(field) && !preserve(field) &&
+              (modifiedLocally(field) || previouslyPreserved[field] === true) && current[field] !== undefined &&
+              !isDeepStrictEqual(current[field], incomingCopy[field])) {
+            savedLocalCopy[field] = current[field];
+          }
+        }
         const attributeValues = {
           ...jsonObject(current.attributeValues),
           ...attributes,
         } as Prisma.InputJsonObject;
         const commercialChanged =
-          current.basePriceCents !== commercialData.basePriceCents ||
-          current.stockQty !== commercialData.stockQty ||
+          Object.entries(commercialData).some(([key, value]) =>
+            !isDeepStrictEqual(current[key as keyof typeof commercialData], value),
+          ) ||
           (current.status !== ProductStatus.ARCHIVED &&
             current.status !== status);
         const copyChanged = Object.entries(copy).some(
@@ -186,16 +208,12 @@ export class CatalogSyncWriterService {
             },
             data: {
               lastSyncedAt: new Date(),
-              externalUpdatedAt: product.source.externalUpdatedAt
-                ? new Date(product.source.externalUpdatedAt)
-                : null,
-              metadata,
+              externalUpdatedAt,
+              metadata: { ...metadata, preservedCopy, savedLocalCopy } as Prisma.InputJsonObject,
             },
           }),
+          ...this.variantWrites(tenantId, current.id, product),
         ]);
-        if (product.variants.length) {
-          await this.syncVariants(current.id, product);
-        }
         const importedPhotos = await this.syncMedia(tenantId, current.id, product);
         return {
           operation: unchanged ? 'unchanged' : 'updated',
@@ -205,8 +223,8 @@ export class CatalogSyncWriterService {
       }
     }
 
-    const created = await this.prisma.product.create({
-      data: {
+    const created = await this.prisma.$transaction(async tx => {
+      const result = await tx.product.create({ data: {
         tenantId,
         handle,
         ...incomingCopy,
@@ -228,42 +246,30 @@ export class CatalogSyncWriterService {
             };
           }),
         },
-      },
-    });
-
-    await this.prisma.commerceIntegrationResource.upsert({
-      where: {
-        integrationId_resourceType_externalId: {
+      }, select: { id: true } });
+      const observed = {
+        internalId: result.id,
+        metadata,
+        lastSyncedAt: new Date(),
+        externalUpdatedAt,
+      };
+      if (existingMap) {
+        await tx.commerceIntegrationResource.update({
+          where: { id: existingMap.id, tenantId, updatedAt: existingMap.updatedAt },
+          data: observed,
+        });
+      } else {
+        await tx.commerceIntegrationResource.create({ data: {
+          tenantId,
           integrationId,
           resourceType: 'PRODUCT',
           externalId: product.source.externalProductId,
-        },
-      },
-      create: {
-        tenantId,
-        integrationId,
-        resourceType: 'PRODUCT',
-        externalId: product.source.externalProductId,
-        internalId: created.id,
-        externalUpdatedAt: product.source.externalUpdatedAt
-          ? new Date(product.source.externalUpdatedAt)
-          : null,
-        lastSyncedAt: new Date(),
-        metadata,
-      },
-      update: {
-        internalId: created.id,
-        metadata,
-        lastSyncedAt: new Date(),
-        externalUpdatedAt: product.source.externalUpdatedAt
-          ? new Date(product.source.externalUpdatedAt)
-          : null,
-      },
+          ...observed,
+        } });
+      }
+      for (const write of this.variantWrites(tenantId, result.id, product, tx)) await write;
+      return result;
     });
-
-    if (product.variants.length) {
-      await this.syncVariants(created.id, product);
-    }
     const importedPhotos = await this.syncMedia(tenantId, created.id, product);
     return {
       operation: 'created',
@@ -272,17 +278,16 @@ export class CatalogSyncWriterService {
     };
   }
 
-  private async syncVariants(
+  private variantWrites(
+    tenantId: string,
     productId: string,
     product: NormalizedProduct,
-  ): Promise<void> {
-    for (const variant of product.variants.slice(0, 100)) {
+    db: Pick<Prisma.TransactionClient, 'productVariant'> = this.prisma,
+  ) {
+    return product.variants.slice(0, 100).map(variant => {
       const sourceOptions = variant.options.slice(0, 3);
       // Keep the original key so cleanup does not replace variants referenced by orders.
-      const combinationKey =
-        sourceOptions
-          .map((option) => `${option.name}=${option.value}`)
-          .join('|') || variant.externalVariantId;
+      const combinationKey = externalVariantKey(variant);
       const options = sourceOptions.flatMap((option) => {
         const name = cleanCatalogLabel(option.name);
         const value = cleanCatalogLabel(option.value);
@@ -297,9 +302,10 @@ export class CatalogSyncWriterService {
         option3Value: options[2]?.value ?? null,
         options: options as unknown as Prisma.InputJsonValue,
       };
-      await this.prisma.productVariant.upsert({
+      return db.productVariant.upsert({
         where: {
           productId_combinationKey: { productId, combinationKey },
+          product: { tenantId },
         },
         create: {
           productId,
@@ -318,7 +324,7 @@ export class CatalogSyncWriterService {
           stockQty: variant.availableQuantity ?? null,
         },
       });
-    }
+    });
   }
 
   private async syncMedia(

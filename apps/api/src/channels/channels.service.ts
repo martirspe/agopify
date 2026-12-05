@@ -216,16 +216,21 @@ export class ChannelsService {
         }
 
         for (const message of value.messages) {
-          if (message.type !== 'text' || !message.text?.body) {
-            continue;
-          }
+          const content = message.type === 'text' && message.text?.body
+            ? { text: message.text.body }
+            : message.type === 'audio' && typeof message.id === 'string' && message.id &&
+                typeof message.from === 'string' && message.from &&
+                typeof message.audio?.id === 'string' && /^\d+$/.test(message.audio.id)
+              ? { audioMediaId: message.audio.id }
+              : null;
+          if (!content) continue;
           const contact = value.contacts?.find((item) => item.wa_id === message.from);
           results.push(
             await this.conversations.ingestInboundWhatsApp({
               phoneNumberId,
               fromPhone: message.from,
               contactName: contact?.profile?.name,
-              text: message.text.body,
+              ...content,
               externalMessageId: message.id,
               ...(connection ? { tenantId: connection.tenantId, channelId: connection.channelId } : {}),
             }),
@@ -316,6 +321,7 @@ type MetaWebhookPayload = {
           from: string;
           type?: string;
           text?: { body?: string };
+          audio?: { id?: string };
         }>;
       };
     }>;

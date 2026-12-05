@@ -8,7 +8,10 @@
   flex-direction: column;
   box-sizing: border-box;
   height: 100dvh;
-  padding: var(--ds-space-1);
+  padding: max(var(--ds-space-1), env(safe-area-inset-top))
+    max(var(--ds-space-1), env(safe-area-inset-right))
+    max(var(--ds-space-1), env(safe-area-inset-bottom))
+    max(var(--ds-space-1), env(safe-area-inset-left));
   overflow: hidden;
   /* Same chrome as console shell behind the main/chat sheets. */
   background: var(--ds-console-nav-bg, #0a0a0a);
@@ -105,20 +108,16 @@
   background: none;
   color: var(--ds-color-accent);
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-semibold);
   white-space: nowrap;
   cursor: pointer;
-}
-
-.link--danger {
-  color: var(--ds-color-danger);
 }
 
 .hint {
   margin: 0;
   color: var(--ds-color-text-secondary);
-  font-size: 0.82rem;
+  font-size: var(--ds-console-type-compact);
   line-height: 1.45;
 }
 
@@ -208,8 +207,8 @@
 .editor__navigator { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--ds-color-surface); }
 .editor__frame-state .hint { max-width: 22rem; color: var(--ds-color-text-secondary); }
 .navigator__head { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-4); border-bottom: var(--ds-border-width) solid var(--ds-color-divider); }
-.navigator__head h2 { margin: 0; font-size: var(--ds-type-sm); font-weight: 600; }
-.navigator-search { display: grid; gap: var(--ds-space-2); min-width: 0; font-size: var(--ds-type-caption); font-weight: 600; }
+.navigator__head h2 { margin: 0; font-size: var(--ds-type-sm); font-weight: var(--ds-console-weight-semibold); }
+.navigator-search { display: grid; gap: var(--ds-space-2); min-width: 0; font-size: var(--ds-type-caption); font-weight: var(--ds-console-weight-semibold); }
 .navigator-empty, .editor-help { padding: var(--ds-space-4); }
 .navigator-empty p { margin: 0 0 var(--ds-space-3); color: var(--ds-color-text-secondary); font-size: var(--ds-type-sm); }
 .editor-help p { margin: var(--ds-space-3) 0 0; }
@@ -221,7 +220,7 @@
 .canvas__toolbar .icon-button { width: var(--ds-touch-target); height: var(--ds-touch-target); background: var(--ds-color-surface); }
 .inspector__content { padding: var(--ds-space-4); }
 .inspector__heading { display: grid; gap: var(--ds-space-2); padding: 0 var(--ds-space-2) var(--ds-space-4); margin-bottom: var(--ds-space-2); border-bottom: var(--ds-border-width) solid var(--ds-color-divider); }
-.inspector__heading h2 { margin: 0; font-size: var(--ds-type-lg); font-weight: 600; overflow-wrap: anywhere; }
+.inspector__heading h2 { margin: 0; font-size: var(--ds-type-lg); font-weight: var(--ds-console-weight-semibold); overflow-wrap: anywhere; }
 .inspector__heading p { margin: 0; }
 
 .panel__head {
@@ -232,7 +231,7 @@
 
   h2 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: var(--ds-console-type-lg);
     letter-spacing: -0.01em;
   }
 }
@@ -246,7 +245,7 @@
   border-radius: var(--ds-radius-sm);
   background: color-mix(in srgb, var(--ds-color-info) 10%, var(--ds-color-surface));
   color: var(--ds-color-text-primary);
-  font-size: 0.8rem;
+  font-size: var(--ds-console-type-compact);
   line-height: 1.45;
 
   ds-icon {
@@ -266,38 +265,6 @@
 
   > * {
     width: min(100%, 40rem);
-  }
-}
-
-.skeleton-block,
-.skeleton-line {
-  border-radius: var(--ds-radius-md);
-  background: linear-gradient(90deg, var(--ds-color-divider), var(--ds-color-bg), var(--ds-color-divider));
-  background-size: 200% 100%;
-  animation: editor-shimmer 1.4s ease-in-out infinite;
-}
-
-.skeleton-block {
-  height: 100%;
-}
-
-.editor__panel--skeleton {
-  gap: var(--ds-space-4);
-  padding: var(--ds-space-5);
-}
-
-.skeleton-line {
-  height: 2.75rem;
-
-  &--short {
-    width: 60%;
-    height: 1rem;
-  }
-}
-
-@keyframes editor-shimmer {
-  to {
-    background-position: -200% 0;
   }
 }
 
@@ -321,10 +288,5 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation-duration: 3s;
-  }
-
-  .skeleton-block,
-  .skeleton-line {
-    animation: none;
   }
 }

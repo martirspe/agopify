@@ -5,93 +5,93 @@
     </div>
   </ds-page-header>
 
-  @if (!loading() && !loadFailed() && mockMode()) {
-    <ds-banner tone="warning" title="Pagos en modo de prueba">
-      Los cobros de esta vista usan credenciales de prueba. No se mueve dinero real.
-    </ds-banner>
-  }
-  @if (errorMessage() && !loadFailed() && !createOpen() && !selected(); as error) {
-    <ds-banner tone="critical"><span>{{ error }}</span></ds-banner>
+  @if (!loadFailed() && !createOpen() && !selected() && errorMessage(); as error) {
+    <ng-container [dsNotify]="error" dsNotifyTone="error" />
   }
   @if (!selected() && !detailLoading() && !detailFailed() && !createOpen()) {
-    <ds-toast />
-  }
-
-  @if (!loading() && !refreshing() && !loadFailed() && (summary().total> 0 || hasFilters())) {
-    <section class="tw:mb-4 tw:grid tw:gap-3 tw:sm:grid-cols-3" aria-label="Resumen de pedidos en esta vista">
-      <div class="tw:console-metric"><span>Pedidos mostrados<small>{{ hasFilters() ? 'Con los filtros actuales' : tab() === 'new' ? 'Borradores, por pagar y pagados' : 'Todos los estados' }}</small></span><strong>{{ summary().total }}</strong></div>
-      <div class="tw:console-metric"><span>Por cobrar<small>En esta vista</small></span><strong class="tw:text-warning-text">{{ summary().awaitingPayment }}</strong></div>
-      <div class="tw:console-metric"><span>Por preparar<small>Pagados en esta vista</small></span><strong class="tw:text-success-text">{{ summary().awaitingFulfillment }}</strong></div>
-    </section>
+    <ds-toast class="console-toast-host" />
   }
 
   @if (loading()) {
-    <div role="status" aria-busy="true" aria-label="Cargando pedidos" class="tw:console-list-skeleton">@for (row of [1, 2, 3, 4]; track row) { <div aria-hidden="true"></div> }</div>
+    <div role="status" aria-busy="true" aria-label="Cargando pedidos" class="tw:console-list-skeleton">
+      @for (row of [1, 2, 3, 4]; track row) {
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <div class="tw:hidden tw:sm:block">
+            <span class="tw:console-skeleton tw:h-2.5 tw:w-16"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+      }
+    </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar los pedidos" body="Revisa tu conexión y vuelve a intentarlo."><ds-button variant="secondary" (click)="bootstrap()">Reintentar</ds-button></ds-empty-state>
   } @else if (!refreshing() && filteredOrders().length === 0 && !hasFilters()) {
     <ds-empty-state
-      [title]="tab() === 'new' ? 'No hay pedidos pendientes' : 'Aún no hay pedidos'"
-      [body]="tab() === 'new' ? 'Aquí aparecen los borradores y pedidos por cobrar o preparar. Puedes revisar el historial o crear una nueva venta.' : 'Los pedidos de tu tienda y tus conversaciones aparecerán aquí. También puedes crear uno manualmente.'"
+      [title]="tab() === 'new' && hasOrderHistory() !== false ? 'No hay pedidos pendientes' : 'Aún no hay pedidos'"
+      [body]="tab() === 'new' && hasOrderHistory() !== false ? 'Los pedidos por cobrar o preparar aparecerán aquí.' : 'Los pedidos de tu tienda y tus conversaciones aparecerán aquí.'"
     >
-      @if (tab() === 'new') { <ds-button type="button" variant="secondary" (click)="setTab('all')">Ver todos los pedidos</ds-button> }
+      @if (tab() === 'new' && hasOrderHistory() !== false) { <ds-button type="button" variant="secondary" (click)="setTab('all')">Ver todos los pedidos</ds-button> }
       <ds-button type="button" (click)="openCreate()">Crear pedido</ds-button>
     </ds-empty-state>
   } @else {
-  <div class="orders__index tw:console-index-table">
-  <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:bg-canvas tw:px-3 tw:py-2">
-    <div class="tabs" role="group" aria-label="Vista de pedidos">
-      <button
-        type="button"
-        [attr.aria-pressed]="tab() === 'new'"
-        [class.is-active]="tab() === 'new'"
-        (click)="setTab('new')"
-      >
-        Pendientes de gestionar
+  <div class="tw:console-index-table">
+  <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:px-3 tw:py-2">
+    <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1" role="group" aria-label="Vista de pedidos">
+      <button type="button" class="tw:console-filter-action tw:rounded-full"
+        [class.tw:console-filter-action-applied]="tab() === 'new'" [attr.aria-pressed]="tab() === 'new'" (click)="setTab('new')">
+        Pendientes
       </button>
-      <button
-        type="button"
-        [attr.aria-pressed]="tab() === 'all'"
-        [class.is-active]="tab() === 'all'"
-        (click)="setTab('all')"
-      >
-        Todos los pedidos
+      <button type="button" class="tw:console-filter-action tw:rounded-full"
+        [class.tw:console-filter-action-applied]="tab() === 'all'" [attr.aria-pressed]="tab() === 'all'" (click)="setTab('all')">
+        Todos
       </button>
     </div>
-
-    <div class="view-toggle" role="group" aria-label="Tipo de vista">
-      <button type="button" [class.is-active]="view() === 'table'" [attr.aria-pressed]="view() === 'table'" (click)="setView('table')"><ds-icon name="list" />Lista</button>
-      <button type="button" [class.is-active]="view() === 'kanban'" [attr.aria-pressed]="view() === 'kanban'" (click)="setView('kanban')"><ds-icon name="kanban" />Tablero</button>
-    </div>
+    @if (!refreshing() && summary().total) {
+      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-caption tw:text-muted" role="status">
+        <span>{{ summary().total }} {{ summary().total === 1 ? 'pedido' : 'pedidos' }}</span>
+        @if (summary().awaitingPayment) { <span class="tw:text-warning-text">{{ summary().awaitingPayment }} por cobrar</span> }
+        @if (summary().awaitingFulfillment) { <span class="tw:text-success-text">{{ summary().awaitingFulfillment }} por preparar</span> }
+      </div>
+    }
   </div>
 
-  <div class="tw:console-index-toolbar tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-    <label class="tw:console-filter-search">
-      <span class="tw:sr-only">Buscar pedidos</span>
-      <ds-icon name="search" [size]="1" class="tw:shrink-0 tw:text-muted" aria-hidden="true" />
-      <input
-        type="search"
-        aria-label="Buscar pedidos"
-        placeholder="Buscar por cliente, teléfono o ID…"
-        maxlength="200"
-        [value]="query()"
-        (input)="onSearch($any($event.target).value)"
-      />
-    </label>
-    <label class="tw:grid tw:min-w-40 tw:gap-1 tw:text-caption tw:font-medium">
-      <span class="tw:sr-only">Estado</span>
-      <ds-select><select
-        [value]="statusFilter()"
-        (change)="onStatusFilter($any($event.target).value)"
-        aria-label="Filtrar por estado"
-      >
-        <option value="ALL">Todos los estados</option>
-        @for (column of columns; track column.id) {
-          <option [value]="column.id">{{ column.label }}</option>
-        }
-        <option value="CANCELLED">Cancelado</option>
-      </select></ds-select>
-    </label>
+  <div class="tw:console-index-toolbar tw:border-0">
+    <div class="console-catalog-filter-toolbar tw:rounded-full tw:border tw:border-solid tw:border-border tw:p-1">
+      <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-1">
+        <div class="tw:console-search-interaction console-catalog-filter-search tw:flex-1">
+          <ds-icon name="search" [size]="1" class="tw:shrink-0 tw:text-muted" aria-hidden="true" />
+          <label class="console-catalog-filter-field tw:min-w-0!">
+            <span class="tw:sr-only">Buscar pedidos</span>
+            <input type="search" aria-label="Buscar pedidos" placeholder="Buscar pedidos"
+              data-focus-chrome="parent" maxlength="200" [value]="query()" (input)="onSearch($any($event.target).value)" />
+          </label>
+        </div>
+        <ds-menu class="console-filter-menu console-filter-menu--icon" mode="panel" align="end"
+          label="Filtros y opciones de vista" menuId="orders-view-options">
+          <ds-icon dsMenuTrigger name="slidersHorizontal" [size]="1" />
+          <div class="tw:grid tw:min-w-0 tw:gap-2 tw:p-2">
+            <label for="orders-status" class="tw:text-caption tw:font-medium">Estado del pedido</label>
+            <ds-select>
+              <select id="orders-status" [value]="statusFilter()" (change)="onStatusFilter($any($event.target).value)">
+                <option value="ALL">Todos los estados</option>
+                @for (column of columns; track column.id) {
+                  <option [value]="column.id">{{ column.label }}</option>
+                }
+                <option value="CANCELLED">Cancelado</option>
+              </select>
+            </ds-select>
+            <div class="tw:grid tw:gap-1" role="group" aria-label="Tipo de vista">
+              <button type="button" class="ds-menu-panel-action" [attr.aria-pressed]="view() === 'table'" (click)="setView('table')"><ds-icon name="list" />Lista</button>
+              <button type="button" class="ds-menu-panel-action" [attr.aria-pressed]="view() === 'kanban'" (click)="setView('kanban')"><ds-icon name="kanban" />Tablero</button>
+            </div>
+          </div>
+        </ds-menu>
+      </div>
+    </div>
   </div>
 
   @if (hasFilters()) {
@@ -104,7 +104,9 @@
     </div>
   }
 
-  <p class="tw:m-0 tw:px-4 tw:py-2 tw:text-caption tw:text-muted">Más recientes primero · Hasta 100 pedidos por consulta</p>
+  @if (!refreshing() && summary().total >= 100) {
+    <p class="tw:m-0 tw:px-4 tw:py-2 tw:text-caption tw:text-muted">Se muestran los 100 pedidos más recientes. Usa la búsqueda para acotar la lista.</p>
+  }
   @if (refreshing()) {
     <div role="status" class="tw:p-4 tw:text-body tw:text-muted">Actualizando pedidos…</div>
   } @else if (filteredOrders().length === 0) {
@@ -121,7 +123,7 @@
             @for (order of column.orders; track order.id) {
               <button
                 type="button"
-                class="order-card"
+                class="order-card" data-interactive-surface
                 (click)="openOrder(order.id)"
               >
                 <div class="order-card__top">
@@ -180,8 +182,8 @@
     <ul class="tw:m-0 tw:grid tw:list-none tw:p-0 tw:md:hidden" aria-label="Lista de pedidos">
       @for (order of filteredOrders(); track order.id) {
         <li class="tw:border-0 tw:border-t tw:border-solid tw:border-divider">
-          <button type="button" class="tw:grid tw:w-full tw:cursor-pointer tw:gap-3 tw:border-0 tw:bg-transparent tw:p-4 tw:text-left tw:text-body tw:text-foreground tw:hover:bg-canvas" (click)="openOrder(order.id)" [attr.aria-label]="'Ver pedido ' + order.id.slice(-6).toUpperCase()">
-            <span class="tw:flex tw:items-start tw:justify-between tw:gap-3"><strong>#{{ order.id.slice(-6).toUpperCase() }}</strong><strong class="tw:tabular-nums tw:whitespace-nowrap">{{ formatMoney(order.totalCents, order.currency) }}</strong></span>
+          <button type="button" class="tw:console-index-row tw:grid tw:w-full tw:cursor-pointer tw:gap-2 tw:border-0 tw:bg-transparent tw:text-left tw:text-body tw:text-foreground" (click)="openOrder(order.id)" [attr.aria-label]="'Ver pedido ' + order.id.slice(-6).toUpperCase()">
+            <span class="tw:flex tw:items-start tw:justify-between tw:gap-3"><strong>#{{ order.id.slice(-6).toUpperCase() }}</strong><strong class="tw:min-w-0 tw:text-end tw:wrap-anywhere tw:tabular-nums">{{ formatMoney(order.totalCents, order.currency) }}</strong></span>
             <span class="tw:wrap-anywhere">{{ order.customerName || order.customerPhone || 'Cliente sin nombre' }}</span>
             <span class="tw:wrap-anywhere tw:text-caption tw:text-muted">{{ order.items[0]?.title || 'Sin productos' }}{{ order.items.length > 1 ? ' · +' + (order.items.length - 1) : '' }}</span>
             <span class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2"><span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span><span class="tw:console-filter-chip" [class.tw:text-success-text]="latestPayment(order)?.status === 'SUCCEEDED'" [class.tw:text-warning-text]="latestPayment(order)?.status === 'PENDING'" [class.tw:text-danger-text]="latestPayment(order)?.status === 'FAILED' || latestPayment(order)?.status === 'CANCELLED'">Pago: {{ latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro' }}</span><time [attr.datetime]="order.createdAt" class="tw:text-caption tw:text-muted">{{ order.createdAt | date: 'dd/MM HH:mm' }}</time></span>
@@ -194,7 +196,7 @@
   }
 
   @if (selected() || detailLoading() || detailFailed()) {
-    <dialog dsModal (dsModalClose)="closeDetail()" class="drawer tw:m-0 tw:ml-auto tw:max-h-none tw:max-w-full tw:border-0 tw:p-0 tw:backdrop:bg-overlay" aria-label="Detalle del pedido">
+    <dialog dsModal (dsModalClose)="closeDetail()" class="ds-dialog-surface ds-dialog-surface--native drawer tw:m-0 tw:ml-auto tw:max-h-none tw:max-w-full tw:p-0" aria-label="Detalle del pedido">
       <ds-toast />
       <header class="drawer__head">
         <div>
@@ -208,16 +210,32 @@
 
       <div class="drawer__body tw:lg:grid-cols-2" [attr.aria-busy]="detailLoading()">
         @if (detailLoading()) {
-          <div class="tw:grid tw:gap-4 tw:lg:col-span-2" role="status" aria-label="Cargando detalle del pedido">
-            <p class="tw:m-0 tw:text-muted">Cargando pedido…</p>
-            @for (row of [1, 2, 3]; track row) { <div class="tw:console-list-skeleton" aria-hidden="true"><span></span><span></span><span></span></div> }
+          <div class="tw:grid tw:gap-4 tw:lg:col-span-2" role="status" aria-busy="true" aria-label="Cargando detalle del pedido">
+            <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              @for (row of [1, 2]; track row) {
+                <div class="tw:console-skeleton-row" aria-hidden="true">
+                  <span class="tw:console-skeleton tw:size-10"></span>
+                  <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                    <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                    <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+                  </div>
+                  <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+                </div>
+              }
+            </div>
+            <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
           </div>
         } @else if (detailFailed()) {
           <ds-empty-state class="tw:lg:col-span-2" title="No pudimos abrir el pedido" body="Vuelve a intentarlo para consultar sus datos.">
             <ds-button type="button" variant="secondary" (click)="openOrder(detailId())">Reintentar</ds-button>
           </ds-empty-state>
         } @else if (selected(); as order) {
-        @if (errorMessage(); as error) { <ds-banner tone="critical" class="tw:lg:col-span-2">{{ error }}</ds-banner> }
+        <ng-container [dsNotify]="errorMessage()" dsNotifyTone="error" />
         <div class="tw:console-card tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-4 tw:lg:col-span-2">
           <div class="tw:grid tw:gap-2"><span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span><time [attr.datetime]="order.createdAt" class="tw:text-caption tw:text-muted">Creado el {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</time></div>
           <div class="tw:grid tw:gap-1"><span class="tw:text-caption tw:text-muted">Pago</span><strong>{{ order.paymentState === 'manual_review' ? 'En revisión' : latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro' }}</strong></div>
@@ -307,6 +325,9 @@
 
         <section class="tw:console-card">
           <h3>Pago</h3>
+          @if (mockMode() && canCollect(order)) {
+            <p class="hint">Cobro de prueba. No se moverá dinero real.</p>
+          }
           @if (latestPayment(order); as payment) {
             <div class="payment-box" [attr.data-status]="payment.status">
               <div>
@@ -427,7 +448,7 @@
 
   @if (emailPreview(); as preview) {
     <dialog dsModal (dsModalClose)="closeEmailPreview()" class="tw:modal-frame" aria-label="Vista previa del correo">
-      <div class="modal__panel modal__panel--wide">
+      <div class="ds-dialog-surface ds-dialog-surface--padded modal__panel modal__panel--wide">
         <header>
           <h2>{{ preview.subject }}</h2>
           <p>Así recibe el comprador el correo de este pedido.</p>
@@ -441,64 +462,84 @@
   }
 
   @if (createOpen()) {
-    <dialog dsModal (dsModalClose)="closeCreate()" class="tw:modal-frame" aria-labelledby="order-create-title" aria-describedby="order-create-description">
-      <form class="order-create" [formGroup]="createForm" (ngSubmit)="createOrder()" [attr.aria-busy]="saving()">
+    <dialog dsModal (dsModalClose)="closeCreate()" class="tw:console-scope tw:modal-frame" aria-labelledby="order-create-title" aria-describedby="order-create-description">
+      <ds-toast />
+      <form class="ds-dialog-surface order-create" [formGroup]="createForm" (ngSubmit)="createOrder()" [attr.aria-busy]="saving()">
         <header class="order-create__header">
+          <span class="order-create__icon" aria-hidden="true"><ds-icon name="shoppingBag" [size]="1.125" /></span>
           <div>
             <h2 id="order-create-title">Nuevo pedido</h2>
-            <p id="order-create-description">Elige un producto y la cantidad.</p>
+            <p id="order-create-description">Agrega un producto y elige cómo registrar el cobro.</p>
           </div>
-          <ds-button type="button" variant="ghost" label="Cerrar nuevo pedido" [disabled]="saving()" (click)="closeCreate()"><ds-icon name="x" /></ds-button>
+          <button type="button" class="console-window-control" aria-label="Cerrar nuevo pedido" title="Cerrar" [disabled]="saving()" (click)="closeCreate()">
+            <ds-icon name="x" [size]="0.95" />
+          </button>
         </header>
 
-        @if (errorMessage(); as error) { <ds-banner tone="critical">{{ error }}</ds-banner> }
-        @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible. <a routerLink="/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
+        <ng-container [dsNotify]="errorMessage()" dsNotifyTone="error" />
+        <div class="order-create__scroll">
+          @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible. <a routerLink="/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
 
-        <div class="order-create__body">
-        <fieldset class="order-create__fields" [disabled]="saving()">
-          <legend class="tw:sr-only">Datos del pedido</legend>
-        <label for="order-product">
-          <span>Producto</span>
-          <ds-select><select id="order-product" formControlName="productId" [attr.aria-invalid]="createForm.controls.productId.touched && createForm.controls.productId.invalid" [attr.aria-describedby]="createForm.controls.productId.touched && createForm.controls.productId.invalid ? 'order-product-error' : null">
-            @for (product of products(); track product.id) {
-              <option [value]="product.id">
-                {{ product.name }} —
-                {{ formatMoney(product.basePriceCents, product.currency) }}
-              </option>
-            }
-          </select></ds-select>
-          @if (createForm.controls.productId.touched && createForm.controls.productId.invalid) { <span id="order-product-error" class="tw:text-caption tw:text-danger-text">Elige un producto del catálogo.</span> }
-        </label>
-        <label>
-          <span>Cantidad</span>
-          <input class="tw:console-field" type="number" min="1" step="1" formControlName="quantity" aria-label="Cantidad" [attr.aria-invalid]="createForm.controls.quantity.touched && createForm.controls.quantity.invalid" [attr.aria-describedby]="createForm.controls.quantity.touched && createForm.controls.quantity.invalid ? 'order-quantity-error' : null" />
-          @if (createForm.controls.quantity.touched && createForm.controls.quantity.invalid) { <span id="order-quantity-error" class="tw:text-caption tw:text-danger-text">Ingresa una cantidad entera mayor que cero.</span> }
-        </label>
-        <label>
-          <span class="order-create__label">Nombre del cliente <small>Opcional</small></span>
-          <input class="tw:console-field" formControlName="customerName" autocomplete="name" />
-        </label>
-        <label>
-          <span class="order-create__label">Teléfono <small>Opcional</small></span>
-          <input class="tw:console-field" formControlName="customerPhone" type="tel" autocomplete="tel" />
-        </label>
-        <ds-checkbox>
-          <input type="checkbox" formControlName="createPaymentLink" />
-          <span>Crear enlace de pago ahora</span>
-        </ds-checkbox>
-        </fieldset><aside class="order-create__summary" aria-label="Resumen del nuevo pedido">
-          <h3 class="tw:m-0 tw:text-section">Resumen del pedido</h3>
-          @if (createSummary(); as summary) {
-            <strong class="tw:wrap-anywhere">{{ summary.name }}</strong>
-            <p class="tw:m-0 tw:text-body tw:text-muted">{{ summary.quantity }} × {{ formatMoney(summary.unitCents, summary.currency) }}</p>
-            <div class="order-create__total"><span>Importe de los productos</span><strong>{{ formatMoney(summary.totalCents, summary.currency) }}</strong></div>
-          } @else { <p class="tw:m-0 tw:text-body tw:text-muted">Selecciona un producto y una cantidad válida para ver el importe.</p> }
-          <p class="tw:m-0 tw:text-caption tw:text-muted">{{ createForm.controls.createPaymentLink.value ? 'Se creará con enlace de pago.' : 'Se guardará como borrador.' }}</p>
-          <ds-disclosure title="Cómo funciona el cobro">
-            El importe se confirma al crear el pedido. Si generas un enlace, el pago quedará pendiente hasta su confirmación. Sin enlace, se guarda como borrador.
-          </ds-disclosure>
-        </aside></div>
-        <footer class="order-create__actions">
+          <div class="order-create__body">
+            <fieldset class="order-create__fields" [disabled]="saving()">
+              <legend class="tw:sr-only">Datos del pedido</legend>
+              <div class="order-create__product">
+                <label for="order-product">
+                  <span>Producto</span>
+                  <ds-select><select id="order-product" formControlName="productId" [attr.aria-invalid]="createForm.controls.productId.touched && createForm.controls.productId.invalid" [attr.aria-describedby]="createForm.controls.productId.touched && createForm.controls.productId.invalid ? 'order-product-error' : null">
+                    @for (product of products(); track product.id) {
+                      <option [value]="product.id">
+                        {{ product.name }} —
+                        {{ formatMoney(product.basePriceCents, product.currency) }}
+                      </option>
+                    }
+                  </select></ds-select>
+                  @if (createForm.controls.productId.touched && createForm.controls.productId.invalid) { <span id="order-product-error" class="tw:text-caption tw:text-danger-text">Elige un producto del catálogo.</span> }
+                </label>
+                <label>
+                  <span>Cantidad</span>
+                  <ds-quantity><input class="tw:console-field" type="number" min="1" step="1" formControlName="quantity" aria-label="Cantidad" [attr.aria-invalid]="createForm.controls.quantity.touched && createForm.controls.quantity.invalid" [attr.aria-describedby]="createForm.controls.quantity.touched && createForm.controls.quantity.invalid ? 'order-quantity-error' : null" /></ds-quantity>
+                  @if (createForm.controls.quantity.touched && createForm.controls.quantity.invalid) { <span id="order-quantity-error" class="tw:text-caption tw:text-danger-text">Ingresa una cantidad entera mayor que cero.</span> }
+                </label>
+              </div>
+              <div class="order-create__customer">
+                <label>
+                  <span class="order-create__label">Nombre del cliente <small>Opcional</small></span>
+                  <input class="tw:console-field" formControlName="customerName" autocomplete="name" />
+                </label>
+                <label>
+                  <span class="order-create__label">Teléfono <small>Opcional</small></span>
+                  <input class="tw:console-field" formControlName="customerPhone" type="tel" autocomplete="tel" />
+                </label>
+              </div>
+              <ds-checkbox appearance="checkbox" class="order-create__payment">
+                <input type="checkbox" formControlName="createPaymentLink" />
+                <span>Crear enlace de pago ahora</span>
+              </ds-checkbox>
+            </fieldset>
+            <aside class="order-create__summary" aria-label="Resumen del nuevo pedido">
+              <h3 class="tw:m-0 tw:text-section tw:font-medium">Resumen del pedido</h3>
+              @if (createSummary(); as summary) {
+                <div class="order-create__item">
+                  <ds-icon name="package" [size]="1" aria-hidden="true" />
+                  <div>
+                    <strong class="tw:wrap-anywhere">{{ summary.name }}</strong>
+                    <p class="tw:m-0 tw:text-caption tw:text-muted">{{ summary.quantity }} × {{ formatMoney(summary.unitCents, summary.currency) }}</p>
+                  </div>
+                </div>
+                <div class="order-create__total"><span>Importe de los productos</span><strong>{{ formatMoney(summary.totalCents, summary.currency) }}</strong></div>
+              } @else { <p class="tw:m-0 tw:text-body tw:text-muted">Selecciona un producto y una cantidad válida para ver el importe.</p> }
+              <p class="order-create__payment-note">
+                <ds-icon name="creditCard" [size]="0.875" aria-hidden="true" />
+                {{ createForm.controls.createPaymentLink.value ? 'Se creará con enlace de pago.' : 'Se guardará como borrador.' }}
+              </p>
+              <ds-disclosure title="Cómo funciona el cobro">
+                El importe se confirma al crear el pedido. Si generas un enlace, el pago quedará pendiente hasta su confirmación. Sin enlace, se guarda como borrador.
+              </ds-disclosure>
+            </aside>
+          </div>
+        </div>
+        <footer class="ds-dialog-actions order-create__actions">
           <ds-button type="button" variant="secondary" [block]="true" [disabled]="saving()" (click)="closeCreate()">
             Cancelar
           </ds-button>

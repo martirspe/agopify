@@ -77,6 +77,14 @@ describe('Shared console navigation in platform context', () => {
       expect(host.querySelector('app-console-sidebar #console-navigation')).not.toBeNull();
       expect(host.querySelector('#console-navigation app-console-brand-row')).not.toBeNull();
       expect(host.querySelector('#console-navigation app-console-navigation-links')).not.toBeNull();
+      const accountMenu = host.querySelector('app-console-account-menu #platform-account');
+      expect(accountMenu?.textContent).toContain('fixture@example.test');
+      expect(accountMenu?.querySelector('ds-appearance button[role="menuitem"]')).not.toBeNull();
+      expect(accountMenu?.querySelector('a[role="menuitem"]')).toBeNull();
+      fixture.componentInstance.busy.set(true);
+      fixture.detectChanges();
+      expect(accountMenu?.querySelector<HTMLButtonElement>('[aria-label="Sesión"] button')?.disabled).toBe(true);
+      fixture.componentInstance.busy.set(false);
       expect(host.querySelector('main .console-workspace-scroll')).not.toBeNull();
       expect(host.querySelector('a[href="/platform/operators"]')).toBeNull();
       fixture.componentInstance.currentPath.set('/platform/tenants/fixture');
@@ -94,6 +102,7 @@ describe('Shared console navigation in platform context', () => {
       expect(drawer).not.toBeNull();
       expect(drawer.querySelector('a[href="/platform/tenants"]')).not.toBeNull();
       expect(drawer.querySelector('a[href="/platform/operators"]')).toBeNull();
+      expect(drawer.querySelector('app-console-account-menu #platform-account-mobile')).not.toBeNull();
       drawer.dispatchEvent(new Event('cancel', { cancelable: true }));
       fixture.detectChanges();
       expect(fixture.componentInstance.mobileNavOpen()).toBe(false);

@@ -11,6 +11,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
+  DsQuantityComponent, DsNotifyDirective,
   DsButtonComponent,
   DsConfirmService,
   DsEmptyStateComponent,
@@ -76,6 +77,7 @@ export function parseLiveUpdate(block: string): InboxStreamEvent | null {
   selector: 'app-live-page',
   standalone: true,
   imports: [
+    DsQuantityComponent, DsNotifyDirective,
     ReactiveFormsModule,
     CurrencyPipe,
     DatePipe,

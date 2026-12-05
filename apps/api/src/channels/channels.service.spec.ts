@@ -7,13 +7,13 @@ import { ChannelsService } from './channels.service';
 import type { MetaInstagramClient } from './meta-instagram.client';
 import type { MetaWhatsAppClient } from './meta-whatsapp.client';
 
-function service(env: Record<string, string>) {
+function service(env: Record<string, string>, ingestInboundWhatsApp = jest.fn()) {
   // A plain lookup: ConfigService would let the real process.env (NODE_ENV=test) win.
   const config = { get: (key: string) => env[key] } as unknown as ConfigService;
   return new ChannelsService(
     {} as PrismaService,
     config,
-    {} as ConversationsService,
+    { ingestInboundWhatsApp } as unknown as ConversationsService,
     {} as MetaWhatsAppClient,
     {} as MetaInstagramClient,
   );
@@ -48,5 +48,32 @@ describe('ChannelsService.assertMetaSignature', () => {
       UnauthorizedException,
     );
     expect(() => service({ NODE_ENV: 'development' }).assertMetaSignature(body)).not.toThrow();
+  });
+});
+
+describe('WhatsApp audio ingress', () => {
+  it('forwards audio once per notification through the resolved manual channel and skips incomplete audio', async () => {
+    const ingest = jest.fn().mockResolvedValue({ buffered: true });
+    const channels = service({}, ingest);
+    const connection = { tenantId: 'tenant', channelId: 'channel', phoneNumberId: '123', wabaId: '456' };
+    const change = {
+      field: 'messages',
+      value: {
+        metadata: { phone_number_id: '123' },
+        messages: [
+          { type: 'audio', id: 'wamid.voice', from: '51000000000', audio: { id: '789' } },
+          { type: 'audio', id: 'wamid.incomplete', from: '51000000000' },
+        ],
+      },
+    };
+    const result = await channels.handleMetaWebhook({
+      entry: [{ id: 'other-waba', changes: [change] }, { id: '456', changes: [change] }],
+    }, connection);
+    expect(result.processed).toBe(1);
+    expect(ingest).toHaveBeenCalledTimes(1);
+    expect(ingest).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: 'tenant', channelId: 'channel', phoneNumberId: '123',
+      audioMediaId: '789', externalMessageId: 'wamid.voice',
+    }));
   });
 });

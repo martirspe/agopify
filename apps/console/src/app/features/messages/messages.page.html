@@ -1,3 +1,4 @@
+<ng-container [dsNotify]="errorMessage()" dsNotifyTone="error" />
 <section class="messages">
   <ds-page-header title="Mensajes" icon="message" />
   <div class="inbox">
@@ -37,7 +38,20 @@
       </div>
 
       @if (loadingList()) {
-        <div class="tw:console-list-skeleton" role="status" aria-busy="true"><span class="tw:sr-only">Cargando conversaciones…</span><div aria-hidden="true"></div><div aria-hidden="true"></div><div aria-hidden="true"></div></div>
+        <div class="tw:console-list-skeleton" role="status" aria-busy="true">
+          <span class="tw:sr-only">Cargando conversaciones…
+          </span>
+          @for (row of [1, 2, 3, 4]; track row) {
+            <div class="tw:console-skeleton-row" aria-hidden="true">
+              <span class="tw:console-skeleton tw:size-9 tw:rounded-full"></span>
+              <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              </div>
+              <span class="tw:console-skeleton tw:h-2 tw:w-8"></span>
+            </div>
+          }
+        </div>
       } @else if (listError()) {
         <ds-empty-state title="No pudimos cargar las conversaciones" body="Revisa tu conexión e inténtalo de nuevo.">
           <ds-button variant="secondary" (click)="loadList()">Reintentar</ds-button>
@@ -55,7 +69,7 @@
             <li>
               <button
                 type="button"
-                class="thread-item"
+                class="thread-item" data-interactive-surface
                 [class.is-active]="openedConversationId() === item.id"
                 [attr.aria-current]="openedConversationId() === item.id ? true : null"
                 (click)="openConversation(item.id, true)"
@@ -103,9 +117,32 @@
         </div>
       }
       @if (loadingThread()) {
-        <div class="thread-loading" role="status" aria-busy="true">
-          <span class="tw:sr-only">Abriendo conversación…</span>
-          <div class="tw:console-list-skeleton" aria-hidden="true"><div></div><div></div><div></div></div>
+        <span class="tw:sr-only" role="status">Abriendo conversación…</span>
+        <div class="thread-head" aria-hidden="true">
+          <div class="thread-head__identity">
+            <span class="avatar avatar--lg tw:console-skeleton"></span>
+            <div class="thread-head__contact tw:grid tw:flex-1 tw:gap-1">
+              <span class="tw:console-skeleton tw:h-5 tw:w-2/3"></span>
+              <span class="tw:console-skeleton tw:h-4 tw:w-1/2"></span>
+            </div>
+          </div>
+          <div class="thread-head__actions">
+            <span class="tw:console-skeleton tw:h-8 tw:w-40"></span>
+          </div>
+          <div class="thread-head__status">
+            <span class="tw:console-skeleton tw:h-6 tw:w-24"></span>
+          </div>
+        </div>
+        <div class="thread-log" aria-hidden="true">
+          <span class="tw:console-skeleton tw:h-10 tw:w-2/5"></span>
+          <span class="tw:console-skeleton tw:h-10 tw:w-1/3 tw:self-end"></span>
+          <span class="tw:console-skeleton tw:h-14 tw:w-1/2"></span>
+        </div>
+        <div class="composer" aria-hidden="true">
+          <div class="composer__box">
+            <span class="tw:console-skeleton tw:min-h-touch tw:w-full"></span>
+            <span class="tw:console-skeleton tw:h-8 tw:w-20 tw:justify-self-end"></span>
+          </div>
         </div>
       } @else if (threadError()) {
         <div class="thread-empty">
@@ -120,7 +157,7 @@
               {{ initials(thread) }}
             </span>
             <div class="thread-head__contact">
-              <h2 #threadTitle tabindex="-1">{{ thread.contactName || thread.contactPhone || 'Cliente sin nombre' }}</h2>
+              <h2 #threadTitle tabindex="-1" [title]="thread.contactName || thread.contactPhone || 'Cliente sin nombre'">{{ thread.contactName || thread.contactPhone || 'Cliente sin nombre' }}</h2>
               <p>
                 <span class="channel-identity">
                   <ds-icon [name]="channelIcon(thread.channel.type)" [size]="1" />
@@ -133,11 +170,18 @@
             </div>
           </div>
           <div class="thread-head__actions" role="group" aria-label="Acciones de la conversación">
+            <button #assistantTrigger type="button" class="tw:console-icon-button thread-head__assistant"
+              [attr.aria-expanded]="assistantOpen()"
+              [attr.aria-controls]="assistantOpen() ? 'console-assistant-panel' : null"
+              aria-haspopup="dialog"
+              (click)="toggleAssistant()">
+              <ds-icon name="sparkles" [size]="1" /> Ayuda de Ago
+            </button>
             <ds-button variant="secondary" [disabled]="updatingThread()" (click)="toggleAgent()">
               <ds-icon [name]="thread.agentEnabled ? 'pause' : 'play'" [size]="1" />
               {{ thread.agentEnabled ? 'Pausar IA' : 'Reactivar IA' }}
             </ds-button>
-            <ds-menu #conversationMenu class="thread-menu" label="Gestionar conversación" menuId="conversation-actions" mode="panel" variant="button" align="end">
+            <ds-menu #conversationMenu class="thread-menu" label="Gestionar conversación" menuId="conversation-actions" mode="panel" variant="icon" align="end">
               <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
               <div class="thread-menu__content">
                 <button type="button" class="thread-menu__action" (click)="conversationMenu.close(); openCreateOrder()">
@@ -253,11 +297,8 @@
           }
         </div>
 
-        @if (errorMessage(); as error) {
-          <div class="thread-feedback tw:feedback tw:feedback-danger" role="alert">{{ error }}</div>
-        }
         @if (notice(); as info) {
-          <div class="thread-feedback tw:feedback tw:feedback-info" role="status">{{ info }}</div>
+          <ng-container [dsNotify]="info" dsNotifyTone="success" />
         }
         @if (!canSend()) {
           <details class="window-notice">
@@ -311,6 +352,7 @@
           <form class="composer" [formGroup]="composer" (ngSubmit)="send()">
             <div class="composer__box">
               <textarea
+                #replyInput
                 appChatComposerInput
                 formControlName="text"
                 aria-label="Respuesta al cliente"
@@ -322,7 +364,6 @@
               <div class="composer__footer">
                 <span id="composer-help">{{ thread.agentEnabled ? 'La IA sigue activa al enviar. Puedes usar «Pausar IA».' : 'Atención manual. Usa «Reactivar IA» para devolverle el chat a Ago.' }}</span>
                 <div class="composer__actions">
-                  <app-chat-voice-button [disabled]="assistant.drafting()" (spoken)="assistant.onVoiceSubmitted($event)" />
                   <ds-button type="submit" [disabled]="sending() || !composer.controls.text.value.trim()">
                     <ds-icon name="send" [size]="1" />
                     {{ sending() ? 'Enviando…' : 'Enviar' }}
@@ -341,14 +382,52 @@
       }
     </section>
 
+    <ng-template #assistantContent>
+        <div class="thread-assistant__body">
+          @if (loadingThread()) {
+            <p class="assistant-panel__text" role="status">Abriendo conversación…</p>
+          } @else if (threadError()) {
+            <p class="assistant-panel__text">Vuelve a abrir la conversación para usar la ayuda de Ago.</p>
+          } @else if (hasAssistantContext()) {
+            <p class="assistant-panel__text tw:text-muted">Ago usa los mensajes recientes de este chat.</p>
+            <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+              <ds-button variant="secondary" [disabled]="assistantBusy()" (click)="askAssistant('summary')">Resumir chat</ds-button>
+              @if (canSend()) {
+                <ds-button variant="secondary" [disabled]="assistantBusy()" (click)="askAssistant('draft')">Redactar respuesta</ds-button>
+              }
+              <app-chat-voice-button [disabled]="assistantBusy()" (keydown.escape)="$event.defaultPrevented && $event.stopPropagation()" (spoken)="askAssistant('question', $event)" />
+            </div>
+            @if (assistantBusy()) {
+              <p class="assistant-panel__text" role="status">Ago está preparando la respuesta…</p>
+            }
+            @if (assistantError()) {
+              <p class="assistant-panel__text tw:text-danger-text" role="alert">No pudimos obtener una respuesta de Ago. Vuelve a intentarlo.</p>
+            }
+            <div class="tw:grid tw:justify-items-start tw:gap-3" aria-live="polite">
+              @if (assistantResult(); as result) {
+                <p class="assistant-panel__text thread-assistant__result">{{ result.text }}</p>
+                @if (assistantDraftStale()) {
+                  <p class="assistant-panel__text tw:text-muted">Hay mensajes nuevos. Genera otro borrador para responder al hilo actualizado.</p>
+                } @else if (result.draft && canSend()) {
+                  <ds-button variant="primary" [disabled]="sending()" (click)="insertAssistantDraft()">Añadir a la respuesta</ds-button>
+                }
+              }
+            </div>
+          } @else {
+            <p class="assistant-panel__text tw:text-muted">La ayuda estará disponible cuando haya mensajes de texto en este chat.</p>
+          }
+        </div>
+    </ng-template>
+
     @if (orderModalOpen()) {
       <dialog dsModal (dsModalClose)="closeCreateOrder()"
         class="tw:modal-frame"
         aria-label="Crear pedido desde el chat"
         (click)="$event.target === $event.currentTarget && closeCreateOrder()"
       >
+        <ds-toast class="console-dialog-toast" />
         <form
-          class="order-modal__panel"
+          class="ds-dialog-surface order-modal__panel"
           [formGroup]="orderForm"
           (ngSubmit)="createOrder()"
         >
@@ -359,7 +438,7 @@
             </p>
           </header>
 
-          @if (errorMessage(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert">{{ error }}</div> }
+
           @if (!products().length) { <p class="tw:text-muted">Necesitas un producto disponible para crear un pedido. <a routerLink="/products" class="tw:font-semibold tw:underline">Ir a Productos</a></p> }
 
           <label>
@@ -375,13 +454,13 @@
           </label>
           <label>
             Cantidad
-            <input class="tw:console-field" type="number" min="1" formControlName="quantity" />
+            <ds-quantity><input class="tw:console-field" type="number" min="1" formControlName="quantity" /></ds-quantity>
           </label>
-          <ds-checkbox>
+          <ds-checkbox appearance="checkbox">
             <input type="checkbox" formControlName="createPaymentLink" />
             <span>Generar enlace de pago</span>
           </ds-checkbox>
-          <ds-checkbox>
+          <ds-checkbox appearance="checkbox">
             <input type="checkbox" formControlName="sendLinkToChat" />
             <span>Enviar enlace al chat</span>
           </ds-checkbox>

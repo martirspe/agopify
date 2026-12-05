@@ -1,3 +1,5 @@
+@use '../menu/dropdown-motion';
+
 ds-select {
   --select-bg: var(--store-bg, var(--ds-color-surface));
   --select-text: var(--store-text, var(--ds-color-text-primary));
@@ -6,7 +8,7 @@ ds-select {
   --select-brand: var(--store-brand, var(--ds-color-focus-ring));
   --select-radius: var(--store-radius-control, var(--ds-radius-md));
   --select-inset: var(--ds-control-padding-inline, var(--ds-space-4));
-  --select-indicator-size: var(--ds-space-4);
+  --select-indicator-size: calc(0.85 * var(--ds-space-4));
   display: block; position: relative; min-width: 0; width: 100%;
 }
 ds-select > select, ds-select .ds-select-trigger {
@@ -30,7 +32,7 @@ ds-select:not(.ds-select-enhanced):has(> select:not([multiple]):is(:not([size]),
     inset-inline-end: var(--select-inset);
     inset-block-start: 50%;
     display: flex;
-    color: var(--select-muted);
+    color: var(--ds-dropdown-chevron-color, var(--select-muted));
     transform: translateY(-50%);
     pointer-events: none;
   }
@@ -47,7 +49,7 @@ ds-select .ds-select-trigger {
   transition: border-color var(--ds-motion-fast), box-shadow var(--ds-motion-fast);
 }
 ds-select .ds-select-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ds-select .ds-select-trigger > ds-icon { flex: 0 0 auto; color: var(--select-muted); transition: transform var(--ds-motion-fast); }
+ds-select .ds-select-trigger > ds-icon { flex: 0 0 auto; color: var(--ds-dropdown-chevron-color, var(--select-muted)); transition: transform var(--ds-motion-fast); }
 ds-select .ds-select-trigger[aria-expanded=true] > ds-icon { transform: rotate(180deg); }
 ds-select .ds-select-trigger:hover:not(:disabled) { border-color: var(--select-brand); }
 ds-select .ds-select-trigger:focus-visible, ds-select > select:focus-visible {
@@ -58,9 +60,10 @@ ds-select .ds-select-trigger[aria-invalid=true], ds-select > select[aria-invalid
 }
 ds-select .ds-select-trigger:disabled, ds-select > select:disabled { opacity: .55; cursor: not-allowed; }
 ds-select .ds-select-options {
+  @include dropdown-motion.enter;
   box-sizing: border-box; position: fixed; inset: auto; margin: 0; padding: var(--ds-space-1);
-  border: var(--ds-border-width) solid var(--ds-overlay-border); border-radius: var(--ds-radius-lg);
-  background: var(--ds-color-popover, var(--select-bg)); color: var(--select-text); box-shadow: var(--ds-shadow-overlay);
+  border: var(--ds-border-width) solid var(--ds-overlay-border); border-radius: var(--ds-dropdown-radius, var(--ds-radius-lg));
+  background: var(--ds-color-popover, var(--select-bg)); color: var(--select-text); box-shadow: var(--ds-dropdown-shadow, var(--ds-shadow-overlay));
   overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   font: inherit; font-size: var(--ds-control-font-size, 1rem);
 }
@@ -71,7 +74,7 @@ ds-select .ds-select-option {
   /* Intrinsic min so the panel's max-content grows to the longest label. */
   min-width: max-content;
   min-height: var(--ds-console-control-height); padding: var(--ds-space-1) var(--ds-space-3);
-  border-radius: var(--ds-radius-sm); cursor: pointer; line-height: 1.5;
+  border-radius: var(--ds-dropdown-item-radius, var(--ds-dropdown-radius, var(--ds-radius-lg))); cursor: pointer; line-height: 1.5;
   white-space: nowrap;
 }
 ds-select .ds-select-option > span {
@@ -92,6 +95,31 @@ ds-select .ds-select-option.is-active[aria-selected=true] {
   background: color-mix(in srgb, var(--select-text) 10%, var(--select-bg));
 }
 ds-select .ds-select-option[aria-selected=true] { font-weight: 600; }
-ds-select .ds-select-option[aria-disabled=true] { color: var(--select-muted); opacity: .55; cursor: not-allowed; }
-ds-select .ds-select-group { padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-1); color: var(--select-muted); font-size: var(--ds-type-caption); font-weight: 600; }
+ds-select .ds-select-option[aria-disabled=true] { color: var(--ds-dropdown-chevron-color, var(--select-muted)); opacity: .55; cursor: not-allowed; }
+ds-select .ds-select-group { padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-1); color: var(--ds-dropdown-chevron-color, var(--select-muted)); font-size: var(--ds-type-caption); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { ds-select .ds-select-trigger, ds-select .ds-select-trigger > ds-icon { transition: none; } }
+
+ds-select .ds-select-option--detailed {
+  align-items: start;
+  justify-content: start;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  padding-block: var(--ds-space-2);
+  white-space: normal;
+}
+ds-select .ds-select-option--detailed > .ds-select-option-indicator {
+  flex: 0 0 var(--ds-space-4);
+  display: grid;
+  place-items: center;
+  min-height: 1lh;
+}
+ds-select .ds-select-option--detailed > .ds-select-option-copy {
+  overflow-wrap: anywhere;
+}
+ds-select .ds-select-option-copy small {
+  display: block;
+  margin-block-start: var(--ds-space-1);
+  color: var(--select-muted);
+  font-size: var(--ds-type-caption);
+  font-weight: 400;
+}

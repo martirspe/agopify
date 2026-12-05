@@ -1,0 +1,127 @@
+.console-mobile-dock {
+  display: none;
+}
+
+@media (width < 56.25rem) {
+  .console-mobile-dock {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-2);
+    min-inline-size: 0;
+    padding-block: var(--ds-console-mobile-dock-padding);
+    padding-inline: var(--ds-space-3);
+    pointer-events: none;
+  }
+
+  // Scroll content behind the controls, with clearance for the last focusable row.
+  // Form frames and the inbox keep their existing independent scroll and sticky actions.
+  [class~='tw:console-frame']:not(:has(.catalog--editing, ds-page-frame, app-messages-page)) {
+    &:has(> .console-mobile-dock) {
+      .console-workspace-scroll {
+        --ds-console-mobile-dock-size: calc(var(--ds-console-mobile-dock-item-size) + 2 * (var(--ds-console-mobile-dock-padding) + var(--ds-border-width)));
+        padding-block-end: calc(var(--ds-space-10) + var(--ds-console-mobile-dock-size));
+        scroll-padding-block-end: var(--ds-console-mobile-dock-size);
+      }
+
+      > .console-mobile-dock {
+        position: absolute;
+        inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+        inset-block-end: calc(env(safe-area-inset-bottom) + var(--ds-console-mobile-dock-offset));
+        z-index: var(--ds-z-sticky);
+      }
+    }
+  }
+
+  // The framed product editor owns its scroll; float the shared dock above it
+  // without painting a footer strip behind the controls.
+  [class~='tw:console-frame']:has(.catalog--editing) {
+    > .console-mobile-dock {
+      position: absolute;
+      inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+      inset-block-end: calc(env(safe-area-inset-bottom) + var(--ds-console-mobile-dock-offset));
+      z-index: var(--ds-z-sticky);
+      background: transparent;
+    }
+
+    .catalog--editing .publish-frame__scroll {
+      padding-block-end: calc(var(--ds-space-10) + var(--ds-console-mobile-dock-item-size) + 2 * var(--ds-console-mobile-dock-padding));
+      scroll-padding-block-end: calc(var(--ds-console-mobile-dock-item-size) + 2 * var(--ds-console-mobile-dock-padding));
+    }
+  }
+}
+
+.console-mobile-dock-group {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 1 var(--ds-console-mobile-dock-group-width);
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--ds-console-mobile-dock-group-width);
+  block-size: var(--ds-console-mobile-dock-item-size);
+  padding: var(--ds-space-1);
+  gap: 0;
+
+  > .console-mobile-dock-item {
+    flex: 1 1 0;
+    min-inline-size: var(--ds-touch-target);
+    block-size: var(--ds-console-mobile-dock-group-item-height);
+  }
+}
+
+.console-mobile-dock-surface {
+  border: var(--ds-border-width) solid var(--ds-overlay-border);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-shadow-overlay);
+}
+
+.console-mobile-dock-item {
+  box-sizing: border-box;
+  display: grid;
+  flex: 0 1 auto;
+  place-items: center;
+  inline-size: var(--ds-console-mobile-dock-item-size);
+  min-inline-size: var(--ds-touch-target);
+  block-size: var(--ds-console-mobile-dock-item-size);
+  border: var(--ds-border-width) solid transparent;
+  border-radius: var(--ds-radius-pill);
+  padding: 0;
+  background: transparent;
+  color: var(--ds-color-text-secondary);
+  cursor: pointer;
+  pointer-events: auto;
+
+  &.console-mobile-dock-surface {
+    border-color: var(--ds-overlay-border);
+    background: var(--ds-color-surface);
+  }
+
+  &:is(:focus-visible, [aria-expanded='true']) {
+    background: var(--ds-color-surface-hover);
+    color: var(--ds-color-text-primary);
+  }
+
+  &[aria-current='page'] {
+    background: var(--ds-console-cta-bg);
+    color: var(--ds-console-cta-text);
+  }
+
+  &:focus-visible {
+    outline: var(--ds-focus-width, 2px) solid var(--ds-color-focus-ring);
+    outline-offset: var(--ds-space-1);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--ds-color-surface-hover);
+      color: var(--ds-color-text-primary);
+    }
+
+    &[aria-current='page']:hover {
+      background: var(--ds-console-cta-hover);
+      color: var(--ds-console-cta-text);
+    }
+  }
+}

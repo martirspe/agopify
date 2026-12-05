@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, TemplateRef, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,8 +13,10 @@ import { CatalogApiService } from '../core/api/catalog-api.service';
 import { TenantsApiService } from '../core/api/tenants-api.service';
 import { isContextLinkActive, contextForUrl } from './console-context';
 
-@Component({ template: '' })
-class RouteContent {}
+@Component({ template: '<ng-template #help><p>Contexto del hilo de prueba</p></ng-template>' })
+class RouteContent {
+  readonly help = viewChild.required<TemplateRef<unknown>>('help');
+}
 
 const assistantStore = {
   memoryEnabled: signal(true),
@@ -63,6 +65,96 @@ afterEach(() => {
 });
 
 describe('console navigation', () => {
+  it('opens the existing command palette from the mobile dock', async () => {
+    const { fixture } = await setup();
+    const root: HTMLElement = fixture.nativeElement;
+    const dock = root.querySelector('nav[aria-label="Navegación rápida"]')!;
+    const search = dock.querySelector<HTMLButtonElement>('button[aria-label="Buscar páginas y acciones"]')!;
+    expect(search.getAttribute('aria-expanded')).toBe('false');
+
+    search.click();
+    fixture.detectChanges();
+
+    expect(search.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('dialog[aria-labelledby="palette-title"] input[role="combobox"]')).not.toBeNull();
+  });
+
+  it('marks the current mobile destination and opens the full navigation menu', async () => {
+    const { fixture, router } = await setup('ACTIVE', true, '/products?q=demo');
+    const root: HTMLElement = fixture.nativeElement;
+    const dock = root.querySelector('nav[aria-label="Navegación rápida"]')!;
+    await fixture.whenStable();
+    expect(dock.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('Productos');
+
+    await router.navigateByUrl('/orders');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(dock.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('Pedidos');
+    expect(root.querySelector('header[class~="tw:console-mobile-header"]')).toBeNull();
+
+    const menu = dock.querySelector<HTMLButtonElement>('button[aria-label="Abrir navegación"]')!;
+    menu.click();
+    fixture.detectChanges();
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('dialog[aria-label="Navegación de consola"]')).not.toBeNull();
+  });
+
+  it('keeps global navigation available in the mobile conversation workspace', async () => {
+    const { fixture } = await setup('ACTIVE', true, '/messages');
+    expect(fixture.nativeElement.querySelector('nav[aria-label="Navegación rápida"]')).not.toBeNull();
+  });
+
+  it('opens Ago from the mobile dock and returns focus on Escape', async () => {
+    const { fixture } = await setup();
+    const root: HTMLElement = fixture.nativeElement;
+    const ago = root.querySelector<HTMLButtonElement>('button[aria-label="Abrir Ago"]')!;
+    ago.click();
+    fixture.detectChanges();
+    const close = root.querySelector<HTMLButtonElement>('#console-assistant-panel button[aria-label="Cerrar Ago"]')!;
+    expect(close).not.toBeNull();
+    expect(document.activeElement).toBe(close);
+
+    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(root.querySelector('#console-assistant-panel')).toBeNull();
+    expect(document.activeElement).toBe(ago);
+  });
+
+  it('gives the inbox the full frame even when the global assistant was open', async () => {
+    const { fixture, router } = await setup();
+    const root: HTMLElement = fixture.nativeElement;
+    fixture.componentInstance.assistant.openPanel('dock');
+    fixture.detectChanges();
+    expect(root.querySelector('app-home-assistant-panel')).not.toBeNull();
+    await router.navigateByUrl('/messages?conversation=qa');
+    fixture.detectChanges();
+    expect(root.querySelector('.tw\\:console-assistant-float')).toBeNull();
+    expect(root.querySelector('app-home-assistant-panel')).toBeNull();
+    expect(root.querySelector('[data-assistant-dock]')).toBeNull();
+  });
+
+  it('opens inbox help once in the shell dock, outside the inbox frame', async () => {
+    const { fixture } = await setup('ACTIVE', true, '/messages');
+    const root: HTMLElement = fixture.nativeElement;
+    const content = TestBed.createComponent(RouteContent);
+    content.detectChanges();
+    const onClose = vi.fn();
+    fixture.componentInstance.assistant.openContext(content.componentInstance.help(), onClose);
+    fixture.detectChanges();
+
+    const frame = root.querySelector('.tw\\:console-frame')!;
+    const panel = root.querySelector('app-home-assistant-panel#console-assistant-panel')!;
+    expect(root.querySelectorAll('app-home-assistant-panel')).toHaveLength(1);
+    expect(frame.hasAttribute('data-assistant-dock')).toBe(true);
+    expect(frame.contains(panel)).toBe(false);
+    expect(panel.querySelector('.assistant-panel--dock')?.textContent).toContain('Contexto del hilo de prueba');
+    panel.querySelector<HTMLButtonElement>('[aria-label="Cerrar ayuda de Ago"]')!.click();
+    fixture.detectChanges();
+    expect(onClose).toHaveBeenCalledWith(true);
+    expect(frame.hasAttribute('data-assistant-dock')).toBe(false);
+    expect(root.querySelector('app-home-assistant-panel')).toBeNull();
+  });
+
   it('preserves the same destinations and icon elements when changing sidebar width', async () => {
     const { fixture, router } = await setup('ACTIVE', true, '/inventory?stock=low');
     const navigation = fixture.nativeElement.querySelector('#console-navigation nav') as HTMLElement;
@@ -123,7 +215,7 @@ describe('console navigation', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.assistant.open()).toBe(true);
     expect(fixture.componentInstance.assistant.mode()).toBe('full');
-    expect(fixture.nativeElement.querySelector('#assistant-panel-title')?.textContent).toBe('Ago Asistente');
+    expect(fixture.nativeElement.querySelector('#assistant-panel-title')?.textContent).toBe('Ago');
   });
 
   it('opens recent conversations from the panel header and restores focus on return', async () => {
@@ -238,9 +330,8 @@ describe('console navigation', () => {
     expect(router.url).toBe('/');
     expect(fixture.componentInstance.isHome()).toBe(true);
     fixture.detectChanges();
-    const header = fixture.nativeElement.querySelector('header') as HTMLElement;
-    expect(header.querySelector('a[href="/plans"]')).toBeNull();
-    expect(header.querySelector('button[aria-label="Abrir navegación"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('header[class~="tw:console-mobile-header"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('nav[aria-label="Navegación rápida"] button[aria-label="Abrir navegación"]')).not.toBeNull();
   });
 
   it('explains how an agent can request reactivation without redirecting', async () => {
@@ -344,7 +435,7 @@ describe('console navigation', () => {
     const groups = Array.from(nav.children);
     expect(groups).toHaveLength(3);
     for (const [index, label, routes] of [
-      [0, undefined, ['/', '/orders', '/products', '/inventory', '/messages', '/coupons', '/metrics', '/store']],
+      [0, undefined, ['/', '/orders', '/products', '/inventory', '/messages', '/discounts', '/metrics', '/store']],
       [1, 'Configurar a Ago', ['/seller']],
       [2, 'Conexiones', ['/channels', '/payments', '/integrations']],
     ] as const) {

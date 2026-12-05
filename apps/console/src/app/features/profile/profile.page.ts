@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
+  DsNotifyDirective,
   DsLinkComponent,
   DsBannerComponent, DsButtonComponent, DsConfirmService, DsEmptyStateComponent, DsFormSectionComponent,
   DsIconComponent, DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent,
@@ -37,6 +38,7 @@ const PASSWORD_FIELDS = [
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    DsNotifyDirective,
     DsLinkComponent,
     ReactiveFormsModule, RouterLink, DsBannerComponent, DsButtonComponent, DsIconComponent, DsFormSectionComponent,
     DsPageFrameComponent, DsPageHeaderComponent, DsSaveBarComponent, DsEmptyStateComponent,

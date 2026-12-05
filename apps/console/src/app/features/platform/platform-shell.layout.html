@@ -8,7 +8,7 @@
   <app-console-sidebar [navigation]="navigation" [collapsed]="collapsed()" [mobileOpen]="mobileNavOpen()" (closed)="mobileNavOpen.set(false)" />
   <div class="tw:console-frame tw:relative">
     <header
-      class="tw:flex tw:min-h-12 tw:shrink-0 tw:items-center tw:justify-between tw:gap-3 tw:px-gutter tw:py-2 tw:console:hidden"
+      class="tw:console-mobile-header"
     >
       <button
         type="button"
@@ -20,7 +20,9 @@
       >
         <ds-icon name="menu" />
       </button>
-      <span class="tw:text-body tw:font-semibold">Operaciones</span>
+      <span class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-body tw:font-semibold">Operaciones</span>
+      <button type="button" class="tw:console-icon-button" aria-label="Buscar páginas y acciones" aria-haspopup="dialog"
+        [attr.aria-expanded]="paletteOpen()" (click)="openSearch()"><ds-icon name="search" /></button>
     </header>
     <main id="platform-main" #main tabindex="-1" class="tw:console-workspace console-workspace">
       <div class="tw:console-workspace-scroll console-workspace-scroll">
@@ -72,58 +74,17 @@
       [class.tw:flex]="compact"
       [class]="compact ? 'tw:ps-[var(--console-rail-inset)]' : ''"
     >
-      <ds-menu
-        label="Menú de cuenta"
+      <app-console-account-menu
         [menuId]="mobile ? 'platform-account-mobile' : 'platform-account'"
-        tone="navigation"
-        [attr.data-compact]="compact || null"
-      >
-        <span
-          dsMenuTrigger
-          class="tw:console-account-trigger"
-          [class.tw:console-account-trigger--compact]="compact"
-        >
-          <span
-            class="tw:grid tw:size-5 tw:shrink-0 tw:place-items-center tw:rounded-[0.35rem] tw:bg-primary tw:text-[10px] tw:font-bold tw:text-ink"
-            aria-hidden="true"
-            >{{ initials() }}</span
-          >
-          @if (!compact) {
-            <span
-              class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-[13px] tw:font-medium tw:text-[color:var(--ds-console-nav-text-active)]"
-              >Agopify · Operaciones</span
-            ><ds-icon name="chevronUp" [size]="0.85" />
-          }
-        </span>
-        <div class="tw:console-account-menu__store" role="presentation">
-          <span class="tw:console-account-menu__avatar" aria-hidden="true">{{ initials() }}</span
-          ><span class="tw:console-account-menu__store-name">{{
-            api.user()?.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin'
-          }}</span>
-        </div>
-        <div class="tw:console-account-menu__section" role="group" aria-label="Cuenta de operador">
-          <div class="tw:console-account-menu__profile" role="presentation">
-            <span class="tw:console-account-menu__profile-copy"
-              ><span class="tw:console-account-menu__profile-name">{{
-                api.user()?.fullName || 'Tu cuenta'
-              }}</span
-              ><span class="tw:console-account-menu__profile-email">{{
-                api.user()?.email
-              }}</span></span
-            >
-          </div>
-          <ds-appearance [menuItem]="true" />
-          <button
-            role="menuitem"
-            type="button"
-            class="tw:console-account-menu__item"
-            [disabled]="busy()"
-            (click)="logout()"
-          >
-            <ds-icon name="logOut" [size]="1" /><span>Cerrar sesión</span>
-          </button>
-        </div>
-      </ds-menu>
+        [compact]="!!compact"
+        [title]="api.user()?.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin'"
+        triggerLabel="Agopify · Operaciones"
+        [initials]="initials()"
+        [userName]="api.user()?.fullName || 'Tu cuenta'"
+        [userEmail]="api.user()?.email ?? ''"
+        [logoutDisabled]="busy()"
+        (logoutRequested)="logout()"
+      />
     </div>
   </div>
 </ng-template>
@@ -136,7 +97,7 @@
     class="tw:console-scope tw:console-search-overlay"
     (click)="paletteOpen.set(false)"
   >
-    <div class="tw:console-search-panel" (click)="$event.stopPropagation()">
+    <div class="ds-dialog-surface tw:console-search-panel" (click)="$event.stopPropagation()">
       <h2 id="platform-search-title" class="tw:sr-only">Buscar páginas de Operaciones</h2>
       <div class="tw:console-search-panel__input-row">
         <ds-icon name="search" [size]="1.25" /><input

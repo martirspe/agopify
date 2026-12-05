@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -7,21 +8,24 @@ import {
   Injector,
   inject,
   signal,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators, type AbstractControl } from '@angular/forms';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, map, startWith } from 'rxjs';
-import { DsLinkComponent, DsToastComponent, DsToastService } from '@agopify/ui';
+import { DsRichEditorComponent, RICH_TEXT_PREFIX, DsNotifyDirective, DsLinkComponent, DsToastComponent, DsToastService } from '@agopify/ui';
 import {
   DsButtonComponent,
   DsCheckboxComponent,
+  DsQuantityComponent,
   DsConfirmService,
+  DsDisclosureComponent,
   DsEmptyStateComponent,
   DsFormSectionComponent,
   DsIconComponent,
-  DsBannerComponent,
   DsMenuComponent,
   DsModalDirective,
   DsPageHeaderComponent,
@@ -30,22 +34,30 @@ import {
 } from '@agopify/ui';
 import {
   CatalogApiService,
+  ShippingPackage,
   CatalogAttribute,
   CatalogCategory,
+  CatalogContentField,
+  CatalogFieldAction,
   CollectionDto,
   ComponentInput,
   MediaInput,
   ProductChannelKind,
   ProductDetails,
   ProductDto,
+  ProductContentPolicy,
   ProductKind,
   ProductMetafield,
   ProductStatus,
   ServiceMode,
   UpdateProductPayload,
 } from '../../core/api/catalog-api.service';
+import { ShippingUnitInputDirective } from './shipping-unit-input.directive';
+import { CatalogMetafieldsEditorComponent } from './catalog-metafields-editor.component';
+import { ConsoleRailTooltipDirective } from '../../layout/console-rail-tooltip.directive';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
+import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
 import { StoreApiService } from '../../core/api/store-api.service';
 import { resizeImage } from '../../core/media/resize-image';
 import { productCompleteness } from './product-completeness';
@@ -54,6 +66,7 @@ import {
   CombinationDraft,
   VariantAxis,
   generateCombinations,
+  orderVariantDrafts,
   isColorAxisName,
   readOptions,
   keyOf,
@@ -73,15 +86,16 @@ const CREATE_KINDS = new Map<string, ProductKind>([
   ['fisico', 'PRODUCT'], ['digital', 'DIGITAL'], ['servicio', 'SERVICE'],
 ]);
 const MAX_FAQS = 10;
-const PUBLICATION_CHANNELS: ReadonlyArray<{ id: ProductChannelKind; label: string }> = [
-  { id: 'WHATSAPP', label: 'WhatsApp' },
-  { id: 'INSTAGRAM', label: 'Instagram' },
-  { id: 'STORE', label: 'Tienda web' },
+const PUBLICATION_CHANNELS: ReadonlyArray<{ id: ProductChannelKind; label: string; field: 'channelWhatsapp' | 'channelInstagram' | 'channelStore' }> = [
+  { id: 'WHATSAPP', label: 'WhatsApp', field: 'channelWhatsapp' },
+  { id: 'INSTAGRAM', label: 'Instagram', field: 'channelInstagram' },
+  { id: 'STORE', label: 'Tienda web', field: 'channelStore' },
 ];
 
 type MediaDraft = { url: string; kind: 'image' | 'related'; alt: string; caption: string };
 
 const MAX_MEDIA = 12;
+const SHORT_DESCRIPTION_LIMIT = 160;
 /** Swatches aligned to Shopify Admin color chips (Sandalias). */
 const COLOR_SWATCHES: Record<string, string> = {
   negro: '#1a1a1a',
@@ -123,6 +137,10 @@ function normalizeAttributeValues(
     }
   }
   return out;
+}
+
+function normalizeCatalogSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
 }
 
 function slugify(value: string): string {
@@ -184,12 +202,21 @@ function toCents(amount: number): number {
   standalone: true,
   providers: [DsToastService],
   imports: [
+    DatePipe,
+    NgTemplateOutlet,
+    DsNotifyDirective,
     CatalogColumnDragDirective,
     DsLinkComponent,
     DsToastComponent,
     DsCheckboxComponent,
+    CatalogMetafieldsEditorComponent,
+    DsQuantityComponent,
+    ShippingUnitInputDirective,
+    ConsoleRailTooltipDirective,
     DsSelectComponent,
+    DsRichEditorComponent,
     DsFormSectionComponent,
+    DsDisclosureComponent,
     DsSaveBarComponent,
     ReactiveFormsModule,
     FormsModule,
@@ -199,7 +226,6 @@ function toCents(amount: number): number {
     DsIconComponent,
     DsMenuComponent,
     DsModalDirective,
-    DsBannerComponent,
     DsPageHeaderComponent,
   ],
   templateUrl: './products.page.html',
@@ -213,6 +239,31 @@ export class ProductsPage {
   private readonly notifications = inject(DsToastService);
   private readonly api = inject(CatalogApiService);
   private readonly auth = inject(AuthApiService);
+  readonly canManageContentPolicy = () => this.auth.isManager();
+  readonly contentPolicy = signal<ProductContentPolicy | null>(null);
+  readonly contentPolicyOpen = signal(false);
+  readonly contentPolicyLoading = signal(false);
+  readonly contentPolicyError = signal('');
+  private contentPolicyRequest = 0;
+  readonly sourceManagedFields = computed(() => {
+    const policy = this.contentPolicy();
+    return new Set(policy?.fields.filter(item => item.sourceAvailable &&
+      (item.mode === 'source' || (item.mode === 'inherit' && policy.defaultMode === 'source')),
+    ).map(item => item.field));
+  });
+  readonly contentPolicySummary = computed(() => {
+    const policy = this.contentPolicy();
+    if (!policy) return '';
+    const mode = policy.defaultMode === 'source' ? 'Sigue el origen' : 'Conserva las ediciones de Agopify';
+    return `${policy.sourceName} · ${mode}`;
+  });
+  readonly contentFieldLabels: Record<CatalogContentField, string> = {
+    name: 'Título',
+    descriptionShort: 'Descripción breve',
+    descriptionFull: 'Descripción',
+    brand: 'Marca',
+    categories: 'Categorías importadas',
+  };
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly confirmDialog = inject(DsConfirmService);
@@ -418,6 +469,24 @@ export class ProductsPage {
   readonly handleLocked = signal(false);
   readonly variantsEnabled = signal(false);
   readonly media = signal<MediaDraft[]>([]);
+  readonly mediaLibrarySelection = signal<ReadonlySet<string> | null>(null);
+  readonly mediaLibrarySearch = signal('');
+  private readonly availableLibraryPhotos = computed(() => {
+    const attached = new Set(this.media().map(photo => photo.url));
+    const photos = new Map<string, { url: string; alt: string; productName: string }>();
+    for (const product of this.products()) {
+      for (const photo of product.media ?? []) {
+        if (attached.has(photo.url) || photos.has(photo.url)) continue;
+        photos.set(photo.url, { url: photo.url, alt: photo.alt ?? '', productName: product.name });
+      }
+    }
+    return photos;
+  });
+  readonly mediaLibrary = computed(() => {
+    const query = normalizeCatalogSearch(this.mediaLibrarySearch().trim());
+    return [...this.availableLibraryPhotos().values()]
+      .filter(photo => normalizeCatalogSearch(`${photo.productName} ${photo.alt}`).includes(query));
+  });
   /** Selected tile in the Shopify-style media grid (alt / caption / ambient). */
   readonly selectedMediaIndex = signal<number | null>(null);
   readonly mediaDraggingIndex = signal<number | null>(null);
@@ -436,6 +505,10 @@ export class ProductsPage {
     ),
   );
   readonly categoryDraft = signal('');
+  readonly kindDraft = signal('');
+  readonly vendorDraft = signal('');
+  readonly brandDraft = signal('');
+  readonly lineDraft = signal('');
   readonly errorMessage = signal<string | null>(null);
   readonly exportWarning = signal<string | null>(null);
   readonly variantDrafts = signal<VariantDraft[]>([]);
@@ -443,18 +516,42 @@ export class ProductsPage {
   readonly axesPending = signal(false);
   readonly variantError = signal<string | null>(null);
   readonly variantGroupBy = signal('');
+  readonly variantSearchOpen = signal(false);
   readonly variantQuery = signal('');
-  readonly variantGroupsClosed = signal<Record<string, boolean>>({});
+  readonly variantOptionFilters = signal<Record<string, string>>({});
+  readonly variantGroupsOpen = signal<ReadonlySet<string>>(new Set());
+  readonly variantDetailsOpen = signal<ReadonlySet<string>>(new Set());
   readonly variantPhotoTarget = signal<{ indexes: number[]; label: string } | null>(null);
   readonly variantPage = signal(0);
   readonly variantGroupOptions = computed(() => [...new Set(this.variantDrafts().flatMap(v => v.options.map(o => o.name)))]);
-  readonly activeVariantGroup = computed(() => this.variantGroupBy() === '__all' ? '' : this.variantGroupOptions().includes(this.variantGroupBy()) ? this.variantGroupBy() : this.variantGroupOptions()[0] ?? '');
-  readonly matchingVariants = computed<VariantRow[]>(() => {
+  readonly activeVariantGroup = computed(() => {
+    const options = this.variantGroupOptions();
+    const selected = this.variantGroupBy();
+    if (options.length < 2 || selected === '__all') return '';
+    return options.includes(selected) ? selected : options[0];
+  });
+  readonly variantSearchResults = computed<VariantRow[]>(() => {
     const query = this.variantQuery().trim().toLocaleLowerCase('es');
     return this.variantDrafts().map((variant, index) => ({ variant, index, key: variant.id || keyOf(variant.options) }))
-      .filter(row => !query || `${this.variantLabel(row.variant)} ${row.variant.sku}`.toLocaleLowerCase('es').includes(query));
+      .filter(row => (!query || `${this.variantLabel(row.variant)} ${row.variant.sku}`.toLocaleLowerCase('es').includes(query))
+        && this.variantGroupOptions().every(name => {
+          const selected = this.variantOptionFilters()[name];
+          return !selected || row.variant.options.some(option => option.name === name && option.value === selected);
+        }));
   });
   readonly variantRows = computed(() => this.matchingVariants().slice(this.variantPage() * 25, (this.variantPage() + 1) * 25));
+  readonly selectedVariantKeys = signal<ReadonlySet<string>>(new Set());
+  readonly selectedVariantRows = computed(() => this.variantSearchResults().filter(row => this.selectedVariantKeys().has(row.key)));
+  readonly showSelectedVariantsOnly = signal(false);
+  readonly matchingVariants = computed(() => {
+    const selected = this.selectedVariantRows();
+    return this.showSelectedVariantsOnly() && selected.length ? selected : this.variantSearchResults();
+  });
+
+  setShowSelectedVariantsOnly(checked: boolean): void {
+    this.showSelectedVariantsOnly.set(checked);
+    this.variantPage.set(0);
+  }
   readonly variantGroups = computed(() => {
     const name = this.activeVariantGroup();
     const groupKey = (row: VariantRow) => name ? row.variant.options.find(o => o.name === name)?.value ?? 'Sin valor' : 'Todas las variantes';
@@ -463,7 +560,15 @@ export class ProductsPage {
     return [...groups].map(([key, rows]) => {
       const allRows = this.matchingVariants().filter(row => groupKey(row) === key);
       const photos = new Set(allRows.map(row => row.variant.imageUrl));
-      return { key, rows, indexes: allRows.map(row => row.index), total: allRows.length, image: photos.size === 1 ? allRows[0].variant.imageUrl : null };
+      const prices = new Set(allRows.map(({variant}) => variant.priceInherited ? Number(this.productForm.controls.price.value) : variant.price));
+      const stockKnown = allRows.every(({variant}) => variant.stockQty != null);
+      return {
+        key, rows, indexes: allRows.map(row => row.index), total: allRows.length,
+        image: photos.size === 1 ? allRows[0].variant.imageUrl : null,
+        price: prices.size === 1 ? [...prices][0] : null,
+        stock: stockKnown ? allRows.reduce((sum, {variant}) => sum + (variant.stockQty ?? 0), 0) : null,
+        available: allRows.filter(({variant}) => variant.isAvailable).length,
+      };
     });
   });
   readonly categories = signal<CatalogCategory[]>([]);
@@ -480,7 +585,8 @@ export class ProductsPage {
   /** Shopify: metafields pinned into the card (vs suggested “+ name” pills). */
   readonly activeMetafieldKeys = signal<string[]>([]);
   readonly categoryMetafieldsOpen = signal(true);
-  readonly productMetafieldsOpen = signal(false);
+  readonly productMetafieldDialog = signal(false);
+  readonly productMetafieldError = signal('');
   readonly variantMetafieldsOpen = signal(false);
   readonly seoOpen = signal(false);
   readonly productMetafields = signal<ProductMetafield[]>([]);
@@ -490,7 +596,7 @@ export class ProductsPage {
   readonly pickerQuery = signal('');
   readonly customEntryDraft = signal('');
   /** Shopify Admin category picker: drill-down parent id (null = roots). */
-  readonly categoryPickerOpen = signal(false);
+  private readonly attributeMenus = viewChildren<DsMenuComponent>('attributeMenu');
   readonly categoryBrowseId = signal<string | null>(null);
   readonly categorySearch = signal('');
   readonly kindCategories = computed(() => this.categories().filter((category) => category.kind === this.formValues().kind));
@@ -507,15 +613,15 @@ export class ProductsPage {
   /** Shopify “Volver a {parent}” label while drilling the taxonomy. */
   readonly categoryBrowseBackLabel = computed(() => {
     const current = this.categoryBrowseParent();
-    if (!current?.parentId) return 'Categorías';
+    if (!current?.parentId) return 'Todas';
     return this.categories().find((category) => category.id === current.parentId)?.name ?? 'Categorías';
   });
   readonly categoryPickerItems = computed(() => {
     const kindRows = this.kindCategories();
-    const query = this.categorySearch().trim().toLocaleLowerCase('es');
+    const query = normalizeCatalogSearch(this.categorySearch().trim());
     if (query) {
       return kindRows
-        .filter((category) => category.name.toLocaleLowerCase('es').includes(query))
+        .filter((category) => normalizeCatalogSearch([...category.path.map(item => item.name), category.name].join(' ')).includes(query))
         .slice(0, 80);
     }
     const browseId = this.categoryBrowseId();
@@ -593,10 +699,16 @@ export class ProductsPage {
 
   readonly isEditing = computed(() => Boolean(this.editingId()));
 
+  readonly shortDescriptionLimit = SHORT_DESCRIPTION_LIMIT;
+  private savedShortDescription = '';
+
   readonly productForm = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(250)]],
     handle: ['', [Validators.required, Validators.minLength(2)]],
-    descriptionShort: ['', [Validators.maxLength(1000)]],
+    descriptionShort: ['', [(control: AbstractControl<string>) => {
+      if (control.value === this.savedShortDescription) return null;
+      return Validators.maxLength(SHORT_DESCRIPTION_LIMIT)(control);
+    }]],
     descriptionFull: ['', [Validators.maxLength(5000)]],
     categoriesText: [''],
     kind: ['PRODUCT' as ProductKind],
@@ -626,10 +738,12 @@ export class ProductsPage {
     vendor: ['', [Validators.maxLength(80)]],
     sku: ['', [Validators.maxLength(60)]],
     line: ['', [Validators.maxLength(80)]],
-    weightKg: [null as number | null, [Validators.min(0)]],
-    lengthCm: [null as number | null, [Validators.min(0)]],
-    widthCm: [null as number | null, [Validators.min(0)]],
-    heightCm: [null as number | null, [Validators.min(0)]],
+    shippingPackageId: [''],
+    countryOfOrigin: [''],
+    weightKg: [null as number | null, [Validators.min(0), Validators.max(2000)]],
+    lengthCm: [null as number | null, [Validators.min(0), Validators.max(10000)]],
+    widthCm: [null as number | null, [Validators.min(0), Validators.max(10000)]],
+    heightCm: [null as number | null, [Validators.min(0), Validators.max(10000)]],
     seoTitle: ['', [Validators.maxLength(70)]],
     seoDescription: ['', [Validators.maxLength(160)]],
     size: ['', [Validators.maxLength(60)]],
@@ -731,15 +845,41 @@ export class ProductsPage {
     price: this.formatPrice(Math.round(Number(this.formValues().price || 0) * 100), this.formValues().currency),
     image: this.media().find(item => item.kind === 'image')?.url,
   }));
+  readonly editorStatus = computed(() => this.formValues().status);
+  readonly editorPublicationDraft = signal<ReadonlySet<ProductChannelKind> | null>(null);
+  readonly editorPublicationSummary = computed(() => {
+    const values = this.formValues();
+    if (values.status !== 'ACTIVE') return 'Sin publicar';
+
+    const channels = this.publicationChannels().filter(channel => values[channel.field]);
+    return channels.map(channel => channel.label).join(' · ') || 'Sin canales seleccionados';
+  });
+  readonly editorPublicationChanged = computed(() => {
+    const draft = this.editorPublicationDraft();
+    const values = this.formValues();
+    return draft !== null && this.publicationChannels().some(channel => draft.has(channel.id) !== values[channel.field]);
+  });
+
+  readonly priceMargin = computed(() => {
+    const { price, cost, currency } = this.formValues();
+    if (price == null || cost == null || !Number.isFinite(price) || !Number.isFinite(cost) || price <= 0 || cost < 0) return null;
+    const saleCents = toCents(price);
+    if (saleCents <= 0) return null;
+    const profitCents = saleCents - toCents(cost);
+    return {
+      profit: this.formatPrice(profitCents, currency),
+      margin: new Intl.NumberFormat('es-PE', { style: 'percent', maximumFractionDigits: 1 }).format(profitCents / saleCents),
+    };
+  });
+
   readonly seoPreview = computed(() => {
     const values = this.formValues();
     const title = values.seoTitle.trim() || values.name.trim() || 'Título de la página';
-    const description =
-      values.seoDescription.trim() ||
-      values.descriptionShort.trim() ||
-      'Agrega una descripción para motores de búsqueda.';
-    const handle = slugify(values.handle) || 'producto';
-    return { title: title.slice(0, 70), description: description.slice(0, 160), handle };
+    const description = values.seoDescription.trim() || values.descriptionShort.trim();
+    const handle = slugify(values.handle);
+    const storeUrl = this.storeActive() ? this.editorStoreUrl() : null;
+    const url = handle ? (storeUrl?.replace(/\/$/, '') ?? '') + '/producto/' + encodeURIComponent(handle) : '';
+    return { title: title.slice(0, 70), description: description.slice(0, 160), url };
   });
   readonly variantMetafieldCount = computed(() =>
     this.variantDrafts().reduce((sum, variant) => sum + (variant.metafields?.length ?? 0), 0),
@@ -826,19 +966,6 @@ export class ProductsPage {
         }
       });
 
-    const onDocPointer = (event: Event) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      const el = target as Element;
-      if (this.pickingKey()) {
-        const host = this.host.nativeElement as HTMLElement;
-        if (!host.contains(target) || !el.closest?.('.cat-meta__row.is-picking')) this.closeAttributePicker();
-      }
-      if (this.categoryPickerOpen() && !el.closest?.('.cat-picker')) this.closeCategoryPicker();
-    };
-    document.addEventListener('pointerdown', onDocPointer, true);
-    this.destroyRef.onDestroy(() => document.removeEventListener('pointerdown', onDocPointer, true));
-
     this.route.queryParamMap.pipe(
       map(params => params.get('nuevo')),
       distinctUntilChanged(),
@@ -850,6 +977,75 @@ export class ProductsPage {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.clearSelection());
     void this.load();
     void this.loadCategories();
+    void this.loadShippingPackages();
+  }
+
+  readonly shippingPackages = signal<ShippingPackage[]>([]);
+  readonly shippingPackagesFailed = signal(false);
+  readonly shippingPackageBusy = signal(false);
+  readonly shippingPackageError = signal('');
+  readonly shippingPackageDialog = signal<'create' | 'manage' | null>(null);
+  readonly editingShippingPackage = signal<string | undefined>(undefined);
+  private readonly selectShippingPackageOnSave = signal(true);
+  readonly shippingDimensionsHelp = 'Mide el producto con su embalaje, tal como se enviará. Estas dimensiones se usan para calcular el costo del envío.';
+  readonly dimensionFactors = { cm: 1, in: 2.54 } as const;
+  readonly weightFactors = { kg: 1, g: 0.001, oz: 0.028349523125, lb: 0.45359237 } as const;
+  readonly productDimensionUnit = signal<keyof ProductsPage['dimensionFactors']>('cm');
+  readonly productWeightUnit = signal<keyof ProductsPage['weightFactors']>('kg');
+  readonly packageDimensionUnit = signal<keyof ProductsPage['dimensionFactors']>('cm');
+  readonly packageWeightUnit = signal<keyof ProductsPage['weightFactors']>('kg');
+  readonly shippingPackageForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.maxLength(80)]],
+    length: [0, [Validators.required, Validators.min(0.1), Validators.max(10000)]],
+    width: [0, [Validators.required, Validators.min(0.1), Validators.max(10000)]],
+    height: [0, [Validators.required, Validators.min(0.1), Validators.max(10000)]],
+    weight: [0, [Validators.required, Validators.min(0), Validators.max(1000)]],
+    isDefault: [false],
+  });
+  readonly shippingCountries = (() => {
+    const names = new Intl.DisplayNames(['es'], { type: 'region' });
+    return 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ').map(code => ({ code, name: names.of(code) ?? code })).sort((a,b) => a.name.localeCompare(b.name, 'es'));
+  })();
+  readonly selectedShippingPackage = computed(() => this.shippingPackages().find(p => p.id === this.formValues().shippingPackageId));
+  readonly defaultShippingPackage = computed(() => this.shippingPackages().find(p => p.isDefault));
+  packageDescription(p: ShippingPackage): string { return [p.lengthMm / 10, p.widthMm / 10, p.heightMm / 10].map(n => n.toLocaleString('es-PE')).join(' × ') + ' cm, ' + (p.weightGrams / 1000).toLocaleString('es-PE') + ' kg'; }
+  async loadShippingPackages(): Promise<void> {
+    this.shippingPackagesFailed.set(false);
+    try { this.shippingPackages.set(await this.api.shippingPackages()); } catch { this.shippingPackagesFailed.set(true); }
+  }
+  openShippingPackage(p?: ShippingPackage, selectOnSave = true): void {
+    this.packageDimensionUnit.set('cm');
+    this.packageWeightUnit.set('kg');
+    this.selectShippingPackageOnSave.set(selectOnSave);
+    this.editingShippingPackage.set(p?.id);
+    this.shippingPackageError.set('');
+    this.shippingPackageForm.reset({ name: p?.name ?? '', length: (p?.lengthMm ?? 0) / 10, width: (p?.widthMm ?? 0) / 10, height: (p?.heightMm ?? 0) / 10, weight: (p?.weightGrams ?? 0) / 1000, isDefault: p?.isDefault ?? false });
+    this.shippingPackageDialog.set('create');
+  }
+  async saveShippingPackage(): Promise<void> {
+    if (this.shippingPackageBusy()) return;
+    this.shippingPackageForm.markAllAsTouched();
+    if (this.shippingPackageForm.invalid || !this.shippingPackageForm.controls.name.value.trim()) return;
+    this.shippingPackageBusy.set(true); this.shippingPackageError.set('');
+    const v = this.shippingPackageForm.getRawValue();
+    try {
+      const p = await this.api.saveShippingPackage({ name: v.name.trim(), lengthMm: Math.round(v.length * 10), widthMm: Math.round(v.width * 10), heightMm: Math.round(v.height * 10), weightGrams: Math.round(v.weight * 1000), isDefault: v.isDefault }, this.editingShippingPackage());
+      this.shippingPackages.update(items => [...items.filter(item => item.id !== p.id).map(item => p.isDefault ? { ...item, isDefault: false } : item), p]);
+      await this.loadShippingPackages();
+      if (this.selectShippingPackageOnSave()) {
+        this.productForm.controls.shippingPackageId.setValue(p.id);
+        this.productForm.markAsDirty();
+        this.shippingPackageDialog.set(null);
+      } else { this.shippingPackageDialog.set('manage'); }
+    } catch { this.shippingPackageError.set('No pudimos guardar el embalaje. Inténtalo de nuevo.'); }
+    finally { this.shippingPackageBusy.set(false); }
+  }
+  async deleteShippingPackage(p: ShippingPackage): Promise<void> {
+    if (this.shippingPackageBusy() || !await this.confirmDialog.confirm({ title: 'Eliminar embalaje', message: 'Los productos que lo utilizan pasarán al embalaje predeterminado de la tienda.', confirmLabel: 'Eliminar' })) return;
+    this.shippingPackageBusy.set(true);
+    try { await this.api.removeShippingPackage(p.id); if (this.productForm.controls.shippingPackageId.value === p.id) { this.productForm.controls.shippingPackageId.setValue(''); this.productForm.markAsDirty(); } await this.loadShippingPackages(); }
+    catch { this.shippingPackageError.set('No pudimos eliminar el embalaje.'); }
+    finally { this.shippingPackageBusy.set(false); }
   }
 
   async load(): Promise<void> {
@@ -875,7 +1071,13 @@ export class ProductsPage {
   }
 
   openCreate(kind: ProductKind = 'PRODUCT'): void {
+    this.closeDescriptionSuggestion();
     this.editingId.set(null);
+    this.editingVersion.set(null);
+    this.contentPolicyOpen.set(false);
+    this.contentPolicy.set(null);
+    this.contentPolicyError.set('');
+    this.editorHeaderScrolled.set(false);
     this.handleLocked.set(false);
     this.showHandle.set(false);
     this.variantsEnabled.set(false);
@@ -890,7 +1092,6 @@ export class ProductsPage {
     this.resetVariantView();
     this.categoryId.set('');
     this.categoryDetail.set(null);
-    this.categoryPickerOpen.set(false);
     this.categoryBrowseId.set(null);
     this.categorySearch.set('');
     this.attributeValues.set({});
@@ -899,9 +1100,10 @@ export class ProductsPage {
     this.pickerQuery.set('');
     this.customEntryDraft.set('');
     this.categoryMetafieldsOpen.set(true);
-    this.productMetafieldsOpen.set(false);
+    this.closeProductMetafieldDialog();
     this.variantMetafieldsOpen.set(false);
     this.seoOpen.set(false);
+    if (this.storeActive() && !this.editorStoreUrl()) void this.loadEditorStoreUrl();
     this.productMetafields.set([]);
     this.tags.set([]);
     this.tagDraft.set('');
@@ -912,6 +1114,7 @@ export class ProductsPage {
     this.components.set([]);
     this.errorMessage.set(null);
     this.exportWarning.set(null);
+    this.savedShortDescription = '';
     this.productForm.reset({
       audience: '',
       attributesText: '',
@@ -953,6 +1156,8 @@ export class ProductsPage {
       vendor: '',
       sku: '',
       line: '',
+      shippingPackageId: '',
+      countryOfOrigin: '',
       weightKg: null,
       lengthCm: null,
       widthCm: null,
@@ -975,7 +1180,11 @@ export class ProductsPage {
   }
 
   openEdit(product: ProductDto): void {
-    if (this.channelFlags(product).store && !this.editorStoreUrl()) {
+    this.contentPolicyOpen.set(false);
+    this.contentPolicy.set(null);
+    this.closeDescriptionSuggestion();
+    this.editorStoreUrl.set(null);
+    if (this.storeActive()) {
       void this.loadEditorStoreUrl();
     }
     this.editingId.set(product.id);
@@ -1003,6 +1212,7 @@ export class ProductsPage {
     this.components.set(
       (product.components ?? []).map((row) => ({ productId: row.componentId, quantity: row.quantity })),
     );
+    this.savedShortDescription = product.descriptionShort ?? '';
     this.productForm.reset({
       sku: product.sku ?? '',
       line: product.line ?? '',
@@ -1058,6 +1268,8 @@ export class ProductsPage {
       taxable: product.taxable ?? true,
       brand: product.brand ?? '',
       vendor: product.vendor ?? '',
+      shippingPackageId: product.shippingPackageId ?? '',
+      countryOfOrigin: product.countryOfOrigin ?? '',
       weightKg: kgFromGrams(product.weightGrams),
       lengthCm: cmFromMm(product.lengthMm),
       widthCm: cmFromMm(product.widthMm),
@@ -1073,9 +1285,9 @@ export class ProductsPage {
     this.tags.set([...(product.tags ?? [])]);
     this.tagDraft.set('');
     this.productMetafields.set(normalizeMetafieldDrafts(product.metafields));
-    this.productMetafieldsOpen.set(false);
+    this.closeProductMetafieldDialog();
     this.variantMetafieldsOpen.set(false);
-    this.seoOpen.set(Boolean(product.seoTitle || product.seoDescription));
+    this.seoOpen.set(false);
     const variants = product.variants ?? [];
     this.variantDrafts.set(variants.map((variant) => ({
       id: variant.id, sku: variant.sku ?? '', options: readOptions(variant),
@@ -1089,20 +1301,25 @@ export class ProductsPage {
       const values = optionValues.get(option.name) ?? new Set<string>();
       values.add(option.value); optionValues.set(option.name, values);
     }
-    const definitionColors = new Map<string, Record<string, string>>();
+    const orderedAxes: VariantAxis[] = [];
+    const storedOptionNames = new Map([...optionValues.keys()].map(name => [name.trim().toLocaleLowerCase('es'), name]));
     for (const definition of product.optionDefinitions ?? []) {
+      const name = storedOptionNames.get(definition.name.trim().toLocaleLowerCase('es')) ?? definition.name;
+      const current = optionValues.get(name);
+      if (!current) continue;
       const colors: Record<string, string> = {};
+      const values: string[] = [];
       for (const entry of definition.values) {
         const row = typeof entry === 'string' ? { value: entry } : entry;
-        if (row.color) colors[row.value.trim()] = row.color;
+        const value = row.value.trim();
+        if (row.color) colors[value] = row.color;
+        if (current.delete(value)) values.push(value);
       }
-      definitionColors.set(definition.name.trim().toLocaleLowerCase('es'), colors);
+      orderedAxes.push({ name, values: [...values, ...current].join('\n'), colors });
+      optionValues.delete(name);
     }
-    this.axes.set([...optionValues].map(([name, values]) => ({
-      name,
-      values: [...values].join('\n'),
-      colors: definitionColors.get(name.trim().toLocaleLowerCase('es')) ?? {},
-    })));
+    this.axes.set([...orderedAxes, ...[...optionValues].map(([name, values]) => ({ name, values: [...values].join('\n') }))]);
+    if (orderedAxes.length) this.variantDrafts.update(drafts => orderVariantDrafts(this.axes(), drafts));
     this.axesPending.set(false);
     this.resetVariantView();
     this.categoryId.set(product.categoryId ?? '');
@@ -1139,12 +1356,74 @@ export class ProductsPage {
     this.draftDirty.set(false);
     this.productForm.markAsPristine();
     this.editorOpen.set(true);
+    void this.loadContentPolicy(product.id);
+  }
+
+  async openContentPolicy(): Promise<void> {
+    const id = this.editingId();
+    if (!id) return;
+    this.contentPolicyOpen.set(true);
+    await this.loadContentPolicy(id);
+  }
+
+  private async loadContentPolicy(id: string): Promise<void> {
+    const request = ++this.contentPolicyRequest;
+    this.contentPolicyError.set('');
+    this.contentPolicyLoading.set(true);
+    try {
+      const policy = await this.api.getContentPolicy(id);
+      if (request === this.contentPolicyRequest && this.editingId() === id) this.contentPolicy.set(policy);
+    } catch {
+      if (request === this.contentPolicyRequest && this.editingId() === id) {
+        this.contentPolicyError.set('No se pudo cargar el origen del contenido.');
+      }
+    } finally {
+      if (request === this.contentPolicyRequest) this.contentPolicyLoading.set(false);
+    }
+  }
+
+  closeContentPolicy(): void {
+    if (!this.saving()) this.contentPolicyOpen.set(false);
+  }
+
+  async setContentFieldMode(field: CatalogContentField, mode: string): Promise<void> {
+    if (mode !== 'inherit' && mode !== 'local' && mode !== 'source' && mode !== 'restoreLocal') return;
+    const action: CatalogFieldAction = mode;
+    const id = this.editingId();
+    const productVersion = this.editingVersion();
+    const policy = this.contentPolicy();
+    if (!id || !productVersion || !policy || !this.auth.isManager() || this.productForm.dirty || this.editorPending() || this.saving()) return;
+    if (action === 'source' && !await this.confirmDialog.confirm({
+      title: 'Usar el valor de la tienda externa',
+      message: `Se reemplazará el valor de «${this.contentFieldLabels[field]}» por la última versión sincronizada.`,
+      confirmLabel: 'Usar valor externo',
+    })) return;
+    if (this.editingId() !== id || this.productForm.dirty || this.editorPending() || this.saving()) return;
+    this.saving.set(true);
+    this.contentPolicyError.set('');
+    try {
+      const next = await this.api.updateContentPolicy(id, { field, mode: action, productVersion, sourceVersion: policy.sourceVersion });
+      if (action === 'source' || action === 'restoreLocal') {
+        const product = await this.api.getById(id);
+        this.products.update(items => items.map(item => item.id === id ? product : item));
+        this.openEdit(product);
+        this.contentPolicyOpen.set(true);
+      }
+      this.contentPolicy.set(next);
+    } catch (error) {
+      const message = error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
+        ? error.error.message
+        : 'No se pudo actualizar el origen del contenido.';
+      this.contentPolicyError.set(message);
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   private async loadEditorStoreUrl(): Promise<void> {
     try {
       const store = await this.injector.get(StoreApiService).get();
-      this.editorStoreUrl.set(store.url);
+      this.editorStoreUrl.set(store.availability.public && store.storefront.status === 'PUBLISHED' ? store.url : null);
     } catch {
       this.editorStoreUrl.set(null);
     }
@@ -1183,6 +1462,29 @@ export class ProductsPage {
     this.touchEditor();
   }
 
+  async createAfterEditing(): Promise<void> {
+    const productId = this.editingId();
+    if (!productId || this.saving() || this.deleting() || this.uploading()) return;
+    if (this.productForm.dirty || this.editorPending()) {
+      const confirmed = await this.confirmDialog.confirm({
+        title: '¿Descartar los cambios y agregar un producto?',
+        message: 'Se perderán los cambios sin guardar del producto actual.',
+        confirmLabel: 'Descartar y continuar',
+        cancelLabel: 'Seguir editando',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
+    if (this.editingId() !== productId || this.saving() || this.deleting() || this.uploading()) return;
+    this.openCreate();
+    afterNextRender(() => {
+      if (!this.editorOpen() || this.editingId()) return;
+      const scroll = this.host.nativeElement.querySelector<HTMLElement>('.publish-frame__scroll');
+      if (scroll) scroll.scrollTop = 0;
+      scroll?.querySelector<HTMLInputElement>('input[formControlName="name"]')?.focus({ preventScroll: true });
+    }, { injector: this.injector });
+  }
+
   async archiveEditedProduct(): Promise<void> {
     const product = this.editedProduct();
     if (!product || this.editorPending() || this.saving() || this.deleting() || this.uploading()) return;
@@ -1206,9 +1508,44 @@ export class ProductsPage {
     }
   }
 
+  readonly editorHeaderScrolled = signal(false);
+  private saveAttention?: Animation;
+
+  canLeaveEditor(): boolean {
+    if (!this.editorOpen()) return true;
+    const pending = this.productForm.dirty || this.editorPending();
+    if (!pending && !this.saving() && !this.uploading() && !this.deleting()) return true;
+
+    const capsule = this.host.nativeElement.querySelector<HTMLElement>('.publish-frame__save .ds-action-bar');
+    if (capsule) {
+      const action = capsule.querySelector<HTMLButtonElement>('button[type="submit"]:enabled')
+        ?? capsule.querySelector<HTMLButtonElement>('button:enabled');
+      action?.focus({ preventScroll: true });
+      const reducedMotion = capsule.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.saveAttention?.cancel();
+      if (!reducedMotion) {
+        this.saveAttention = capsule.animate?.(
+          [0, -6, 6, -4, 4, 0].map(offset => ({ translate: `${offset}px` })),
+          { duration: 360, easing: 'ease-out' },
+        );
+      }
+    }
+    return false;
+  }
+
+  updateEditorHeader(heading: HTMLElement, event: Event): void {
+    const scroll = event.currentTarget as HTMLElement;
+    const header = scroll.querySelector('ds-page-header');
+    if (header) {
+      this.editorHeaderScrolled.set(heading.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom);
+    }
+  }
+
   closeEditor(): void {
     if (this.saving() || this.uploading()) return;
+    this.closeDescriptionSuggestion();
     this.variantPhotoTarget.set(null);
+    this.editorHeaderScrolled.set(false);
     this.editorOpen.set(false);
     this.editingId.set(null);
     this.variantDrafts.set([]);
@@ -1244,6 +1581,20 @@ export class ProductsPage {
     this.setCategory('');
   }
 
+  setInventoryTracking(tracked: boolean): void {
+    const control = this.productForm.controls.stockUnlimited;
+    control.markAsDirty();
+    control.setValue(!tracked);
+  }
+
+  stepInventoryQuantity(delta: -1 | 1): void {
+    const control = this.productForm.controls.stockQty;
+    const quantity = Math.max(0, Math.trunc(Number(control.value) || 0) + delta);
+    if (quantity === control.value) return;
+    control.markAsDirty();
+    control.setValue(quantity);
+  }
+
   toggleSet(enabled: boolean): void {
     this.setEnabled.set(enabled);
     this.touchEditor();
@@ -1268,6 +1619,31 @@ export class ProductsPage {
   removeComponent(index: number): void {
     this.components.update((list) => list.filter((_, i) => i !== index));
     this.touchEditor();
+  }
+
+  openMediaLibrary(): void {
+    this.mediaLibrarySearch.set('');
+    this.mediaLibrarySelection.set(new Set());
+  }
+
+  toggleLibraryPhoto(url: string, checked: boolean): void {
+    const selection = new Set(this.mediaLibrarySelection());
+    if (!checked) selection.delete(url);
+    else if (selection.size < this.maxMedia - this.media().length) selection.add(url);
+    this.mediaLibrarySelection.set(selection);
+  }
+
+  applyLibraryPhotos(): void {
+    const selected = this.mediaLibrarySelection();
+    if (!selected?.size) return;
+    const photos = this.availableLibraryPhotos();
+    const additions: MediaDraft[] = [];
+    for (const url of selected) {
+      const photo = photos.get(url);
+      if (photo) additions.push({ url, kind: 'image', alt: photo.alt, caption: '' });
+    }
+    this.media.update(current => [...current, ...additions.slice(0, this.maxMedia - current.length)]);
+    this.mediaLibrarySelection.set(null);
   }
 
   updateMedia(index: number, patch: Partial<MediaDraft>): void {
@@ -1342,11 +1718,24 @@ export class ProductsPage {
     this.mediaDropTargetIndex.set(null);
   }
 
+  onMediaFileDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }
+
+  onMediaFilesDropped(event: DragEvent): void {
+    event.preventDefault();
+    void this.uploadProductImages(Array.from(event.dataTransfer?.files ?? []));
+  }
+
   async onFiles(input: HTMLInputElement): Promise<void> {
-    if (this.saving() || this.deleting() || this.uploading()) return;
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (!files.length) return;
+    await this.uploadProductImages(files);
+  }
+
+  private async uploadProductImages(files: File[]): Promise<void> {
+    if (!files.length || this.saving() || this.deleting() || this.uploading()) return;
     const room = MAX_MEDIA - this.media().length;
     if (room <= 0) {
       this.errorMessage.set(`Máximo ${MAX_MEDIA} fotos por producto.`);
@@ -1386,8 +1775,79 @@ export class ProductsPage {
   }
   updateVariantStock(index: number, value: string): void { this.updateVariant(index, { stockQty: value.trim() ? Number(value) : null }); }
 
+  stepVariantStock(index: number, delta: number): void {
+    const variant = this.variantDrafts()[index];
+    const stock = variant.stockQty ?? this.formValues().stockQty ?? 0;
+    this.updateVariant(index, { stockQty: Math.max(0, Math.trunc(stock) + delta) });
+  }
+
   onHandleInput(): void {
     this.handleLocked.set(true);
+  }
+
+  readonly descriptionSuggestionOpen = signal(false);
+  readonly descriptionInstruction = signal('');
+  private descriptionRequest = 0;
+  readonly descriptionGenerating = signal(false);
+  readonly descriptionSuggestion = signal('');
+  readonly descriptionGenerationError = signal('');
+  readonly detailedDescriptionLimit = 5000 - RICH_TEXT_PREFIX.length;
+  setDescriptionContent(value: string): void {
+    const control = this.productForm.controls.descriptionFull;
+    control.setValue(value);
+    control.markAsDirty();
+  }
+
+  async generateDescription(instruction: string, tone: string): Promise<void> {
+    if (this.descriptionGenerating()) return;
+    const { name, descriptionShort } = this.productForm.getRawValue();
+    if (!name.trim() || !instruction.trim()) {
+      this.descriptionGenerationError.set('Escribe el nombre del producto y los detalles que quieres destacar.');
+      return;
+    }
+    const request = ++this.descriptionRequest;
+    this.descriptionGenerating.set(true);
+    this.descriptionSuggestion.set('');
+    this.descriptionGenerationError.set('');
+    try {
+      const data = JSON.stringify({ producto: name.trim(), descripción: descriptionShort.trim(), detalles: instruction.trim(), tono: tone });
+      const prompt = 'Redacta solo la descripción detallada de este producto en español, en dos párrafos breves y texto plano. Usa únicamente los datos aportados. No inventes atributos, precios, inventario ni garantías. Datos: ' + data;
+      const reply = await this.injector.get(ConsoleAssistantApiService).reply(prompt, [], 'products');
+      if (!reply.text.trim() || reply.status === 'Ago no está disponible temporalmente') throw new Error('Draft unavailable');
+      if (request === this.descriptionRequest && this.descriptionSuggestionOpen()) this.descriptionSuggestion.set(reply.text.trim().slice(0, this.detailedDescriptionLimit));
+    } catch {
+      if (request === this.descriptionRequest && this.descriptionSuggestionOpen()) this.descriptionGenerationError.set('No pudimos generar el texto. Inténtalo de nuevo.');
+    } finally {
+      if (request === this.descriptionRequest) this.descriptionGenerating.set(false);
+    }
+  }
+
+  toggleDescriptionSuggestion(): void {
+    if (this.descriptionSuggestionOpen()) this.closeDescriptionSuggestion(true);
+    else this.openDescriptionSuggestion();
+  }
+
+  openDescriptionSuggestion(): void {
+    this.descriptionSuggestion.set('');
+    this.descriptionGenerationError.set('');
+    this.descriptionSuggestionOpen.set(true);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#product-description-instruction')?.focus(), { injector: this.injector });
+  }
+
+  closeDescriptionSuggestion(restoreFocus = false): void {
+    this.descriptionRequest += 1;
+    this.descriptionGenerating.set(false);
+    this.descriptionInstruction.set('');
+    this.descriptionSuggestionOpen.set(false);
+    if (restoreFocus) this.host.nativeElement.querySelector<HTMLElement>('ds-rich-editor .rich-generate')?.focus();
+  }
+
+  useDescriptionSuggestion(): void {
+    if (!this.descriptionSuggestion()) return;
+    const control = this.productForm.controls.descriptionFull;
+    control.markAsDirty();
+    control.setValue(this.descriptionSuggestion());
+    this.closeDescriptionSuggestion(true);
   }
 
   openHandleEditor(): void {
@@ -1400,6 +1860,22 @@ export class ProductsPage {
     if (enabled && this.variantDrafts().length === 0) {
       this.addVariant();
     }
+  }
+
+  focusVariantOption(index: number): void {
+    afterNextRender(() => {
+      const input = this.host.nativeElement.querySelector<HTMLInputElement>(`#product-axis-${index}`);
+      const editor = input?.closest('details');
+      if (editor) editor.open = true;
+      input?.focus();
+    }, { injector: this.injector });
+  }
+
+  finishVariantOption(editor: HTMLDetailsElement, summary: HTMLElement): void {
+    this.generateVariants();
+    if (this.variantError()) return;
+    editor.open = false;
+    summary.focus();
   }
 
   async loadCategories(): Promise<void> {
@@ -1417,16 +1893,13 @@ export class ProductsPage {
     const selected = this.selectedCategory();
     this.categoryBrowseId.set(selected?.parentId ?? null);
     this.categorySearch.set('');
-    this.categoryPickerOpen.set(true);
   }
 
-  closeCategoryPicker(): void {
-    this.categoryPickerOpen.set(false);
-    this.categorySearch.set('');
+  categoryAncestorPath(category: CatalogCategory): string {
+    return category.path.filter(item => item.id !== category.id).map(item => item.name).join(' › ');
   }
 
-  browseCategoryChildren(category: CatalogCategory, event?: Event): void {
-    event?.stopPropagation();
+  browseCategoryChildren(category: CatalogCategory): void {
     this.categoryBrowseId.set(category.id);
     this.categorySearch.set('');
   }
@@ -1444,7 +1917,6 @@ export class ProductsPage {
     this.pickerQuery.set('');
     this.customEntryDraft.set('');
     this.categoryMetafieldsOpen.set(true);
-    this.closeCategoryPicker();
     this.touchEditor();
     if (!id) {
       this.categoryDetail.set(null);
@@ -1498,23 +1970,59 @@ export class ProductsPage {
     if (!this.categoryMetafieldsOpen()) this.closeAttributePicker();
   }
 
-  toggleProductMetafields(): void {
-    this.productMetafieldsOpen.update((open) => !open);
-  }
-
   toggleVariantMetafields(): void {
     this.variantMetafieldsOpen.update((open) => !open);
+  }
+
+  openEditorPublication(): void {
+    if (this.editorStatus() !== 'ACTIVE') return;
+    const values = this.formValues();
+    this.editorPublicationDraft.set(new Set(this.publicationChannels().filter(channel => values[channel.field]).map(channel => channel.id)));
+  }
+
+  toggleEditorPublicationChannel(channel: ProductChannelKind, selected: boolean): void {
+    const draft = this.editorPublicationDraft();
+    if (!draft) return;
+    const next = new Set(draft);
+    if (selected) next.add(channel);
+    else next.delete(channel);
+    this.editorPublicationDraft.set(next);
+  }
+
+  toggleAllEditorPublicationChannels(selected: boolean): void {
+    if (!this.editorPublicationDraft()) return;
+    this.editorPublicationDraft.set(new Set(selected ? this.publicationChannels().map(channel => channel.id) : []));
+  }
+
+  applyEditorPublication(): void {
+    const draft = this.editorPublicationDraft();
+    if (!draft || !this.editorPublicationChanged() || this.editorStatus() !== 'ACTIVE') return;
+    const changes: Partial<Record<(typeof PUBLICATION_CHANNELS)[number]['field'], boolean>> = {};
+    for (const { id, field } of this.publicationChannels()) changes[field] = draft.has(id);
+    this.productForm.markAsDirty();
+    this.productForm.patchValue(changes);
+    this.editorPublicationDraft.set(null);
   }
 
   toggleSeo(): void {
     this.seoOpen.update((open) => !open);
   }
 
-  addProductMetafield(): void {
+  closeProductMetafieldDialog(): void {
+    this.productMetafieldDialog.set(false);
+    this.productMetafieldError.set('');
+  }
+
+  addProductMetafield(key: string, value: string): void {
     if (this.productMetafields().length >= 50) return;
-    this.productMetafields.update((list) => [...list, { key: '', value: '' }]);
-    this.productMetafieldsOpen.set(true);
+    const [field] = normalizeMetafieldDrafts([{ key, value }]);
+    if (!field) {
+      this.productMetafieldError.set('Ingresa una clave con letras o números y un valor.');
+      return;
+    }
+    this.productMetafields.update((list) => [...list, field]);
     this.touchEditor();
+    this.closeProductMetafieldDialog();
   }
 
   updateProductMetafield(index: number, patch: Partial<ProductMetafield>): void {
@@ -1572,8 +2080,10 @@ export class ProductsPage {
 
   activateMetafield(key: string): void {
     this.activeMetafieldKeys.update((keys) => (keys.includes(key) ? keys : [...keys, key]));
-    this.openAttributePicker(key);
     this.touchEditor();
+    afterNextRender(() => {
+      this.attributeMenus().find(menu => menu.menuId() === 'product-attribute-' + key)?.show();
+    }, { injector: this.injector });
   }
 
   clearMetafield(key: string): void {
@@ -1737,6 +2247,44 @@ export class ProductsPage {
   }
 
   axisValues(axis: VariantAxis): string[] { return axis.values.split(/[\n,]/); }
+  variantAxisValues(name: string): string[] {
+    return this.axisValues(this.axes().find(axis => axis.name === name) ?? { name, values: '' }).map(value => value.trim()).filter(Boolean);
+  }
+
+  variantValuePlaceholder(name: string): string {
+    const normalized = name.trim().normalize('NFKC').toLocaleLowerCase('es');
+    if (['color', 'colour', 'colores', 'colors'].includes(normalized)) {
+      return 'Negro';
+    }
+    if (['talla', 'tamaño', 'size'].includes(normalized)) {
+      return 'Mediana';
+    }
+    return 'Valor de opción';
+  }
+
+  moveVariantOption(move: { source: string; target: string }, axisIndex?: number): void {
+    const axes = [...this.axes()];
+    const source = Number(move.source);
+    const target = Number(move.target);
+    const axis = axisIndex === undefined ? undefined : axes[axisIndex];
+    if (axis) {
+      const values = this.axisValues(axis);
+      if (values[source] === undefined || values[target] === undefined) return;
+      values.splice(target, 0, ...values.splice(source, 1));
+      axes[axisIndex!] = { ...axis, values: values.join('\n') };
+    } else {
+      if (!axes[source] || !axes[target]) return;
+      axes.splice(target, 0, ...axes.splice(source, 1));
+    }
+    this.axes.set(axes);
+    this.variantDrafts.update(drafts => orderVariantDrafts(axes, drafts));
+    this.variantPage.set(0);
+    this.touchEditor();
+    const handleId = axisIndex === undefined ? `variant-axis-grip-${target}` : `variant-value-grip-${axisIndex}-${target}`;
+    afterNextRender(() => {
+      this.host.nativeElement.querySelector<HTMLButtonElement>(`#${handleId}`)?.focus({ preventScroll: true });
+    }, { injector: this.injector });
+  }
 
   updateAxisValue(axisIndex: number, valueIndex: number, value: string): void {
     const axis = this.axes()[axisIndex];
@@ -1752,9 +2300,11 @@ export class ProductsPage {
     this.updateAxis(axisIndex, { values: values.join('\n'), colors });
   }
 
-  addAxisValue(index: number): void {
+  addAxisValue(index: number, value: string): void {
     const axis = this.axes()[index];
-    if (this.axisValues(axis).length < 50) this.updateAxis(index, { values: `${axis.values}\n` });
+    if (!value.trim() || this.axisValues(axis).length >= 50) return;
+    this.updateAxis(index, { values: `${axis.values}\n${value.trim()}` });
+    this.generateVariants();
   }
 
   removeAxisValue(axisIndex: number, valueIndex: number): void {
@@ -1770,9 +2320,58 @@ export class ProductsPage {
   variantLabel(variant: VariantDraft): string { return variant.options.map(o => o.value).join(' / '); }
   variantChildLabel(variant: VariantDraft): string { return variant.options.filter(o => o.name !== this.activeVariantGroup()).map(o => o.value).join(' / ') || this.variantLabel(variant); }
 
-  setVariantGroup(value: string): void { this.variantGroupBy.set(value); this.variantPage.set(0); this.variantGroupsClosed.set({}); }
+  setVariantGroup(value: string): void { this.variantGroupBy.set(value); this.variantPage.set(0); this.variantGroupsOpen.set(new Set()); }
   setVariantQuery(value: string): void { this.variantQuery.set(value); this.variantPage.set(0); }
-  toggleVariantGroup(key: string): void { this.variantGroupsClosed.update(state => ({ ...state, [key]: !state[key] })); }
+  setVariantOptionFilter(name: string, value: string): void {
+    this.variantOptionFilters.update(filters => ({ ...filters, [name]: value }));
+    this.variantPage.set(0);
+    this.variantGroupsOpen.set(new Set());
+  }
+  clearVariantSearch(): void {
+    this.variantQuery.set('');
+    this.variantOptionFilters.set({});
+    this.variantSearchOpen.set(false);
+    this.variantPage.set(0);
+    this.variantGroupsOpen.set(new Set());
+    afterNextRender(() => {
+      this.host.nativeElement.querySelector<HTMLButtonElement>('#variant-search-trigger button')?.focus();
+    }, { injector: this.injector });
+  }
+  toggleVariantSearch(): void {
+    this.variantSearchOpen.update(open => !open);
+    if (!this.variantSearchOpen()) {
+      this.clearVariantSearch();
+      return;
+    }
+    afterNextRender(() => {
+      this.host.nativeElement.querySelector<HTMLInputElement>('#variant-search input')?.focus();
+    }, { injector: this.injector });
+  }
+  toggleVariantGroup(key: string): void {
+    this.variantGroupsOpen.update(current => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  allVariantGroupsOpen(): boolean {
+    const open = this.variantGroupsOpen();
+    return this.variantGroups().length > 0 && this.variantGroups().every(group => open.has(group.key));
+  }
+
+  toggleAllVariantGroups(): void {
+    const keys = this.variantGroups().map(group => group.key);
+    const collapse = this.allVariantGroupsOpen();
+    this.variantGroupsOpen.update(current => {
+      const next = new Set(current);
+      for (const key of keys) {
+        if (collapse) next.delete(key);
+        else next.add(key);
+      }
+      return next;
+    });
+  }
   selectVariantPhoto(url: string | null): void {
     const target = this.variantPhotoTarget();
     if (!target) return;
@@ -1781,9 +2380,76 @@ export class ProductsPage {
     this.variantPhotoTarget.set(null);
   }
 
+  toggleVariantDetails(key: string): void {
+    this.variantDetailsOpen.update(current => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
   private resetVariantView(): void {
-    this.variantGroupBy.set(''); this.variantQuery.set(''); this.variantGroupsClosed.set({});
+    this.variantDetailsOpen.set(new Set());
+    this.selectedVariantKeys.set(new Set());
+    this.showSelectedVariantsOnly.set(false);
+    this.variantSearchOpen.set(false); this.variantOptionFilters.set({});
+    this.variantGroupBy.set(''); this.variantQuery.set(''); this.variantGroupsOpen.set(new Set());
     this.variantPhotoTarget.set(null); this.variantError.set(null);
+  }
+
+  selectVariantRows(rows: VariantRow[], checked: boolean): void {
+    this.selectedVariantKeys.update(current => {
+      const next = new Set(current);
+      for (const row of rows) checked ? next.add(row.key) : next.delete(row.key);
+      return next;
+    });
+    if (this.showSelectedVariantsOnly()) {
+      this.variantPage.set(Math.min(this.variantPage(), this.variantPageCount() - 1));
+      if (!this.selectedVariantRows().length) this.setShowSelectedVariantsOnly(false);
+    }
+  }
+
+  selectedCountFor(rows: VariantRow[]): number {
+    return rows.filter(row => this.selectedVariantKeys().has(row.key)).length;
+  }
+
+  clearVariantSelection(): void {
+    this.selectedVariantKeys.set(new Set());
+    this.setShowSelectedVariantsOnly(false);
+  }
+
+  applySelectedVariantPrice(input: HTMLInputElement): boolean {
+    if (!input.value || !input.reportValidity()) return false;
+    this.editSelectedVariants({ price: input.valueAsNumber, priceInherited: false });
+    return true;
+  }
+
+  editSelectedVariantImages(remove = false): void {
+    const rows = this.selectedVariantRows();
+    if (remove) {
+      this.editSelectedVariants({ imageUrl: null });
+    } else {
+      this.variantPhotoTarget.set({ indexes: rows.map(row => row.index), label: 'Variantes seleccionadas' });
+    }
+  }
+
+  editSelectedVariants(patch: Partial<VariantDraft>): void {
+    const indexes = new Set(this.selectedVariantRows().map(row => row.index));
+    this.variantDrafts.update(rows => rows.map((row, index) => indexes.has(index) ? { ...row, ...patch } : row));
+    this.touchEditor();
+  }
+
+  async removeSelectedVariants(): Promise<void> {
+    const selection = this.selectedVariantRows();
+    if (!await this.confirmDialog.confirm({
+      title: 'Eliminar variantes seleccionadas',
+      message: 'La eliminación se aplica al guardar el producto.',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    })) return;
+    this.selectVariantRows(selection, false);
+    for (const row of [...selection].reverse()) this.removeVariant(row.index);
   }
 
   addVariant(): void {
@@ -2160,8 +2826,19 @@ export class ProductsPage {
     this.touchEditor();
   }
 
-  onVariantPriceInput(index: number, value: string): void {
-    this.updateVariant(index, { price: Number(value || 0), priceInherited: false });
+  commitVariantPrice(indexes: number[], input: HTMLInputElement, previousPrice: number | null): void {
+    const text = input.value.trim();
+    const price = /^[0-9]+(?:[,.][0-9]{1,2})?$/.test(text) ? Number(text.replace(',', '.')) : NaN;
+    if (Number.isFinite(price) && Number.isSafeInteger(Math.round(price * 100))) {
+      if (price !== previousPrice) {
+        const targets = new Set(indexes);
+        this.variantDrafts.update(rows => rows.map((row, index) => targets.has(index) ? { ...row, price, priceInherited: false } : row));
+        this.touchEditor();
+      }
+      input.value = price.toFixed(2).replace('.', ',');
+    } else {
+      input.value = previousPrice?.toFixed(2).replace('.', ',') ?? '';
+    }
   }
 
   removeMediaUrl(index: number): void {
@@ -2172,22 +2849,99 @@ export class ProductsPage {
     this.touchEditor();
   }
 
-  onCategoryDraftInput(value: string): void {
-    this.categoryDraft.set(value);
+  classificationValue(field: 'kind' | 'vendor' | 'brand' | 'line'): string {
+    return this.formValues()[field];
   }
 
-  addCategoryFromDraft(): void {
-    const value = this.categoryDraft().trim();
+  classificationOptions(field: 'kind' | 'vendor' | 'brand' | 'line', query: string): { value: string; label: string }[] {
+    const search = normalizeCatalogSearch(query.trim());
+    if (field === 'kind') {
+      return [...CREATE_KINDS.values()]
+        .map(value => ({ value, label: this.kindLabel(value) }))
+        .filter(option => normalizeCatalogSearch(option.label).includes(search));
+    }
+    const values = new Map<string, string>();
+    for (const candidate of [this.formValues()[field], ...this.products().map(product => product[field] ?? '')]) {
+      const value = candidate.trim();
+      const key = normalizeCatalogSearch(value);
+      if (value && key.includes(search) && !values.has(key)) values.set(key, value);
+    }
+    const options = [...values.values()].sort((a, b) => a.localeCompare(b, 'es')).map(value => ({ value, label: value }));
+    return search ? options : [{ value: '', label: field === 'vendor' ? 'Ninguno' : 'Ninguna' }, ...options];
+  }
+
+  hasClassificationOption(options: readonly { value: string }[], query: string): boolean {
+    const search = normalizeCatalogSearch(query);
+    return options.some(option => normalizeCatalogSearch(option.value) === search);
+  }
+
+  selectClassification(field: 'kind' | 'vendor' | 'brand' | 'line', value: string, picker: DsMenuComponent): void {
+    if (field === 'kind') {
+      const kind = [...CREATE_KINDS.values()].find(option => option === value);
+      if (kind && kind !== this.productForm.controls.kind.value) {
+        this.productForm.controls.kind.markAsDirty();
+        this.setKind(kind);
+      }
+    } else {
+      const control = this.productForm.controls[field];
+      if (value.length <= (field === 'brand' ? 60 : 80) && value !== control.value) {
+        control.markAsDirty();
+        control.setValue(value);
+      }
+    }
+    picker.close();
+  }
+
+  organizationMatches(kind: 'collection' | 'tag', query: string): string[] {
+    const values = this.products().flatMap(product => kind === 'collection' ? product.categories : (product.tags ?? []));
+    const selected = kind === 'collection' ? this.categoryChips() : this.tags();
+    const search = normalizeCatalogSearch(query.trim());
+    return [...new Set([...values, ...selected])]
+      .filter(value => normalizeCatalogSearch(value).includes(search))
+      .sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  navigateOrganizationResults(event: KeyboardEvent, results: HTMLElement): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const options = Array.from(results.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    if (!options.length) return;
+    event.preventDefault();
+    const index = options.indexOf(event.target as HTMLButtonElement);
+    const next = event.key === 'ArrowDown'
+      ? (index + 1) % options.length
+      : index <= 0 ? options.length - 1 : index - 1;
+    options[next]?.focus();
+  }
+
+  submitOrganizationValue(kind: 'collection' | 'tag', canCreate: boolean, picker: DsMenuComponent): void {
+    if (!canCreate) return;
+    if (kind === 'collection') this.addCategoryFromDraft();
+    else this.addTagFromDraft();
+    picker.close();
+  }
+
+  toggleOrganizationValue(kind: 'collection' | 'tag', value: string): void {
+    if (kind === 'collection') {
+      if (this.categoryChips().includes(value)) this.removeCategory(value);
+      else this.addCategoryFromDraft(value);
+    } else {
+      if (this.tags().includes(value)) this.removeTag(value);
+      else this.addTagFromDraft(value);
+    }
+  }
+
+  addCategoryFromDraft(draft = this.categoryDraft()): void {
+    const value = draft.trim();
     if (!value) return;
     const current = this.parseCategories(
       this.productForm.controls.categoriesText.value,
     );
-    if (!current.includes(value)) {
+    if (current.length < 12 && !current.includes(value)) {
       this.productForm.controls.categoriesText.setValue(
         [...current, value].join(', '),
       );
     }
-    this.categoryDraft.set('');
+    if (draft === this.categoryDraft()) this.categoryDraft.set('');
   }
 
   removeCategory(category: string): void {
@@ -2201,12 +2955,8 @@ export class ProductsPage {
     return this.parseCategories(this.formValues().categoriesText);
   }
 
-  onTagDraftInput(value: string): void {
-    this.tagDraft.set(value);
-  }
-
-  addTagFromDraft(): void {
-    const raw = this.tagDraft().trim().replace(/\s+/g, ' ');
+  addTagFromDraft(draft = this.tagDraft()): void {
+    const raw = draft.trim().replace(/\s+/g, ' ');
     if (!raw) return;
     const key = raw.toLocaleLowerCase('es');
     if (this.tags().some((tag) => tag.toLocaleLowerCase('es') === key)) {
@@ -2215,7 +2965,7 @@ export class ProductsPage {
     }
     if (this.tags().length >= 50) return;
     this.tags.update((list) => [...list, raw.slice(0, 40)]);
-    this.tagDraft.set('');
+    if (draft === this.tagDraft()) this.tagDraft.set('');
     this.touchEditor();
   }
 
@@ -2234,6 +2984,8 @@ export class ProductsPage {
     taxable: boolean;
     brand: string;
     vendor: string;
+    shippingPackageId: string;
+    countryOfOrigin: string;
     weightKg: number | null;
     lengthCm: number | null;
     widthCm: number | null;
@@ -2265,6 +3017,8 @@ export class ProductsPage {
       brand: values.brand.trim() || null,
       vendor: values.vendor.trim() || null,
       tags: this.tags(),
+      shippingPackageId: physical ? values.shippingPackageId || null : null,
+      countryOfOrigin: physical ? values.countryOfOrigin || null : null,
       weightGrams: physical ? gramsFromKg(values.weightKg) : null,
       lengthMm: physical ? mmFromCm(values.lengthCm) : null,
       widthMm: physical ? mmFromCm(values.widthCm) : null,

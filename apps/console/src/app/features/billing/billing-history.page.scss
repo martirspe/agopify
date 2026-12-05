@@ -5,7 +5,7 @@
 .billing-filter label {
   color: var(--ds-color-text-primary);
   font-size: var(--ds-type-sm);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .billing-filter ds-select {
@@ -32,7 +32,7 @@
   background: var(--ds-color-surface-hover);
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-caption);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .billing-status[data-status='SUCCEEDED'] {

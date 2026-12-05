@@ -1,3 +1,7 @@
+import { normalizeConversationText as normalizeText } from '../common/conversation-replies';
+
+export { normalizeText };
+
 /** One earlier turn of the chat as the sales agent sees it. */
 export type ConversationTurn = {
   role: 'buyer' | 'agent';
@@ -9,12 +13,22 @@ export type ConversationTurn = {
   /** The question offered before opening a catalog listing. */
   catalogQuestion?: 'guidance' | 'gift';
   /** Set when that turn asked for the delivery district before creating the order. */
-  pendingDelivery?: { lines: PendingLine[] };
+  pendingDelivery?: { lines: PendingLine[]; awaitingPickupChoice?: true };
   /** That turn sent a payment link (shown as a button, so the URL is not in `text`). */
   paymentLink?: boolean;
 };
 
-export type PendingLine = { productId: string; variantId: string | null; quantity: number };
+export type PendingLine = {
+  productId: string;
+  variantId: string | null;
+  quantity: number;
+  quotedUnitCents?: number;
+  requiresPriceConfirmation?: boolean;
+  offeredForPartialCheckout?: boolean;
+  replacementVariantIds?: string[];
+  replacementProductIds?: string[];
+  offeredQuantity?: number;
+};
 
 export type AgentContext = {
   history: ConversationTurn[];
@@ -83,7 +97,10 @@ function pendingDelivery(meta: Record<string, unknown>): Pick<ConversationTurn, 
           }]
         : [];
     });
-    return lines.length ? { pendingDelivery: { lines } } : {};
+    return lines.length ? { pendingDelivery: {
+      lines,
+      ...(data.awaitingPickupChoice === true ? { awaitingPickupChoice: true } : {}),
+    } } : {};
   }
   return {};
 }
@@ -167,14 +184,6 @@ export function lastBrowse(history: ConversationTurn[]): ConversationTurn['brows
 /** Every product the seller already presented in the chat, so "ver más" never repeats one. */
 export function allRecommendedProductIds(history: ConversationTurn[]): string[] {
   return [...new Set(history.flatMap((turn) => (turn.role === 'agent' ? (turn.productIds ?? []) : [])))];
-}
-
-export function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
 }
 
 const CLOSING_WORDS =

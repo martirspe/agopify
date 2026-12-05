@@ -44,26 +44,17 @@
   }
   <div
     class="tw:console-frame tw:relative"
-    [attr.data-assistant-dock]="assistant.dockOpen() ? '' : null"
-    [attr.aria-hidden]="assistant.fullOpen() ? 'true' : null"
+    [attr.data-assistant-dock]="assistantDockOpen() ? '' : null"
+    [attr.inert]="!isMessages() && assistant.fullOpen() ? '' : null"
   >
-    <header
-      class="tw:flex tw:min-h-12 tw:shrink-0 tw:items-center tw:gap-3 tw:px-gutter tw:py-2 tw:console:hidden"
-    >
-      <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-2">
-        <button type="button" class="tw:console-icon-button tw:console:hidden" aria-label="Abrir navegación" aria-haspopup="dialog" [attr.aria-expanded]="mobileNavOpen()" (click)="mobileNavOpen.set(true)"><ds-icon name="menu" /></button>
-        @if (context(); as c) {
-          <ds-menu class="tw:console:hidden! tw:min-w-0" [label]="'Secciones de ' + c.label" menuId="console-context-menu">
-            <span dsMenuTrigger class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-caption"><span class="tw:truncate">{{ contextLocation() }}</span><ds-icon name="chevronDown" [size]="0.85" /></span>
-            @for (group of c.groups; track group.label) { <p class="tw:m-0 tw:px-2 tw:py-2 tw:text-caption tw:text-muted" role="presentation">{{ group.label }}</p>@for (item of group.items; track item.label) { <a role="menuitem" class="tw:console-nav-link" [routerLink]="item.path" [queryParams]="item.section && item.section !== 'temas' ? { seccion: item.section } : {}" [attr.aria-current]="isContextActive(item) ? 'page' : null"><ds-icon [name]="item.icon" [size]="1" />{{ item.label }}</a> } }
-          </ds-menu>
-        } @else if (!isHome()) {
-          <p class="tw:m-0 tw:min-w-0 tw:truncate tw:text-body tw:font-semibold tw:text-foreground tw:console:hidden">
-            <span>{{ currentLocation().label }}</span>
-          </p>
-        }
-      </div>
-    </header>
+    @if (context(); as c) {
+      <header class="tw:console-mobile-header">
+        <ds-menu class="tw:console:hidden! tw:min-w-0" [label]="'Secciones de ' + c.label" menuId="console-context-menu">
+          <span dsMenuTrigger class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-caption"><span class="tw:truncate">{{ contextLocation() }}</span><ds-icon name="chevronDown" [size]="0.85" /></span>
+          @for (group of c.groups; track group.label) { <p class="tw:m-0 tw:px-2 tw:py-2 tw:text-caption tw:text-muted" role="presentation">{{ group.label }}</p>@for (item of group.items; track item.label) { <a role="menuitem" class="tw:console-nav-link" [routerLink]="item.path" [queryParams]="item.section && item.section !== 'temas' ? { seccion: item.section } : {}" [attr.aria-current]="isContextActive(item) ? 'page' : null"><ds-icon [name]="item.icon" [size]="1" />{{ item.label }}</a> } }
+        </ds-menu>
+      </header>
+    }
     @let warning = quotaWarning();
     @if (warning && (!isPlans() || warning.tone !== 'critical')) {
       <ds-banner
@@ -84,12 +75,38 @@
       </div>
     </main>
 
+    <nav class="console-mobile-dock" aria-label="Navegación rápida">
+      <button type="button" class="console-mobile-dock-item console-mobile-dock-surface"
+        aria-label="Buscar páginas y acciones" aria-haspopup="dialog" [attr.aria-expanded]="paletteOpen()" (click)="openPalette()">
+        <ds-icon name="search" />
+      </button>
+      <div class="console-mobile-dock-group console-mobile-dock-surface">
+        <a class="console-mobile-dock-item" routerLink="/" aria-label="Inicio" [attr.aria-current]="isHome() ? 'page' : null">
+          <ds-icon name="home" />
+        </a>
+        <a class="console-mobile-dock-item" routerLink="/orders" aria-label="Pedidos" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          <ds-icon name="shoppingBag" />
+        </a>
+        <a class="console-mobile-dock-item" routerLink="/products" aria-label="Productos" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          <ds-icon name="package" />
+        </a>
+        <button type="button" class="console-mobile-dock-item" aria-label="Abrir navegación" aria-haspopup="dialog"
+          [attr.aria-expanded]="mobileNavOpen()" (click)="mobileNavOpen.set(true)">
+          <ds-icon name="menu" />
+        </button>
+      </div>
+      <button #mobileAgo type="button" class="console-mobile-dock-item console-mobile-dock-surface"
+        aria-label="Abrir Ago" [attr.aria-expanded]="assistant.open()" (click)="openMobileAgo(mobileAgo)">
+        <ds-icon name="sparkles" />
+      </button>
+    </nav>
+
     @if (showAssistantFloat()) {
       <div class="tw:console-assistant-float">
         <app-assistant-composer
           variant="floating"
           inputId="console-assistant-float-input"
-          ariaLabel="Ago Asistente"
+          ariaLabel="Ago"
           placeholder="Pregúntale a Ago"
           [value]="assistant.prompt()"
           (valueChange)="assistant.prompt.set($event)"
@@ -120,13 +137,27 @@
     }
   </div>
 
-  @if (assistant.open()) {
+  @if (assistantContextSheet()) {
+    <dialog dsModal id="console-assistant-panel" class="tw:modal-frame console-assistant-sheet"
+      aria-labelledby="assistant-panel-title" (dsModalClose)="assistant.closeContext()">
+      <ng-container [ngTemplateOutlet]="assistantWindow" />
+    </dialog>
+  } @else if (assistantContext() || (!isMessages() && assistant.open())) {
+    <ng-container [ngTemplateOutlet]="assistantWindow" />
+  }
+</app-console-workspace>
+
+<ng-template #assistantWindow>
     <app-home-assistant-panel
-      [mode]="assistant.mode()"
-      [title]="assistant.title()"
+      [attr.id]="assistantContextSheet() ? null : 'console-assistant-panel'"
+      [mode]="assistantContext() ? 'dock' : assistant.mode()"
+      [title]="assistantContext() ? 'Ago' : assistant.title()"
+      [contextContent]="assistantContext()?.content"
+      [contextSheet]="assistantContextSheet()"
       [messages]="assistant.messages()"
       [drafting]="assistant.drafting()"
-      (closed)="assistant.close()"
+      (closed)="assistantContext() ? assistant.closeContext() : closeAgo()"
+      (keydown.escape)="onAgoEscape($event)"
       (modeChange)="assistant.setMode($event)"
       (newChat)="assistant.resetChat()"
       (restoreConversation)="assistant.restoreConversation($event)"
@@ -134,8 +165,7 @@
       (spoken)="assistant.onVoiceSubmitted($event)"
       (plusAction)="assistant.onPlus($event)"
     />
-  }
-</app-console-workspace>
+</ng-template>
 
 <ng-template #navigation let-mobile="mobile" let-compact="compact" let-contextLocked="contextLocked">
   <app-console-brand-row [compact]="!!compact" [mobile]="!!mobile" [contextLocked]="!!contextLocked" (toggled)="toggleNavigation()" (closed)="closeNavigation()" />
@@ -181,40 +211,17 @@
       [class.tw:flex]="compact"
       [class]="compact ? 'tw:ps-[var(--console-rail-inset)]' : ''"
     >
-      <ds-menu
-        class="console-profile-menu"
-        label="Menú de cuenta"
-        [menuId]="'console-account-menu' + (mobile ? '-mobile' : '')"
-        tone="navigation"
-        [attr.data-compact]="compact || null"
-        [consoleRailTooltip]="businessName()"
-        [consoleRailTooltipWhen]="!!compact"
-      >
-        <span dsMenuTrigger class="tw:console-account-trigger" [class.tw:console-account-trigger--compact]="compact">
-          <span class="tw:grid tw:size-5 tw:shrink-0 tw:place-items-center tw:rounded-[0.35rem] tw:bg-primary tw:text-[10px] tw:font-bold tw:text-ink" aria-hidden="true">{{ userInitials() || '·' }}</span>
-          @if (!compact) {
-            <span class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-[13px] tw:font-medium tw:text-[color:var(--ds-console-nav-text-active)]">{{ businessName() }}</span>
-            <ds-icon class="console-profile-menu__chevron" name="chevronDown" [size]="0.85" />
-          }
-        </span>
-        <div class="tw:console-account-menu__profile" role="presentation">
-          <span class="tw:console-account-menu__avatar" aria-hidden="true">{{ userInitials() || '·' }}</span>
-          <span class="tw:console-account-menu__profile-copy">
-            <span class="tw:console-account-menu__store-name">{{ businessName() }}</span>
-            @if (userName()) { <span class="tw:console-account-menu__profile-name">{{ userName() }}</span> }
-            @if (userEmail()) { <span class="tw:console-account-menu__profile-email">{{ userEmail() }}</span> }
-          </span>
-        </div>
-        <div class="tw:console-account-menu__section" role="group" [attr.aria-label]="userName() || 'Cuenta'">
-          @for (item of accountItems; track item.path) {
-            <a role="menuitem" class="tw:console-account-menu__item" [routerLink]="item.path" (click)="closeNavigation()"><ds-icon [name]="item.icon" [size]="1" /><span>{{ item.label }}</span></a>
-          }
-          <ds-appearance [menuItem]="true" />
-        </div>
-        <div class="tw:console-account-menu__section" role="group" aria-label="Sesión">
-          <button role="menuitem" type="button" class="tw:console-account-menu__item" (click)="logout()"><ds-icon name="logOut" [size]="1" /><span>Cerrar sesión</span></button>
-        </div>
-      </ds-menu>
+      <app-console-account-menu
+        [menuId]="mobile ? 'console-account-menu-mobile' : 'console-account-menu'"
+        [compact]="!!compact"
+        [title]="businessName()"
+        [initials]="userInitials()"
+        [userName]="userName()"
+        [userEmail]="userEmail()"
+        [items]="accountItems"
+        (navigated)="closeNavigation()"
+        (logoutRequested)="logout()"
+      />
     </div>
     @if (compact && subscriptionNotice()) {
       <!-- condensed: 16px centered — never full-bleed like expanded border-t. -->
@@ -246,7 +253,7 @@
 
 @if (paletteOpen()) {
   <dialog dsModal (dsModalClose)="closePalette()" aria-labelledby="palette-title" class="tw:console-scope tw:console-search-overlay" (click)="closePalette()">
-    <div class="tw:console-search-panel" role="document" (click)="$event.stopPropagation()" (keydown.escape)="closeSearchFilters($event)">
+    <div class="ds-dialog-surface tw:console-search-panel" role="document" (click)="$event.stopPropagation()" (keydown.escape)="closeSearchFilters($event)">
       <h2 id="palette-title" class="tw:sr-only">Buscar en {{ businessName() }}</h2>
       <div class="tw:console-search-panel__input-row">
         <ds-icon name="search" [size]="1.25" />
@@ -315,7 +322,7 @@
       </div>
       <footer class="tw:console-search-panel__footer">
         <span class="tw:console-search-panel__keys" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> Navegar</span>
-        <button type="button" class="tw:console-search-panel__icon-btn tw:ml-auto" aria-label="Cerrar búsqueda" (click)="closePalette()"><ds-icon name="x" [size]="1" /></button>
+        <button type="button" class="tw:console-search-panel__icon-btn tw:rounded-full tw:ml-auto" aria-label="Cerrar búsqueda" (click)="closePalette()"><ds-icon name="x" [size]="1" /></button>
         <button type="button" class="tw:console-search-panel__open" [disabled]="paletteFiltersOpen() || !selectedSearchResult()" (click)="openSelectedSearchResult()">
           <span>Abrir</span>
           <kbd aria-hidden="true">↵</kbd>

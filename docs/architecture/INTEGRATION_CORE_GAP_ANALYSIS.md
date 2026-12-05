@@ -3,7 +3,7 @@
 **Proyecto:** Agopify  
 **Fuente de verdad arquitectónica:** `INTEGRATION_CORE_ARCHITECTURE.md`  
 **Fecha:** 2026-10-31  
-**Estado:** Phase B complete — drives Phase C/D implementation  
+**Estado:** baseline histórico anterior a las fases C/D. Las celdas «Missing» de §2 describen la situación de octubre. Para el estado posterior consultar la [guía del módulo](INTEGRATION_CORE_DEVELOPER.md) y la [matriz de evolución](AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md).
 **Prioridad de adaptadores:** Magento 2 / Adobe Commerce y WooCommerce primero; otras plataformas mapeadas en registry.
 
 ---

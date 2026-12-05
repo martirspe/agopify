@@ -10,6 +10,7 @@ export * from './src/dialog/ds-modal.directive';
 export * from './src/setup-visual/ds-setup-visual.component';
 export * from './src/menu/ds-menu.component';
 export * from './src/checkbox/ds-checkbox.component';
+export * from './src/quantity/ds-quantity.component';
 export * from './src/choice-card/ds-choice-card.component';
 export * from './src/form-section/ds-form-section.component';
 export * from './src/disclosure/ds-disclosure.component';
@@ -21,4 +22,9 @@ export * from './src/sticky-edge/ds-sticky-edge.directive';
 export * from './src/banner/ds-banner.component';
 export * from './src/toast/ds-toast.component';
 export * from './src/toast/ds-toast.service';
+export * from './src/toast/ds-notify.directive';
 export * from './src/appearance/ds-appearance.component';
+
+export * from './src/rich-text/ds-rich-text.component';
+
+export * from './src/rich-text/ds-rich-editor.component';

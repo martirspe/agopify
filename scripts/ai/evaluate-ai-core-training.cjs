@@ -179,7 +179,7 @@ function buildRuntime(catalog, fixture) {
     products: catalog.filter((p) => p.isAvailable).slice(0, 3),
     remaining: 0,
   });
-  tools.shippingRules = async () => ({
+  tools.shippingRules = async () => fixture.shippingUnconfigured ? null : ({
     deliveryEnabled: true,
     freeShippingFromCents: null,
     pickupEnabled: false,

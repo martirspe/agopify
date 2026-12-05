@@ -42,8 +42,19 @@
 
   @if (loading() && !summary()) {
     <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando métricas">
-      <div class="tw:console-list-skeleton" aria-hidden="true">
-        @for (row of [1, 2, 3, 4]; track row) { <div></div> }
+      <div class="tw:grid tw:min-w-0 tw:gap-4 " aria-hidden="true">
+        <div class="tw:grid tw:min-w-0 tw:gap-4 tw:grid-cols-2 tw:lg:grid-cols-4" aria-hidden="true">
+          @for (row of [1, 2, 3, 4]; track row) {
+            <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              <span class="tw:console-skeleton tw:h-6 tw:w-16"></span>
+            </div>
+          }
+        </div>
+        <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+          <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+          <span class="tw:console-skeleton tw:h-32 tw:w-full"></span>
+        </div>
       </div>
     </div>
   } @else if (summary(); as data) {
@@ -145,10 +156,10 @@
       </ds-form-section>
 
       <ds-disclosure title="Cómo se calculan las métricas">
-        <div class="tw:grid tw:gap-3 tw:text-sm tw:text-muted">
+        <div class="tw:grid tw:gap-3 tw:text-body tw:text-muted">
           <p class="tw:m-0">Las ventas pagadas suman pedidos en {{ data.currency }} que figuran como pagados, en preparación, enviados o completados. Se cuentan por fecha de creación del pedido.</p>
           <p class="tw:m-0">Los pedidos pagados por cada 100 conversaciones se calculan dividiendo ambos totales y multiplicando por 100. La cifra puede superar 100. Si no hubo conversaciones, se muestra 0.</p>
-          <p class="tw:m-0">Los mensajes se cuentan por fecha de registro y pueden corresponder a conversaciones anteriores. Se excluyen las pruebas de Ago Atención.</p>
+          <p class="tw:m-0">Los mensajes se cuentan por fecha de registro y pueden corresponder a conversaciones anteriores. Se excluyen las pruebas de Ago.</p>
         </div>
       </ds-disclosure>
     </div>

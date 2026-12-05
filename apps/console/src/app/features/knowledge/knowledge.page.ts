@@ -10,12 +10,12 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  DsNotifyDirective,
   DsBannerComponent,
   DsButtonComponent,
   DsDisclosureComponent,
   DsEmptyStateComponent,
   DsFormSectionComponent,
-  DsIconComponent,
   DsPageFrameComponent,
   DsPageHeaderComponent,
   DsSelectComponent,
@@ -34,12 +34,12 @@ import {
   standalone: true,
   providers: [DsToastService],
   imports: [
+    DsNotifyDirective,
     DsBannerComponent,
     DsButtonComponent,
     DsDisclosureComponent,
     DsEmptyStateComponent,
     DsFormSectionComponent,
-    DsIconComponent,
     DsPageFrameComponent,
     DsPageHeaderComponent,
     DsSelectComponent,

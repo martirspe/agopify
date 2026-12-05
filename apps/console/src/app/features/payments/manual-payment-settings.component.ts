@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DsButtonComponent, DsCheckboxComponent, DsFormSectionComponent, DsIconComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsCheckboxComponent, DsFormSectionComponent, DsIconComponent } from '@agopify/ui';
 import { ManualBankAccount, ManualPaymentMethod, PaymentsApiService } from '../../core/api/payments-api.service';
 
 const OPTIONS = [
@@ -19,7 +19,7 @@ type MethodDraft = ManualPaymentMethod & {
 
 @Component({
   selector: 'app-manual-payment-settings',
-  imports: [FormsModule, DsButtonComponent, DsCheckboxComponent, DsFormSectionComponent, DsIconComponent],
+  imports: [DsNotifyDirective, FormsModule, DsButtonComponent, DsCheckboxComponent, DsFormSectionComponent, DsIconComponent],
   styleUrl: './manual-payment-settings.component.scss',
   templateUrl: './manual-payment-settings.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -119,7 +119,7 @@ export class ManualPaymentSettingsComponent {
     if (methods.some((method) => method.kind === 'bank_transfer'
       ? !method.bankAccounts?.length || method.bankAccounts.some((account) => !account.holder || !account.bank || (!account.account && !account.cci))
       : !method.holder || !method.qrImage)) {
-      this.error.set('Completa los datos de cada medio de pago habilitado.');
+      this.error.set('Completa los datos de cada método de cobro habilitado.');
       return;
     }
     this.saving.set(true);
@@ -127,10 +127,10 @@ export class ManualPaymentSettingsComponent {
     this.success.set('');
     try {
       this.methods.set(this.toDrafts(await this.api.saveManualMethods(methods)));
-      this.success.set('Medios de pago guardados.');
+      this.success.set('Cobros manuales guardados.');
     } catch (error) {
       const message = error instanceof HttpErrorResponse ? error.error?.message : null;
-      this.error.set(typeof message === 'string' ? message : 'No pudimos guardar los medios de pago. Revisa los datos e inténtalo de nuevo.');
+      this.error.set(typeof message === 'string' ? message : 'No pudimos guardar los cobros manuales. Revisa los datos e inténtalo de nuevo.');
     } finally {
       this.saving.set(false);
     }

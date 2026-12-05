@@ -1,6 +1,6 @@
 # Piloto de Reservas por WhatsApp
 
-Ago Atención puede ofrecer y confirmar citas desde la agenda interna de Agopify. El piloto usa una agenda por negocio y horarios publicados para un canal específico de WhatsApp. Los servicios elegibles están activos, publicados en WhatsApp, tienen una duración configurada y un precio de catálogo fijo. La publicación de un horario habilita el flujo en ese canal. Retirar los horarios disponibles detiene las nuevas ofertas y permite consultar confirmaciones ya registradas.
+Ago puede ofrecer y confirmar citas desde la agenda interna de Agopify. El piloto usa una agenda por negocio y horarios publicados para un canal específico de WhatsApp. Los servicios elegibles están activos, publicados en WhatsApp, tienen una duración configurada y un precio de catálogo fijo. La publicación de un horario habilita el flujo en ese canal. Retirar los horarios disponibles detiene las nuevas ofertas y permite consultar confirmaciones ya registradas.
 
 ## Operación
 

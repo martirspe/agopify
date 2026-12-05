@@ -17,8 +17,8 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--ds-color-text-secondary) 12%, var(--ds-color-surface));
   color: var(--ds-color-text-primary);
-  font-size: 0.75rem;
-  font-weight: 550;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-medium);
 }
 
 .store-visibility--live {
@@ -40,15 +40,15 @@
 
   h2 {
     margin: 0;
-    font-size: 0.9375rem;
-    font-weight: 650;
+    font-size: var(--ds-console-type-lg);
+    font-weight: var(--ds-console-weight-semibold);
     letter-spacing: -0.01em;
   }
 
   p {
     margin: 0.2rem 0 0;
     color: var(--ds-color-text-secondary);
-    font-size: 0.8125rem;
+    font-size: var(--ds-console-type-compact);
     line-height: 1.4;
   }
 }
@@ -77,13 +77,13 @@
 .store__content { display: grid; min-width: 0; gap: var(--ds-space-5); align-items: start; }
 .store__content--with-rail { grid-template-columns: minmax(0, 1fr) 20rem; }
 .store__fields { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; gap: var(--ds-space-5); }
-.store__fields label, .store__rail label { display: grid; min-width: 0; gap: var(--ds-space-2); font-size: var(--ds-type-sm); font-weight: 600; }
+.store__fields label, .store__rail label { display: grid; min-width: 0; gap: var(--ds-space-2); font-size: var(--ds-type-sm); font-weight: var(--ds-console-weight-semibold); }
 .store__fields textarea { resize: vertical; }
 
 .store__eyebrow {
   margin: 0 0 var(--ds-space-2) !important;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-bold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -125,8 +125,8 @@
 .optional,
 small {
   color: var(--ds-color-text-secondary);
-  font-size: 0.85rem;
-  font-weight: 500;
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-weight-medium);
 }
 
 .status-card__link,
@@ -134,7 +134,7 @@ small {
   display: inline-flex;
   gap: 0.35rem;
   align-items: center;
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
   color: inherit;
   background: none;
   border: 0;
@@ -153,8 +153,8 @@ small {
   border-radius: 999px;
   background: var(--ds-color-surface-hover);
   color: var(--ds-color-text-secondary);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-bold);
 }
 
 .pill--ok {
@@ -188,7 +188,7 @@ small {
 
 .card h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--ds-console-type-lg);
   letter-spacing: -0.02em;
 }
 
@@ -196,8 +196,8 @@ small {
   min-width: 0;
   display: grid;
   gap: var(--ds-space-2);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 /* Retained for console pages that still import this stylesheet. */
@@ -220,7 +220,7 @@ small {
   display: flex;
   gap: var(--ds-space-3);
   align-items: center;
-  font-weight: 500;
+  font-weight: var(--ds-console-weight-medium);
   cursor: pointer;
 }
 
@@ -234,7 +234,7 @@ small {
 .hint {
   margin: 0;
   color: var(--ds-color-text-secondary);
-  font-size: 0.88rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .mode {
@@ -248,8 +248,8 @@ small {
 
 .mode legend {
   margin-bottom: var(--ds-space-2);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .store__fields .mode__option {
@@ -259,7 +259,7 @@ small {
   padding: var(--ds-space-3);
   border: 1px solid var(--ds-color-border);
   border-radius: var(--ds-radius-md);
-  font-weight: 500;
+  font-weight: var(--ds-console-weight-medium);
   cursor: pointer;
 }
 
@@ -273,12 +273,12 @@ small {
   display: grid;
   gap: 0.1rem;
   color: var(--ds-color-text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .mode__option strong {
   color: var(--ds-color-text-primary, inherit);
-  font-size: 0.9rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .mode__option:has(input:checked) {
@@ -340,8 +340,8 @@ small {
   display: grid;
   place-content: center;
   color: var(--ds-color-text-secondary);
-  font-size: 0.9375rem;
-  font-weight: 650;
+  font-size: var(--ds-console-type-lg);
+  font-weight: var(--ds-console-weight-semibold);
 }
 .template__body {
   display: grid;
@@ -355,8 +355,8 @@ small {
   align-items: center;
 
   strong {
-    font-size: 0.8125rem;
-    font-weight: 650;
+    font-size: var(--ds-console-type-compact);
+    font-weight: var(--ds-console-weight-semibold);
   }
 }
 .template__badge {
@@ -367,20 +367,20 @@ small {
   border-radius: 999px;
   background: var(--ds-color-bg);
   color: var(--ds-color-text-secondary);
-  font-size: 0.6875rem;
-  font-weight: 650;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-semibold);
 }
 .template__preview {
   color: var(--ds-color-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 550;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-medium);
   text-decoration: none;
 }
 .template__preview:hover { color: var(--ds-color-text-primary); text-decoration: underline; }
 .templates-note {
   margin: 0;
   color: var(--ds-color-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
 }
 .template__cover:focus-visible,
 .template__preview:focus-visible {
@@ -436,7 +436,7 @@ small {
 
 .checklist li span:not(.optional, .checklist__mark) {
   color: var(--ds-color-text-secondary);
-  font-size: 0.82rem;
+  font-size: var(--ds-console-type-compact);
 }
 
 .checklist__mark {
@@ -462,7 +462,7 @@ small {
 
 .metric strong {
   color: var(--ds-color-text-primary, inherit);
-  font-size: 1.5rem;
+  font-size: var(--ds-console-type-stat);
 }
 
 .skeleton {
@@ -489,7 +489,7 @@ small {
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--ds-color-text-secondary);
-  font-size: 0.92rem;
+  font-size: var(--ds-console-type-sm);
   line-height: 1.4;
 
   strong {
@@ -497,27 +497,14 @@ small {
   }
 }
 
-.address__success {
-  display: flex;
-  gap: var(--ds-space-2);
-  align-items: flex-start;
-  margin: 0;
-  color: var(--ds-color-text-primary);
-  font-size: 0.88rem;
-
-  ds-icon {
-    margin-top: 0.1rem;
-    color: var(--ds-color-success);
-  }
-}
 
 .address__form {
   display: grid;
   gap: var(--ds-space-3);
 
   label {
-    font-size: 0.9rem;
-    font-weight: 600;
+    font-size: var(--ds-console-type-sm);
+    font-weight: var(--ds-console-weight-semibold);
   }
 }
 
@@ -544,7 +531,7 @@ small {
     border: 0;
     border-radius: 0;
     outline: none;
-    font-weight: 600;
+    font-weight: var(--ds-console-weight-semibold);
   }
 
   span {
@@ -553,7 +540,7 @@ small {
     overflow: hidden;
     padding-right: var(--ds-space-3);
     color: var(--ds-color-text-secondary);
-    font-size: 0.85rem;
+    font-size: var(--ds-console-type-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -562,7 +549,7 @@ small {
 .address__error {
   margin: 0;
   color: var(--ds-color-danger-text);
-  font-size: 0.85rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .address__actions {

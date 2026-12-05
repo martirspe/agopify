@@ -13,6 +13,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  DsNotifyDirective,
   DsButtonComponent,
   DsIconComponent,
   DsTurnstileComponent,
@@ -51,6 +52,7 @@ const COPY: Record<Mode, { title: string; lead?: string; action: string }> = {
   selector: 'app-auth-action-page',
   standalone: true,
   imports: [
+    DsNotifyDirective,
     ReactiveFormsModule,
     RouterLink,
     AuthShellComponent,
@@ -99,7 +101,9 @@ export class AuthActionPage {
         : 'Correo verificado';
   });
   readonly viewLead = computed(() =>
-    this.success() || this.invalidLink() ? null : this.copy.lead ?? null,
+    this.success() || this.invalidLink() || (this.mode === 'google' && this.error())
+      ? null
+      : this.copy.lead ?? null,
   );
   readonly form = inject(FormBuilder).nonNullable.group({
     email: [''],

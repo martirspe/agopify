@@ -18,6 +18,7 @@ Empieza por la [guía operativa](OPERATIONS.md) para arrancar, probar, actualiza
 
 | Tema | Documentos |
 | --- | --- |
+| Evolución de Ago y comercio | [Especificación maestra](../AGOPIFY_EVOLUTION_MASTER_PLAN.md) · [Brechas y trazabilidad](architecture/AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md) · [Roadmap](architecture/AGOPIFY_IMPLEMENTATION_ROADMAP.md) · [Estado de implementación](architecture/AGOPIFY_IMPLEMENTATION_STATUS.md) |
 | Reglas y alcance del producto | [Constitución](../PROJECT%20CONSTITUTION.md) · [Hoja técnica](architecture/HOJA-TECNICA-AGOPIFY.md) · [Historial de cambios](../CHANGELOG.md) |
 | Catálogo e integraciones externas | [Arquitectura de Integration Core](../INTEGRATION_CORE_ARCHITECTURE.md) · [Guía de desarrollo](architecture/INTEGRATION_CORE_DEVELOPER.md) · [Análisis de brechas](architecture/INTEGRATION_CORE_GAP_ANALYSIS.md) |
 | Comercio | [Catálogo para el vendedor IA](commerce/catalogo-ia.md) · [Conversión y recuperación](commerce/CONVERSION.md) · [Propuesta histórica de tienda](commerce/plan-tienda-web.md) |
@@ -27,6 +28,7 @@ Empieza por la [guía operativa](OPERATIONS.md) para arrancar, probar, actualiza
 ## Diseño y temas
 
 - [Sistema de diseño](design/DESIGN-SYSTEM.md) y [criterios UX/UI](design/UX-UI-MASTER-SYSTEM.md).
+- [Protocolo de implementación UI/UX a partir de referencias](engineering/UI_UX_IMPLEMENTATION_PROTOCOL.md).
 - [Selecta](design/SELECTA-DESIGN-SYSTEM.md) y [Rosaline](design/ROSALINE-DESIGN-SYSTEM.md).
 - [Contrato y creación de temas](themes/THEMES.md) y [recursos para demos](themes/template-demo-assets.md).
 

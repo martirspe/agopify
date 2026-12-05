@@ -22,7 +22,7 @@ type AgoMessage = { role: 'user' | 'assistant'; text: string };
 })
 export class MarketingFloatingActionsComponent {
   readonly advisorSuggestions = [
-    { label: 'Ver una venta de ejemplo', icon: 'sparkles', prompt: 'Muéstrame un ejemplo de venta con Ago Atención.' },
+    { label: 'Ver una venta de ejemplo', icon: 'sparkles', prompt: 'Muéstrame un ejemplo de venta con Ago.' },
     { label: 'Crear mi tienda web', icon: 'store', prompt: '¿Cómo puedo crear mi tienda web con Agopify?' },
     { label: 'Automatizar ventas por WhatsApp', icon: 'message', prompt: '¿Cómo puedo automatizar mis ventas por WhatsApp con Agopify?' },
     { label: 'Elegir un plan', icon: 'layers', prompt: '¿Qué plan me conviene para mi negocio?' },

@@ -1,424 +1,426 @@
 # Changelog
 
+Historial de cambios relevantes de Agopify. El contenido más reciente aparece primero. Seguimos las convenciones de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+
 ## [Unreleased]
 
+- El stock de un grupo con una sola variante se edita con `ds-quantity`; los controles de paginación aparecen solo cuando hay varias páginas y el pie resume el conteo con jerarquía compacta.
+
+- Las filas de variantes reservan una columna para expandir grupos, mantienen «Detalles» alineado cuando hay varias combinaciones y unifican las acciones destructivas de texto con forma pill.
+
+- Las opciones inferiores de Precio, Inventario y Envío usan el mismo desplegable de tarjeta con hover redondeado y entrada suave.
+
+- Los botones de solo icono del editor de productos y otros formularios conservan su forma circular. País de origen reutiliza el disclosure de SKU y opciones, con el mismo disparador, hover y animación.
+- El hover y el redondeado de los disclosures se funden al expandirse y contraerse para mantener las esquinas limpias.
+- `ds-button` incorpora `danger-icon` para acciones destructivas de solo icono: conserva la forma circular y unifica color, hover y foco en toda la consola.
+- El editor de productos y variantes reutiliza `ds-catalog-metafields-editor` para mantener iguales la lista, los campos y las acciones de metacampos.
+
+- La consola suaviza la aparición de vistas, menús, diálogos y secciones desplegables según la preferencia de movimiento del dispositivo.
+
+- Si intentas salir del editor de producto con cambios pendientes, la cápsula de guardado llama la atención y el borrador sigue abierto.
+
+- La vista previa en buscadores presenta el resultado y su dirección en una tarjeta, con edición desplegable y contadores de caracteres.
+
+- El peso ocupa el ancho disponible del bloque de envío, las dimensiones muestran los prefijos L, A y H e incluyen ayuda contextual y las opciones de los menús comparten el redondeado de su panel.
+
+- Productos y embalajes admiten centímetros y pulgadas para las dimensiones, y kilogramos, gramos, onzas y libras para el peso.
+
+- Los campos numéricos de consola comparten el control de aumento y disminución, con hover de fondo y foco neutro.
+
+- La sincronización de productos conectados se gestiona desde Más acciones. Ver en tienda aparece cuando la tienda está activa y publicada y el producto está publicado en ese canal.
+
+- El menú Más acciones del editor identifica cada opción con un icono. Permite abrir un producto nuevo y pide confirmación si hay cambios sin guardar.
+
+- Los campos de la consola comparten un borde fino y visible, incluido el autocompletado en autenticación. Los errores de operación usan el toast compartido y se retiran los acentos laterales de la consola.
+
+- Los interruptores de formularios, configuración y Ago comparten la misma pista, pulgar y estados de interacción del sistema de diseño.
+
+- Los formularios y las selecciones de la consola comparten la casilla compacta del sistema de diseño, con estados de foco e indeterminado.
+
+- Las conexiones de catálogo permiten seguir el contenido de la tienda externa o conservar las ediciones de Agopify. Las excepciones y la recuperación de valores se gestionan desde un panel plegable en la información del producto.
+
+- Las vistas de autenticación unifican campos, avisos y botones según el sistema de diseño. Los botones de acción comparten el radio de cápsula y distinguen su jerarquía con el relleno, el borde o el texto.
+
+- La cápsula de guardado usa los mismos estilos y estados de interacción en los formularios y en Inventario.
+
+- El acceso a Detalles aparece en la misma fila que el nombre y la foto de cada variante. El panel organiza identificación y venta por un lado, y metacampos por el otro, con una columna en pantallas estrechas.
+
+- La cinta del editor de producto muestra ayudas para sus herramientas y permite elegir párrafo, seis niveles de encabezado y cita en bloque.
+
+- El campo de instrucciones de Ago crece con el texto y da más espacio a cada línea. Los botones de cierre y generación quedan al pie del editor de producto.
+
+- El editor de descripción agrupa herramientas en un menú de tres puntos cuando la barra se queda sin espacio.
+- Los botones de sumar y restar existencias tienen más contraste en los temas claro y oscuro.
+
+- La galería de producto aprovecha el ancho disponible con una portada destacada, miniaturas alineadas y un recuadro para subir fotos.
+
+- Los metacampos del producto se editan desde una sección visible con un formulario para agregar claves y valores.
+
+- Envío permite gestionar embalajes por negocio, definir uno predeterminado y guardar el embalaje y el país de origen de cada producto.
+
+- El editor de descripción de productos elimina el borde interior que aparecía al escribir.
+
+- Las sugerencias de búsqueda de Productos se alinean con el inicio del input, incluso con filtros aplicados.
+
+- Los botones compartidos de filtros conservan el radio pill al pasar el cursor y al abrir sus menús, incluidos Productos e Inventario.
+
+- El stock del producto y de sus variantes comparte el mismo control de cantidad.
+- Variantes resalta las filas seleccionadas y permite mostrar solo esa selección.
+
+- Los grupos de variantes se pueden abrir o cerrar en conjunto y permiten aplicar un precio a todas sus combinaciones.
+
+- La tabla de variantes permite seleccionar filas o grupos y aplicar cambios de precio, imagen y disponibilidad.
+
+- En Variantes, las opciones cerradas resumen sus valores y la acción para agregar una opción ocupa toda la fila.
+
+- Variantes se desactiva al eliminar la última opción, sin un control de activación separado.
+
+- Las opciones de variantes y sus valores pueden reordenarse mediante arrastre o con las flechas del teclado.
+
+- El editor de variantes resume los valores de cada opción, permite reabrir su edición y agrupa la búsqueda y los campos de precio y stock.
+
+- En el editor de productos físicos, Envío agrupa largo, ancho y alto en una fila y alinea las unidades de medida junto a los campos.
+
+- El encabezado de Inventario usa una etiqueta auxiliar a la izquierda del interruptor de seguimiento.
+
+- La sección Multimedia de la publicación de productos centra las acciones dentro de la zona de arrastre, que resalta al pasar el cursor.
+
+- La consola de negocios y la plataforma de operaciones comparten el menú de usuario.
+
+- Cuando Ago verifica un nuevo precio en el origen externo, actualiza la selección y solicita la aceptación del comprador antes de crear el pedido.
+
+- Inventario muestra el control de stock junto al encabezado y alinea la cantidad disponible. Envío agrupa las dimensiones del paquete y el peso en filas adaptables.
+
+- Ago permite sustituir una línea agotada por otro producto elegible del catálogo y vuelve a pedir confirmación antes del cobro.
+
+- Alinea el inicio del panel de estado con la cabecera del producto, compacta colecciones y etiquetas vacías y agrupa las acciones de fotos junto a Multimedia.
+
+- Cuando se reduce el stock de un carrito pendiente, Ago muestra cuántas unidades quedan y espera la aceptación del comprador antes de ajustar el carrito.
+
+- La ficha da prioridad al editor de descripción, las fotos y la categoría. La descripción breve sigue en la ficha y los productos publicados tienen acceso directo a su página en la tienda.
+
+- En un carrito parcialmente disponible, Ago permite elegir otra variante del mismo producto, conserva las demás líneas y pide confirmar el carrito actualizado antes de crear el pedido.
+
+- La ficha de producto ajusta sus columnas al espacio disponible, destaca la portada y el estado, y permite abrir cada opción de precio y enfocar el nombre al crear una variante.
+
+- Si parte de un carrito se agota, Ago muestra qué líneas siguen disponibles y pide autorización antes de continuar con ellas.
+
+- El editor permite reutilizar fotos del catálogo y editar el texto alternativo y la leyenda de la primera imagen de la galería.
+
+- La cabecera del editor de productos permanece visible al desplazarse y muestra el título en la miga cuando sale de vista.
+
+- La descripción breve aparece justo después del título y admite hasta 160 caracteres al escribirla o cambiarla. El editor agrupa precios adicionales, muestra el SKU bajo demanda y permite soltar imágenes para cargarlas.
+
+- El editor de productos muestra el título antes de la ficha, separa los grupos de publicación y organización en el lateral y presenta la descripción breve en su propio bloque.
+
+- El editor de productos permite buscar, seleccionar y crear colecciones y etiquetas desde sus selectores. El diálogo de publicación permite seleccionar todos los canales disponibles antes de guardar.
+
+- La descripción breve para conversaciones se edita junto a la descripción principal dentro de la información del producto.
+
+- Ago conserva la selección pendiente y pide confirmar de nuevo si su precio cambia antes de crear el pedido.
+
+- La tarjeta de información de producto presenta título, descripción, multimedia y categoría en una composición más clara. La descripción breve para conversaciones tiene su propia sección.
+
+- La búsqueda de categorías reconoce texto sin tildes y muestra la ruta de cada resultado para facilitar su selección.
+
+- El selector de categoría permite navegar sus niveles desde toda la fila y muestra una lista más amplia. El editor de productos aprovecha más espacio en escritorio.
+
+- La descripción de producto muestra las herramientas de formato e inserción en la barra del editor y permite generar un borrador con Ago dentro del mismo bloque.
+
+- El editor de producto permite aplicar o cancelar cambios de canales antes de guardar y calcula la ganancia bruta y el margen a partir del precio y del costo por artículo.
+
+- Al agregar un producto, las opciones de precio agrupan el precio anterior, el costo y el impuesto en un desplegable debajo del precio de venta.
+- Los campos estándar de la consola mantienen texto de 13 px en móvil y escritorio. En modo táctil conservan un mínimo de 44 px de altura.
+- Ago reintenta las descargas y transcripciones de notas de voz de WhatsApp ante fallos temporales antes de pedir al cliente que reenvíe el audio.
+
+- La edición de productos separa el estado de la selección de canales, reúne los campos de organización y muestra la vista previa de buscadores antes de abrir sus ajustes.
+
+- Los campos de texto, áreas de texto y selectores de la consola comparten tipografía, con ajustes para entrada táctil y texto de ejemplo legible en ambos temas.
+- El dock móvil ajusta el ancho de sus grupos en pantallas estrechas y conserva objetivos táctiles de al menos 44 px.
+- El dock móvil compartido flota sobre el contenido en la edición de productos, sin una franja detrás; eliminar producto queda solo en Más acciones.
+- La cabecera de edición de producto deja ver la superficie del espacio de trabajo, sin una franja blanca propia.
+- El editor de productos alinea SKU con inventario y unifica metacampos y SEO con el disclosure compartido, conservando sus contadores y estados desplegados.
+- Las secciones de formulario compartidas admiten densidad compacta para grupos relacionados. El editor de productos expone el costo por artículo ya soportado y alinea precio, envío y variantes con la misma escala.
+- El editor de productos reúne información, multimedia y categoría en una tarjeta y mantiene precio, inventario, envío, variantes, metacampos y SEO como bloques con sus acciones disponibles.
+
+- El menú móvil mantiene a mano marca, búsqueda y cuenta, concentra el scroll en las secciones y amplía el drawer para dar más espacio a la navegación.
+- El dock móvil alinea las dimensiones, posición centrada, separación y márgenes visibles del referente y conserva áreas táctiles amplias.
+- La cápsula de guardado recupera el fondo negro, el botón blanco y las medidas compactas del sistema compartido.
+- El selector de metacampos limita la altura de sus resultados y comparte el desplazamiento del selector de categorías.
+- El editor de Productos alinea título, etiquetas y ayuda con la jerarquía tipográfica compartida y los campos estándar.
+- Mensajes usa la misma barra de navegación móvil compartida que el resto de vistas; el panel de conversación cede su espacio para dejar el compositor accesible.
+- En móvil, los campos de búsqueda de la consola usan el tamaño compacto de 13 px y conservan objetivos táctiles de 44 px.
+- Nuevo pedido agrupa los datos del producto y del cliente, destaca el importe y deja las acciones visibles mientras se desplaza el formulario.
+- Ago entiende notas de voz de WhatsApp, muestra la transcripción en la bandeja y continúa la conversación por texto.
+- Las vistas con la barra flotante de Ago dejan más espacio entre el último contenido y el asistente al llegar al final.
+- La consola hereda Inter desde la raíz y unifica la tipografía de controles, diálogos y estados vacíos con la escala de lectura compartida.
+- Las cabeceras de la consola comparten un título compacto de 13 px en escritorio y móvil.
+- El editor de descripción agrupa el formato, incorpora alineación y ofrece Deshacer y Rehacer desde Más herramientas.
+- Las cabeceras de detalle unifican el tamaño de las migas. La consola aplica una escala común de pesos y valida que los módulos consuman la tipografía del sistema de diseño.
+- El selector Estado del editor de Productos muestra una descripción por opción y una marca junto al estado seleccionado.
+- La consola unifica la tipografía de Tailwind y los tamaños de los campos, filtros y selectores para evitar cambios de densidad entre vistas.
+- La consola unifica los chevrones de selección y los menús circulares de tres puntos. El editor de descripción usa un foco neutro.
+- La consola refuerza la jerarquía de títulos, secciones y texto de lectura, y amplía los controles táctiles en las pantallas compatibles.
+- La prueba de Ago distingue el entorno de prueba, destaca los ejemplos y mejora la composición del chat en escritorio y móvil.
+- Productos permite editar la descripción de tienda visualmente y consultar o editar su HTML desde la misma barra.
+- Ago consulta el origen del producto al confirmar una compra con datos externos vencidos. Si el precio o la disponibilidad ya cambiaron, deriva la compra antes de generar el cobro.
+- La descripción de productos admite enlaces, tachado y atajos de teclado para las acciones de formato.
+- El editor de productos incorpora formato, vista previa y generación de borradores para la descripción de la tienda.
+- Los desplegables y menús de acciones se abren con un fundido breve que respeta la preferencia de movimiento reducido.
+- El selector de categoría en Productos limita la altura de los resultados y mantiene la búsqueda visible.
+- Los diálogos de consola comparten superficie, borde, elevación y espaciado del sistema de diseño. Los desplegables comparten tokens y el editor de Productos reúne sus acciones secundarias en un menú.
+- Ago deriva al equipo una compra de catálogo externo cuando el precio y la disponibilidad requieren una nueva verificación, antes de crear el pedido o generar el enlace de pago.
+- Conexiones externas identifica los proveedores con sus marcas SVG y unifica la presentación de estados y acciones.
+- La sección Cobros usa la misma terminología en la configuración manual y distingue el pago del cliente del abono que verifica el negocio.
+- Descuentos reduce las explicaciones en el listado y el formulario y reúne la ayuda general en un único acceso de la cabecera. La consola usa texto en los botones de crear y añadir y el icono de tres puntos para Más acciones.
+- Descuentos se abre en `/discounts`. El formulario se centra con el ancho de edición de la consola y coloca el resumen al lado cuando hay espacio.
+- La consola unifica el estilo de las acciones primarias y secundarias en cabeceras, formularios y enlaces. Las opciones al crear un descuento recuperan el radio de tarjeta.
+- Pedidos muestra el aviso de prueba junto al cobro y ofrece el historial en el estado vacío cuando hay pedidos anteriores.
+- Pedidos concentra la búsqueda y las opciones de estado y vista en una barra compacta, y mejora la lectura de las filas móviles.
+- Productos muestra Agregar producto como única acción directa y agrupa Inventario, Importar y las exportaciones en el menú de tres puntos. La cuadrícula se adapta al espacio disponible. Productos e Inventario muestran la búsqueda y los filtros en una sola fila móvil.
+- La consola móvil muestra un solo título por página y hace flotar la barra inferior sobre el contenido en las páginas de desplazamiento general y mejora el contraste de los iconos al pasar el cursor.
+- Ago avisa cuando la selección de un pedido pendiente dejó de estar disponible y ofrece buscar otras opciones.
+- La consola de negocio incorpora una barra inferior móvil con accesos a Inicio, Pedidos, Productos, búsqueda, navegación completa y Ago.
+- La consola móvil ofrece búsqueda desde la cabecera, reorganiza las acciones cuando falta ancho y reserva un espacio propio para Ago debajo del contenido.
+- Ago usa la corrección más reciente del comprador al recuperar los datos confirmados de la conversación.
+- Los desplegables de categoría y atributos del editor de productos usan el mismo panel que Productos e Inventario, con búsqueda, navegación por niveles y selección de valores accesibles por teclado.
+- La guía pública y la consola de Ago recurren a su respuesta de respaldo si el proveedor propone una herramienta junto al texto de orientación.
+- Si otro procesador ya está atendiendo una conversación, Ago puede responder al siguiente comprador disponible en ese mismo ciclo.
+- Los mensajes y turnos pendientes de un negocio suspendido dejan la capacidad del procesador conversacional disponible para los negocios activos.
+- Una conversación que ya está lista para recibir respuesta puede avanzar mientras otro comprador sigue enviando mensajes consecutivos.
+- Ago retoma los datos de una comparación de planes, guía la puesta en marcha con el estado del negocio y responde consultas de recojo conservando la selección del comprador.
+- Los avisos flotantes de la consola aparecen y se cierran con un fundido y un desplazamiento breve.
+- La consola muestra el resultado de las operaciones en notificaciones flotantes con cierre manual, variantes por estado y una ubicación uniforme que evita mover el contenido.
+- Ago usa el mismo nombre en la web, la consola y la atención por canales.
+- Al cambiar de conversación, Mensajes mantiene la bandeja en su sitio y reserva el espacio de la cabecera, el historial y el campo de respuesta mientras carga el chat.
+- Ago interpreta las respuestas breves a partir de la oferta o las opciones del turno anterior en web, consola y ventas. Si una confirmación deja varias opciones abiertas, pide aclaración.
+- La ayuda de Mensajes se abre en el panel lateral principal de la consola, fuera de la bandeja, y conserva el contexto del chat activo.
+- La consola estandariza sus botones y enlaces de acción con forma de píldora.
+- Mensajes reutiliza el panel principal de Ago. Al cambiar de conversación, la ayuda abierta toma el nuevo contexto y retira la sugerencia anterior.
+- Ago reconoce confirmaciones, rechazos y elecciones breves con reglas compartidas entre la web, la consola y los canales. Cada experiencia retoma la conversación según las opciones que presentó.
+- Ayuda de Ago en Mensajes abre con un desplazamiento breve y un fundido en escritorio y móvil, respetando la preferencia de movimiento reducido.
+- Ayuda de Ago en Mensajes redacta respuestas breves desde el último mensaje del cliente y usa el hilo para recuperar el producto y la cantidad. Si llegan mensajes nuevos, pide regenerar el borrador antes de insertarlo.
+- Ayuda de Ago en Mensajes comparte la cabecera, la superficie y la tipografía del asistente de consola. Los controles de cierre de ventanas adoptan su forma circular.
+- El asistente de la web continúa la conversación cuando confirmas una oferta, aprovecha los datos que ya diste al comparar planes y evita repetir la misma pregunta si falta una cifra exacta.
+- Mensajes recupera el espacio de la barra flotante. Desde el chat abierto, Ayuda de Ago ofrece resúmenes y borradores que el operador puede revisar antes de enviar.
+- Ago usa preguntas distintas para confirmar la intención de compra y pedir la cantidad, con frases que funcionan en cualquier catálogo.
+- Ago conserva el producto, la cantidad y el destino al cerrar un pedido por chat. Si falta una tarifa de envío, ofrece el recojo habilitado o deriva la solicitud al equipo con el subtotal.
 - La web comercial usa el verde lima original en las llamadas principales y mejora el contraste de los controles en claro y oscuro. El comparador mantiene filas uniformes y destaca la prueba de Inicia con su botón. La navegación suma un acceso directo a preguntas frecuentes y conserva el registro en pantallas estrechas.
-
+- Los estados de carga de la consola y del catálogo público anticipan la estructura de tablas, formularios, conversaciones y tarjetas con skeletons adaptables.
+- Los botones de autenticación recuperan su altura original y los campos mantienen un foco visible, incluso con autocompletado.
 - El menú de cuenta de la consola agrupa el negocio y el perfil en una sola cabecera, con una sección propia para cerrar sesión.
-
 - Los menús de opciones de la consola se ajustan al texto y permiten que las etiquetas largas ocupen más de una línea. Los buscadores de Productos e Inventario usan un fondo suave al enfocar. El menú de filtros de Productos distingue las opciones activas de las que están en reposo.
-
 - Los campos de texto de la consola señalan el foco con una sombra suave o un cambio de fondo. El buscador global integra el campo en la cabecera y abre con el cursor listo para escribir.
-
 - Cobros presenta los pagos manuales por método, con instrucciones breves para el cliente y los campos de QR o cuenta bancaria agrupados en cada opción.
-
 - El buscador global de la consola abre directamente en el campo de búsqueda y usa tonos neutros. Ofrece categorías rápidas, un selector de filtros y un chip para quitar el filtro aplicado sin borrar la consulta. Incluye accesos a Pedidos y Envíos, navegación por teclado y estados de catálogo independientes.
-
 - Al contraer o expandir la barra lateral, se mantienen el orden y las filas de la rama activa. Los iconos quedan anclados y el encabezado de cada grupo cede su espacio al separador en el mismo paso.
-
 - La barra lateral usa márgenes laterales simétricos y conserva el eje de los iconos al contraerse.
-
 - La búsqueda global del sidebar también encuentra las opciones de Configuración y Tienda web. Sus paneles dejan de mostrar un buscador separado. Los iconos de la barra contraída quedan centrados en sus filas.
-
 - Inicio, Pedidos y Productos abren la navegación principal. Buscar y las filas del sidebar comparten sus bordes.
-
 - El panel lateral de Configuración abre y cierra gradualmente. La búsqueda y las opciones usan la misma escala de iconos y texto que el menú principal.
-
 - Los tooltips del sidebar mantienen su alineación durante el cambio de ancho y se pueden cerrar con Escape.
-
 - Los submenús ceden su espacio gradualmente al cerrarse y los iconos de navegación conservan su eje al cambiar el ancho de la barra lateral.
-
 - El botón de contraer se acerca al borde derecho del sidebar, y el control de navegación usa un realce circular.
-
 - La barra lateral mantiene el mismo espacio antes de la primera opción y entre grupos al contraerse o expandirse.
-
 - El buscador, las opciones y los submenús de la barra lateral comparten el mismo ancho.
-
 - Los realces de la barra lateral usan esquinas de 11 px en enlaces, submenús y búsqueda.
-
 - El acceso a los ajustes del negocio se llama «Configuración» en la barra lateral.
-
 - Los accesos diarios de la consola forman un bloque continuo debajo de Buscar. Configurar a Ago y Conexiones conservan sus encabezados. La lupa comparte tamaño con los iconos del menú y la etiqueta Buscar se alinea con los enlaces.
-
 - La barra lateral de la consola suaviza el realce de los iconos y la apertura de los submenús con transiciones que respetan la preferencia de movimiento reducido. Los enlaces conservan el mismo peso tipográfico al navegar y el indicador del submenú activo usa el color primario.
-
 - Las cabeceras y migas de pan de la consola unifican el tamaño de sus iconos. Al desplazar el contenido aparece un separador inferior y se conserva el fondo.
-
 - La navegación de negocios despliega submenús contextuales para Pedidos, Productos y Ago Atención y ofrece accesos directos en la barra contraída.
-
 - Productos e Inventario alinean el inicio de la tabla a 8 px de la cabecera.
-
 - La barra de filtros de Productos e Inventario se resalta como una sola superficie al pasar el cursor.
-
 - El menú de conversación en Mensajes alinea sus opciones y distingue la creación de pedidos de los interruptores de estado.
-
 - Las acciones de cada conversación en Mensajes comparten altura y alineación. El menú de gestión queda junto al control de atención automática.
-
 - La consola de negocios y la plataforma comparten el fondo del área de trabajo. Los avatares de Mensajes omiten las etiquetas entre paréntesis al mostrar las iniciales.
-
 - Todas las vistas de la consola muestran títulos de pestaña específicos con el separador « — » y la marca Agopify, incluidas las secciones de Ago y operaciones.
-
 - El seed de desarrollo añade conversaciones de WhatsApp e Instagram en Mensajes para Casa Norte.
-
 - Productos e Inventario reducen la altura del buscador y el espaciado de la tabla en escritorio.
-
 - La bandeja de Mensajes alinea contacto, hora y vista previa en dos líneas, muestra el canal junto al avatar y reserva espacio para los estados cuando corresponden.
-
 - Productos e Inventario permiten arrastrar toda la fila de una columna y ver una vista previa del movimiento. Aplicar filtros conserva la posición de la tabla.
 - Los modales de consola y los desplegables compartidos usan un contorno suave basado en la caja de Ago.
-
 - Los selectores de la consola y la tienda comparten el margen de la flecha, un panel compacto de escritorio y el desplegable nativo en pantallas estrechas y táctiles.
 - Inventario conserva abierto su panel al arrastrar columnas y usa un solo tirador por fila, con soporte de teclado.
-
 - Inventario y Productos comparten la presentación del buscador, las filas, la paginación y el icono de opciones de vista. El panel agrupa el orden, un filtro rápido y la visibilidad de las columnas.
-
 - La consola unifica la tipografía de UI y títulos en Inter variable y ajusta los pesos de los botones y la navegación.
-
 - Inventario agrupa el orden y las columnas en un panel compacto. Las columnas se pueden mostrar, ocultar y mover.
-
 - El menú lateral muestra Resultados antes de la configuración de Ago y las conexiones, y coloca Envíos junto a Pedidos.
-
 - Inventario permite fijar el stock disponible de varios productos y variantes de la página con una vista previa y un solo guardado.
-
 - Inventario usa un icono de capas apiladas en sus accesos y retira el resumen de existencias y la ayuda sobre sets del pie de la vista.
-
 - Inventario adopta el fondo, la cabecera y la lista compacta de Productos, con búsqueda y filtro de stock juntos y opciones de vista al alcance.
-
 - El panel de Ago muestra «Recientes» en su cabecera y unifica los controles de memoria, ampliación y cierre.
-
 - «Hablar con Ago» abre una vista de llamada con indicador de escucha, pausa de micrófono, transcripción y confirmación antes del envío.
-
 - Los botones de acción secundarios de la cabecera conservan su forma de píldora y su tamaño al pasar el cursor.
-
 - «Hablar con Ago» llega a Inicio, al panel, al editor de tienda, a Mensajes y a la prueba del agente. La lista de Mensajes mejora la lectura del contacto, la hora, el canal y el último mensaje.
-
 - Las cajas de conversación de Inicio, el panel de Ago, el editor de tienda, Mensajes y la prueba de Ago comparten un contorno suave, una sombra ligera y un campo limpio al hacer clic.
-
 - Inicio centra el saludo y Ago, adapta su espaciado vertical, unifica el redondeado de las tarjetas y mantiene el menú de Ago visible en pantallas estrechas.
-
 - Se restaura el hover del sidebar de la rama principal.
-
 - Los sidebars de negocio y plataforma comparten el control de búsqueda, con un hover de mayor contraste al expandir y un resaltado discreto al contraer.
-
 - El sidebar de la consola unifica el espaciado, el centrado de iconos y los estados de selección y foco.
-
 - Productos usa la insignia de estado compartida, con un verde suave para «Activo» y tonos neutros para borradores y archivados.
-
 - La barra flotante de Ago ajusta el espaciado, el contorno y la sombra, con áreas de hover circulares de 28 px en escritorio. Permite incorporar texto de archivos, dictar, enviar una consulta por voz con respuesta hablada y abrir el panel lateral.
-
 - Las acciones masivas de Productos permiten retirar publicaciones por canal, agregar o quitar etiquetas y colecciones, y eliminar productos con confirmación.
-
 - Productos muestra el pie de paginación solo cuando los resultados ocupan más de una página.
-
 - El editor de Productos ofrece acciones para abrir y compartir la ficha pública, duplicar como borrador, archivar y eliminar.
 - La tabla de Productos suaviza los separadores y los oculta al seleccionar toda la página, con el mismo espaciado en todos los estados de selección.
-
 - Productos alinea las casillas y los precios con los mismos márgenes de la tabla. Las casillas seleccionadas usan un fondo neutro y una marca de alto contraste.
-
 - La selección de Productos usa casillas compactas del sistema, un fondo neutro y un menú de acciones compacto. Un espacio breve separa la cabecera y los resaltados de las filas.
-
 - La barra de filtros de Productos usa el mismo espaciado alrededor de los controles y entre ellos.
-
 - El hover de Productos funde los separadores contiguos con el fondo de la fila. La cabecera conserva su altura al mostrar las acciones masivas.
-
 - Productos permite publicar la selección activa en WhatsApp, Instagram o la tienda web, conservando los canales ya publicados.
-
 - Los controles de vista y orden del catálogo comparten el hover y el tamaño de los menús de filtros de la consola.
-
 - Los filtros de Productos distinguen el hover, el foco de teclado y la selección. El resaltado de «Limpiar filtros» queda separado de la línea divisoria.
-
 - Los botones de acción de la consola comparten tipografía, radio y altura de escritorio. Los controles táctiles conservan un área de interacción ampliada.
-
 - Productos muestra la categoría configurada en el editor y distingue el resaltado de las filas de sus separadores.
-
 - Productos permite seleccionar los registros de la página, exportar la selección, activarla, pasarla a borrador o archivarla.
-
 - Productos abre con estado, búsqueda y orden en una sola barra. Las columnas del catálogo comparten la misma alineación. Las acciones de cabecera comparten altura y se ajustan a la longitud de sus etiquetas. En pantallas amplias se puede exportar el CSV desde la cabecera.
-
 - Las tablas y los listados de la consola comparten cabeceras, densidad de filas, separadores y alineación de cifras.
-
 - Los CTA de la consola reutilizan los componentes de botón y enlace. Esto incluye Publicar, Enviar en Ago, el aviso de prueba y el acceso al pago desde Mensajes.
-
 - Inicio sitúa a Ago Asistente directamente sobre el área principal, con un saludo personalizado y ejemplos animados dentro del campo. Los pedidos por atender y las tareas de configuración se muestran en tarjetas adaptables.
-
 - Descuentos presenta una acción para iniciar la primera promoción y reúne los cuatro beneficios en un selector. El listado permite buscar por nombre o código y filtrar por método con los criterios en el enlace.
-
 - La barra lateral expandida aprovecha 198 px para cada enlace de navegación.
-
 - La consola unifica la altura de línea de los textos, da más jerarquía a los importes y suaviza la sombra de los botones principales. Productos muestra filas más compactas en escritorio.
-
 - Las acciones de cabecera usan píldoras de 28 px, texto de 12 px y una zona táctil vertical ampliada. En Productos, «Agregar producto» usa fondo negro y texto blanco.
-
 - Inicio destaca los pedidos recientes por atender y enlaza con cada lista filtrada. La navegación reúne la configuración de Ago, y el detalle del pedido muestra el estado del cobro junto al total.
-
 - Métricas del negocio: añade una vista de evolución diaria con seis indicadores, comparaciones con el período anterior al mismo corte horario y gráficos de pedidos y mensajes.
-
 - Ago Atención actualiza el índice de búsqueda cuando un producto cambia de estado, para retirar los borradores y archivados de las recomendaciones.
-
 - Consola de negocios: el área de trabajo usa un fondo gris suave y los paneles tienen esquinas más compactas.
-
 - Ago Atención muestra alternativas disponibles tras una preferencia de regalo, responde con la ficha breve al elegir un producto, cotiza el envío sin generar un pedido y atiende las solicitudes de fotos aunque haya un pago pendiente.
-
 - Inicio: Ago propone tres respuestas rápidas para elegir la primera oferta. La guía muestra el avance, destaca el siguiente paso y reúne las tareas pendientes en una lista. El acceso a Tu plan queda en el menú de cuenta.
-
 - Integraciones: Conexiones externas muestra el estado guardado de WooCommerce y Magento para el negocio y distingue un fallo de consulta de una tienda sin conectar.
-
 - Ago Atención: permite escribir el siguiente mensaje mientras llega una respuesta de prueba. Los ejemplos y reintentos conservan el borrador que se está editando.
-
 - Ago Atención: rediseña la conversación de prueba con un modal más compacto, ejemplos de compra y detalles de la última respuesta. El campo de escritura permanece visible y separado del último mensaje. Muestra los atajos de teclado en escritorio y conserva el texto para volver a enviarlo si ocurre un error.
-
 - Inicio: Ago guía la primera configuración según el negocio elija ofrecer un producto físico, un producto digital o un servicio. El menú muestra Inventario y Envíos cuando hay productos físicos, y Reservas cuando hay un servicio apto para citas o quedan citas pendientes.
-
 - Plataforma: el resumen operativo muestra en Apache ECharts los negocios por estado, los vencimientos de los próximos siete días y los registros diarios de los últimos 30 días. El listado permite revisar los negocios por vencer en orden de vencimiento.
-
 - Catálogo: las fotos importadas desde otras tiendas se copian en segundo plano al almacenamiento de Agopify como WebP optimizado. Una sincronización completa también procesa las fotos importadas que aún usan la URL de origen.
-
 - Ago Atención: envía por WhatsApp las fotos de productos importados de WooCommerce que siguen alojadas en la tienda o su CDN.
-
 - Desarrollo: añade `npm run seed:dev` para crear un negocio de prueba con tres productos de ejemplo y tres cuentas de acceso a la consola y a Plataforma.
-
 - Planes: las nuevas activaciones y renovaciones usan meses calendario en la consola y en el pago en línea. El formulario muestra el vencimiento previsto y, en Plataforma, el importe de referencia. La prueba de Inicia conserva sus 7 días y se activa o extiende sin registrar pagos.
-
 - Mensajes: corrige el recorte de los interruptores y el desplazamiento horizontal en el menú de la conversación. Muestra el ícono de WhatsApp a tamaño completo junto al nombre del canal.
-
 - Mensajes: reorganiza la bandeja y el chat en escritorio y móvil. Agrupa el historial por fecha, destaca el estado de atención y el pedido vinculado, y conserva cada borrador al cambiar de conversación.
-
 - Inicio: ajusta las recomendaciones de configuración al plan del negocio y presenta a Ago por su nombre.
-
 - Conocimiento del negocio: se abre desde el grupo Negocio del menú lateral y reúne las preguntas y políticas compartidas por todos los agentes. Los enlaces anteriores llevan a la nueva página.
-
 - Ago Atención: unifica las vistas de configuración con una cabecera de agente y una navegación adaptable. Perfil muestra el saludo en vivo y distingue la asignación directa de la atención predeterminada. Conocimiento separa la biblioteca de la edición. Actividad conserva el último resumen durante fallos de actualización y distingue volumen, tiempos de respuesta e incidencias. La conversación de prueba reúne ejemplos, chat y detalles de cada respuesta.
-
 - Agentes: la bienvenida usa los nombres de Identidad y responde a la intención del comprador. La consola muestra una vista previa, una referencia opcional de bienvenida y un control de emojis.
-
 - Conocimiento: permite editar el tema, la pregunta y la respuesta de una entrada existente, incluidas las plantillas añadidas, conservando su estado de publicación.
-
 - Catálogo: las integraciones limpian títulos y descripciones al sincronizar. Ago usa texto legible en WhatsApp, incluso para fichas pendientes de volver a sincronizar.
-
 - Consola: Mi cuenta distingue la identidad guardada, la edición del nombre y el acceso al negocio. Muestra el estado de verificación del correo y enlaza a Seguridad cuando está pendiente.
-
 - Consola: reorganiza Seguridad del perfil en métodos de acceso, contraseña, sesiones y permisos del negocio. Identifica la sesión actual y conserva la lista anterior si falla una actualización.
-
 - Reservas: organiza los próximos horarios por día, permite filtrar por estado y concentra la publicación y el alta de profesionales en un diálogo.
-
 - Reservas: permite asignar profesionales a los horarios y ofrecer citas simultáneas con personas distintas. Ago muestra quién atiende cada opción en WhatsApp.
-
 - Reservas: los propietarios y administradores pueden cancelar o reprogramar citas confirmadas desde la consola. Ago consulta el estado actualizado con el mismo código de reserva.
-
 - Consola: los propietarios y administradores pueden publicar y retirar horarios en Reservas, consultar citas confirmadas y abrir su conversación de WhatsApp.
-
 - Piloto de Ago Atención en WhatsApp: permite ofrecer horarios de servicios publicados y confirmar una cita con código. Los administradores del negocio pueden cargar, consultar y retirar horarios desde la API autenticada.
-
 - Ago se presenta como Ago Asistente en la consola, Ago Guía en la web comercial y Ago Atención en la configuración de canales. La demo usa un catálogo ficticio, pregunta la talla y confirma variante, precio y entrega antes de mostrar el enlace de pago de demostración.
-
 - Consola: Inicio se abre directamente en la raíz de la consola, también desde el registro y las guías de Ago.
-
 - Consola: integra las acciones secundarias dentro de la tarjeta de autenticación.
-
 - Consola: mejora el contraste en modo oscuro de los formularios, indicadores de pasos, controles de acceso y verificación de seguridad de autenticación.
-
 - Consola: simplifica los textos de acceso, registro, invitaciones, verificación y recuperación de contraseña.
-
 - Consola: al ingresar el correo de un registro pendiente en la misma pestaña, se retoma la verificación desde el inicio de sesión.
-
 - Ago web usa hasta 40 mensajes recientes como contexto y reutiliza datos previos del catálogo al orientar sobre configuración y planes.
-
 - Ago web conserva la conversación al recargar la pestaña y permite empezar una nueva desde la cabecera.
-
 - Ago recomienda planes según el catálogo publicado, muestra ventas de ejemplo y permite continuar una guía de configuración al registrarse. Orienta las consultas públicas al uso comercial de Agopify.
-
 - Consola: mejora la legibilidad del historial de facturación, sus filtros y los estados de pago en claro y oscuro.
-
 - Consola: mejora las tarjetas, los enlaces y el contraste del Centro de ayuda en claro y oscuro.
-
 - Consola: corrige el contraste del indicador de estado del dominio de la tienda en modo oscuro.
-
 - Consola: mejora en modo oscuro la legibilidad de los primeros pasos, el asistente de Inicio y las cabeceras compartidas de cada sección.
-
 - Apariencia oscura: mejora el contraste de texto, navegación, campos, menús, controles seleccionados y estados en la web y la consola.
-
 - Web y consola: permite cambiar entre Claro, Oscuro y Sistema con un clic. La preferencia se comparte y se aplica desde la primera carga. En la consola se cambia desde el menú de usuario o desde el icono circular de la pantalla de acceso.
-
 - Ago web: refina la bienvenida, las sugerencias y la conversación con una identidad visual coherente en claro y oscuro.
-
 - Ago web: mejora el uso con teclado, lector de pantalla y teclado virtual. Distingue el estado de respuesta y conserva la pregunta cuando falla el envío.
-
 - Ago web: compacta la cabecera y el pie para dar espacio a la conversación. Mejora la lectura de respuestas largas y el uso con movimiento reducido.
-
 - Ago web: amplía la información sobre Vendedor IA, tienda y automatización, con respuestas para las cuatro preguntas sugeridas incluso cuando el modelo no está disponible.
-
 - Web: corrige el acceso a la ruta pública de Ago en desarrollo y producción.
-
 - Ago: la web comercial incorpora un panel en tema claro y oscuro con cuatro preguntas sugeridas. La consola adapta la respuesta al módulo abierto y al diagnóstico del negocio.
-
 - Consola: muestra el logotipo de Google a color en el botón de inicio de sesión y registro.
 - Consola: retira el enlace a Operaciones del inicio de sesión de clientes.
-
 - Cuenta: añade Seguridad con creación de contraseña mediante código de un solo uso vinculado a la sesión, cambio con contraseña actual, contraseñas de 15–128 caracteres Unicode compatibles con bcrypt existente, avisos por correo y gestión de sesiones. Superadmin puede enviar un enlace al miembro del negocio mediante permiso específico y auditoría, sin asignarle una contraseña ni cambiar sus permisos.
-
 - Plataforma: comparte el mismo componente de sidebar de la consola, incluido el drawer móvil; pule el resumen con seguimiento de suscripciones, métricas y accesos por permiso, y alinea filtros, listas y ancho de contenido con el sistema de diseño.
-
 - Consola: unifica el acceso de negocios y Operaciones en el mismo módulo de autenticación y componente de login. Operaciones reutiliza el marco, marca, navegación y patrones visuales de la consola; elimina su login y estilos independientes.
-
 - Plataforma: incorpora consola independiente para Admin/Superadmin con negocios, suscripciones, transferencias, cortesías, operadores y auditoría; activaciones transaccionales, referencias únicas, suspensión y sesiones propias.
 - Arquitectura: separa la web comercial en `apps/web` y la consola en `apps/console`, con builds, procesos, Docker y enrutamiento por dominio independientes. Conserva API, tiendas y Design System compartidos.
-
 - Facturación: pule el modal de pago con total destacado, período y ausencia de cobros automáticos, formulario de tarjeta alineado al diseño de consola y textos de seguridad específicos para tarjeta y Yape.
-
 - Facturación: añade historial de pagos de planes y chats extra para propietarios y administradores, con estados, referencias, filtros, paginación y exportación CSV de la página visible. Conserva el acceso al historial con el plan vencido y distingue pagos de prueba y comprobantes fiscales.
-
 - TikTok LIVE: separa el cifrado de tokens OAuth de la clave de pagos y añade un corte transaccional para conexiones existentes antes de actualizar el API.
-
 - Correos: añade «Powered by MARRSO» con enlace a marrso.com en el pie compartido.
-
 - Registro: permite retomar la verificación en la misma pestaña, informa fallos de envío y aclara que la cuenta se crea únicamente al verificar el correo.
-
 - Desarrollo local: API, consola y tienda se ejecutan en el host con recarga nativa; Docker conserva PostgreSQL y los servicios opcionales, con alternativa de stack completo.
-
 - Consola: al vencer el plan, la barra lateral conserva su navegación habitual.
-
 - La tienda puede cobrar con Yape por QR, Plin por QR y transferencia bancaria. El comercio puede añadir varias cuentas bancarias en Cobros y verificar cada abono desde Pedidos. Los métodos manuales están disponibles al configurar una cuenta o QR. Los pagos automáticos aparecen primero en Cobros y en el checkout cuando están activos. Mercado Pago se activa y desactiva únicamente desde Integraciones y solo aparece en la vista principal de Cobros mientras está activo.
-
 - Vendedores IA: sitúa las confirmaciones debajo de la cabecera para dejar libre el botón «Probar vendedor».
-
 - Suscripción: renueva la comparación de planes con una cabecera compacta, importes destacados y listas de prestaciones.
-
 - Consola: unifica las confirmaciones breves en Productos, Pedidos, Vendedores IA y el editor de tienda, y mantiene visibles los avisos que requieren atención.
-
 - Vendedores IA: simplifica la cabecera del perfil y reúne las acciones de pausa y activación en su menú.
-
 - Vendedores IA: mueve el interruptor de actividad a la cabecera del vendedor y señala los cambios pendientes de guardar.
-
 - Vendedores IA: mejora la conversación de prueba con desplazamiento al último mensaje, estados de espera, envío con teclado y detalles de respuesta plegables.
-
 - Vendedores IA: integra los ajustes opcionales de atención en Perfil y canales y ordena el formulario para separar identidad, negocio y canales.
-
 - Vendedores IA: deja en la consola la identidad, los canales, el conocimiento y las indicaciones propias del negocio. Elimina perfiles, guiones y ajustes de mensajes que AI Core ya resuelve.
-
 - AI Core: integra las técnicas de venta en el método común, también con instrucciones personalizadas, y elimina la selección de técnicas de la consola; conserva la derivación necesaria cuando el cliente la solicita o faltan datos fiables.
-
 - Vendedores IA: reduce los pasos requeridos a contexto del negocio y políticas; mantiene la personalización opcional y fija los límites de catálogo, descuentos, envíos y pausa al derivar.
-
 - Asistente: añade diagnóstico de preparación por negocio con pasos verificables y accesos a configuración; conserva contexto reciente de la conversación. La web pública incorpora un asesor de planes separado, limitado y basado en el catálogo vigente.
-
 - Vendedores IA: unifica la cabecera entre secciones, alinea nombre y estado, simplifica la navegación y organiza Perfil en filas con campos y estados de canales más claros.
-
 - Integraciones: presenta funciones y conexiones en listas compactas con estados y acciones alineados; prioriza funciones que requieren atención y deja los conectores futuros fuera de la vista inicial.
-
 - Envíos: muestra la cabecera como ruta principal, sin miga ni regreso a Pedidos.
-
 - Envíos: concentra las opciones de entrega en una columna y retira el resumen lateral y las explicaciones repetidas para priorizar la configuración.
-
 - Interfaz: unifica las barras de desplazamiento en web, consola y tiendas con trazo delgado, pista transparente y sin flechas.
-
 - Envíos: integra las aclaraciones en sus campos y retira el bloque de preguntas que interrumpía la configuración.
-
 - Envíos: alinea la cabecera con el patrón compartido de Inventario, con regreso a Pedidos y navegación «Pedidos / Envíos».
-
 - Envíos: reorganiza la configuración en paneles de entrega y recojo, alinea tarifas por distancia en filas y elimina la cabecera visual duplicada en móvil.
-
 - Envíos: mejora la lectura de tarifas por distancia en pantallas estrechas, aclara la configuración guardada y vincula el error de distrito con su selector para lectores de pantalla.
-
 - Organización: agrupa los scripts de desarrollo, temas, IA, datos y herramientas por función; actualiza comandos, Docker, imports y documentación. Conserva las rutas operativas de producción usadas por el VPS.
-
 - Despliegue: `scripts/deploy.sh` concentra `check`, `first`, `update`, `status` y `logs`; valida y construye antes de activar, bloquea operaciones concurrentes y conserva imágenes en ejecución para intentar recuperación ante fallos de salud. La base de datos requiere recuperación separada si una migración falla.
-
 - Planes: el pago anual aplica un descuento de 15%.
-
 - Correos: diseño adaptable y coherente para acceso, pedidos, avisos al equipo y recuperación de carrito; jerarquía visual, vista previa, botones con enlace alternativo y pies claros para cada destinatario.
-
 - Entorno: alinea CORS, GA4, Meta Pixel/CAPI y TikTok Pixel con nombres canónicos MARRSO; actualizar solo los nombres de esas claves en el `.env` del VPS antes del siguiente despliegue, conservando sus valores.
-
 - Web pública: consentimiento configurable para analítica y publicidad, con carga diferida de Google Analytics 4, Meta Pixel y TikTok Pixel. Meta Conversions API comparte el `event_id` del píxel para deduplicar vistas y clics de registro/contacto, con token solo en el servidor y sin datos de cuenta; las preferencias se cambian desde la política de cookies y el pie.
-
 - Web pública: acceso flotante a WhatsApp de Agopify y botón «Volver arriba» en la portada y las páginas legales, con posición adaptable y navegación por teclado.
-
 - SEO: títulos públicos con « — », metadatos sociales y canonical específicos para páginas legales, datos de navegación estructurados, vista previa social completa de tiendas y exclusión de búsquedas, filtros y páginas de acceso del índice.
-
 - Web pública: el footer simplifica sus enlaces legales; las condiciones de planes siguen disponibles desde Términos y el Centro legal.
-
 - Web pública: Libro de Reclamaciones con icono de libro abierto de Lucide, razón social y acceso externo en una tarjeta adaptable debajo de la marca del footer, compartida con los pies de páginas legales.
-
 - Web pública: Inicia recibe el destacado y el botón «Probar gratis» de la comparación de planes. Portada, cierre y metadatos anuncian explícitamente sus siete días de prueba sin tarjeta.
-
 - Planes: el registro asigna Inicia explícitamente y las pruebas antiguas muestran el mismo plan y límites en la API y la consola, incluso al vencer. El pago de Inicia conserva los días restantes de prueba; los términos de planes anuncian Inicia de forma consistente.
-
 - Auth: presentación y textos unificados en ingreso, registro, código, recuperación, verificación e invitaciones; pasos de alta, código más legible, confirmaciones con acciones claras y reenvío de recuperación con cuenta regresiva. Se conservan los formularios centrados, la aceptación legal breve y el crédito de MARRSO.
-
 - Auth: aceptación legal simplificada a «Acepto los términos y la privacidad» en el registro y las invitaciones, con sus enlaces.
-
 - Auth: formularios centrados en una sola columna, sin contenido lateral y con copyright y crédito Powered by MARRSO en el pie.
-
 - Auth: acceso principal y registro sin contraseña con código de correo, verificación antes de crear el negocio, reenvío con cuenta regresiva, límites por correo/intentos y sugerencias de corrección de email. Recuperación por enlace, Google con vinculación explícita, sesiones por dispositivo, refresh en cookie HttpOnly y revocación inmediata de los nuevos tokens de acceso. Requiere migraciones aditivas; configurar correo real y Google para habilitar esos proveedores. Desarrollo: la compilación excluye `dist-watch` para conservar la recarga del API.
-
 - WhatsApp / Mensajes: las plantillas se consultan en la cuenta real de la conversación y se revalida su aprobación al enviar fuera de las 24 horas. Se respetan idioma y variables, se muestran errores de Meta y se evitan registros de envío sin aceptación. La ventana para mensajes libres sigue cerrada hasta la respuesta del cliente; las plantillas con archivos o parámetros de encabezado/botones informan su limitación en el buzón.
-
 - Legal: los enlaces de términos, privacidad y cookies usan las rutas cortas `/terminos`, `/privacidad` y `/cookies`, con redirección desde las anteriores.
-
 - Planes: la prueba gratuita de siete días corresponde solo a Inicia; el alta y las pruebas existentes adoptan sus límites. Vendedores IA usa encabezados sin numeración en Perfil y canales, como sus demás vistas.
-
 - Planes: la tienda web se comunica como función incluida desde Crece y la medición con Meta Pixel/GA4 también queda disponible desde Crece, incluida la prueba; Integraciones refleja esa disponibilidad.
-
 - Consola / Planes: condiciones, reglas de pago y orientación sobre Cobros agrupadas en una ayuda contextual; la comparación conserva precio total y pago único visibles.
-
 - Consola: ayuda de Dominio, Medición y Nuevo pedido bajo desplegables contextuales; instrucciones de Envíos y Cobros más breves.
-
 - Consola: guardado con textos breves y acciones Guardar/Descartar; Envíos, Vendedores IA, Cobros y Medición restauran la configuración guardada al descartar.
-
 - Consola / Pedidos: modal de creación con campos e interruptor compartidos, resumen compacto, importe alineado y cierre accesible; controles bloqueados mientras se crea el pedido.
-
 - Consola / Dominio: guardado con la cápsula global centrada de detalles de producto, visible al editar y con acción para descartar cambios.
-
 - Consola / Asistente: el menú del chat se cierra al pulsar fuera o Escape en todas sus vistas.
-
 - Consola / Asistente: el menú del chat ofrece iniciar una conversación nueva y abrir las anteriores; deja de anunciar opciones que aún no están disponibles.
-
 - Consola / Asistente: la caja de escritura en la vista completa queda centrada y con un ancho máximo acorde a la columna de conversación.
-
 - Consola / Vendedores IA: espaciado uniforme en las opciones de longitud de respuesta, con radios centrados y sin márgenes nativos que desplacen el contenido.
-
 - Consola / Vendedores IA: menú Gestionar con botón definido, alineación al extremo y acción destructiva diferenciada. Interruptores unificados con el componente compartido, conservando formularios, teclado y estados deshabilitados.
-
 - Consola / Vendedores IA: cabecera centrada en la identidad del vendedor, resumen de su configuración y canales, navegación descriptiva y perfil en un panel continuo. El saludo se previsualiza desde Perfil y la conexión de canales tiene un acceso más claro.
-
 - Consola / Vendedores IA: configuración organizada con navegación lateral y selector móvil, identidad y actividad, contexto del negocio, canales con estado y responsable, pendientes enlazados y vista previa junto a Personalidad. El guardado protege la salida y la prueba explica que usa la configuración guardada.
-
 - Vendedor IA: orienta al comprador desde el primer mensaje, muestra opciones cuando el cliente quiere mirar y presenta categorías por páginas cuando se las pide.
-
 - Vendedor IA: conserva los productos, el destino y el importe del pedido durante el pago, deriva los cambios al equipo y muestra recomendaciones más fáciles de comparar.
-
 - Consola / Planes: al entrar con una suscripción vencida, propietarios y administradores pueden reactivarla desde una pantalla que destaca el último plan, compara alternativas y muestra el total por período. El pago permite consultar su estado y la confirmación muestra la nueva vigencia.
-
 - Tiendas: el pie de cada plantilla identifica a la tienda y enlaza a Agopify.
-
 - Deploy / catálogo: la migración de la taxonomía desacopla primero las categorías hijas antes de reemplazar el árbol, evitando que la FK autorreferente bloquee el arranque de producción.
-
 - Marca: los pies de página muestran «© 2026 Agopify · Powered by MARRSO», con enlace a marrso.com.
-
 - Legal: el Libro de Reclamaciones de Agopify apunta a `https://agopify.reclamofacil.com/`.
-
 - Web comercial: nueva portada de Agopify con una venta interactiva, desde la consulta de stock hasta el pago o el traspaso al equipo. La tienda online se presenta desde el plan Crece, con un selector de plantillas reales y disponibilidad visible en la comparación de planes. Se actualizó la tarjeta para compartir con la marca Agopify.
-
 - Web: jerarquía tipográfica más clara en la landing, con preguntas frecuentes y precios más legibles. Las barras de desplazamiento de página son finas y se adaptan a las superficies claras y oscuras.
-
 - Desarrollo local: la API en modo watch compila en `dist-watch` para que `npm run build:api` no borre el archivo que está ejecutando Docker y deje la tienda sin respuesta.
-
 - Editor de tienda: imágenes generadas por IA se revisan sobre la vista real y se comparan con la imagen actual antes de aplicarlas al borrador; se pueden regenerar o descartar sin alterar el contenido. La generación adapta su dirección visual a la plantilla. Acciones contextuales de texto e imagen desde la sección seleccionada; las instrucciones del asistente se dirigen al bloque o campo de imagen activo. Las propuestas de texto muestran el valor actual y el propuesto antes de aplicar. Las secciones de biblioteca se pueden duplicar con su contenido y deshacer.
-
 - Tiendas: `/tienda` es la ruta pública canónica en todas las plantillas; enlaces, sitemap, menús y textos de compra usan «Tienda». Los enlaces antiguos redirigen permanentemente sin rutas duplicadas en las plantillas. Se publican versiones 1.2.0 de las cuatro plantillas sin alterar releases sellados.
-
 - Editor de tienda: menú principal editable con hasta ocho enlaces internos, orden, eliminación y restauración del menú de plantilla; los cambios pasan por vista previa, borrador y publicación.
-
 - Tiendas: el footer de todas las plantillas muestra «© 2026 [tienda] · Powered by Agopify» con enlace a agopify.com.
 - Tiendas: las páginas visibles al comprador usan «tienda» en lugar de «catálogo»; se mantienen rutas y nombres técnicos existentes.
 - Tienda / Impulso: portada editorial dividida entre mensaje e imagen en escritorio, composición móvil propia, jerarquía tipográfica reforzada, categorías visuales y cabecera adaptada al nombre de cada tienda.
-
 - Consola / Inicio: el asistente deja de simular respuestas de navegación: consulta un merchant coach autenticado y separado del agente de ventas, con límite de espera y respuesta recuperable si el proveedor de IA no está disponible.
 - Consola: en `app.agopify.com` las rutas canónicas ya no duplican el subdominio (`/products`, `/orders`, etc.).
 - Consola / Productos: galería multimedia con ícono de portada semántico y un destino de reordenamiento más claro y suave al arrastrar imágenes.
 - Consola / Productos: la ficha deja de mostrar el costo interno por artículo; los costos ya registrados se conservan al editar.
 - Marca: el primario global de Agopify pasa a `#CCFF00` en los tokens compartidos, marketing, consola y tienda.
-
 - Consola / Productos: chrome Publish al Admin Next medido — canvas del editor = workspace blanco (no `#f1f1f1`); `ds-page-header` transparente con `::before`/`::after` (relleno + hairline `rgb(0 0 0 / 7%)`) solo al scroll; cards con sombra Admin Next; miniaturas 100×100 / radio 14 px; título de producto 24/500.
 - Consola / Productos: editor Publish al layout Shopify — Variantes antes de Precio; costo/impuesto, Envío (peso y L×A×H), metacampos libres de producto y variante, SEO con preview tipo Google, Proveedor y Etiquetas en el riel; persistencia en Product/Variant (tags, vendor, shipping, costCents, taxable, metafields).
 - AI Core / Understanding (C2): al pedir un producto o “sólo el unitario” tras un set, ya no se recomienda siempre el pack ni unitarios ajenos del rubro. Se persiste `need` en “quiero comprar…”, la búsqueda standalone conserva tokens de familia del set rechazado, el pool de recomendación prioriza SKUs unitarios si el comprador no pidió pack, y sin tokens de búsqueda ya no se vuelca el top featured del catálogo entero (misma conversación nueva ≠ mismos productos).
@@ -539,115 +541,66 @@
 - Playground: logs de fallo con código Prisma y hint sin PII; `messageId` único por turno de prueba.
 - Productos: exportar paquete ZIP (`catalog.json` + fotos) listo para reimportar; el CSV filtrado se mantiene como exportación de lista.
 - Productos: editor reorganizado en jerarquía (Identidad → Fotos → Precio → Inventario/entrega → Opciones → Descripción detallada); solo campos operativos para tienda y agente; precio tachado y publicación en el panel; sin ficha estructurada (FAQs, beneficios, etc.).
-
 - Inbox: la IA ya no se pausa al mirar el chat en vivo ni al responder o enviar una plantilla. Solo «Pausar IA» (o «Pausar la IA al derivar») detiene las respuestas automáticas; fallos de turno marcan la conversación sin atender sin apagar el agente.
-
 - Agente vendedor: cierre del hola al pago más estable. Resuelve distritos como «San Juan de Lurigancho (Lima, Lima)» sin empatar con el distrito Lima, reconoce «quiero comprarlo» / pedido de link de pago, reanuda el checkout pendiente en vez de volver a preguntar el distrito, y no deja que el modelo invente un distrito confirmado o un link antes de crear el pedido.
-
 - WhatsApp: credenciales propias vuelven a quedar disponibles junto a «Conectar con Meta». En desarrollo, `http://localhost` ya no bloquea el formulario; `CHANNEL_CREDENTIALS_KEY` se genera en setup local y en `deploy.sh` cuando falta en producción; la disponibilidad manual no depende de Embedded Signup ni de una inyección opcional, y se puede cambiar de modalidad mientras Meta se prepara.
-
 - Consola: Rosaline 1.1.0 disponible para todos los rubros en la selección de plantillas; mantiene el diseño Bold Modern y se guarda como borrador mediante el flujo existente.
-
 - Tienda: nuevo tema independiente Rosaline (Bold Modern), con el marcado y CSS originales de home-bold-modern.html aislados por tema, tipografías e iconos locales, secciones configurables e interacciones Angular de menú, búsqueda, vista rápida, galería y carrito conectadas al motor existente. Demo aislada y release sellado; distribución comercial pendiente de verificar licencia y derechos de imágenes.
-
 - Selecta: sistema visual transversal con tokens de identidad y roles compartidos para inicio, tienda, producto, bolsa, compra y legal. Unificados tipografía/precio de tarjetas, fotografía, superficies, botones, campos y foco; composición editorial separada de componentes. Matriz y reglas de evolución documentadas para evitar estilos aislados por página.
-
 - Vista previa de plantillas: los filtros, ordenación y paginación ahora reciben los parámetros reales de la petición; antes la demo los ignoraba aunque la URL cambiara. Incluye pruebas de categoría y orden/precio con límite de página.
-
 - Selecta: inicio editorial con tres productos y accesos por categoría; búsqueda, filtros, orden y paginación quedan en `/tienda`. Navegación, campañas y retornos desde producto/bolsa enlazan a la tienda. `/productos` y `/catalogo` redirigen conservando parámetros; canonical de Selecta actualizado y personalización del editor conservada.
-
 - Selecta: portada y campaña editorial de borde a borde, cabecera con contenido alineado y catálogo de hasta 1440 px. Ficha limitada a 1280 px y bolsa/pago a 1200 px; se respetan los anchos del editor y los márgenes móviles.
-
 - Selecta: nueva composición editorial con fotografía panorámica y panel de portada superpuesto, adaptación móvil con imagen antes del texto, colección de cuatro columnas y tarjetas verticales, bloque de marca asimétrico, galería y ficha refinadas y pie en columnas. Se conservan textos/imágenes del editor y colores del negocio; anclas de colección corregidas en demos y etiquetas de sets sin cantidades vacías.
-
 - Selecta: bolsa con cabecera editorial, acceso al catálogo, variantes separadas y subtotales por producto. Resumen de compra con costes pendientes explícitos, recomendaciones después de la selección y controles de cantidad con nombres accesibles. Los productos no disponibles bloquean la acción con un botón nativo deshabilitado.
-
 - Checkboxes: casilla negra con check verde unificada en consola, formularios de acceso y tiendas públicas, incluyendo controles nativos que usaban el check blanco del navegador. Superficie compartida con ds-checkbox, estado parcial, disabled, error y foco visibles; comportamiento nativo, semántica de switches, radios y contraste del sistema conservados.
-
 - Consola: una sola barra flotante general por vista. Perfil muestra Guardar/Descartar al pie únicamente al editar datos personales; cambiar contraseña conserva su acción local y su formulario independiente. Tienda concentra guardar, descartar, vista previa y publicación en la misma barra superior, priorizando los cambios pendientes. Altura uniforme para botones normales y del CTA: compacta en escritorio y 44 px en móvil/táctil. Botones y barras compartidos admiten asociación nativa a formularios externos, sin duplicar guardados ni mezclar operaciones.
-
 - Consola: sidebar de un solo nivel organizado por Ventas, Catálogo y tienda, Conexiones y Resultados, con Inventario como acceso directo. Secciones de Vendedor IA dentro de su módulo e importación desde Productos; nombres de páginas y accesos del buscador conservados. Cabeceras al expandir, separadores horizontales al contraer, iconos alineados, hover neutro y un único módulo activo. Transiciones suaves de ancho/etiquetas, movimiento reducido y navegación móvil accesible; retirados controles, estado y estilos de los submenús.
-
 - Landing comercial: nueva composición de marca, ejemplo interactivo de recomendación/pago/atención humana, vista de tienda y comparación de planes. Navegación móvil y preguntas accesibles, CTA con enlaces nativos, condiciones comerciales revisadas, metadatos sociales, canonical, datos estructurados, robots y sitemap. Foto de producto propia optimizada; estilos de acciones compartidos y tokens de marketing centralizados.
-
 - WhatsApp: dos modalidades disponibles desde Integraciones y Canales: autorización con Meta y app propia del negocio. Alta manual con credenciales cifradas, validación de permisos y número, webhook específico con firma del cliente y activación confirmada; cambio de modalidad mediante desconexión, diagnóstico y recuperación de fallos sin compartir secretos de Agopify.
-
 - WhatsApp: conexión de cada negocio mediante Meta Embedded Signup con Graph API v26.0 por defecto, selección de números autorizados, activación con PIN cuando corresponde, suscripción automática, diagnóstico, reconexión y desconexión. Credenciales cifradas, sesiones de un solo uso y gestión restringida a dueños/administradores; sin solicitar secretos de Agopify al cliente.
-
 - Planes: corregido el fallo de renderizado cuando el plan actual llega sin precios por período; se resuelven desde el catálogo. Consumo compacto, comparación adaptable al ancho y condiciones desplegables. Variante compact reutilizable de ds-form-section con tokens compartidos.
-
 - Planes: consumo, comparación, paquetes y condiciones con componentes del Design System, sin stylesheet local. Total a pagar visible junto al equivalente mensual, selector de período compartido y barra de actualización/renovación. Checkout abierto y período preservados; compras repetidas bloqueadas, confirmación de prueba recuperable y fallos de actualización separados del resultado del pago. Contratos de facturación, céntimos y permisos conservados.
-
 - Perfil: datos personales, contraseña, sesiones y acceso al negocio con componentes/campos y barras del Design System, sin stylesheet local. Descarte local del nombre, validación asociada y acciones bloqueadas durante solicitudes; guardados duplicados ignorados y borradores conservados al fallar. Consulta fallida de sesiones con aviso/reintento separado del éxito de contraseña/revocación. Permisos, campos de autenticación y contratos existentes conservados.
-
 - Ajustes: información del negocio y configuración regional con secciones/campos del Design System, resumen guardado y barra corporativa Guardar/Descartar, sin stylesheet local. Validación de nombre después de recortar espacios, controles bloqueados al guardar, cambios conservados tras error y descarte local. Moneda existente preservada aunque no esté en la lista habitual; aviso de que cambiar la moneda no convierte importes.
-
 - Métricas: ventas, conversaciones y atención pendiente organizadas con secciones/tarjetas y controles del Design System, sin stylesheet local. Período de 7/30 días en URL y barra de actualización/atención; últimos datos conservados tras fallo y respuestas antiguas ignoradas al cambiar período. Indicadores descritos según su cálculo real, atención actual independiente del período y vacío sin ocultar pedidos pagados o respuestas del vendedor.
-
 - Integraciones: tarjetas, filtro de categoría, ayuda y acciones con Design System; resumen de funciones activas/en pausa y filtro persistido en URL. Fallo de carga con recuperación y sin estados falsamente disponibles; errores de consulta de TikTok separados del guardado exitoso. Protección de solicitudes repetidas y revalidación tras confirmar desactivación. Sin stylesheet local ni botones anidados en enlaces; funciones y cuentas conectadas diferenciadas.
-
 - Cobros: estado de cuenta, entorno y notificaciones separados; formulario y ayuda con componentes del Design System, sin importar estilos de Tienda. Selector de entorno conserva valores booleanos, validación junto a credenciales y bloqueo durante verificación/desconexión. Datos conservados tras fallo y secretos limpiados al guardar; estados de prueba sin prometer cobros reales. Permisos, contratos y flujos de pago conservados.
-
 - Canales: WhatsApp e Instagram con secciones/campos/ayuda del Design System, sin estilos importados de Tienda/Cobros ni controles locales. Validación asociada, bloqueo de solicitudes repetidas y controles durante conexión, borrador conservado tras error y credenciales limpiadas al guardar. Diagnóstico de WhatsApp recuperable y estado de Instagram distingue cuenta conectada de recepción habilitada. Contratos y permisos existentes conservados.
-
 - Editor de Tienda: estructura, lienzo e inspector de selección separados; búsqueda de secciones y tipos de bloque, biblioteca compacta, contexto de selección y ayuda de atajos. Ctrl/Cmd+S guarda el borrador; actualización de vista previa protegida frente a duplicados y recuperación sin perder contenido. Paneles accesibles en móvil. Mantiene su barra superior original, sin sticky de acciones añadido.
-
 - Tienda web y editor: secciones/campos/checklist y acciones con Design System, guardado con barra corporativa y descarte local, bloqueo durante operaciones y errores junto a los controles. Publicación exige resolver cambios de configuración pendientes; estado distingue tienda publicada de disponibilidad pública. Editor conserva su cabecera y acciones originales, autoguardado e historial, y protege publicación/programación/restauración frente a operaciones simultáneas.
-
 - Descuentos: estado vacío con cuatro entradas por beneficio, selector de creación mediante tarjetas de acción compartidas, encabezado único y resumen vivo de importe, código, requisitos, usos y fechas. Secciones con contexto y ayuda desplegable. Checkboxes mantienen la marca verde sobre casilla ink, sin teñir el fondo de la fila ni del panel seleccionado.
-
 - Descuentos: secciones, campos, checkboxes y estados reutilizan el Design System, sin depender de los estilos de Tienda/Cobros. Validación junto a código, importe, límites, selección y fechas; formulario bloqueado al guardar, protección frente a solicitudes y acciones duplicadas, borrador conservado tras errores y estado real de cambios pendientes. La lista adopta la respuesta guardada sin confundir fallos de recarga con fallos de guardado; resumen al final en móvil.
-
 - Productos: editor con checkboxes y campos del Design System en disponibilidad, publicación, inventario, sets y variantes. Acciones/importación/feedback y filtros de tipo reutilizan estilos centrales. Formulario bloqueado durante guardado/eliminación, protección durante subida de imágenes y conservación del borrador al fallar; confirmación de creación sin inferir publicación o preparación comercial.
-
 - Inventario: panel en el buscador para ordenar por producto/SKU/disponible, elegir dirección y ocultar columnas, con preferencias en URL y restablecimiento. Conserva ediciones y permite recuperar errores en columnas ocultas. Tarjetas de resumen restauradas sobre la lista según la preferencia del usuario. Popover de configuración reutilizable con controles nativos y gestión de foco/Escape.
-
 - Inventario: filas compactas con columnas alineadas y resumen discreto, filtros en una sola franja y paginación de 25/50/100 registros con rango, límites y estado en URL. Las ediciones se conservan entre páginas y los errores ocultos se pueden localizar. Checkbox inline y composición de filas centralizados en el sistema de diseño.
-
 - Inventario: miniatura de la imagen principal de cada producto, también en sus variantes, con carga diferida y fallback del Design System cuando falta la foto o falla su carga. La API selecciona una sola imagen por producto dentro del ámbito del negocio.
-
 - Inventario: controles y barra sticky del Design System, lista adaptable a móvil, resumen de stock guardado y filtros persistentes en URL con limpieza individual. Cantidades inválidas señaladas sin conversión silenciosa; bloqueo de edición y guardados duplicados durante el envío, conservación de cambios tras errores y aviso de cambios ocultos por filtros. Retirados estilos locales de controles y dependencia visual de la página Tienda.
-
 - Design System de consola: matriz de componentes y tokens documentada; checkboxes nativos con tratamiento de marca, secciones reutilizables, FAQs accesibles y CTA sticky compartido con estado/contexto, acciones secundarias y botón principal verde. Migración de diez barras existentes y del guardado de Vendedor IA/Envíos; Envíos reutiliza componentes y campos centrales. Prompt UX/UI consolidado con sección 75 y referencia permanente en AGENTS.md.
-
 - Envíos: formulario ampliado con resumen de opciones guardadas, estado de cambios pendientes, carga con estructura y reintento. Validación junto a importes y distrito, controles bloqueados durante el guardado y protección frente a solicitudes duplicadas; estilos y controles con tokens del diseño.
-
 - Pedidos: estados de pago visibles en tarjetas móviles y tablero, filtros que se quitan individualmente y tablero apilado en móvil. Acciones de diálogos adaptadas a pantallas pequeñas, estilos con tokens semánticos y etiqueta de proveedor sin inferir conexión desde el modo de prueba.
-
 - Mensajes: chat más amplio, estados explícitos de IA activa y atención manual, recuperación de filtros sin cerrar la conversación y autoría del equipo en respuestas manuales. El compositor explica la pausa de IA, bloquea respuestas vacías y ofrece plantillas desplegables cuando la ventana de 24 horas está cerrada; historial y acciones adaptados a móvil y horizontal.
-
 - Vendedor IA: formularios con más espacio y resumen compacto de configuración/saludo al costado (al final en móvil), títulos por sección, estado activo basado en la configuración guardada y errores de nombre junto al campo. La prueba distingue su contexto, ofrece reintento al fallar la apertura y conserva el editor de mensajes accesible en móvil; las consultas muestran etiquetas comprensibles.
-
 - Inicio de consola: cabecera compacta, siguiente paso destacado y checklist legible con estados de pendiente/completado, acciones adaptadas a móvil y carga con estructura de página. El puntaje del vendedor utiliza el máximo real de la API.
-
 - Consola: sidebar colapsado más estrecho, con controles centrados y búsqueda sin marco. El control usa los iconos Lucide PanelLeft para contraer y PanelRight para expandir.
-
 - Console product editor and order detail: live product summary with actionable readiness checks, inline required-field errors and focus on the next missing value. Orders have a wider structured detail with persistent actions, loading/retry states and protection against stale detail responses. New orders show the product subtotal and reject invalid quantities. Removing a redundant dialog click handler restores submission from the actual create button; validation alerts clear when corrected.
-
 - Console catalog and orders: visible operational summaries, stock-aware availability and sold-out quick view, removable catalog filters, list-shaped loading, distinct no-results recovery, and a unified list toolbar. Orders open as a readable list with mobile cards, URL-persisted search/status/view and debounced search; cancelled orders remain visible in the board. The detail offers payment-link actions only for draft or pending-payment orders.
-
 - Seguridad del equipo: cada petición autenticada verifica la membresía y el rol vigentes; eliminar un miembro o reducir sus permisos deja de depender de la caducidad del token de acceso.
 - Dependencias: parches de seguridad para Fastify, proxy-addr y js-yaml, conservando NestJS 11; CI instala el archivo de bloqueo y ejecuta también las pruebas unitarias de API.
 - Tienda: «Comprar ahora» agrega la selección al carrito existente y espera su persistencia antes de abrir el checkout, conservando productos y variantes anteriores. Regresiones del carrito ejecutadas también en CI.
-
 - Tienda web: la gestión del tema ahora reúne una vista previa accesible, ficha de versión y compatibilidad, estado del borrador, recuperación ante incompatibilidades, actualizaciones y opciones progresivas de capacidades y muestras. La selección y publicación continúan usando los contratos de temas existentes.
-
 - Console UX/UI: semantic Tailwind utilities in the Angular web build, dark collapsible navigation around a rounded light workspace, a centered illustrated home and compact product rows. Desktop navigation uses 30 px rows with 16 px icons; touch navigation keeps 44 px targets, and the collapsed logo reveals its expand control on hover or keyboard focus without another row. The global sidebar now uses a compact 200 px column with deliberate 8 px group separation, while store/settings retain a 224 px contextual sidebar for long labels. Ajustes is limited to business administration and team; Envíos, Cobros, Canales and Integraciones remain direct operational destinations, and the plan CTA appears only on Inicio. Product editing uses a continuous main/aside form with sticky save actions and optional detail disclosures, preserving variants, sets and publication contracts. Descuentos sustituye la etiqueta de Cupones y permite reglas de producto, pedido, envío y compra X/obtén Y mediante código o aplicación automática. Sus selectores se mantienen dentro del viewport y Descuentos, Inventario, Ajustes, Envíos, Dominio, Medición, Cobros, WhatsApp e Instagram comparten acciones de guardado persistentes. Las tarjetas de inicio animan sus capas decorativas de forma sutil al hover o foco, respetando la preferencia de reducir movimiento. La migración aditiva `20261006201508_automatic_discounts` y la cotización del servidor mantienen la validación de uso, elegibilidad y prioridad del código sin mostrar el identificador interno de promociones automáticas al comprador. Shared native-modal keyboard behavior, responsive inbox master/detail, recoverable failures and truthful onboarding readiness; plan/payment controls reflect existing manager permissions. Includes regression coverage and a 29-route responsive audit with explicit functional coverage limits in `docs/reviews/CONSOLE-UX-AUDIT.md`.
-
 - Store theme ecosystem v1: shared declarative manifests and sealed releases for Clásica, Selecta and Impulso; explicit renderer/editor/storefront/content compatibility and capabilities; selection, preset import and updates prepared as drafts, with transactional publication, revision conflicts, theme-aware snapshots and recovery presentation. Existing stores remain pinned to 1.0.0; opt-in 1.1.0 adds semantic colors, favicon, typography/container/spacing settings, navigation, footer and social links. Merchant content, branding and commerce records survive updates and theme switches. Includes starter/validator, lifecycle regressions, CI coverage and developer documentation in `docs/themes/THEMES.md`; acceptance results and known limits in `docs/THEMES-REPORT.md`.
-
 - Catalog and checkout: hierarchical category schemas with inherited attributes, up to five variant axes and 500 generated combinations, preserved variant IDs, independent stock/SKU/image/price overrides and inherited prices. Product editing correctly restores set selectors. Buy now keeps the saved cart intact; paid cart orders consume only their captured quantities once. Store availability distinguishes publication from plan/integration pauses. Additive migration `20261005050000_catalog_classification_variants`; PostgreSQL acceptance checks and production incident diagnosis remain pending. See `docs/reviews/CATALOG-COMMERCE-AUDIT.md`.
-
 - AI Sales Engine: durable WhatsApp/Instagram inbox, tenant-scoped idempotency, debounce, Redis leases fenced by PostgreSQL, structured sales state and summaries, explicit customer memory, bounded read-only function calling, semantic catalog/FAQ retrieval hydrated from PostgreSQL, transactional search outbox, response validation and privacy-safe turn traces. Interrupted commerce and uncertain sends pause for operator review; playground remains isolated and legacy mode stays available.
-
 - TikTok LIVE · AI Seller: tenant activation, official Login Kit OAuth with encrypted refresh credentials, signed/idempotent deauthorization webhook, explicit capability restrictions, manual LIVE campaigns and liquidation offers, deterministic purchase intent, existing seller clarification, current product, atomic stock reservations, shared checkout/payment settlement and authenticated SSE operations/analytics panel. Additive migration `20261005020000_tiktok_live`; official LIVE comments/replies remain unsupported. See `docs/operations/TIKTOK-LIVE.md`.
-
 - Conversion engines: opt-in email/WhatsApp cart recovery with expiring tenant-bound links, activity postponement, durable PostgreSQL outbox and BullMQ/Redis delivery; current-catalog cross-sell/upsell from real purchases and consented browsing, optional Qdrant affinity indexing, shared buyer widgets and a configuration/operation panel in Tienda web. Additive migration `20261005010000_conversion_engines`; deploy Redis, configure a separate verified recovery sender and an approved WhatsApp marketing template before activation. See `docs/commerce/CONVERSION.md`.
 
 ### UI refinements
+
 - Selecta uses a compact desktop filter row, a single source of section spacing, a branded closing catalog card and an aligned checkout assurance block. Footer identity remains visible during checkout and at every breakpoint.
 
 ### Added
+
 - Store template selection shows screenshots of Classic, Selecta and Impulso and opens their original designs in independent, responsive demos with bundled example photos/catalogs. Merchants can browse home, catalog, product, cart and a disabled checkout before selecting a template; demos do not read tenant products, create orders, collect payment data or replace merchant content. Preview links use the platform host even for stores with custom domains.
 - Impulso (`stride`), an editable fashion and footwear storefront template: bold editorial hero, four-product selection, real catalog categories, available-product campaign, collection panels, merchant-supplied testimonials and factual purchase reassurance. Includes responsive styling throughout the existing product/cart/checkout/receipt journey, a recoverable featured-loading error, and console selection for the `moda` industry. A bounded product read shows real remaining units only when five or fewer are available. Discounts, payment methods and delivery copy use store/catalog settings; no fabricated scarcity, reviews or countdowns.
 - Catalog facts and bounded AI retrieval: physical, digital and service forms include use cases, exclusions, compatibility, returns and digital license/access conditions, with type-specific completeness. Tenant-scoped PostgreSQL GIN search covers the full catalog and loads 12 candidates instead of a catalog window; the model receives up to 3 bounded product records and bounded history, with token usage in the trace. Public search is paginated, and Selecta resolves products beyond its 48-item featured collection. Digital fulfillment is snapshotted on order lines and delivered only after payment, preserving purchased access across product edits/deletion. Services request coordination without promising a booked slot. Local 10,000-product query-plan evidence and limitations: `docs/commerce/catalogo-ia.md`.
@@ -687,6 +640,7 @@
 - Prepay and chat packs on the Plans page: pay 1, 3, 6 or 12 months at once with 0 / 5 / 10 / 17 % off (one payment, the days are added at the end of the current period), and buy 100, 500 or 1 000 extra chats for the current month (S/ 15, S/ 65, S/ 125; paid plans only)
 
 ### Changed
+
 - Classic, Selecta and Stride share a complete catalog with hierarchical category paths, merchant-defined variant/specification/benefit facets, brand and price filters, URL persistence, mobile filter drawer and paginated server results. Catalog cards support secondary images, factual low-stock/benefit labels, quick variant selection, cart actions and direct checkout; price filtering and sorting use the displayed minimum variant price.
 - Sales agent treats a bare greeting as a new greeting without repeating earlier product recommendations or clearing conversation history. Internal journey instructions are no longer copied into fallback replies, and AI replies that copy a journey instruction are rejected. Product photos require an explicit buyer request in both AI and fallback replies, including repeated photo requests; refusals do not send photos.
 - Shared branded desktop dropdowns retain native mobile controls, Angular form binding, keyboard selection and dynamic/disabled options. Selecta preserves numbered checkout sections on one page, aligns the form reading edge, keeps mobile recommendation photos, combines explicit legal/shipping consent and corrects FAQ, filter, quantity/action and cart-action spacing.
@@ -718,12 +672,14 @@
 - Console inbox updates in real time (Server-Sent Events at `GET /conversations/stream`, ids only, scoped to the tenant): new buyer messages, agent replies, photos, operator messages, flag changes and payments linked to a chat appear without reloading; the open thread follows new messages and the stream reconnects on its own
 
 ### Security
+
 - Cloudflare Turnstile on login, sign-up and store checkout (`TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`): the widget runs in Managed mode and only appears when Cloudflare needs an interaction; the API redeems each single-use token with Siteverify after the per-IP rate limit and checks the action and that it was solved on the console or on that same store. If Cloudflare cannot be reached the request is refused (503) instead of skipping the check. Without the keys the forms keep working with rate limits only. Deploy: create a Managed widget with the console host and `STORE_BASE_DOMAIN` as hostnames and set both variables; Cloudflare test keys are rejected in production
 - Meta WhatsApp webhook: the signature is now checked over the exact raw body (re-serialized JSON broke valid signatures with accents or emojis), and in production a missing `META_APP_SECRET` rejects every inbound message instead of accepting unsigned ones. Deploy: set `META_APP_SECRET` before enabling WhatsApp
 - The mock checkout page (`/payments/mock-checkout/:id`) answers 404 in production, like the payment simulator
 - Dependencies: Angular 22.2.1 (store pins aligned with the console), `find-my-way`, `qs`, `fast-uri` and `brace-expansion` patched; `@fastify/static` 10 (required by the updated Nest Fastify adapter; with 9 the API failed to start); `npm audit --omit=dev` down from 13 high to 4 high, all requiring major upgrades (Nest 12 for Fastify, Prisma)
 
 ### Fixed
+
 - Impulso development stylesheet delivery: restarted the store dev server to load the new non-injected `stride.css` entry and verified HTTP 200 with `text/css`. Documented the required restart after adding global stylesheet entries to `angular.json`; an already-running Angular dev server otherwise falls back to HTML for the missing asset.
 - Sales agent QA pass on WhatsApp and the playground:
   - Prices read "S/ 98.90" instead of "PEN 98.90", and products with no stock read "Agotado".
@@ -745,16 +701,19 @@
 - Root `package.json` saved without BOM (Prisma and the Nest CLI failed to parse it on Windows)
 
 ### Changed
+
 - Login and sign-up redesigned as a centered card with back link and brand mark: fields with icons, show/hide password, inline per-field errors (announced to screen readers, focus moves to the first invalid field), clear alerts for wrong credentials, rate limits, verification and lost connection, full-width submit with progress text. After signing in, the merchant returns to the console page that sent them to login (only `/app` paths)
 - Production copy across the console: no development jargon (mock, smoke, playground, roadmap, waitlist, flujo A/B, handoff, env var instructions); WhatsApp diagnostics speak to the merchant; integrations categories in Spanish; product, order, payment and conversation API errors shown in the console are in Spanish
 - Marketing and meta description no longer promise Instagram as available ("muy pronto")
 - Console fonts are self-hosted (Satoshi 700 and Manrope in `apps/web/public/fonts`, Manrope preloaded): no requests to Fontshare or Google Fonts; the store's Manrope URL points to the current Google Fonts file (the old one returned 404)
 
 ### Removed
+
 - Unused console placeholder page and unused dependencies (`@angular/cdk`, `supertest`, `@types/supertest`, `source-map-support`, `@eslint/eslintrc`)
 - Flat Lima/province shipping rates (`LIMA`/`PROVINCE` modes and their `Storefront` columns): home delivery is priced only by ubigeo, with Olva/Shalom rates by distance from the store origin district; pickup stays. Past orders keep their saved delivery label
 
 ### Added
+
 - Host nginx without the Cloudflare token: the bare domain, `www` and the console now get a Let's Encrypt certificate by HTTP-01 and their HTTPS server blocks, instead of falling back to another site's certificate on the shared VPS. Each host picks the certificate that covers it, port 80 always keeps the ACME path, and HSTS `includeSubDomains` is only sent once the wildcard exists.
 - Production deployment guide (now `docs/OPERATIONS.md`): Cloudflare DNS and token, VPS preparation, `.env` reference, automatic and step-by-step manual deploy, Meta / Mercado Pago / Turnstile / AWS setup, updates and rollback, daily operations, backups with cron and troubleshooting.
 - One-command VPS deploy, same pattern as gohabix (`bash scripts/deploy.sh`, `npm run deploy`): generates the database password, JWT secrets and `PAYMENT_CREDENTIALS_KEY` on first boot, validates `.env`, backs up the database before recreating, builds images one at a time, waits for health and, with sudo, installs the host nginx vhost (`scripts/bootstrap-host.sh`), opens ufw 80/443 and requests one Let's Encrypt wildcard certificate (domain + `*.domain`, console included when it is `app.<domain>`) by DNS-01 with `CLOUDFLARE_API_TOKEN`. One domain: marketing site on the bare domain (`www` redirects), stores on `{slug}.<domain>`, console on `app.<domain>`; sign-in, sign-up and the console only live on the console host (the bare domain redirects `/auth` and `/app` there, and the console root goes to the marketing site). Shares `/etc/nginx/conf.d/00-ssl-global.conf` with the other apps on the VPS. Backups with database, `.env` and product photos (`scripts/backup.sh`, `scripts/restore-backup.sh`). Deploy: DNS `A @` and `A *` to the VPS, `CERTBOT_EMAIL` and `CLOUDFLARE_API_TOKEN` in `.env`
@@ -794,10 +753,12 @@
 - Agent quality score now includes published FAQs and active journeys (max 240)
 
 ### Changed
+
 - Console shell: Lucide icons in sidebar, Vender/Negocio groups, sticky branded rail, denser active states
 - Project Constitution: competitive thesis — category parity is the floor; every module must ship a clear “one step beyond” wedge vs. YaVendió-class referents (no clone)
 
 ### Added
+
 - Commerce Flow B: Payment Provider Port with Mercado Pago + mock provider, idempotent webhooks, and stock decrement on paid
 - Orders API (`/orders`) with create-from-chat, payment-link generation, and status transitions
 - Orders console: kanban/table views, detail drawer, mock “Simular pago”, and Create order from Messages inbox

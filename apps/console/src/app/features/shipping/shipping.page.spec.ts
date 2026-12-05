@@ -1,3 +1,4 @@
+import { DsToastService } from '@agopify/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -52,7 +53,8 @@ describe('shipping configuration feedback', () => {
     expect(page.form.controls.olvaEnabled.value).toBe(false);
     page.discardChanges();
     expect(page.form.controls.olvaEnabled.value).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('No se pudo guardar');
+    await Promise.resolve();
+    expect(TestBed.inject(DsToastService).errorAnnouncement()).toContain('No se pudo guardar');
   });
 
   it('shows field errors and does not submit invalid shipping amounts', async () => {
@@ -102,7 +104,8 @@ describe('shipping configuration feedback', () => {
     resolve({ ...saved, pickupEnabled: true, pickupAddress: 'Local de prueba', options: [...saved.options, { mode: 'PICKUP', label: 'Recojo en tienda', cents: 0, eta: 'Local de prueba', byDistance: false }] });
     await saving; fixture.detectChanges();
     expect(page.form.pristine).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Envíos actualizados');
+    await Promise.resolve();
+    expect(TestBed.inject(DsToastService).politeAnnouncement()).toContain('Envíos actualizados');
     expect(page.form.controls.pickupEnabled.value).toBe(true);
     expect(page.form.controls.pickupAddress.value).toBe('Local de prueba');
   });

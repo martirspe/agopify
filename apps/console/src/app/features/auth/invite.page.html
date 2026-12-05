@@ -16,9 +16,9 @@
   @if (loading()) {
     <div class="auth-loading" aria-busy="true">
       <p class="auth-help" role="status">Estamos comprobando tu invitación…</p>
-      <span class="auth-loading__field" aria-hidden="true"></span
-      ><span class="auth-loading__field" aria-hidden="true"></span
-      ><span class="auth-loading__field" aria-hidden="true"></span>
+      <span class="auth-loading__field tw:console-skeleton" aria-hidden="true"></span
+      ><span class="auth-loading__field tw:console-skeleton" aria-hidden="true"></span
+      ><span class="auth-loading__field tw:console-skeleton" aria-hidden="true"></span>
     </div>
   } @else if (invalid()) {
     <div class="auth-status" role="alert">
@@ -54,7 +54,7 @@
           <span class="auth-input__icon" aria-hidden="true">
             <ds-icon name="mail" [size]="1.05" />
           </span>
-          <input
+          <input class="tw:console-field"
             id="invite-email"
             type="email"
             [value]="invite.email"
@@ -69,7 +69,7 @@
           <span class="auth-input__icon" aria-hidden="true">
             <ds-icon name="user" [size]="1.05" />
           </span>
-          <input
+          <input class="tw:console-field"
             id="invite-fullName"
             formControlName="fullName"
             autocomplete="name"
@@ -88,7 +88,7 @@
           <span class="auth-input__icon" aria-hidden="true">
             <ds-icon name="lockKeyhole" [size]="1.05" />
           </span>
-          <input
+          <input class="tw:console-field"
             id="invite-password"
             formControlName="password"
             [type]="showPassword() ? 'text' : 'password'"
@@ -98,7 +98,7 @@
           />
           <button
             type="button"
-            class="auth-input__toggle"
+            class="auth-input__toggle tw:console-icon-button"
             [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
             [attr.aria-pressed]="showPassword()"
             (click)="showPassword.set(!showPassword())"
@@ -139,10 +139,7 @@
       }
 
       @if (errorMessage(); as message) {
-        <p class="auth-alert" role="alert">
-          <ds-icon name="circleAlert" [size]="1.05" />
-          <span>{{ message }}</span>
-        </p>
+        <ng-container [dsNotify]="message" dsNotifyTone="error" />
       }
 
       <ds-button type="submit" [block]="true" [disabled]="submitting()">
@@ -154,7 +151,9 @@
     </form>
   }
 
-  <p class="auth-switch" authFooter>
-    <a routerLink="/auth/login">Iniciar sesión</a>
-  </p>
+  @if (!invalid()) {
+    <p class="auth-switch" authFooter>
+      <a routerLink="/auth/login">Iniciar sesión</a>
+    </p>
+  }
 </app-auth-shell>

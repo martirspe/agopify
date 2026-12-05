@@ -20,6 +20,10 @@ Global rules live in the root `AGENTS.md`. UI/design-system work: `agopify-ui` s
 - Platform operations (`/platform/*`): independent HttpOnly session, permission-based API; never use merchant session credentials.
 - Console (`/app/*`): light, dense, operable; every page has loading, empty, error and success states.
 
+- Keep standalone icon-only buttons circular in every interaction state. Use a square control box, `--ds-radius-pill`, and an accessible name. Reuse `tw:console-icon-button` for native actions and `console-window-control` for panel and dialog controls.
+- Use the design system's Tailwind typography utilities and control-size tokens. In component styles, use the corresponding tokens. Extend the shared scale when a semantic role is missing.
+
 ## Verify
+- `npm run check:console-typography` rejects feature-level font sizes, weights and redefinitions outside the shared scale.
 - `npm run build:console` (also what `npm run lint` runs for web).
 - `npm run test -w @agopify/console` (Vitest; coverage is minimal, so add a spec when logic is non-trivial).

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsIn,
+  IsISO8601,
   IsObject,
   IsOptional,
   IsString,
@@ -9,6 +10,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { catalogContentModes, catalogContentFields, catalogFieldActions, type CatalogContentMode, type CatalogContentField, type CatalogFieldAction } from '../catalog-content-policy';
 
 export class ConnectCommerceIntegrationDto {
   @ApiProperty({ example: 'Tienda principal' })
@@ -39,6 +41,11 @@ export class StartCommerceSyncDto {
 }
 
 export class UpdateCommerceSyncSettingsDto {
+  @ApiPropertyOptional({ enum: catalogContentModes })
+  @IsIn(catalogContentModes)
+  @IsOptional()
+  catalogContentMode?: CatalogContentMode;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -73,4 +80,22 @@ export class UpdateCommerceSyncSettingsDto {
   @IsOptional()
   @IsIn(['unpublish', 'ignore', 'archive'])
   deletionPolicy?: 'unpublish' | 'ignore' | 'archive';
+}
+
+export class UpdateCatalogContentFieldDto {
+  @ApiProperty({ enum: catalogContentFields })
+  @IsIn(catalogContentFields)
+  field!: CatalogContentField;
+
+  @ApiProperty({ enum: catalogFieldActions })
+  @IsIn(catalogFieldActions)
+  mode!: CatalogFieldAction;
+
+  @ApiProperty()
+  @IsISO8601()
+  productVersion!: string;
+
+  @ApiProperty()
+  @IsISO8601()
+  sourceVersion!: string;
 }

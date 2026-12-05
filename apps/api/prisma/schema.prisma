@@ -230,6 +230,7 @@ model Tenant {
   salesAgents        SalesAgent[]
   channels           Channel[]
   whatsappSignupSessions WhatsAppSignupSession[]
+  shippingPackages   ShippingPackage[]
   products           Product[]
   collections        Collection[]
   conversations      Conversation[]
@@ -837,6 +838,9 @@ model Product {
   /// Free-form product tags (Shopify “Etiquetas”).
   tags                String[] @default([])
   /// Physical shipping mass in grams (PRODUCT only).
+  shippingPackageId   String?
+  shippingPackage ShippingPackage? @relation(fields: [tenantId, shippingPackageId], references: [tenantId, id], onDelete: NoAction)
+  countryOfOrigin     String?
   weightGrams         Int?
   lengthMm            Int?
   widthMm             Int?
@@ -1643,4 +1647,20 @@ model CommerceWebhookEvent {
 
   @@unique([integrationId, externalEventId])
   @@index([tenantId, processingStatus, receivedAt])
+}
+
+model ShippingPackage {
+  id String @id @default(cuid())
+  tenantId String
+  name String
+  lengthMm Int
+  widthMm Int
+  heightMm Int
+  weightGrams Int
+  isDefault Boolean @default(false)
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products Product[]
+  @@unique([tenantId, id])
+  @@index([tenantId])
 }

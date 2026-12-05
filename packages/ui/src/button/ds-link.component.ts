@@ -15,5 +15,5 @@ import type { DsButtonVariant } from "./ds-button.component";
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DsLinkComponent {
-  readonly variant = input<Exclude<DsButtonVariant, "danger">>("primary");
+  readonly variant = input<Exclude<DsButtonVariant, "danger" | "danger-icon">>("primary");
 }

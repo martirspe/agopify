@@ -1,4 +1,4 @@
-import { DsSelectComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsSelectComponent } from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -30,7 +30,7 @@ const ROLE_LABELS: Record<MembershipRole, string> = {
 @Component({
   selector: 'app-team-page',
   standalone: true,
-  imports: [DsSelectComponent,
+  imports: [DsNotifyDirective, DsSelectComponent,
     DatePipe,
     ReactiveFormsModule,
     DsButtonComponent,

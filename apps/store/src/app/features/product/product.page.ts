@@ -1,3 +1,4 @@
+import { DsRichTextComponent } from '@agopify/ui';
 import { RecommendationsComponent } from '../../components/recommendations.component';
 import {
   ChangeDetectionStrategy,
@@ -32,7 +33,7 @@ type OptionGroup = {
 
 @Component({
   selector: 'store-product-page',
-  imports: [RecommendationsComponent,
+  imports: [DsRichTextComponent, RecommendationsComponent,
     RouterLink,
     DsIconComponent,
     MoneyPipe,

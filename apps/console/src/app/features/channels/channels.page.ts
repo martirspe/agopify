@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
-import { DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { AuthorizedWhatsAppPhone, ChannelDto, ChannelDiagnostics, MessagingApiService, WhatsAppSignupConfiguration, WhatsAppSignupSession, WhatsAppManualWebhook } from '../../core/api/messaging-api.service';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
 import { InstagramChannelPanel } from '../instagram/instagram-channel.panel';
@@ -16,7 +16,7 @@ export type WhatsAppHeaderAction = 'verify-manual' | 'activate-manual' | 'confir
 
 @Component({
   selector: 'app-channels-page', standalone: true,
-  imports: [ReactiveFormsModule, InstagramChannelPanel, DsSelectComponent, DsButtonComponent, DsEmptyStateComponent, DsIconComponent, DsDisclosureComponent, DsFormSectionComponent, DsPageHeaderComponent],
+  imports: [DsNotifyDirective, ReactiveFormsModule, InstagramChannelPanel, DsSelectComponent, DsButtonComponent, DsEmptyStateComponent, DsIconComponent, DsDisclosureComponent, DsFormSectionComponent, DsPageHeaderComponent],
   templateUrl: './channels.page.html', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelsPage implements OnDestroy {

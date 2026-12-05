@@ -21,6 +21,8 @@ Only explicit, confidence-1 facts with `scope: 'customer'` and keys in `CUSTOMER
 
 ## Merge policy
 
+Cuando la memoria del cliente aporta un hecho vigente más reciente, se actualizan el hecho, la respuesta registrada y su entrada en el resumen si ya existía. Así, el bloque de hechos confirmados del prompt conserva el valor corregido al reconstruir la conversación desde PostgreSQL. Un hecho conversacional igual de reciente o posterior conserva prioridad.
+
 `mergeCustomerMemory(state, memory)` on each durable turn (gateway):
 
 1. Drop expired facts.

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { DsToastService } from '@agopify/ui';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { BillingApiService, type BillingOverview, type PlanDefinition, type PlanCheckout, type PlanPaymentResult, type PlanPurchase } from '../../core/api/billing-api.service';
 import { PlansPage } from './plans.page';
@@ -122,7 +123,8 @@ describe('subscription reactivation', () => {
     fixture.detectChanges();
     expect(api.paymentStatus).toHaveBeenCalledWith('latest-attempt');
     expect(page.unsettledPaymentId()).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Tu suscripción está activa');
+    await Promise.resolve();
+    expect(TestBed.inject(DsToastService).politeAnnouncement()).toContain('Tu suscripción está activa');
     expect(fixture.nativeElement.textContent).toContain('Pagado hasta el');
   });
 });

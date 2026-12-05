@@ -96,6 +96,13 @@ async function main() {
       pickupAddress: null,
       shippingOriginUbigeo: '150122',
       carrierRates: { olva: [900, 1200, 1600, 2200, 2800] },
+    } : fixture.pickupEnabled ? {
+      deliveryEnabled: false,
+      freeShippingFromCents: null,
+      pickupEnabled: true,
+      pickupAddress: 'Local central',
+      shippingOriginUbigeo: null,
+      carrierRates: null,
     } : null;
     tools.listActivePublishedDiscounts = async () => ({
       discounts: [],

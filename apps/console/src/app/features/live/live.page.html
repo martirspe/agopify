@@ -10,10 +10,36 @@
     </div>
   }
   @if (success(); as message) {
-    <p class="notice" role="status">{{ message }}</p>
+    <ng-container [dsNotify]="message" dsNotifyTone="success" />
   }
   @if (loading()) {
-    <div class="panel" aria-busy="true">Cargando conexión, campañas y catálogo…</div>
+    <div class="tw:grid tw:min-w-0 tw:gap-4" role="status" aria-busy="true" aria-label="Cargando conexión, campañas y catálogo">
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+      </div>
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+        <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+        @for (row of [1, 2]; track row) {
+          <div class="tw:console-skeleton-row" aria-hidden="true">
+            <span class="tw:console-skeleton tw:size-10"></span>
+            <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
+            <div class="tw:hidden tw:sm:block">
+              <span class="tw:console-skeleton tw:h-2.5 tw:w-16"></span>
+            </div>
+            <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+          </div>
+        }
+      </div>
+    </div>
   } @else if (!active()) {
     <app-integration-gate key="tiktok_live" />
   } @else if (status(); as connection) {
@@ -93,21 +119,21 @@
             </select></ds-select></label
           >
           <label
-            >Reserva de stock (segundos)<input
+            >Reserva de stock (segundos)<ds-quantity><input class="tw:console-field"
               type="number"
               formControlName="reservationSeconds"
               min="60"
               max="900"
               [readOnly]="!canManage"
-          /></label>
+          /></ds-quantity></label>
           <label
-            >Máximo de reservas por sesión<input
+            >Máximo de reservas por sesión<ds-quantity><input class="tw:console-field"
               type="number"
               formControlName="maxReservationsPerSession"
               min="1"
               max="5000"
               [readOnly]="!canManage"
-          /></label>
+          /></ds-quantity></label>
           @if (canManage) {
             <ds-button type="submit" [disabled]="busy() || settingsForm.invalid"
               >Guardar configuración</ds-button
@@ -178,11 +204,11 @@
                   }
                 </select></ds-select></label
               ><label
-                >Reserva (segundos)<input
+                >Reserva (segundos)<ds-quantity><input class="tw:console-field"
                   type="number"
                   formControlName="reservationSeconds"
                   min="60"
-                  max="900" /></label
+                  max="900" /></ds-quantity></label
               ><label
                 >Inicio previsto<input type="datetime-local" formControlName="startsAt" /></label
               ><label>Fin previsto<input type="datetime-local" formControlName="endsAt" /></label>
@@ -227,29 +253,29 @@
                       </p>
                     }
                     <label
-                      >Precio LIVE (S/)<input
+                      >Precio LIVE (S/)<ds-quantity><input class="tw:console-field"
                         type="number"
                         formControlName="priceSoles"
                         min="1"
-                        step="0.01" /></label
+                        step="0.01" /></ds-quantity></label
                     ><label
-                      >Unidades asignadas<input
+                      >Unidades asignadas<ds-quantity><input class="tw:console-field"
                         type="number"
                         formControlName="allocatedStock"
-                        min="1" /></label
+                        min="1" /></ds-quantity></label
                     ><label
-                      >Máximo por comprador<input
+                      >Máximo por comprador<ds-quantity><input class="tw:console-field"
                         type="number"
                         formControlName="maxPerCustomer"
                         min="1"
-                        max="20" /></label
+                        max="20" /></ds-quantity></label
                     ><label
-                      >Duración desde el inicio (minutos)<input
+                      >Duración desde el inicio (minutos)<ds-quantity><input class="tw:console-field"
                         type="number"
                         formControlName="durationMinutes"
                         min="1"
                         max="1440"
-                    /></label>
+                    /></ds-quantity></label>
                   </div>
                   <label class="enabled"
                     ><input type="checkbox" formControlName="enabled" /> Incluir en la sesión</label
@@ -370,11 +396,11 @@
                     maxlength="100"
                     autocomplete="off" /></label
                 ><label
-                  >Unidades<input
+                  >Unidades<ds-quantity><input class="tw:console-field"
                     type="number"
                     formControlName="quantity"
                     min="1"
-                    [max]="current()?.maxPerCustomer ?? 20" /></label
+                    [max]="current()?.maxPerCustomer ?? 20" /></ds-quantity></label
                 ><ds-button
                   type="submit"
                   [disabled]="busy() || reserveForm.invalid || !current()?.availableStock"

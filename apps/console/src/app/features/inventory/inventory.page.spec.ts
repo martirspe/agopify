@@ -1,3 +1,4 @@
+import { DsToastService } from '@agopify/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -277,7 +278,8 @@ describe('inventory editing and recovery', () => {
     resolve([{ ...rows[0], stockQty: 4 }, ...rows.slice(1)]); await saving; fixture.detectChanges();
     expect(page.pendingCount()).toBe(0);
     expect(page.rows()[0].stockQty).toBe(4);
-    expect(fixture.nativeElement.textContent).toContain('Stock actualizado');
+    await Promise.resolve();
+    expect(TestBed.inject(DsToastService).politeAnnouncement()).toContain('Stock actualizado');
     page.setQty(page.rows()[0], '5'); fixture.detectChanges();
     expect(page.successMessage()).toBeNull();
   });
@@ -289,7 +291,8 @@ describe('inventory editing and recovery', () => {
     await page.save(); fixture.detectChanges();
     expect(page.rows()).toEqual(rows);
     expect(page.pendingCount()).toBe(2);
-    expect(fixture.nativeElement.textContent).toContain('Tus cambios siguen disponibles');
+    await Promise.resolve();
+    expect(TestBed.inject(DsToastService).errorAnnouncement()).toContain('Tus cambios siguen disponibles');
     await page.save();
     expect(api.updateInventory).toHaveBeenLastCalledWith([
       { productId: 'shirt', variantId: 'small', stockQty: 6 }, { productId: 'bag', stockQty: null },

@@ -117,7 +117,7 @@ export const TRIAL_LIMITS: PlanLimits = {
  * as per-card highlights — cards only list what changes between plans.
  */
 export const INCLUDED_IN_ALL_PLANS = [
-  'WhatsApp e Instagram con Ago Atención',
+  'WhatsApp e Instagram con Ago',
   'Catálogo con precios y stock reales',
   'Links de pago (tarjeta y Yape) en el chat',
   'Pedidos y mensajes en la consola',
@@ -152,7 +152,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     seatQuota: 1,
     platformBadge: true,
     integrations: ['instagram'],
-    description: 'Poco volumen. Ideal para probar Ago Atención.',
+    description: 'Poco volumen. Ideal para probar Ago.',
     note: `${PLAN_TRIAL_DAYS} días gratis · sin tarjeta · 50 chats en la prueba`,
     highlights: [
       '50 chats / mes',

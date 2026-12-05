@@ -1,7 +1,14 @@
 <section class="theme-console" [class.theme-console--editor]="inEditor()" aria-labelledby="theme-status-title">
   @if (loading()) {
-    <div class="theme-console__loading" aria-busy="true" aria-label="Cargando diseño de la tienda">
-      <span></span>
+    <div class="theme-current tw:console-card" role="status" aria-busy="true" aria-label="Cargando diseño de la tienda">
+      <div class="theme-current__preview tw:console-skeleton" aria-hidden="true"></div>
+      <div class="theme-current__bar" aria-hidden="true">
+        <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+          <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+          <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+        </div>
+        <span class="tw:console-skeleton tw:h-9 tw:w-24"></span>
+      </div>
     </div>
   } @else if (data(); as d) {
     @if (current(); as theme) {
@@ -122,6 +129,6 @@
   @if (error(); as message) {
     <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ message }}</span><ds-button variant="secondary" [disabled]="busy()" (click)="load()">Recargar</ds-button></div>
   }
-  @if (notice(); as message) { <div class="tw:feedback tw:feedback-success" role="status"><ds-icon name="check" /><span>{{ message }}</span></div> }
+  @if (notice(); as message) { <ng-container [dsNotify]="message" dsNotifyTone="success" /> }
   @if (busy()) { <div class="theme-console__busy" role="status" aria-busy="true">Preparando el diseño…</div> }
 </section>

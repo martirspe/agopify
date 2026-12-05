@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -10,8 +11,20 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ConversationsService } from '../src/conversations/conversations.service';
 import { SalesGatewayService } from '../src/conversations/sales-gateway.service';
+import { SalesAgentRuntimeService } from '../src/agent-runtime/sales-agent-runtime.service';
+import { MetaWhatsAppClient } from '../src/channels/meta-whatsapp.client';
+import { OpenAiTranscriptionService } from '../src/ai-models/openai-transcription.service';
+import { WHATSAPP_AUDIO_RETRY, WHATSAPP_AUDIO_UNREADABLE } from '../src/conversations/whatsapp-audio';
 import { SalesConversationLock } from '../src/agent-runtime/sales-lock.service';
 import { SalesMemoryService } from '../src/agent-runtime/sales-memory.service';
+import { CatalogSyncWriterService } from '../src/commerce-integrations/catalog-sync-writer.service';
+import { CommerceCredentialsService } from '../src/commerce-integrations/commerce-credentials.service';
+import { MagentoAdapter } from '../src/commerce-integrations/adapters/magento.adapter';
+import { normalizeExternalProduct } from '../src/commerce-integrations/product-normalizer';
+import {
+  knownFactsPromptBlock,
+  mergeCustomerMemory,
+} from '../src/agent-runtime/memory-policy';
 import {
   SalesSearchService,
   pointId,
@@ -93,6 +106,7 @@ describe('AI Sales Engine integration (e2e)', () => {
     config.set('SALES_ENGINE_MODE', 'sales-engine-v2');
     config.set('SALES_DEBOUNCE_MS', 0);
     config.set('OPENAI_API_KEY', '');
+    config.set('INTEGRATION_CREDENTIALS_KEY', randomBytes(32).toString('hex'));
     config.set('META_APP_SECRET', webhookSecret);
     config.set('INSTAGRAM_APP_SECRET', webhookSecret);
     conversations = app.get(ConversationsService);
@@ -182,6 +196,257 @@ describe('AI Sales Engine integration (e2e)', () => {
   });
   beforeEach(() => send?.mockClear());
 
+  it.each(['transcribed', 'unreadable', 'paused'] as const)(
+    'processes a signed WhatsApp voice note through the durable inbox (%s)',
+    async (scenario) => {
+      const thread = `audio-${scenario}`;
+      const externalId = `wamid.audio-${run}-${scenario}`;
+      const transcript = '¿Tienes zapatillas negras en talla 40?';
+      const channel = await prisma.channel.findUniqueOrThrow({ where: { id: channelA } });
+      await prisma.channel.update({
+        where: { id: channelA },
+        data: { metadata: { phoneNumberId: phoneA, accessToken: 'meta-fixture' } },
+      });
+      const audio = new File(['ogg fixture'], 'audio.ogg', { type: 'audio/ogg' });
+      const download = jest.spyOn(app.get(MetaWhatsAppClient), 'downloadAudio').mockResolvedValue(audio);
+      const transcribe = jest.spyOn(app.get(OpenAiTranscriptionService), 'transcribe');
+      if (scenario === 'unreadable') transcribe.mockRejectedValue(new Error('fixture outage'));
+      else transcribe.mockResolvedValue(transcript);
+      const runtime = jest.spyOn(app.get(SalesAgentRuntimeService), 'generateReply');
+      const payload = { entry: [{ changes: [{ field: 'messages', value: {
+        metadata: { phone_number_id: phoneA },
+        messages: [{ type: 'audio', id: externalId, from: thread, audio: { id: '123' } }],
+      } }] }] };
+      try {
+        expect((await webhook('whatsapp', payload, false)).statusCode).toBe(401);
+        expect((await webhook('whatsapp', payload)).statusCode).toBeLessThan(300);
+        expect((await webhook('whatsapp', payload)).statusCode).toBeLessThan(300);
+        expect(download).not.toHaveBeenCalled();
+        const conversation = await prisma.conversation.findFirstOrThrow({
+          where: { tenantId: tenantA, channelId: channelA, externalThreadId: thread },
+        });
+        if (scenario === 'paused') {
+          await prisma.conversation.update({ where: { id: conversation.id }, data: { agentEnabled: false } });
+        }
+        await Promise.all([
+          gateway.process(tenantA, conversation.id),
+          gateway.process(tenantA, conversation.id),
+        ]);
+        expect(download).toHaveBeenCalledTimes(1);
+        expect(download).toHaveBeenCalledWith('123', expect.objectContaining({ phoneNumberId: phoneA }));
+        const messages = await prisma.message.findMany({ where: { conversationId: conversation.id, direction: 'INBOUND' } });
+        expect(messages).toEqual([expect.objectContaining({
+          body: scenario === 'unreadable' ? WHATSAPP_AUDIO_UNREADABLE : transcript,
+          enginePending: false,
+          metadata: { source: 'whatsapp_audio', unreadable: scenario === 'unreadable' },
+        })]);
+        if (scenario === 'transcribed') {
+          expect(runtime).toHaveBeenCalledWith(expect.objectContaining({ inboundText: transcript, tenantId: tenantA }));
+        } else {
+          expect(runtime).not.toHaveBeenCalled();
+        }
+        if (scenario === 'unreadable') expect(send).toHaveBeenCalledWith(expect.anything(), thread, WHATSAPP_AUDIO_RETRY);
+        if (scenario === 'paused') expect(send).not.toHaveBeenCalled();
+      } finally {
+        download.mockRestore();
+        transcribe.mockRestore();
+        runtime.mockRestore();
+        await prisma.channel.update({
+          where: { id: channelA },
+          data: { metadata: channel.metadata === null ? Prisma.DbNull : channel.metadata },
+        });
+        await prisma.conversation.deleteMany({ where: { channelId: channelA, externalThreadId: thread } });
+      }
+    },
+  );
+
+  it('drains an active tenant while an older suspended inbox and interrupted turn wait', async () => {
+    await inbound('suspended-worker', 'Hola');
+    const waiting = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: tenantA, externalThreadId: 'suspended-worker' },
+    });
+    const message = await prisma.message.findFirstOrThrow({
+      where: { conversationId: waiting.id, enginePending: true },
+    });
+    const interrupted = await prisma.salesEngineTurn.create({
+      data: {
+        tenantId: tenantA,
+        conversationId: waiting.id,
+        inboundIds: [message.id],
+      },
+    });
+    await prisma.tenant.update({
+      where: { id: tenantA },
+      data: { suspendedAt: new Date() },
+    });
+    const concurrency = config.get<number>('SALES_GATEWAY_CONCURRENCY', 1);
+    config.set('SALES_GATEWAY_CONCURRENCY', 1);
+    try {
+      await inbound('active-worker', 'Hola', undefined, phoneB);
+      await gateway.drain();
+      expect(
+        await prisma.salesEngineTurn.count({
+          where: {
+            tenantId: tenantB,
+            conversation: { externalThreadId: 'active-worker' },
+            status: 'SENT',
+          },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.salesEngineTurn.findUniqueOrThrow({
+          where: { id: interrupted.id },
+          select: { status: true },
+        }),
+      ).toEqual({ status: 'STARTED' });
+      expect(
+        await prisma.message.findUniqueOrThrow({
+          where: { id: message.id },
+          select: { enginePending: true },
+        }),
+      ).toEqual({ enginePending: true });
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      config.set('SALES_GATEWAY_CONCURRENCY', concurrency);
+      await prisma.tenant.update({
+        where: { id: tenantA },
+        data: { suspendedAt: null },
+      });
+    }
+    await gateway.drain();
+    expect(
+      await prisma.salesEngineTurn.findUniqueOrThrow({
+        where: { id: interrupted.id },
+        select: { status: true },
+      }),
+    ).toEqual({ status: 'FAILED' });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('drains a quiet conversation while an older conversation is still receiving messages', async () => {
+    await inbound('ongoing-burst', 'Hola');
+    await inbound('quiet-thread', 'Hola', undefined, phoneB);
+    const burst = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: tenantA, externalThreadId: 'ongoing-burst' },
+    });
+    const quiet = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: tenantB, externalThreadId: 'quiet-thread' },
+    });
+    const now = Date.now();
+    for (const [conversationId, age] of [
+      [burst.id, 120_000],
+      [quiet.id, 90_000],
+    ] as const) {
+      await prisma.message.updateMany({
+        where: { conversationId, enginePending: true },
+        data: { createdAt: new Date(now - age) },
+      });
+    }
+    await inbound('ongoing-burst', 'Busco zapatillas');
+    const concurrency = config.get<number>('SALES_GATEWAY_CONCURRENCY', 1);
+    config.set('SALES_DEBOUNCE_MS', 10_000);
+    config.set('SALES_GATEWAY_CONCURRENCY', 1);
+    try {
+      await gateway.drain();
+      expect(
+        await prisma.salesEngineTurn.count({
+          where: {
+            tenantId: tenantB,
+            conversationId: quiet.id,
+            status: 'SENT',
+          },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.message.count({
+          where: { conversationId: burst.id, enginePending: true },
+        }),
+      ).toBe(2);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      config.set('SALES_DEBOUNCE_MS', 0);
+      config.set('SALES_GATEWAY_CONCURRENCY', concurrency);
+    }
+    await gateway.drain();
+    expect(
+      await prisma.salesEngineTurn.count({
+        where: { tenantId: tenantA, conversationId: burst.id, status: 'SENT' },
+      }),
+    ).toBe(1);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['redis', 'postgres'])(
+    'drains another tenant while the oldest conversation has a live %s lock',
+    async (fence) => {
+      const thread = `held-${fence}`;
+      await inbound(thread, 'Hola');
+      await inbound(thread, 'Hola', undefined, phoneB);
+      await inbound(`${thread}-later`, 'Hola', undefined, phoneB);
+      const oldest = await prisma.conversation.findFirstOrThrow({
+        where: { tenantId: tenantA, externalThreadId: thread },
+      });
+      const available = await prisma.conversation.findFirstOrThrow({
+        where: { tenantId: tenantB, externalThreadId: thread },
+      });
+      await prisma.message.updateMany({
+        where: { conversationId: oldest.id, enginePending: true },
+        data: { createdAt: new Date(Date.now() - 60_000) },
+      });
+      await prisma.message.updateMany({
+        where: { conversationId: available.id, enginePending: true },
+        data: { createdAt: new Date(Date.now() - 30_000) },
+      });
+      const concurrency = config.get<number>('SALES_GATEWAY_CONCURRENCY', 1);
+      config.set('SALES_GATEWAY_CONCURRENCY', 1);
+      try {
+        const owner = app.get(SalesConversationLock);
+        await owner.run(tenantA, oldest.id, async () => {
+          if (fence === 'postgres') {
+            await redis.del(`wa:lock:${tenantA}:${oldest.id}`);
+          }
+          await gateway.drain();
+          expect(
+            await prisma.salesEngineTurn.count({
+              where: {
+                tenantId: tenantB,
+                conversationId: available.id,
+                status: 'SENT',
+              },
+            }),
+          ).toBe(1);
+          expect(send).toHaveBeenCalledTimes(1);
+          await gateway.drain();
+          expect(
+            await prisma.salesEngineTurn.count({
+              where: { tenantId: tenantA, conversationId: oldest.id },
+            }),
+          ).toBe(0);
+          expect(
+            await prisma.message.count({
+              where: { conversationId: oldest.id, enginePending: true },
+            }),
+          ).toBe(1);
+          expect(send).toHaveBeenCalledTimes(2);
+        });
+        await gateway.drain();
+        expect(
+          await prisma.salesEngineTurn.count({
+            where: {
+              tenantId: tenantA,
+              conversationId: oldest.id,
+              status: 'SENT',
+            },
+          }),
+        ).toBe(1);
+        await gateway.drain();
+        expect(send).toHaveBeenCalledTimes(3);
+      } finally {
+        config.set('SALES_GATEWAY_CONCURRENCY', concurrency);
+      }
+    },
+  );
+
   it('D/E: concurrent rapid messages and duplicate wamid produce one reply', async () => {
     const id = `${run}-duplicate`;
     const body = { entry: [{ changes: [{ field: 'messages', value: {
@@ -267,6 +532,9 @@ describe('AI Sales Engine integration (e2e)', () => {
   });
 
   it('creates one order and one buyer payment when a WhatsApp checkout message is retried', async () => {
+    await prisma.storefront.create({
+      data: { tenantId: tenantA, displayName: 'Fixture A', pickupEnabled: true, pickupAddress: 'Local central' },
+    });
     const phone = '51900000040';
     const body = { entry: [{ changes: [{ field: 'messages', value: {
       metadata: { phone_number_id: phoneA },
@@ -274,7 +542,7 @@ describe('AI Sales Engine integration (e2e)', () => {
         id: `${run}-checkout`,
         from: phone,
         type: 'text',
-        text: { body: 'Quiero comprar Zapatilla negra a talla 40' },
+        text: { body: 'Quiero comprar Zapatilla negra a talla 40, paso a recoger' },
       }],
     } }] }] };
     expect((await webhook('whatsapp', body)).statusCode).toBe(201);
@@ -298,6 +566,513 @@ describe('AI Sales Engine integration (e2e)', () => {
       checkoutUrl: expect.stringContaining('/payments/mock-checkout/'),
     })]);
   });
+  it('uses the corrected district and current variant price at checkout after losing Redis state', async () => {
+    await prisma.storefront.create({
+      data: {
+        tenantId: tenantB,
+        displayName: 'Fixture B',
+        shippingOriginUbigeo: '150122',
+        carrierRates: {
+          olva: [900, 1200, 1600, 2200, 2800],
+          shalom: [800, 1300, 1500, 2000, 2600],
+        },
+      },
+    });
+    const thread = '51900000041';
+    await inbound(thread, 'Lo quiero, pásame el link', undefined, phoneB);
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      where: {
+        tenantId: tenantB,
+        channelId: channelB,
+        externalThreadId: thread,
+      },
+    });
+    const variant = await prisma.productVariant.findFirstOrThrow({
+      where: { productId: productB },
+    });
+    const previous = observeBuyer(
+      initialSalesState(),
+      'Vivo en Miraflores, Lima',
+      'previous',
+      new Date(0),
+    );
+    previous.stage = 'CHECKOUT';
+    previous.pendingLines = [
+      { productId: productB, variantId: variant.id, quantity: 1 },
+    ];
+    const corrected = observeBuyer(
+      previous,
+      'Mi distrito es San Borja, Lima',
+      'correction',
+      new Date(),
+    );
+    const memory = app.get(SalesMemoryService);
+    await memory.saveCustomer(
+      tenantB,
+      memory.customerKey(channelB, thread),
+      corrected,
+    );
+    await prisma.conversation.update({
+      where: { id: conversation.id, tenantId: tenantB },
+      data: { salesState: JSON.parse(JSON.stringify(previous)) as Prisma.InputJsonValue },
+    });
+    await redis.del(`wa:state:${tenantB}:${conversation.id}`);
+    await prisma.productVariant.update({
+      where: { id: variant.id },
+      data: { priceCents: 17000 },
+    });
+    await gateway.process(tenantB, conversation.id);
+    const order = await prisma.order.findFirstOrThrow({
+      where: { tenantId: tenantB, conversationId: conversation.id },
+      include: { items: true },
+    });
+    expect(order.delivery).toMatchObject({ district: 'San Borja' });
+    expect(order.items).toEqual([
+      expect.objectContaining({ productId: productB, unitCents: 17000 }),
+    ]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'sold out',
+    'unpublished',
+    'stale',
+    'source error',
+    'fresh',
+    'source recovered',
+    'synchronized price changed',
+    'partially sold out',
+    'replace sold-out variant',
+    'replace with another product',
+    'quantity shortage',
+    'remote price changed',
+    'remote stock changed',
+    'remote variant removed',
+    'remote timeout',
+    'source disconnected',
+  ] as const)(
+    'revalidates a pending purchase when the synchronized selection is %s',
+    async (change) => {
+      const integration = await prisma.commerceIntegration.create({
+        data: {
+          tenantId: tenantB,
+          platform: change === 'sold out' ? 'WOOCOMMERCE' : 'MAGENTO',
+          name: `Fixture ${change}`,
+          status: change === 'source disconnected'
+            ? 'DISCONNECTED'
+            : change === 'source error' || change === 'source recovered'
+              ? 'ERROR'
+              : 'CONNECTED',
+          authenticationType: 'API_KEY',
+          encryptedCredentials: app.get(CommerceCredentialsService).seal({
+            accessToken: 'synthetic-fixture',
+          }),
+        },
+      });
+      const writer = app.get(CatalogSyncWriterService);
+      const source = {
+        id: 'fixture-external',
+        title: change === 'sold out' ? 'Termo' : `Cuaderno ${change}`,
+        priceCents: 2000,
+        variants: [
+          {
+            id: 'a',
+            options: [{ name: 'Color', value: 'Azul' }],
+            inventory: [{ isAvailable: true, availableQuantity: 2 }],
+          },
+          {
+            id: 'b',
+            options: [{ name: 'Color', value: 'Verde' }],
+            inventory: [{ isAvailable: true, availableQuantity: 2 }],
+          },
+          ...(change === 'replace sold-out variant'
+            ? [{
+                id: 'c',
+                options: [{ name: 'Color', value: 'Rojo' }],
+                priceCents: 3000,
+                inventory: [{ isAvailable: true, availableQuantity: 2 }],
+              }]
+            : []),
+        ],
+      };
+      const scope = {
+        tenantId: tenantB,
+        integrationId: integration.id,
+        platform: change === 'sold out' ? 'woocommerce' : 'magento',
+      } as const;
+      const imported = await writer.upsertNormalizedProduct(
+        tenantB,
+        integration.id,
+        normalizeExternalProduct(source, scope),
+      );
+      const variant = await prisma.productVariant.findFirstOrThrow({
+        where: { productId: imported.productId, option1Value: 'Azul' },
+      });
+      const thread = {
+        'sold out': '51900000042',
+        unpublished: '51900000043',
+        stale: '51900000044',
+        'source error': '51900000045',
+        fresh: '51900000046',
+        'source recovered': '51900000047',
+        'synchronized price changed': '51900000053',
+        'partially sold out': '51900000054',
+        'replace sold-out variant': '51900000055',
+        'replace with another product': '51900000057',
+        'quantity shortage': '51900000056',
+        'remote price changed': '51900000048',
+        'remote variant removed': '51900000049',
+        'remote timeout': '51900000050',
+        'remote stock changed': '51900000051',
+        'source disconnected': '51900000052',
+      }[change];
+      await inbound(
+        thread,
+        'Lo quiero, pásame el link. Envío a San Borja, Lima',
+        undefined,
+        phoneB,
+      );
+      const conversation = await prisma.conversation.findFirstOrThrow({
+        where: {
+          tenantId: tenantB,
+          channelId: channelB,
+          externalThreadId: thread,
+        },
+      });
+      const state = initialSalesState();
+      state.stage = 'CHECKOUT';
+      state.pendingLines = [
+        {
+          productId: imported.productId,
+          variantId: variant.id,
+          quantity: change === 'quantity shortage' ? 4 : 1,
+          ...(change === 'synchronized price changed'
+            ? { quotedUnitCents: variant.priceCents }
+            : {}),
+        },
+      ];
+      const remainingVariant = change === 'partially sold out' ||
+        change === 'replace sold-out variant' || change === 'replace with another product'
+        ? await prisma.productVariant.findFirstOrThrow({
+            where: { productId: imported.productId, option1Value: 'Verde' },
+          })
+        : null;
+      if (remainingVariant) {
+        state.pendingLines.push({
+          productId: imported.productId,
+          variantId: remainingVariant.id,
+          quantity: 1,
+        });
+      }
+      await prisma.conversation.update({
+        where: { id: conversation.id, tenantId: tenantB },
+        data: {
+          salesState: JSON.parse(
+            JSON.stringify(state),
+          ) as Prisma.InputJsonValue,
+        },
+      });
+      const changed =
+        change === 'sold out' || change === 'partially sold out' ||
+          change === 'replace sold-out variant' || change === 'replace with another product'
+          ? {
+              ...source,
+              variants: [
+                {
+                  ...source.variants[0],
+                  inventory: [{ isAvailable: false, availableQuantity: 0 }],
+                },
+                ...source.variants.slice(1),
+              ],
+            }
+          : change === 'unpublished'
+            ? { ...source, status: 'draft' as const }
+            : change === 'synchronized price changed'
+              ? {
+                  ...source,
+                  variants: [
+                    { ...source.variants[0], priceCents: 2500 },
+                    source.variants[1],
+                  ],
+                }
+              : null;
+      if (changed) {
+        await writer.upsertNormalizedProduct(
+          tenantB,
+          integration.id,
+          normalizeExternalProduct(changed, scope),
+        );
+      }
+      if (change === 'stale' || change.startsWith('remote')) {
+        await prisma.commerceIntegrationResource.updateMany({
+          where: {
+            tenantId: tenantB,
+            integrationId: integration.id,
+            internalId: imported.productId,
+          },
+          data: { lastSyncedAt: new Date(0) },
+        });
+      }
+      const lookup = jest.spyOn(app.get(MagentoAdapter), 'fetchProductById');
+      lookup.mockImplementation(async (_context, _id, signal) => {
+        if (change === 'source recovered') return source;
+        if (change === 'remote timeout') {
+          return new Promise<null>((resolve) =>
+            signal?.addEventListener('abort', () => resolve(null), { once: true }),
+          );
+        }
+        if (change === 'remote price changed') {
+          return {
+            ...source,
+            variants: [
+              { ...source.variants[0], priceCents: 2500 },
+              source.variants[1],
+            ],
+          };
+        }
+        if (change === 'remote stock changed') {
+          return {
+            ...source,
+            variants: [
+              {
+                ...source.variants[0],
+                inventory: [{ isAvailable: false, availableQuantity: 0 }],
+              },
+              source.variants[1],
+            ],
+          };
+        }
+        if (change === 'remote variant removed') {
+          return { ...source, variants: [source.variants[1]] };
+        }
+        return null;
+      });
+      try {
+        await gateway.process(tenantB, conversation.id);
+        expect(lookup).toHaveBeenCalledTimes(
+          ['sold out', 'partially sold out', 'replace sold-out variant', 'replace with another product', 'quantity shortage', 'unpublished', 'fresh', 'source disconnected', 'synchronized price changed'].includes(change)
+            ? 0
+            : 1,
+        );
+      } finally {
+        lookup.mockRestore();
+      }
+      const shouldOrder = change === 'fresh' || change === 'source recovered';
+      expect(
+        await prisma.order.count({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        }),
+      ).toBe(shouldOrder ? 1 : 0);
+      if (change === 'remote price changed') {
+        expect(send).toHaveBeenLastCalledWith(
+          expect.anything(), expect.anything(),
+          expect.stringContaining('¿Confirmas el pedido con estos precios?'),
+        );
+        const updated = await prisma.productVariant.findFirstOrThrow({
+          where: { id: variant.id, product: { tenantId: tenantB } },
+        });
+        expect(updated.priceCents).toBe(2500);
+        expect(updated.stockQty).toBe(variant.stockQty);
+        await inbound(thread, 'Pásame el link', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        expect(await prisma.order.count({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        })).toBe(0);
+        const retry = jest.spyOn(app.get(MagentoAdapter), 'fetchProductById')
+          .mockResolvedValue({
+            ...source,
+            variants: [
+              { ...source.variants[0], priceCents: 2500 },
+              source.variants[1],
+            ],
+          });
+        try {
+          await inbound(thread, 'Sí', undefined, phoneB);
+          await gateway.process(tenantB, conversation.id);
+          expect(retry).toHaveBeenCalledTimes(1);
+        } finally {
+          retry.mockRestore();
+        }
+        const order = await prisma.order.findFirstOrThrow({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+          include: { items: true },
+        });
+        expect(order.items).toEqual([
+          expect.objectContaining({ variantId: variant.id, unitCents: 2500 }),
+        ]);
+        return;
+      }
+      if (change === 'replace with another product') {
+        const alternative = await prisma.product.create({
+          data: {
+            tenantId: tenantB,
+            handle: 'replacement-simple',
+            name: 'Libreta de reemplazo',
+            basePriceCents: 3200,
+            stockUnlimited: false,
+            stockQty: 2,
+            status: 'ACTIVE',
+            channelListings: { create: { channel: 'WHATSAPP', isPublished: true } },
+          },
+        });
+        const answer = async (text: string) => {
+          await inbound(thread, text, undefined, phoneB);
+          await gateway.process(tenantB, conversation.id);
+        };
+        await answer('Alternativas para 1');
+        expect(send).toHaveBeenLastCalledWith(
+          expect.anything(), expect.anything(),
+          expect.stringContaining(alternative.name),
+        );
+        await answer('Cambia 1 por 1');
+        expect(send).toHaveBeenLastCalledWith(
+          expect.anything(), expect.anything(),
+          expect.stringContaining('Subtotal de productos:'),
+        );
+        await answer('Pásame el link');
+        expect(await prisma.order.count({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        })).toBe(0);
+        await answer('Sí');
+        const order = await prisma.order.findFirstOrThrow({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+          include: { items: true },
+        });
+        expect(order.items).toHaveLength(2);
+        expect(order.items).toEqual(expect.arrayContaining([
+          expect.objectContaining({ productId: alternative.id, unitCents: 3200 }),
+          expect.objectContaining({ variantId: remainingVariant?.id, quantity: 1 }),
+        ]));
+        return;
+      }
+      if (change === 'quantity shortage') {
+        expect(send).toHaveBeenLastCalledWith(
+          expect.anything(), expect.anything(),
+          expect.stringContaining('2 de 4 disponibles'),
+        );
+        await writer.upsertNormalizedProduct(
+          tenantB, integration.id, normalizeExternalProduct({
+            ...source,
+            variants: [
+              { ...source.variants[0], inventory: [{ isAvailable: true, availableQuantity: 1 }] },
+              source.variants[1],
+            ],
+          }, scope),
+        );
+        await inbound(thread, 'Acepto las cantidades', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        expect(send).toHaveBeenLastCalledWith(
+          expect.anything(), expect.anything(),
+          expect.stringContaining('1 de 4 disponibles'),
+        );
+        await inbound(thread, 'Acepto las cantidades', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        expect(await prisma.order.count({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        })).toBe(0);
+        await inbound(thread, 'Sí', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        const order = await prisma.order.findFirstOrThrow({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+          include: { items: true },
+        });
+        expect(order.items).toEqual([
+          expect.objectContaining({ variantId: variant.id, quantity: 1 }),
+        ]);
+        return;
+      }
+      if (change === 'replace sold-out variant') {
+        expect(send).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.stringContaining('cambia 1 por 1'),
+        );
+        await inbound(thread, 'Cambia 1 por 1', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        expect(send).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.stringContaining('¿Confirmas este carrito?'),
+        );
+        await inbound(thread, 'Pásame el link', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        expect(await prisma.order.count({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        })).toBe(0);
+        await inbound(thread, 'Sí', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        const order = await prisma.order.findFirstOrThrow({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+          include: { items: true },
+        });
+        const red = await prisma.productVariant.findFirstOrThrow({
+          where: { productId: imported.productId, option1Value: 'Rojo' },
+        });
+        expect(order.items).toHaveLength(2);
+        expect(order.items).toEqual(expect.arrayContaining([
+          expect.objectContaining({ variantId: red.id, quantity: 1, unitCents: 3000 }),
+          expect.objectContaining({ variantId: remainingVariant?.id, quantity: 1 }),
+        ]));
+        return;
+      }
+      if (remainingVariant) {
+        expect(send).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.stringContaining('solo lo disponible'),
+        );
+        await inbound(thread, 'Pásame el link', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        expect(await prisma.order.count({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        })).toBe(0);
+        await inbound(thread, 'Solo lo disponible', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        const order = await prisma.order.findFirstOrThrow({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+          include: { items: true },
+        });
+        expect(order.items).toEqual([
+          expect.objectContaining({ variantId: remainingVariant.id, quantity: 1 }),
+        ]);
+        return;
+      }
+      if (change === 'synchronized price changed') {
+        expect(send).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.stringContaining('¿Confirmas el pedido con estos precios?'),
+        );
+        await inbound(thread, 'San Borja, Lima', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        expect(await prisma.order.count({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        })).toBe(0);
+        await inbound(thread, 'Sí', undefined, phoneB);
+        await gateway.process(tenantB, conversation.id);
+        const order = await prisma.order.findFirstOrThrow({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+          include: { items: true },
+        });
+        expect(order.items).toEqual([
+          expect.objectContaining({ variantId: variant.id, unitCents: 2500 }),
+        ]);
+        return;
+      }
+      if (shouldOrder) return;
+      expect(send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.stringContaining(
+          change === 'sold out' || change === 'unpublished'
+            ? 'Tu selección ya no está disponible'
+            : 'no puedo confirmar el precio y la disponibilidad',
+        ),
+      );
+    },
+    10_000,
+  );
+
   it('does not execute a turn before the configured quiet window', async () => {
     await inbound('debounce', 'Hola');
     const conversation = await prisma.conversation.findFirstOrThrow({
@@ -446,6 +1221,20 @@ describe('AI Sales Engine integration (e2e)', () => {
     expect(await memory.readState(tenantA, 'memory', state)).toEqual(state);
     await redis.del(`wa:state:${tenantA}:memory`);
     expect(await memory.readState(tenantA, 'memory', state)).toEqual(state);
+    const corrected = observeBuyer(
+      state,
+      'Me llamo Elena.',
+      'm2',
+      new Date(Date.now() + 1_000),
+    );
+    await memory.saveCustomer(tenantA, key, corrected);
+    await redis.del(`wa:state:${tenantA}:memory`);
+    const restored = mergeCustomerMemory(
+      await memory.readState(tenantA, 'memory', state),
+      await memory.loadCustomer(tenantA, key),
+    );
+    expect(knownFactsPromptBlock(restored)).toContain('name: Elena');
+    expect(knownFactsPromptBlock(restored)).not.toContain('name: Ana');
     await redis.del(`wa:state:${tenantA}:memory`);
     await prisma.salesCustomerMemory.updateMany({
       where: { tenantId: tenantA, customerKey: key },
@@ -467,10 +1256,19 @@ describe('AI Sales Engine integration (e2e)', () => {
         return nativeFetch(input, init);
       });
     const search = app.get(SalesSearchService);
+    const flushFixtureProduct = async () => {
+      // Other fixtures may have filled the worker's bounded batch.
+      const job = await prisma.salesSearchJob.updateMany({
+        where: { tenantId: tenantA, documentType: 'product', sourceId: productA },
+        data: { availableAt: new Date(0) },
+      });
+      expect(job.count).toBe(1);
+      await search.flush();
+    };
     try {
       const page = await search.backfill(tenantA, 'product');
       expect(page.queued).toBe(1);
-      await search.flush();
+      await flushFixtureProduct();
       const candidates = await search.candidates(
         tenantA,
         'zapatillas para caminar',
@@ -531,7 +1329,7 @@ describe('AI Sales Engine integration (e2e)', () => {
       expect(await tools.getProducts(tenantA, [productA, productB])).toEqual(
         [],
       );
-      await search.flush();
+      await flushFixtureProduct();
       expect(
         await search.candidates(tenantA, 'zapatillas', 'product'),
       ).not.toContain(productA);
@@ -539,7 +1337,7 @@ describe('AI Sales Engine integration (e2e)', () => {
         where: { tenantId: tenantA, id: productA },
         data: { status: 'ACTIVE' },
       });
-      await search.flush();
+      await flushFixtureProduct();
       expect(await search.candidates(tenantA, 'zapatillas', 'product')).toContain(productA);
       // Remove test points only, never a shared collection.
       await nativeFetch(

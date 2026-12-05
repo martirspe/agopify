@@ -18,6 +18,8 @@ import type { CommercePlatformId } from './commerce-platform.types';
 import { CommerceSyncService } from './commerce-sync.service';
 import { PlatformRegistryService } from './platform-registry.service';
 import { assertSafeStoreBaseUrl, storeOrigin } from './safe-store-url';
+import { catalogContentFields, catalogContentMode, catalogCopyPatch, jsonObject, type CatalogContentMode } from './catalog-content-policy';
+import type { UpdateCatalogContentFieldDto } from './dto/commerce-integrations.dto';
 
 const PLATFORM_ENUM: Record<CommercePlatformId, CommercePlatform> = {
   magento: 'MAGENTO',
@@ -35,6 +37,7 @@ const AUTH_ENUM: Record<string, CommerceAuthType> = {
 };
 
 type SyncSettings = {
+  catalogContentMode: CatalogContentMode;
   automaticSyncEnabled: boolean;
   syncProducts: boolean;
   syncVariants: boolean;
@@ -45,6 +48,7 @@ type SyncSettings = {
 };
 
 const DEFAULT_SYNC_SETTINGS: SyncSettings = {
+  catalogContentMode: 'preserve',
   automaticSyncEnabled: true,
   syncProducts: true,
   syncVariants: true,
@@ -284,7 +288,7 @@ export class CommerceIntegrationsService {
       ),
     };
     const updated = await this.prisma.commerceIntegration.update({
-      where: { id: row.id },
+      where: { id: row.id, tenantId: user.tenantId },
       data: { syncSettings: next },
     });
     return {
@@ -293,6 +297,112 @@ export class CommerceIntegrationsService {
         latestSync: null,
       }),
       syncSettings: next,
+    };
+  }
+
+  async getProductContentPolicy(tenantId: string, productId: string) {
+    const where = this.productContentMappingWhere(tenantId, productId);
+    const mapping = await this.prisma.commerceIntegrationResource.findFirst({
+      where,
+      orderBy: { id: 'asc' },
+      include: { integration: { select: { name: true, syncSettings: true } } },
+    });
+    if (!mapping) return null;
+    const metadata = jsonObject(mapping.metadata);
+    const fieldModes = jsonObject(metadata.contentFieldModes);
+    const sourceCopy = jsonObject(metadata.sourceCopy);
+    return {
+      sourceName: mapping.integration.name,
+      sourceVersion: mapping.updatedAt,
+      lastSyncedAt: mapping.lastSyncedAt,
+      defaultMode: catalogContentMode(mapping.integration.syncSettings),
+      fields: catalogContentFields.map(field => {
+        const stored = fieldModes[field];
+        return {
+          field,
+          mode: stored === 'local' || stored === 'source' ? stored : 'inherit',
+          sourceAvailable: Object.hasOwn(sourceCopy, field),
+          sourceValue: sourceCopy[field] ?? null,
+          archivedLocalAvailable: Object.hasOwn(jsonObject(metadata.savedLocalCopy), field),
+        };
+      }),
+    };
+  }
+
+  async updateProductContentPolicy(
+    user: AuthUserPayload,
+    productId: string,
+    dto: UpdateCatalogContentFieldDto,
+  ) {
+    assertManager(user, 'Solo el dueño o un administrador puede cambiar el origen de los campos.');
+    const tenantId = user.tenantId;
+    const conflict = 'El producto o la sincronización cambiaron. Vuelve a abrir la configuración.';
+    try {
+      await this.prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${productId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+        const product = await tx.product.findFirst({
+          where: { id: productId, tenantId },
+          select: { updatedAt: true, name: true, descriptionShort: true, descriptionFull: true, brand: true, categories: true },
+        });
+        const mappings = await tx.commerceIntegrationResource.findMany({
+          where: this.productContentMappingWhere(tenantId, productId),
+          take: 2,
+        });
+        const [mapping] = mappings;
+        if (!product || !mapping) throw new NotFoundException('Este producto no tiene un origen conectado.');
+        if (mappings.length > 1) throw new ConflictException('Este producto está vinculado a más de un origen.');
+        if (Date.parse(dto.productVersion) !== product.updatedAt.getTime() ||
+            Date.parse(dto.sourceVersion) !== mapping.updatedAt.getTime()) {
+          throw new ConflictException(conflict);
+        }
+        const metadata = jsonObject(mapping.metadata);
+        const contentFieldModes = { ...jsonObject(metadata.contentFieldModes) };
+        const preservedCopy = { ...jsonObject(metadata.preservedCopy) };
+        const savedLocalCopy = { ...jsonObject(metadata.savedLocalCopy) };
+        const { field, mode } = dto;
+        if (mode === 'source' || mode === 'restoreLocal') {
+          const sourceCopy = jsonObject(metadata.sourceCopy);
+          const data = catalogCopyPatch(field, (mode === 'source' ? sourceCopy : savedLocalCopy)[field]);
+          if (!data) throw new BadRequestException(mode === 'source'
+            ? 'Sincroniza el catálogo para obtener el valor del origen.'
+            : 'Este campo no tiene una versión anterior en Agopify.');
+          if (mode === 'source' && JSON.stringify(product[field]) !== JSON.stringify(sourceCopy[field])) {
+            savedLocalCopy[field] = product[field];
+          }
+          await tx.product.update({
+            where: { id: productId, tenantId, updatedAt: product.updatedAt },
+            data,
+          });
+          delete preservedCopy[field];
+        }
+        if (mode === 'inherit') delete contentFieldModes[field];
+        else contentFieldModes[field] = mode === 'restoreLocal' ? 'local' : mode;
+        const history = Array.isArray(metadata.contentPolicyHistory) ? metadata.contentPolicyHistory : [];
+        await tx.commerceIntegrationResource.update({
+          where: { id: mapping.id, tenantId, updatedAt: mapping.updatedAt },
+          data: { metadata: {
+            ...metadata, contentFieldModes, preservedCopy, savedLocalCopy,
+            contentPolicyHistory: [...history.slice(-19), {
+              field, action: mode, actorId: user.userId, at: new Date().toISOString(),
+            }],
+          } as Prisma.InputJsonObject },
+        });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new ConflictException(conflict);
+      }
+      throw error;
+    }
+    return this.getProductContentPolicy(tenantId, productId);
+  }
+
+  private productContentMappingWhere(tenantId: string, productId: string): Prisma.CommerceIntegrationResourceWhereInput {
+    return {
+      tenantId,
+      internalId: productId,
+      resourceType: 'PRODUCT',
+      integration: { tenantId },
     };
   }
 
@@ -453,6 +563,7 @@ export class CommerceIntegrationsService {
   private readSettings(value: unknown): SyncSettings {
     const raw = (value && typeof value === 'object' ? value : {}) as Partial<SyncSettings>;
     return {
+      catalogContentMode: catalogContentMode(value),
       automaticSyncEnabled: raw.automaticSyncEnabled ?? DEFAULT_SYNC_SETTINGS.automaticSyncEnabled,
       syncProducts: raw.syncProducts ?? DEFAULT_SYNC_SETTINGS.syncProducts,
       syncVariants: raw.syncVariants ?? DEFAULT_SYNC_SETTINGS.syncVariants,

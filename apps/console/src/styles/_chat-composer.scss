@@ -11,8 +11,8 @@
   border: 0;
   background: transparent;
   font-family: var(--ds-font-console);
-  font-size: var(--ds-console-type-sm);
-  font-weight: 400;
+  font-size: var(--ds-console-input-font-size, var(--ds-console-type-sm));
+  font-weight: var(--ds-console-weight-normal);
   line-height: var(--ds-space-5);
   letter-spacing: normal;
 

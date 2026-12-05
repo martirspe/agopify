@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { DsConfirmService } from '@agopify/ui';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DsConfirmService, DsToastComponent, DsToastService } from '@agopify/ui';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppointmentsApiService, type AppointmentSlot } from '../../core/api/appointments-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { AppointmentsPage } from './appointments.page';
@@ -54,7 +54,8 @@ async function setup(canManage = true, slots: AppointmentSlot[] = []) {
   return { api, confirm, fixture, host };
 }
 
-afterEach(() => TestBed.resetTestingModule());
+beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })));
+afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('AppointmentsPage', () => {
   it('loads no agenda data for members without management permissions', async () => {
@@ -82,7 +83,8 @@ describe('AppointmentsPage', () => {
     expect(api.create).toHaveBeenCalledWith({
       channelId: 'channel-1', productId: 'service-1', startsAt: '2099-02-18T16:00:00-05:00', timeZone: 'America/Lima',
     });
-    expect(host.textContent).toContain('Horario publicado');
+    await Promise.resolve();
+    expect(TestBed.inject(DsToastService).politeAnnouncement()).toContain('Horario publicado');
     expect(host.textContent).toContain('Disponible');
     expect(host.querySelector('dialog')).toBeNull();
     expect(fixture.componentInstance.form.controls.localStart.value).toBe('');
@@ -153,7 +155,10 @@ describe('AppointmentsPage', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.changingBooking()).toBe(false));
     fixture.detectChanges();
     expect(host.textContent).toContain('Reprogramada');
-    expect(host.querySelector('[role="status"] a')?.textContent).toContain('Avisar al cliente');
+    await Promise.resolve();
+    const toast = TestBed.createComponent(DsToastComponent);
+    toast.detectChanges();
+    expect(toast.nativeElement.querySelector('a')?.textContent).toContain('Avisar al cliente');
   });
 
   it('asks for confirmation before cancelling and refreshes the cancelled status', async () => {

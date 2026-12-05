@@ -1,0 +1,25 @@
+@mixin colors {
+  .ds-button--ghost,
+  .ds-button--ghost:enabled:hover {
+    background: color-mix(in srgb, var(--ds-save-capsule-text) 12%, transparent);
+    color: var(--ds-save-capsule-text);
+  }
+
+  .ds-button--primary,
+  .ds-button--primary:enabled:hover {
+    background: var(--ds-save-capsule-save-bg);
+    color: var(--ds-save-capsule-save-text);
+    filter: none;
+  }
+
+  @media (hover: hover) {
+    .ds-button--ghost:enabled:hover {
+      background: color-mix(in srgb, var(--ds-save-capsule-text) 22%, transparent);
+    }
+
+    .ds-button--primary:enabled:hover {
+      background: color-mix(in srgb, var(--ds-save-capsule-save-bg) 84%, var(--ds-save-capsule-save-text));
+      filter: none;
+    }
+  }
+}

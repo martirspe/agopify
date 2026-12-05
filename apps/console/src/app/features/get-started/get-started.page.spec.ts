@@ -210,7 +210,7 @@ describe('onboarding readiness and recovery', () => {
       integrations: [], conversationAtLimit: true,
     }, { canManage: false });
     expect(fixture.nativeElement.textContent).not.toContain('Conectar WhatsApp');
-    expect(fixture.nativeElement.textContent).not.toContain('Probar Ago Atención');
+    expect(fixture.nativeElement.textContent).not.toContain('Probar Ago');
   });
   it.each(['PENDING', 'DEGRADED', 'DISCONNECTED'])('does not treat %s with an external ID as ready', async (health) => {
     const { page } = await setup(health);
@@ -247,7 +247,7 @@ describe('onboarding readiness and recovery', () => {
     page.prompt.set('Ayúdame a empezar');
     fixture.detectChanges();
     const home = fixture.nativeElement as HTMLElement;
-    const send = home.querySelector<HTMLButtonElement>('form[aria-label="Ago Asistente"] ds-button button[aria-label="Enviar"]')!;
+    const send = home.querySelector<HTMLButtonElement>('form[aria-label="Ago"] ds-button button[aria-label="Enviar"]')!;
     expect(send.type).toBe('submit');
     send.click();
 

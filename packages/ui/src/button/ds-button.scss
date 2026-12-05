@@ -16,14 +16,14 @@
   border: var(--ds-border-width) solid transparent;
   cursor: pointer;
   font-family: inherit;
-  font-size: inherit;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-size: var(--ds-button-font-size, inherit);
+  font-weight: var(--ds-button-font-weight, 700);
+  letter-spacing: var(--ds-button-letter-spacing, 0.01em);
   text-decoration: none;
   transition:
     transform var(--ds-motion-fast) var(--ds-ease-out),
-    background-color var(--ds-motion-fast) var(--ds-ease-out),
-    border-color var(--ds-motion-fast) var(--ds-ease-out);
+    background-color var(--ds-button-transition-duration, var(--ds-motion-fast)) var(--ds-ease-out),
+    border-color var(--ds-button-transition-duration, var(--ds-motion-fast)) var(--ds-ease-out);
 }
 .ds-button--primary,
 :host(.ds-button--primary) {
@@ -42,8 +42,35 @@
   color: var(--ds-button-ghost-color, var(--ds-color-text-secondary));
 }
 .ds-button--danger {
+  border-radius: var(--ds-radius-pill);
   background: var(--ds-color-danger);
   color: var(--ds-color-danger-contrast, var(--ds-color-surface));
+}
+.ds-button--danger-icon {
+  inline-size: var(--ds-touch-target);
+  block-size: var(--ds-touch-target);
+  min-inline-size: var(--ds-touch-target);
+  min-block-size: var(--ds-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-pill);
+  background: transparent;
+  color: var(--ds-color-danger-text);
+}
+.ds-button--option {
+  min-height: calc(var(--ds-space-6) + var(--ds-space-1));
+  padding-inline: var(--ds-space-2);
+  gap: var(--ds-space-1);
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  background-color: color-mix(in srgb, var(--ds-console-border, var(--ds-color-border)) 59%, var(--ds-color-surface));
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-console-type-compact, var(--ds-type-sm));
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.ds-button--option:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--ds-console-border, var(--ds-color-border)) 82%, var(--ds-color-surface));
 }
 .ds-button:disabled {
   opacity: var(--ds-button-disabled-opacity, 0.5);
@@ -56,11 +83,15 @@
 }
 .ds-button--primary:not(:disabled):hover,
 :host(.ds-button--primary:hover) {
-  filter: brightness(0.92);
+  background: var(--ds-button-primary-hover-bg, var(--ds-color-primary));
+  filter: var(--ds-button-primary-hover-filter, brightness(0.92));
 }
 .ds-button--secondary:not(:disabled):hover,
 :host(.ds-button--secondary:hover),
 .ds-button--ghost:not(:disabled):hover,
 :host(.ds-button--ghost:hover) {
-  background: color-mix(in srgb, var(--ds-color-text-primary) 6%, transparent);
+  background: var(--ds-button-quiet-hover-bg, color-mix(in srgb, var(--ds-color-text-primary) 6%, transparent));
+}
+.ds-button--danger-icon:not(:disabled):hover {
+  background: color-mix(in srgb, var(--ds-color-danger-text) 9%, transparent);
 }

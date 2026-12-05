@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DsButtonComponent, DsIconComponent, DsTurnstileComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsIconComponent, DsTurnstileComponent } from '@agopify/ui';
 import { PlatformApiService } from '../../core/api/platform-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { authErrorMessage, CHALLENGE_PENDING } from './auth-errors';
@@ -26,6 +26,7 @@ import { readPendingRegistration } from './pending-registration';
   selector: 'app-login-page',
   standalone: true,
   imports: [
+    DsNotifyDirective,
     ReactiveFormsModule,
     RouterLink,
     DsButtonComponent,

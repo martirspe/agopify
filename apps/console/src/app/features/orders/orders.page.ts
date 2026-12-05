@@ -1,5 +1,5 @@
-import { DsToastComponent, DsToastService } from '@agopify/ui';
-import { DsCheckboxComponent, DsDisclosureComponent, DsModalDirective, DsSelectComponent } from '@agopify/ui';
+import { DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsToastService } from '@agopify/ui';
+import { DsCheckboxComponent, DsDisclosureComponent, DsMenuComponent, DsModalDirective, DsSelectComponent } from '@agopify/ui';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +19,7 @@ import { map, startWith } from 'rxjs';
 import { DsButtonComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
 import { DsIconComponent } from '@agopify/ui';
-import { DsBannerComponent, DsPageHeaderComponent } from '@agopify/ui';
+import { DsPageHeaderComponent } from '@agopify/ui';
 import {
   OrderDto,
   OrderStatus,
@@ -46,9 +46,11 @@ const KANBAN_COLUMNS: Array<{ id: OrderStatus; label: string }> = [
   standalone: true,
   providers: [DsToastService],
   imports: [
+    DsQuantityComponent, DsNotifyDirective,
     DsToastComponent,
     DsCheckboxComponent,
     DsDisclosureComponent,
+    DsMenuComponent,
     DsModalDirective,
     DsSelectComponent,
     DatePipe,
@@ -57,7 +59,6 @@ const KANBAN_COLUMNS: Array<{ id: OrderStatus; label: string }> = [
     DsButtonComponent,
     DsEmptyStateComponent,
     DsIconComponent,
-    DsBannerComponent,
     DsPageHeaderComponent,
   ],
   templateUrl: './orders.page.html',
@@ -85,6 +86,7 @@ export class OrdersPage {
   readonly loading = signal(true);
   readonly refreshing = signal(false);
   readonly loadFailed = signal(false);
+  readonly hasOrderHistory = signal<boolean | null>(null);
   readonly saving = signal(false);
   readonly view = signal<ViewMode>('table');
   readonly tab = signal<TabMode>('new');
@@ -205,7 +207,14 @@ export class OrdersPage {
               ? (this.statusFilter() as OrderStatus)
               : undefined,
         });
-      if (request === this.listRequest) this.orders.set(orders);
+      if (request !== this.listRequest) return;
+      this.orders.set(orders);
+      if (!this.hasFilters()) {
+        const hasHistory = orders.length > 0 || this.tab() === 'all'
+          ? orders.length > 0
+          : await this.api.list({ tab: 'all' }).then(history => history.length > 0, () => null);
+        if (request === this.listRequest) this.hasOrderHistory.set(hasHistory);
+      }
     } catch {
       if (request === this.listRequest) this.loadFailed.set(true);
     } finally {

@@ -13,10 +13,6 @@
 
   > .field,
   > .panel__note,
-  > .skeleton-line {
-    justify-self: stretch;
-  }
-
   > .field {
     padding: 0;
   }
@@ -27,8 +23,8 @@
   gap: var(--ds-space-2);
   align-items: center;
   margin: 0;
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-weight-bold);
 }
 
 .versions__list {
@@ -46,7 +42,7 @@
     align-items: center;
     justify-content: space-between;
     padding: var(--ds-space-2) var(--ds-space-3);
-    font-size: 0.85rem;
+    font-size: var(--ds-console-type-sm);
   }
 
   li + li {
@@ -55,7 +51,7 @@
 
   .link {
     flex-shrink: 0;
-    font-weight: 700;
+    font-weight: var(--ds-console-weight-bold);
   }
 
   .link:disabled {

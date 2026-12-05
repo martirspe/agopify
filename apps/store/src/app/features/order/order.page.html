@@ -1,6 +1,12 @@
 <section class="store-container order">
   @if (loading()) {
-    <p class="order__loading" aria-busy="true">Cargando tu pedido…</p>
+    <div class="store-loading" role="status" aria-busy="true" aria-label="Cargando tu pedido">
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__value"></span>
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+      </div>
+    </div>
   } @else if (notFound()) {
     <div class="store-empty">
       <ds-icon name="package" [size]="2.5" />

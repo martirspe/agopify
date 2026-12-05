@@ -47,6 +47,42 @@ describe('Ago HTTP experiences (isolated database)', () => {
 
   afterEach(() => generate.mockClear());
 
+  it.each([
+    ['public/reply', '¿Cómo funciona Ago?', 'WhatsApp e Instagram'],
+    ['reply', '¿Qué hago ahora?', 'Ago no está disponible'],
+  ])(
+    'uses grounded guidance when the provider proposes a tool in %s',
+    async (route, prompt, fallback) => {
+      const headers = route === 'reply' ? (await register()).headers : {};
+      generate.mockResolvedValueOnce({
+        provider: 'openai',
+        model: 'fixture',
+        message: {
+          role: 'assistant',
+          content: 'El pedido ya está creado.',
+          tool_calls: [
+            {
+              id: 'fixture',
+              type: 'function',
+              function: { name: 'create_order', arguments: '{}' },
+            },
+          ],
+        },
+      });
+      const response = await app.inject({
+        method: 'POST',
+        url: `${assistant}/${route}`,
+        headers,
+        payload: { prompt },
+      });
+      expect(response.statusCode).toBe(201);
+      expect(generate).toHaveBeenCalledTimes(1);
+      const { text } = response.json<{ text: string }>();
+      expect(text).toContain(fallback);
+      expect(text).not.toContain('El pedido ya está creado.');
+    },
+  );
+
   afterAll(async () => {
     if (prisma) {
       await prisma.tenant.deleteMany({ where: { id: { in: tenants } } });
@@ -58,7 +94,7 @@ describe('Ago HTTP experiences (isolated database)', () => {
   it('keeps public input in a read-only profile even with a business token', async () => {
     const { headers } = await register();
     const url = `${assistant}/public/reply`;
-    const result = await app.inject({ method: 'POST', url, headers, payload: { prompt: '¿Cómo funciona Ago Atención?' } });
+    const result = await app.inject({ method: 'POST', url, headers, payload: { prompt: '¿Cómo funciona Ago?' } });
     expect(result.statusCode).toBe(201);
     expect(result.json().text).toContain('WhatsApp e Instagram');
     expect(result.json().actions.map((action: { id: string }) => action.id)).toEqual(['demo', 'plans', 'register']);
@@ -83,7 +119,7 @@ describe('Ago HTTP experiences (isolated database)', () => {
       payload: { prompt: '¿Qué hago ahora?', currentModule: 'orders' },
     });
     expect(result.statusCode).toBe(201);
-    expect(result.json().text).toContain('Ago Asistente no está disponible');
+    expect(result.json().text).toContain('Ago no está disponible');
     expect(generate).toHaveBeenCalledWith(expect.objectContaining({ task: 'merchant_coach_reply' }));
     const [request] = generate.mock.calls[0];
     expect(request.tools).toBeUndefined();
@@ -100,5 +136,30 @@ describe('Ago HTTP experiences (isolated database)', () => {
     expect((await app.inject({ method: 'DELETE', url, headers: other.headers })).statusCode).toBe(404);
     expect((await app.inject({ method: 'GET', url: assistant, headers: other.headers })).json().conversations).toEqual([]);
     expect((await app.inject({ method: 'GET', url: assistant, headers: owner.headers })).json().conversations).toHaveLength(1);
+  });
+
+  it('drafts a buyer reply from the supplied thread without persisting it', async () => {
+    const { headers } = await register();
+    const url = `${assistant}/inbox/reply`;
+    const payload = {
+      action: 'draft',
+      transcript: [
+        { speaker: 'customer', text: '¿De qué tamaño es la taza?' },
+        { speaker: 'business', text: 'Tiene una capacidad de 350 ml.' },
+        { speaker: 'customer', text: 'Gracias, me interesa llevar dos.' },
+      ],
+    };
+    expect((await app.inject({ method: 'POST', url, payload })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url, headers, payload: { ...payload, action: 'unknown' } })).statusCode).toBe(400);
+    const text = 'Te ayudo con las dos tazas. Voy a confirmar la disponibilidad.';
+    generate.mockResolvedValueOnce({ message: { content: text } });
+
+    const result = await app.inject({ method: 'POST', url, headers, payload });
+
+    expect(result.statusCode).toBe(201);
+    expect(result.json()).toEqual({ text });
+    const [request] = generate.mock.calls[0];
+    expect(JSON.parse(request.messages.at(-1).content)).toEqual({ transcript: payload.transcript, latestCustomerIndex: 2 });
+    expect((await app.inject({ method: 'GET', url: assistant, headers })).json().conversations).toEqual([]);
   });
 });

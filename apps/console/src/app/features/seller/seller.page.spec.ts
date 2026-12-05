@@ -218,7 +218,7 @@ describe('seller configuration feedback', () => {
 
   it('offers to connect a channel when the agent has none', async () => {
     const { fixture } = await setupSeller();
-    expect(fixture.nativeElement.querySelector('ds-page-header')?.textContent).toContain('Ago Atención');
+    expect(fixture.nativeElement.querySelector('ds-page-header')?.textContent).toContain('Ago');
     expect(fixture.nativeElement.querySelector('.seller-channels-empty a')?.getAttribute('href')).toBe('/channels');
   });
 

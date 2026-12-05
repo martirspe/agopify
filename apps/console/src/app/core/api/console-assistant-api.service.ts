@@ -14,6 +14,11 @@ export type ConsoleAssistantState = {
   conversations: AssistantConversation[];
 };
 export type ConsoleAssistantReply = { text: string; status: string; bullets?: string[]; actions?: AssistantPanelMessage['actions'] };
+export type InboxAssistantRequest = {
+  action: 'draft' | 'summary' | 'question';
+  transcript: Array<{ speaker: 'customer' | 'business'; text: string }>;
+  question?: string;
+};
 
 type JwtIdentity = { userId: string; tenantId: string };
 
@@ -73,10 +78,18 @@ export class ConsoleAssistantApiService {
     }
   }
 
-  async reply(prompt: string, history: Array<{ role: 'user' | 'assistant'; text: string }> = [], currentModule?: string): Promise<ConsoleAssistantReply> {
+  reply(prompt: string, history: Array<{ role: 'user' | 'assistant'; text: string }> = [], currentModule?: string): Promise<ConsoleAssistantReply> {
+    return this.requestReply('reply', { prompt, history, currentModule });
+  }
+
+  inboxReply(request: InboxAssistantRequest): Promise<{ text: string | null }> {
+    return this.requestReply('inbox/reply', request);
+  }
+
+  private async requestReply<Result>(path: 'reply' | 'inbox/reply', body: object): Promise<Result> {
     const identity = this.readIdentity();
-    const reply = await firstValueFrom(this.http.post<ConsoleAssistantReply>(
-      `${this.base}/reply`, { prompt, history, currentModule },
+    const reply = await firstValueFrom(this.http.post<Result>(
+      `${this.base}/${path}`, body,
     ).pipe(timeout(15_000)));
     const current = this.readIdentity();
     if (!identity || current?.userId !== identity.userId || current.tenantId !== identity.tenantId) {

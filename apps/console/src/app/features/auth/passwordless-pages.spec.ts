@@ -1,6 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DsToastService } from '@agopify/ui';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { LoginPage } from './login.page';
 import { RegisterPage } from './register.page';
@@ -46,6 +48,21 @@ describe('Passwordless entry pages', () => {
     await page.verifyCode('123456');
     expect(auth.verifyLoginCode).toHaveBeenCalledWith('a'.repeat(96), '123456', undefined);
     expect(navigate).toHaveBeenCalledWith('/orders?status=PAID');
+  });
+  it('reports a connection failure through the shared notification', async () => {
+    const { fixture, auth } = await setup(LoginPage);
+    const page = fixture.componentInstance;
+    auth.requestLoginCode.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+    page.form.controls.email.setValue('test@example.test');
+
+    await page.requestCode();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(DsToastService).toasts()).toEqual([
+      expect.objectContaining({ tone: 'error', message: expect.stringContaining('No pudimos conectar con Agopify') }),
+    ]);
+    expect(fixture.nativeElement.querySelector('ds-banner')).toBeNull();
   });
   it('resumes registration only for the matching email and preserves the destination', async () => {
     savePendingRegistration({

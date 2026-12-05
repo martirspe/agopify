@@ -1,0 +1,184 @@
+# Estado de implementación
+
+**Corte del 4 de diciembre de 2026.** Revisión de referencia `f4e952c`, rama `main`, con trabajo local previo en las cuatro aplicaciones. Para retomar, usar el árbol de trabajo y verificar los cambios con `git status`. El hash del commit por sí solo no reproduce ese árbol.
+
+## Documentación y alcance
+
+La [especificación maestra](../../AGOPIFY_EVOLUTION_MASTER_PLAN.md) conserva el adjunto íntegro. SHA-256 `27e67da7fea36fa2496205597055f4c19a5beb5e58e72ef1308000930243420d`. La [auditoría](AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md) cubre los 75 apartados por capacidad y registra las brechas comprobadas. La verificación exhaustiva de cada subrequisito, los ensayos de carga, las integraciones con proveedores reales y la restauración medida siguen abiertos. El [roadmap](AGOPIFY_IMPLEMENTATION_ROADMAP.md) define las dependencias.
+
+Referencias modificadas en esta unidad:
+
+- Entrada y navegación en `AGENTS.md`, `docs/README.md` y `docs/agent/context-map.md`.
+- Límites entre dominios en `INTEGRATION_CORE_ARCHITECTURE.md` y `docs/ai-core/ARCHITECTURE.md`. Los informes históricos `docs/architecture/INTEGRATION_CORE_GAP_ANALYSIS.md` y `docs/ai-core/REPOSITORY_AUDIT.md` enlazan el estado vigente.
+- Corrección sobre membresía y sesión en `docs/architecture/HOJA-TECNICA-AGOPIFY.md`. Comportamiento operativo en `docs/ai-core/RESILIENCE.md` y anuncio en `CHANGELOG.md`.
+
+## Fase 1 · Suspensión y progreso del worker
+
+**Problema.** `drain()` elegía las conversaciones más antiguas antes de consultar la suspensión en `process()`. Con concurrencia uno, un turno interrumpido de A podía ocupar cada lote, mientras los mensajes de B seguían pendientes.
+
+**Cambio.** En `apps/api/src/conversations/sales-gateway.service.ts`, Prisma filtra la suspensión antes de limitar ambas consultas. La verificación al iniciar `process()` sigue protegiendo el acceso directo. En `apps/api/test/sales-engine.e2e-spec.ts`, una regresión ejerce la entrada normal del worker, observa el envío de B, comprueba que A conserva el mensaje y el turno, reactiva A y verifica la recuperación del turno interrumpido sin duplicar el envío.
+
+**Impacto operativo.** Usa las relaciones existentes de PostgreSQL. No requiere migraciones, variables de entorno, claves Redis, trabajos BullMQ, colecciones Qdrant, eventos, contratos HTTP ni herramientas nuevas. Mantiene las decisiones de arquitectura existentes. No requiere ADR nuevo. La entrega de canal en las pruebas utiliza un transporte de prueba. El acceso a datos y el worker ejercen la infraestructura aislada real.
+
+## Evidencia de este árbol de trabajo
+
+| Comprobación | Resultado |
+|---|---|
+| Baseline previo de router: `npm run test -w @agopify/api -- ai-model.router.spec --runInBand` | 5/5 |
+| Compilación: `npm run build:api` | Pasa |
+| Typecheck de aplicación: `node_modules/.bin/tsc -p apps/api/tsconfig.build.json --noEmit --incremental false` | Pasa |
+| Typecheck con tests: `node_modules/.bin/tsc -p apps/api/tsconfig.json --noEmit --incremental false` | 16 diagnósticos en cinco archivos de pruebas: sales-agent-runtime.service.spec, agents-mode-auth.spec, catalog-classification.spec, media.service.spec y team-invites.e2e-spec. Sin diagnóstico en los dos archivos del incremento |
+| ESLint sin autofix sobre ambos archivos desde apps/api | Gateway 35 errores, E2E 63. Misma cantidad antes y después utilizando el contenido previo del checkout. Gate pendiente |
+| `npm run eval:sales -w @agopify/api` | Pasa. 41 fixtures, 38 de runtime y 3 referencias a escenarios de integración |
+| `npm run eval:ai-core-training -w @agopify/api` | 55/55 casos deterministas |
+| Unitarias Docker: `npm run test:docker` | 654/654 en 89 suites |
+| Integración y E2E Docker, misma ejecución | Pasa `sales-engine.e2e-spec.ts`, incluyendo concurrencia, aislamiento, reactivación, recuperación y no reenvío. Globalmente 144/169 pasan. Fallan 25 casos en seis suites: theme-lifecycle, store-editor-ai, conversion-isolation, team-invites, shipping y store-subdomain |
+| Contraprueba con el código anterior | Con el gateway de `f4e952c` montado en modo lectura sobre el mismo checkout y una base aislada nueva: 143/169 pasan, 26 fallan. Al comparar por nombre, la única diferencia es la nueva regresión de suspensión. Con el gateway corregido el caso aislado vuelve a pasar. Los otros 25 fallos son reproducibles en ambas versiones |
+| Builds web, console y store | Pasan los tres además de API. Consola emite avisos de presupuesto CSS. Tienda genera un bundle inicial de 432,97 kB frente al umbral de aviso de 400 kB |
+| Temas y fronteras de frontend | Pasan `check:boundaries`, `theme:check`, 14 pruebas de temas, 6 de runtime de temas de la tienda y 3 de Meta CAPI |
+| Pruebas Angular con `--watch=false` | Web 12/12, tienda 11/11 y consola 363/363. La primera ejecución de consola devolvió código 1. La repetición aislada pasó en las 52 suites, sin editar código entre ejecuciones. Causa del primer fallo sin determinar |
+| `npm run check:frontend-runtime` | Pasa para marketing, consola, redirección, caché y noindex con servidores locales temporales. El primer intento dentro del sandbox agotó la espera de health |
+
+## Redis y Qdrant en desarrollo
+
+Se verificaron los perfiles existentes de `docker-compose.dev.yml` con Redis 7.4-alpine y Qdrant v1.19.1. Redis devolvió `PONG` en loopback:6379 y Qdrant HTTP 200 en `/readyz` de loopback:6333. Ambos contenedores quedaron detenidos, con volúmenes persistentes, según el alcance final. `npm run dev:all` inicia las aplicaciones locales con las URL de desarrollo y la infraestructura Docker correspondiente. La secuencia para levantar solo los dos servicios está en [Operaciones](../OPERATIONS.md#desarrollo-y-pruebas). La intervención en producción quedó fuera del alcance.
+
+## Fase 1 · Progreso durante la ventana de silencio
+
+**Segundo incremento de confiabilidad.** Se reprodujo la postergación entre conversaciones activas con la prueba `drains a quiet conversation` en `apps/api/test/sales-engine.e2e-spec.ts`. Se asignaron fechas deterministas a mensajes pendientes de dos tenants. El hilo más antiguo recibió un mensaje adicional y el otro completó su ventana de silencio. Antes de la corrección, el primer ciclo entregó cero respuestas frente a una esperada. En `SalesGatewayService.drain` la selección de nuevas conversaciones comprueba ahora que ningún mensaje pendiente esté dentro de la ventana. Se conserva la segunda comprobación bajo el lock. El cambio reutiliza las relaciones e índices de Message y las fechas persistidas. Verificar el plan y latencia con una cola representativa antes de fijar un SLO.
+
+**Validación del segundo incremento.** Build y typecheck de la aplicación API aprobados. Typecheck incluyendo pruebas conserva los mismos 16 diagnósticos. ESLint conserva 35 errores en el gateway y 63 en el archivo E2E. Docker aislado: 654/654 unitarias y 145/170 E2E, incluyendo toda la suite de ventas con la nueva regresión. El comprador en ráfaga conserva ambos mensajes pendientes durante el primer ciclo y recibe una sola respuesta al habilitar el siguiente lote. Los 25 fallos globales continúan en las mismas seis suites del baseline. Redis y Qdrant de desarrollo permanecen detenidos.
+
+## Fase 1 · Progreso bajo contención de una conversación
+
+**Baseline.** En el árbol local de `f4e952c`, suspensión y debounce ya se verificaban antes de limitar el lote. `drain()` seguía recortando los candidatos antes de intentar el lock. Con concurrencia uno, la conversación libre de B recibió cero respuestas en el primer ciclo mientras A retenía el bloqueo de la más antigua. El fallo se reprodujo por separado con lease Redis y con la transacción de PostgreSQL todavía abierta después de perder el lease.
+
+**Implementación.** `SalesGatewayService` asigna a cada plaza un candidato de una lista compartida. La plaza avanza al siguiente si el tenant dejó de ser elegible o no obtuvo el lock. Tras entrar como propietaria termina ese intento, incluso si encontró la bandeja vacía. El método público `process()` conserva su contrato. El mecanismo existente de exclusión, los locks por tenant y conversación y las transiciones persistidas de envío conservan su responsabilidad. No se introdujeron migraciones, configuración ni dependencias.
+
+**Prueba focalizada.** En `sales-engine.e2e-spec.ts`, dos escenarios con Redis y PostgreSQL reales toman el lock de A en una transacción independiente. En la variante PostgreSQL se elimina solo la clave del fixture mientras su propietario sigue activo. Con una plaza, B recibe una respuesta en cada uno de los dos primeros ciclos, en conversaciones distintas. A conserva su mensaje, recibe una sola respuesta al liberar el lock y el ciclo siguiente no duplica el envío. Los dos escenarios pasan. El transporte del canal está simulado.
+
+**Límite.** La garantía se refiere a candidatos del ciclo consultado. Si los 20 turnos de recuperación y las 100 conversaciones pendientes consultadas están ocupados, una conversación fuera de esa ventana deberá esperar. El resultado mide ciclos del worker en el escenario probado. La latencia bajo carga sostenida requiere medición en un entorno representativo.
+
+**Validación del tercer incremento.** Pasaron el build de API, el typecheck de aplicación, `eval:sales` (38 casos de runtime y 3 referencias a integración) y el currículo (55/55). En Docker pasaron 654/654 unitarias y 147/172 E2E, incluida la suite de ventas completa (18 casos). Los 25 fallos E2E restantes coinciden por nombre con los del incremento anterior. El typecheck con archivos de prueba mantiene sus 16 diagnósticos y el lint sin autofix de los dos archivos conserva los 35 y 63 errores del baseline, respectivamente.
+
+Archivos del incremento: `apps/api/src/conversations/sales-gateway.service.ts`, `apps/api/test/sales-engine.e2e-spec.ts`, `docs/ai-core/RESILIENCE.md`, los tres documentos de seguimiento en `docs/architecture/` y `CHANGELOG.md`.
+
+## Reanudación
+
+**Recuperación de audios.** Meta y OpenAI tienen un reintento acotado por etapa. Meta renueva la URL temporal y OpenAI reutiliza el archivo en memoria. Pasaron el build, las 12 pruebas focalizadas de WhatsApp y los 33 casos E2E de ventas en Docker.
+
+**Notas de voz de WhatsApp.** El inbox durable conserva la referencia de Meta hasta que el worker procesa el audio. El texto resultante queda en la bandeja y alimenta el turno comercial. Ante un fallo de transcripción, el worker solicita al comprador reenviar el audio o escribir la consulta si el agente está activo. Pasaron la compilación, 662 pruebas unitarias y los 33 casos E2E de ventas en Docker, incluidos los de voz, duplicados y pausa manual. La validación con cuentas reales de Meta y OpenAI queda pendiente.
+
+**Validación de disponibilidad.** Pasaron build, typecheck de aplicación, 656 unitarias y los 21 casos de ventas E2E en ejecución aislada posterior. La primera ejecución global registró 151/177, con los 25 fallos de las seis suites del baseline y un conflicto en el fixture que intentaba registrar dos conectores de la misma plataforma para un negocio. Se corrigió la configuración del fixture y pasó la repetición de ventas. El typecheck con pruebas conserva 16 diagnósticos fuera de los archivos del incremento. ESLint focalizado reportó deuda de formato y tipos en los archivos afectados. `git diff --check` pasa.
+
+**Fase 4 · Disponibilidad al confirmar.** Las líneas pendientes vuelven a resolver producto y variante en el catálogo vigente. Si la selección original dejó de estar disponible, la confirmación invalida ese checkout y ofrece alternativas. El estado deja de arrastrar las líneas y la selección anterior. La política de reservas y pagos del dominio comercial sigue aplicándose al crear un pedido válido. Las pruebas pasan por el escritor real de Integration Core y el gateway, con productos de prueba para el agotamiento de una variante y la retirada de un producto. El alcance es el estado sincronizado en PostgreSQL. La frescura del origen antes de sincronizar se mide aparte.
+
+**Validación de compra.** Docker registró 656/656 unitarias y 150/175 E2E, incluida la nueva prueba de destino y precio en el motor de ventas. Las seis suites pendientes del baseline volvieron a fallar. Catalog-scale terminó en esta ejecución.
+
+**Compra con memoria recuperada.** La regresión de `sales-engine.e2e-spec.ts` deja un checkout pendiente con estado conversacional anterior, guarda la corrección en la memoria de cliente de PostgreSQL y vacía su clave Redis. Sin mensajes históricos, el gateway procesa la confirmación, crea el pedido para el distrito corregido y usa el precio vigente de la variante. La suite de ventas pasa en Docker. El escenario acredita la lectura local del catálogo al comprar. Queda pendiente verificar el mismo contrato cuando una sincronización externa cambia el stock o la publicación.
+
+**Verificación del incremento de memoria.** Pasaron build, typecheck de aplicación, 656/656 unitarias, 55/55 casos del currículo y la suite E2E del motor de ventas. Docker registró 149/174 E2E, con las seis suites fallidas del baseline y un timeout de hook en catalog-scale. La consulta de esa suite devolvió el candidato esperado. ESLint sin autofix reportó 3 errores en la política, 2 en su prueba unitaria y 63 en el archivo E2E.
+
+**Fase 3 · Memoria y correcciones.** El merge de una corrección durable vigente actualizaba `customerFacts`, pero dejaba la respuesta anterior en `answeredQuestions`, que tiene prioridad al construir el bloque de hechos confirmados. Dos pruebas unitarias reprodujeron el desfase con destino y preferencia. Ahora el merge sincroniza la respuesta registrada y la entrada del resumen cuando existe. La prueba de integración guarda la corrección en PostgreSQL, borra la clave Redis y reconstruye el contexto sin historial, usando un estado conversacional anterior. Se conserva la precedencia de los hechos conversacionales más recientes. Sin migraciones.
+
+**Fase 2 · Perfiles y herramientas.** Contrastados los cuatro puntos de entrada con sus servicios y pruebas. La matriz de permisos está en [AGO_EXPERIENCES.md](../ai-core/AGO_EXPERIENCES.md). El adaptador conserva el mensaje del proveedor, incluidos los `tool_calls`. El asistente de texto consumía directamente su `content`, incluso cuando el mensaje proponía una acción comercial. En `console-assistant.service.ts` ahora se descarta ese resultado antes de proyectarlo en la respuesta. El comprador sigue usando el registro de herramientas de ventas y el playground fija el modo de simulación. Sin migraciones ni cambios de contrato.
+
+Los dos casos HTTP añadidos en `ago-experiences.e2e-spec.ts` inyectan una respuesta de proveedor que afirma haber creado un pedido junto con una llamada de herramienta. Ejercen el router real, la ruta pública y la ruta de consola autenticada. Verifican la respuesta de respaldo y la ausencia de la confirmación falsa. Este control se aplica a mensajes con propuestas estructuradas de herramienta. La veracidad de todas las afirmaciones en texto libre sigue siendo una cuestión de evaluación.
+
+**Validación de perfiles.** Pasaron el build, el typecheck de aplicación, las 654 pruebas unitarias y toda la suite HTTP de experiencias de Ago con ambas regresiones. Docker registró 149/174 E2E. Los 25 fallos restantes corresponden a las mismas seis suites del corte anterior. El typecheck con pruebas conserva 16 diagnósticos fuera de los archivos del incremento. ESLint sin autofix conserva 99 errores en el servicio y 46 errores y un aviso en la prueba HTTP, comparados con el contenido previo normalizado a LF. `git diff --check` pasa para ambos archivos.
+
+1. Priorizar Ago Core. La siguiente unidad es reconciliar las diferencias de stock remoto respetando las reservas locales antes de ofrecer otra cantidad.
+2. Continuar con perfiles, contexto y memoria según el roadmap. El scoring y los seguimientos dependen de datos y autorización.
+3. Retomar los demás gates rojos del baseline después del trabajo de Ago Core. La aprobación de producción queda abierta.
+
+## Fase 0 · Aislamiento en recuperación de carritos
+
+El primer 404 de `conversion-isolation.e2e-spec.ts` ocurría al capturar el carrito. Los negocios del fixture heredaban Inicia (`START`), que carece de la integración de tienda en el catálogo de planes. La ruta usa `StorefrontPublicService.access` y solo expone la tienda publicada cuando la integración está activa y el plan la habilita. Se configuró Crece (`GROW`) en ambos fixtures para probar la ruta con tiendas públicas elegibles.
+
+La prueba cruzada comprueba que la tienda B ofrece recuperación y que el token restaura el carrito en A. Las llamadas de restauración, revocación y actividad contra B deben recibir el 404 de autorización del enlace. El resto de la suite comprueba consentimiento, persistencia, revalidación de precio y stock, filtrado de recomendaciones y cancelación al revocar. El cambio se limita a la cobertura E2E.
+
+**Validación.** En `agopify_test`, Jest E2E con `--runInBand --runTestsByPath test/conversion-isolation.e2e-spec.ts test/storefront-isolation.e2e-spec.ts` aprobó 15/15 (5 de conversión y 10 de tienda). Pasaron el build de API, el typecheck de aplicación y ESLint del archivo modificado. El typecheck con pruebas conserva los 16 diagnósticos documentados en otros archivos.
+
+**Suite global.** `npm run test:docker` aprobó 655/656 pruebas unitarias. La conversión de AVIF en `media.service.spec.ts` agotó el límite de 5 s y el runner terminó antes de iniciar las E2E globales. La repetición serial del archivo de medios aprobó 15/15 en Docker. La validación global continúa pendiente. El siguiente gate del roadmap es publicación de temas.
+
+## Fase 0 · Ciclo de publicación de temas
+
+La reproducción inicial en `agopify_test` dio 1/11. Nueve casos usaban tiendas con el plan Inicia por defecto y quedaban fuera del editor o del escaparate. Los fixtures ahora declaran Crece. La primera repetición dio 10/11 y aisló el 400 del recorrido de alta por HTTP. Al elegir Stride desde ajustes se prepara su versión vigente; la prueba pedía después importar una muestra de la versión 1.1.0, sin ruta de migración desde la selección vigente. El recorrido ahora importa la muestra para la selección que devuelve el editor. Los casos con versiones fijadas conservan la cobertura de migración 1.0.0 → 1.1.0.
+
+El alcance es la prueba E2E. Se ejercen la elegibilidad comercial, autenticación, revisión de borrador, vista previa firmada, publicación, restauración, programación y preservación de productos y pedidos. La verificación de vista previa usa la respuesta HTTP de la API. La inspección visual del iframe queda fuera de este corte.
+
+**Validación.** En Docker con `agopify_test`, las suites `theme-lifecycle`, `storefront-isolation` y `conversion-isolation` aprobaron 26/26, incluidos los 11 casos de temas. Pasaron el build y el typecheck de aplicación de la API. `theme:check` validó 12 releases. `theme:test` aprobó 14/14 y `theme:test:store` 6/6. ESLint focalizado conserva deuda en el archivo, con 259 errores y 8 avisos frente a 266 errores y 8 avisos en el baseline. Sigue pendiente la corrida global.
+
+## Fase 0 · Asistente del editor de tienda
+
+La suite original aprobó 8/9 en `agopify_test`. El caso de reescritura de portada esperaba una respuesta anterior al campo `mode` del contrato. Ahora ejerce la ruta autenticada `POST /api/v1/store/editor/ai/page`, verifica `mode: rewrite` al omitir el modo y exige que la propuesta excluya las secciones y bloques restringidos. Comprueba en PostgreSQL que la generación deja intactos el borrador y el contenido público y registra un solo uso de texto. El proveedor se sustituye con una respuesta de prueba. La corrección se limita a la cobertura de la API.
+
+**Validación.** Docker aislado aprobó 20/20 E2E entre `store-editor-ai` (9) y `theme-lifecycle` (11), y 18/18 unitarias de texto e imagen. Pasaron el build y el typecheck de aplicación de la API, ESLint del archivo modificado y `git diff --check`. La corrida global sigue pendiente.
+
+## Fase 4 · Frescura de catálogo externo al confirmar una compra
+
+Para un pedido nuevo, Ago consulta en PostgreSQL el vínculo del producto externo, su última fecha de sincronización y el estado del conector del mismo negocio. El umbral inicial es de 24 horas y se configura con `SALES_EXTERNAL_CATALOG_MAX_AGE_MINUTES`. Si el vínculo está inactivo, la fecha falta, está vencida o está en el futuro, o el conector no está conectado ni sincronizando, Ago comunica que no puede confirmar precio y disponibilidad y pausa la conversación para revisión humana. La traza persistida registra el motivo, el estado del conector y la edad en segundos. La ruta de pedidos conserva el control de precio, stock e idempotencia; un pedido existente puede reutilizarse.
+
+La política se aplica al checkout automático en producción. La antigüedad corresponde al producto y su representación sincronizada, con una ventana posible de cambios remotos desde ese momento. El error del conector se simula con su estado persistido; no se conectó a un proveedor real. La consulta usa el índice por negocio e identificador interno. Sin migraciones ni cambios en los contratos HTTP.
+
+**Validación.** El motor de ventas aprobó 24/24 E2E en Docker aislado con PostgreSQL, Redis y Qdrant. Los casos nuevos cubren una selección reciente que crea el pedido, una selección vencida y un conector en error que derivan sin crear el pedido. Las suites de herramientas y validación de entorno aprobaron 66/66 unitarias, incluida la falta de fecha de sincronización sin consulta al proveedor de pagos. Pasaron el build, el typecheck de aplicación, `eval:sales` (38 casos de runtime y 3 referencias a integración) y `git diff --check` focalizado. La corrida global sigue pendiente.
+
+ESLint focalizado sigue reportando deuda de formato y tipos en archivos del incremento.
+
+## Fase 4 · Verificación puntual del origen en el checkout de Ago
+
+Integration Core usa el vínculo y las credenciales del mismo negocio para consultar el producto cuando el checkpoint local requiere verificación. Se admiten los adaptadores conectables que declaran lectura de producto, inventario y precio. Un conector con error puede acreditar recuperación con una lectura satisfactoria. Una conexión deshabilitada o que requiere autorización queda fuera de la consulta.
+
+El checkout comparte un plazo de tres segundos para las verificaciones externas. La lectura del producto y de sus variantes respeta el mismo plazo. Las respuestas parciales de un producto con variantes se rechazan. Se comprueba que el vínculo y el conector sigan vigentes, se vuelve a leer el catálogo local, se conserva la selección y se exige coincidencia de precio y stock suficiente. Un cambio de precio, una variante retirada o el agotamiento derivan al equipo antes de crear el pedido. La verificación puntual es de solo lectura y mantiene la sincronización y sus checkpoints a cargo de Integration Core.
+
+El alcance es un pedido nuevo de Ago. No se modifican el contrato HTTP, el esquema ni las variables de entorno. La evidencia de integración usa respuestas remotas simuladas. La siguiente unidad es reconciliar una oferta que cambió y pedir una nueva confirmación al comprador.
+
+**Validación.** Pasaron 30/30 casos E2E de ventas y 101/101 unitarias focalizadas en Docker. El aumento de fixtures había llenado el lote de indexación de Qdrant en una ejecución intermedia. La prueba ahora prioriza exclusivamente el trabajo del producto que verifica y la repetición pasó. También pasaron el typecheck de aplicación, `eval:sales` y `git diff --check`. ESLint focalizado conserva deuda de formato en los archivos existentes. Sigue pendiente la corrida global y la comprobación con comercios externos reales.
+
+## Fase 4 · Reconfirmación del precio sincronizado
+
+Ago registra el precio unitario en las líneas pendientes nuevas. Cuando retoma esa selección y el catálogo local tiene otro precio, conserva producto, variante y cantidad, muestra la oferta vigente y espera una aceptación explícita. Un dato de envío o una solicitud de enlace no acepta el cambio. La creación del pedido conserva las verificaciones de catálogo y el control idempotente existentes. El estado previo sin cotización mantiene su lectura y comportamiento compatibles. No hay migración ni cambio de contrato HTTP.
+
+La E2E usa el escritor real de Integration Core para cambiar el precio de la variante de 2 000 a 2 500 céntimos. Comprueba que confirmar la compra con la cotización anterior y luego repetir el distrito deja cero pedidos. El «sí» posterior crea el pedido con la misma variante al precio actualizado. Pasaron 34/34 E2E del motor en Docker aislado. Quedan abiertos la disponibilidad parcial y el cambio detectado únicamente en el origen remoto, que sigue el flujo de revisión humana.
+
+Pasaron el build de API, 95/95 pruebas unitarias focalizadas y `git diff --check`. ESLint focalizado sigue reportando incidencias en los archivos del cambio. La corrida global queda pendiente.
+
+## Fase 4 · Carrito parcialmente disponible
+
+Ago coteja las líneas pendientes con el catálogo del canal y conserva el carrito original mientras el comprador decide. Presenta las líneas disponibles y solo retira las demás ante «solo lo disponible», si coincide el conjunto que acaba de ofrecer. Si cambia el conjunto, pide confirmación de nuevo. La operación continúa por el flujo de precio, envío y pedido existente. Sin migraciones ni cambios de contrato HTTP.
+
+El incremento cubre retirar líneas que quedaron indisponibles. La sustitución dentro del carrito y la reducción de cantidades con stock insuficiente siguen pendientes.
+
+**Validación.** Pasaron 35/35 casos E2E de ventas en Docker aislado, 95/95 unitarias focalizadas, el build de API y `git diff --check`. La regresión agota una de dos variantes con el escritor de Integration Core. Pedir el enlace deja cero pedidos y la aceptación explícita crea un pedido con una sola línea, la variante que sigue disponible. ESLint sigue reportando incidencias y la corrida global queda pendiente.
+
+## Fase 4 · Sustitución de una variante en el carrito
+
+Si una línea con variante se agota en un carrito parcialmente disponible, Ago propone hasta tres variantes del mismo producto que siguen disponibles y que no están ya en el carrito. La selección numérica se resuelve contra los identificadores ofrecidos, y se verifica otra vez su elegibilidad en el catálogo del canal. El comprador conserva las demás líneas y debe confirmar el carrito actualizado antes de crear el pedido. Se reutilizan el control de precio, la reserva transaccional de stock y la idempotencia. Sin migraciones ni cambios de contrato HTTP.
+
+El alcance es la sustitución entre variantes del mismo producto. La sustitución entre productos y el ajuste de cantidades siguen pendientes.
+
+**Validación.** Pasaron 36/36 casos E2E en Docker aislado, 95/95 unitarias focalizadas, el build de API y `git diff --check`. La regresión agota una variante con el escritor de Integration Core, conserva la segunda y elige una tercera a 3 000 céntimos. Pedir el enlace deja cero pedidos. La aceptación explícita crea un pedido con la variante elegida y la línea conservada. ESLint sigue reportando incidencias y la corrida global queda pendiente.
+
+## Fase 4 · Ajuste de cantidades con stock insuficiente
+
+Al retomar un carrito, Ago asigna el stock rastreado por variante o producto a las líneas en orden del carrito. Si el saldo es insuficiente, presenta las cantidades que puede ofrecer y conserva el carrito original. Una aceptación explícita solo aplica si la propuesta coincide con el catálogo vigente. Tras ajustar el carrito, Ago pide confirmar la compra y utiliza las comprobaciones existentes de precio, envío y reserva transaccional. Sin migraciones ni cambios de contrato HTTP.
+
+La oferta anticipada cubre stock rastreado por variante o producto. Los conjuntos cuyos componentes comparten inventario conservan la comprobación transaccional de sus componentes al crear el pedido.
+
+**Validación.** Pasaron 37/37 E2E en Docker aislado, 95/95 unitarias focalizadas, el build de API y `git diff --check`. La regresión solicita cuatro unidades con dos disponibles, sincroniza una nueva reducción a una unidad antes de aceptar y comprueba que Ago emite una propuesta nueva. El pedido se crea por una unidad tras aceptar la propuesta vigente y confirmar el carrito. ESLint sigue reportando incidencias y la corrida global queda pendiente.
+
+## Fase 4 · Sustitución entre productos
+
+El comprador puede pedir «alternativas para 1» para una línea agotada. Ago consulta el catálogo del negocio y canal, acota por categoría si la conoce y ofrece hasta tres productos físicos sin variantes en la moneda del carrito, con stock para la cantidad solicitada. Resuelve «cambia 1 por 1» contra los identificadores ofrecidos y revalida la alternativa. Conserva las otras líneas, muestra el subtotal actualizado y el total con envío cuando hay cotización, y pide confirmación antes de pasar al pedido. La reserva transaccional y la idempotencia conservan el control del pedido. Sin migraciones ni cambios de contrato HTTP.
+
+El alcance es el carrito parcialmente disponible y el reemplazo por un producto físico simple. La elección de variantes de otro producto y la reconciliación de una divergencia remota siguen abiertas.
+
+**Validación.** Pasaron 38/38 E2E en Docker aislado, 95/95 unitarias focalizadas, el build de API y `git diff --check`. La regresión reemplaza una variante agotada por otro producto a 3 200 céntimos, verifica que pedir el enlace deja cero pedidos y confirma que el pedido final conserva la otra línea. ESLint focalizado sigue reportando incidencias y la corrida global queda pendiente.
+
+## Fase 4 · Reconciliación de precio remoto
+
+Si el conector autorizado verifica otro precio para la misma selección y conserva stock suficiente, Integration Core actualiza el precio mediante una transacción serializable que verifica el vínculo, el negocio y el precio local previo. Ago relee el catálogo del canal, conserva las líneas, muestra el precio actualizado y exige aceptación explícita antes de crear el pedido. La verificación siguiente puede detectar otro cambio mientras espera al comprador.
+
+El incremento escribe solo precios y mantiene el checkpoint de sincronización y los saldos de stock. Si falta inventario en el origen, se retiró la variante o la lectura es inconclusa, el equipo conserva la revisión. El siguiente trabajo debe conciliar inventario remoto con reservas locales.
+
+**Validación.** Pasaron 38/38 E2E en Docker aislado, 98/98 unitarias focalizadas, el build de API y `git diff --check`. La prueba simula que el origen cambia el precio de S/ 20 a S/ 25, confirma el precio actualizado con stock local intacto y comprueba que pedir el enlace deja cero pedidos. El «sí» posterior vuelve a verificar el origen y crea el pedido a S/ 25. El lint focalizado sigue reportando incidencias. La corrida global y las pruebas con comercios externos reales quedan pendientes.

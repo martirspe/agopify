@@ -8,15 +8,15 @@
   (dsModalClose)="close()"
   (click)="closeOnBackdrop($event)"
 >
-  <div class="playground__panel">
+  <div class="ds-dialog-surface playground__panel">
     <header class="playground__head">
       <span class="playground__avatar"><ds-icon name="sparkles" [size]="1.25" /></span>
       <div class="playground__identity">
         <h2 #dialogTitle id="playground-title" tabindex="-1" autofocus>Probar a {{ agentName() }}</h2>
-        <p id="playground-description">
-          <ds-icon name="shieldCheck" [size]="0.875" /> Conversación de prueba
-        </p>
       </div>
+      <p class="playground__mode" id="playground-description">
+        <ds-icon name="shieldCheck" [size]="0.875" /> Modo de prueba
+      </p>
       <div class="playground__head-actions">
         @if (session() && (messages().length || draft().trim() || pendingText())) {
           <ds-button
@@ -29,9 +29,9 @@
             <ds-icon name="rotateCcw" [size]="1" /> <span class="playground__reset-label">Reiniciar</span>
           </ds-button>
         }
-        <ds-button variant="ghost" label="Cerrar conversación de prueba" title="Cerrar" (click)="close()">
-          <ds-icon name="x" [size]="1.125" />
-        </ds-button>
+        <button type="button" class="console-window-control" aria-label="Cerrar conversación de prueba" title="Cerrar" (click)="close()">
+          <ds-icon name="x" [size]="0.95" />
+        </button>
       </div>
     </header>
 
@@ -65,8 +65,8 @@
               <span class="playground__welcome-icon playground__welcome-icon--agent">
                 <ds-icon name="sparkles" [size]="1.5" />
               </span>
-              <h3>¿Qué le preguntaría un cliente?</h3>
-              <p>Escribe una pregunta o elige un ejemplo para ver cómo responde {{ agentName() }}.</p>
+              <h3>Prueba la atención de {{ agentName() }}</h3>
+              <p>Escribe como si fueras un cliente o envía uno de los ejemplos.</p>
             </div>
           }
 
@@ -74,7 +74,7 @@
             @for (message of messages(); track message.id; let last = $last) {
               <div class="playground__message" [class.playground__message--buyer]="isBuyer(message)">
                 @if (!isBuyer(message)) {
-                  <span class="playground__message-avatar">
+                  <span class="playground__message-avatar" [class.playground__message-avatar--agent]="message.authorType === 'SALES_AGENT'">
                     <ds-icon [name]="message.authorType === 'SALES_AGENT' ? 'sparkles' : 'message'" [size]="0.875" />
                   </span>
                 }
@@ -162,7 +162,7 @@
             </ds-disclosure>
           } @else {
             <section class="playground__examples" aria-labelledby="playground-examples-title">
-            <h3 id="playground-examples-title">Ejemplos para probar</h3>
+              <h3 id="playground-examples-title">Ejemplos para probar</h3>
               <ng-container [ngTemplateOutlet]="exampleCards" />
             </section>
           }
@@ -200,7 +200,7 @@
           <ds-button
             type="submit"
             label="Enviar mensaje"
-            [variant]="canCompose() && draft().trim() ? 'primary' : 'secondary'"
+            variant="primary"
             [disabled]="!canCompose() || !draft().trim()"
           >
             <ds-icon name="arrowUp" [size]="1" /> <span class="playground__send-label">Enviar</span>

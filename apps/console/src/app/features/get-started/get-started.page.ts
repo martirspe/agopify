@@ -238,7 +238,7 @@ export class GetStartedPage implements OnInit {
     },
     {
       id: 'seller',
-      title: 'Configura Ago Atención',
+      title: 'Configura Ago',
       body: 'Personaliza cómo responde Ago y pruébalo antes de que atienda a tus clientes.',
       done: this.agentReady(),
       cta: 'Configurar Ago',
@@ -257,7 +257,7 @@ export class GetStartedPage implements OnInit {
     {
       id: 'chat',
       title: 'Recibe tu primera conversación',
-      body: 'Escribe al WhatsApp de tu negocio y revisa cómo responde Ago Atención.',
+      body: 'Escribe al WhatsApp de tu negocio y revisa cómo responde Ago.',
       done: this.hasConversation(),
       cta: 'Ver mensajes',
       link: '/messages',
@@ -411,7 +411,7 @@ export class GetStartedPage implements OnInit {
     this.openAssistantWith(
       next?.id === 'product' ? path.prompt :
         next ? `Guíame con el siguiente paso para mi negocio: ${next.title}. ${next.body}` :
-          'Ayúdame a probar el flujo de mi negocio con Ago Atención.',
+          'Ayúdame a probar el flujo de mi negocio con Ago.',
     );
   }
 

@@ -11,7 +11,7 @@
 </button>
 
 @if (open()) {
-  <dialog dsModal class="voice-dialog" [class.voice-dialog--expanded]="expanded()" aria-label="Hablar con Ago" (dsModalClose)="cancel()">
+  <dialog dsModal class="ds-dialog-surface ds-dialog-surface--native voice-dialog" [class.voice-dialog--expanded]="expanded()" aria-label="Hablar con Ago" (dsModalClose)="cancel()">
     <header class="voice-dialog__header">
       <button type="button" class="call-icon ac__btn" [attr.aria-label]="expanded() ? 'Restaurar vista' : 'Ampliar vista'" (click)="toggleExpanded()">
         <ds-icon [name]="expanded() ? 'minimize2' : 'maximize2'" [size]="1" />

@@ -1,4 +1,5 @@
 import {
+  DsQuantityComponent, DsNotifyDirective, DsToastComponent,
   DsButtonComponent,
   DsCheckboxComponent,
   DsEmptyStateComponent,
@@ -16,6 +17,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
   inject,
@@ -32,6 +34,7 @@ import { InboxStreamService } from '../../core/api/inbox-stream.service';
 import { ChatComposerInputDirective } from '../../shared/chat-composer-input.directive';
 import { ChatVoiceButton } from '../get-started/chat-voice-button';
 import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
+import { ConsoleAssistantApiService, type InboxAssistantRequest } from '../../core/api/console-assistant-api.service';
 import {
   ConversationDetail,
   ConversationListItem,
@@ -54,6 +57,7 @@ const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
   selector: 'app-messages-page',
   standalone: true,
   imports: [
+    DsQuantityComponent, DsNotifyDirective, DsToastComponent,
     ReactiveFormsModule,
     DatePipe,
     RouterLink,
@@ -81,11 +85,26 @@ export class MessagesPage {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  protected readonly assistant = inject(ConsoleAssistantLayoutService);
+  private readonly assistantApi = inject(ConsoleAssistantApiService);
+  private readonly assistantLayout = inject(ConsoleAssistantLayoutService);
   private readonly inboxStream = inject(InboxStreamService);
   private readonly messageList = viewChild<ElementRef<HTMLElement>>('messageList');
   private readonly inboxSearch = viewChild<ElementRef<HTMLInputElement>>('inboxSearch');
   private readonly threadTitle = viewChild<ElementRef<HTMLElement>>('threadTitle');
+  private readonly assistantTrigger = viewChild<ElementRef<HTMLButtonElement>>('assistantTrigger');
+  private readonly assistantContent = viewChild<TemplateRef<unknown>>('assistantContent');
+  private readonly replyInput = viewChild<ElementRef<HTMLTextAreaElement>>('replyInput');
+  private assistantRequest = 0;
+  protected readonly assistantOpen = computed(() => this.assistantLayout.context()?.onClose === this.onAssistantClosed);
+  protected readonly assistantBusy = signal(false);
+  protected readonly assistantError = signal(false);
+  protected readonly assistantResult = signal<{ text: string; draft: boolean; lastMessageId: string | undefined } | null>(null);
+  protected readonly assistantDraftStale = computed(() => {
+    const result = this.assistantResult();
+    const messages: readonly ConversationDetail['messages'][number][] = this.selected()?.messages ?? [];
+    return !!result?.draft && result.lastMessageId !== messages.at(-1)?.id;
+  });
+  protected readonly hasAssistantContext = computed(() => this.selected()?.messages.some(message => message.body.trim()) ?? false);
   private threadStale = false;
   private listRequest = 0;
   private threadRequest = 0;
@@ -149,11 +168,22 @@ export class MessagesPage {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.assistantOpen()) this.assistantLayout.closeContext(false);
+    });
+    let initialRoute = true;
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.filterUnattended.set(params.get('unattended') === '1');
-      this.filterSales.set(params.get('sale') === '1');
-      this.query.set(params.get('q') ?? '');
-      void this.loadList();
+      const unattended = params.get('unattended') === '1';
+      const sales = params.get('sale') === '1';
+      const query = params.get('q') ?? '';
+      const filtersChanged = unattended !== this.filterUnattended()
+        || sales !== this.filterSales()
+        || query !== this.query();
+      this.filterUnattended.set(unattended);
+      this.filterSales.set(sales);
+      this.query.set(query);
+      if (initialRoute || filtersChanged) void this.loadList();
+      initialRoute = false;
       const openId = params.get('conversation');
       if (openId && openId !== this.openedConversationId()) {
         void this.openConversation(openId);
@@ -268,6 +298,7 @@ export class MessagesPage {
 
   async openConversation(id: string, focusTitle = false): Promise<void> {
     if (this.destroyRef.destroyed) return;
+    this.resetAssistantContext();
     const request = ++this.threadRequest;
     this.switchConversation(id);
     this.loadingThread.set(true);
@@ -302,6 +333,7 @@ export class MessagesPage {
   }
 
   closeConversation(): void {
+    this.closeAssistant(false);
     this.threadRequest++;
     this.selected.set(null);
     this.switchConversation(null);
@@ -323,6 +355,79 @@ export class MessagesPage {
     this.composer.reset({ text: id ? this.replyDrafts.get(id) ?? '' : '' });
     this.lastOrderId.set(null);
     this.openedConversationId.set(id);
+  }
+
+  protected toggleAssistant(): void {
+    if (this.assistantOpen()) {
+      this.closeAssistant();
+      return;
+    }
+    const content = this.assistantContent();
+    if (!content) return;
+    this.assistantLayout.openContext(content, this.onAssistantClosed);
+  }
+
+  private readonly onAssistantClosed = (restoreFocus: boolean): void => {
+    this.resetAssistantContext();
+    if (restoreFocus && !this.destroyRef.destroyed) {
+      afterNextRender(() => this.assistantTrigger()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
+    }
+  };
+
+  protected closeAssistant(restoreFocus = true): void {
+    if (this.assistantOpen()) this.assistantLayout.closeContext(restoreFocus);
+  }
+
+  private resetAssistantContext(): void {
+    this.assistantRequest++;
+    this.assistantBusy.set(false);
+    this.assistantError.set(false);
+    this.assistantResult.set(null);
+  }
+
+  protected async askAssistant(action: InboxAssistantRequest['action'], question?: string): Promise<void> {
+    const thread = this.selected();
+    if (!thread || this.loadingThread() || !this.assistantOpen() || this.assistantBusy() || !this.hasAssistantContext()) return;
+    if (action === 'draft' && !this.canSend()) return;
+    const request = ++this.assistantRequest;
+    this.assistantBusy.set(true);
+    this.assistantError.set(false);
+    this.assistantResult.set(null);
+
+    const messages: readonly ConversationDetail['messages'][number][] = thread.messages;
+    const transcript: InboxAssistantRequest['transcript'] = messages
+      .filter(message => message.body.trim())
+      .slice(-12)
+      .map(message => ({
+        speaker: message.direction === 'INBOUND' ? 'customer' : 'business',
+        text: message.body.trim().slice(0, 500),
+      }));
+
+    const isCurrent = () => request === this.assistantRequest && !this.destroyRef.destroyed;
+    try {
+      const reply = await this.assistantApi.inboxReply({ action, transcript, question: question?.trim().slice(0, 600) });
+      if (!isCurrent()) return;
+      const text = reply.text?.trim();
+      if (!text) {
+        this.assistantError.set(true);
+        return;
+      }
+      this.assistantResult.set({ text, draft: action === 'draft', lastMessageId: messages.at(-1)?.id });
+    } catch {
+      if (isCurrent()) this.assistantError.set(true);
+    } finally {
+      if (isCurrent()) this.assistantBusy.set(false);
+    }
+  }
+
+  protected insertAssistantDraft(): void {
+    const result = this.assistantResult();
+    if (!result?.draft || this.assistantDraftStale() || !this.canSend() || this.sending()) return;
+    const control = this.composer.controls.text;
+    control.setValue(control.value.trim() ? `${control.value.trimEnd()}\n\n${result.text}` : result.text);
+    control.markAsDirty();
+    this.closeAssistant(false);
+    afterNextRender(() => this.replyInput()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
   }
 
   async toggleAgent(): Promise<void> {

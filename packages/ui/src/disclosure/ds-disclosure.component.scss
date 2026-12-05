@@ -31,7 +31,22 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
-summary span {
+.ds-disclosure-heading {
+  display: grid;
+  min-width: 0;
+  gap: var(--ds-space-1);
+}
+.ds-disclosure-heading > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ds-disclosure-heading small {
+  color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
+  font-size: var(--ds-console-type-caption, var(--ds-type-caption));
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+summary > span {
   min-width: 0;
   overflow-wrap: anywhere;
 }

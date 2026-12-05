@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isDeepStrictEqual } from 'node:util';
+import { catalogContentFields, isCatalogFieldManagedBySource } from '../commerce-integrations/catalog-content-policy';
 import {
   Prisma,
   ProductChannelKind,
@@ -26,6 +28,7 @@ import {
   UpdateCollectionDto,
 } from './dto/collection.dto';
 import { InventoryUpdateDto } from './dto/inventory.dto';
+import { ShippingPackageDto } from './dto/shipping-package.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { MediaService } from './media.service';
 import { categorySchema, classificationDetails, validateAttributeValues } from './catalog-classification';
@@ -75,6 +78,35 @@ export class CatalogService {
     private readonly planLimits: PlanLimitsService,
     private readonly media: MediaService,
   ) {}
+
+  listShippingPackages(tenantId: string) {
+    return this.prisma.shippingPackage.findMany({ where: { tenantId }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] });
+  }
+
+  async saveShippingPackage(tenantId: string, dto: ShippingPackageDto, id?: string) {
+    if (!dto.name.trim()) throw new BadRequestException('El nombre es obligatorio.');
+    return this.prisma.$transaction(async tx => {
+      // Serialize default changes within the tenant.
+      await tx.$queryRaw`SELECT "id" FROM "Tenant" WHERE "id" = ${tenantId} FOR UPDATE`;
+      if (id && !await tx.shippingPackage.findFirst({ where: { id, tenantId } })) throw new NotFoundException('Embalaje no encontrado.');
+      if (dto.isDefault) await tx.shippingPackage.updateMany({ where: { tenantId }, data: { isDefault: false } });
+      const data = { ...dto, name: dto.name.trim() };
+      return id ? tx.shippingPackage.update({ where: { id, tenantId }, data }) : tx.shippingPackage.create({ data: { ...data, tenantId } });
+    });
+  }
+
+  async removeShippingPackage(tenantId: string, id: string) {
+    return this.prisma.$transaction(async tx => {
+      await tx.product.updateMany({ where: { tenantId, shippingPackageId: id }, data: { shippingPackageId: null } });
+      const result = await tx.shippingPackage.deleteMany({ where: { id, tenantId } });
+      if (!result.count) throw new NotFoundException('Embalaje no encontrado.');
+      return { deleted: true };
+    });
+  }
+
+  private async validateShippingPackage(tenantId: string, id?: string | null) {
+    if (id && !await this.prisma.shippingPackage.findFirst({ where: { id, tenantId } })) throw new BadRequestException('El embalaje seleccionado no está disponible.');
+  }
 
   async list(tenantId: string) {
     const products = await this.prisma.product.findMany({
@@ -179,7 +211,7 @@ export class CatalogService {
     });
     await this.prisma.collection.delete({ where: { id: collectionId } });
     for (const { productId } of links) {
-      await this.syncProductCategories(this.prisma, productId);
+      await this.syncProductCategories(this.prisma, tenantId, productId);
     }
     return { deleted: true };
   }
@@ -209,7 +241,7 @@ export class CatalogService {
     });
     const touched = new Set([...previous.map((row) => row.productId), ...unique]);
     for (const productId of touched) {
-      await this.syncProductCategories(this.prisma, productId);
+      await this.syncProductCategories(this.prisma, tenantId, productId);
     }
     return this.prisma.collection.findFirstOrThrow({
       where: { id: collectionId, tenantId },
@@ -322,6 +354,7 @@ export class CatalogService {
   }
 
   async create(tenantId: string, dto: CreateProductDto) {
+    await this.validateShippingPackage(tenantId, dto.shippingPackageId);
     this.assertVariants(dto.variants);
     if (dto.variants?.some((variant) => variant.id)) throw new BadRequestException('Las variantes de un producto nuevo no deben tener un ID existente.');
     await this.planLimits.assertCanCreateProduct(tenantId);
@@ -412,6 +445,7 @@ export class CatalogService {
   }
 
   async update(tenantId: string, productId: string, dto: UpdateProductDto) {
+    await this.validateShippingPackage(tenantId, dto.shippingPackageId);
     this.assertVariants(dto.variants);
     const before = await this.getById(tenantId, productId);
     if (dto.expectedUpdatedAt && Date.parse(dto.expectedUpdatedAt) !== before.updatedAt.getTime()) throw new ConflictException('El producto cambió mientras lo editabas. Vuelve a abrirlo antes de guardar.');
@@ -429,6 +463,21 @@ export class CatalogService {
         await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${productId} AND "tenantId" = ${tenantId} FOR UPDATE`;
         const current = await tx.product.findFirstOrThrow({ where: { id: productId, tenantId }, include: PRODUCT_INCLUDE });
         if (current.updatedAt.getTime() !== before.updatedAt.getTime()) throw new ConflictException('El producto cambió mientras lo editabas. Vuelve a abrirlo antes de guardar.');
+        const changedContent = catalogContentFields.filter(field =>
+          (field !== 'categories' || dto.collectionIds === undefined) &&
+          dto[field] !== undefined && !isDeepStrictEqual(dto[field] || null, current[field] || null),
+        );
+        if (changedContent.length) {
+          const sources = await tx.commerceIntegrationResource.findMany({
+            where: { tenantId, internalId: productId, resourceType: 'PRODUCT', integration: { tenantId } },
+            select: { metadata: true, integration: { select: { syncSettings: true } } },
+          });
+          if (sources.some(source => changedContent.some(field => isCatalogFieldManagedBySource(
+            source.metadata, source.integration.syncSettings, field,
+          )))) {
+            throw new ConflictException('La tienda externa administra parte del contenido editado. Descarta esos cambios o elige conservar el campo en Agopify antes de editarlo.');
+          }
+        }
         const classification = await this.classificationData(tx, dto, kind, dto.variants ?? current.variants.map((variant) => ({ ...variant, options: variantOptions(variant), sku: variant.sku ?? undefined })), current);
         if (dto.variants) {
           await this.writeVariants(tx, productId, dto.variants, stockless, dto.basePriceCents ?? current.basePriceCents);
@@ -1020,6 +1069,8 @@ export class CatalogService {
 
   private shippingData(
     dto: {
+      shippingPackageId?: string | null;
+      countryOfOrigin?: string | null;
       weightGrams?: number | null;
       lengthMm?: number | null;
       widthMm?: number | null;
@@ -1030,6 +1081,8 @@ export class CatalogService {
   ) {
     if (kind !== ProductKind.PRODUCT) {
       return {
+        shippingPackageId: null,
+        countryOfOrigin: null,
         weightGrams: null,
         lengthMm: null,
         widthMm: null,
@@ -1038,6 +1091,8 @@ export class CatalogService {
     }
     if (partial) {
       return {
+        ...(dto.shippingPackageId !== undefined ? { shippingPackageId: dto.shippingPackageId } : {}),
+        ...(dto.countryOfOrigin !== undefined ? { countryOfOrigin: dto.countryOfOrigin } : {}),
         ...(dto.weightGrams !== undefined ? { weightGrams: dto.weightGrams } : {}),
         ...(dto.lengthMm !== undefined ? { lengthMm: dto.lengthMm } : {}),
         ...(dto.widthMm !== undefined ? { widthMm: dto.widthMm } : {}),
@@ -1045,6 +1100,8 @@ export class CatalogService {
       };
     }
     return {
+      shippingPackageId: dto.shippingPackageId ?? null,
+      countryOfOrigin: dto.countryOfOrigin ?? null,
       weightGrams: dto.weightGrams ?? null,
       lengthMm: dto.lengthMm ?? null,
       widthMm: dto.widthMm ?? null,
@@ -1206,17 +1263,24 @@ export class CatalogService {
         })),
       });
     }
-    await this.syncProductCategories(tx, productId);
+    await this.syncProductCategories(tx, tenantId, productId);
   }
 
-  private async syncProductCategories(db: Tx | PrismaService, productId: string) {
+  private async syncProductCategories(db: Tx | PrismaService, tenantId: string, productId: string) {
+    const sources = await db.commerceIntegrationResource.findMany({
+      where: { tenantId, internalId: productId, resourceType: 'PRODUCT', integration: { tenantId } },
+      select: { metadata: true, integration: { select: { syncSettings: true } } },
+    });
+    if (sources.some(source => isCatalogFieldManagedBySource(
+      source.metadata, source.integration.syncSettings, 'categories',
+    ))) return;
     const links = await db.collectionProduct.findMany({
-      where: { productId },
+      where: { productId, product: { tenantId } },
       include: { collection: { select: { title: true } } },
       orderBy: { sortOrder: 'asc' },
     });
     await db.product.update({
-      where: { id: productId },
+      where: { id: productId, tenantId },
       data: { categories: links.map((link) => link.collection.title) },
     });
   }
@@ -1227,7 +1291,7 @@ export class CatalogService {
       select: { productId: true },
     });
     for (const { productId } of links) {
-      await this.syncProductCategories(this.prisma, productId);
+      await this.syncProductCategories(this.prisma, tenantId, productId);
     }
   }
 

@@ -23,6 +23,7 @@ describe('catalog variant validation and persistence', () => {
       collectionLinks: [],
     };
     const tx = {
+      commerceIntegrationResource: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
       product: { create: jest.fn().mockResolvedValue(current), findFirstOrThrow: jest.fn().mockResolvedValue(current), findUniqueOrThrow: jest.fn().mockResolvedValue(current), update: jest.fn().mockResolvedValue(current) },
       productVariant: { count: jest.fn().mockResolvedValue(0), deleteMany: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), create: jest.fn(), createMany: jest.fn() },

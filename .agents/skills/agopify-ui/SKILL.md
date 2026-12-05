@@ -18,6 +18,7 @@ Improve the requested surface with a coherent, production-ready interface. Exten
 
 | Request | Reference to read |
 | --- | --- |
+| Implement an equivalent view, component or flow from an `@` mention, tab, screenshot or URL | [UI/UX implementation protocol](../../../docs/engineering/UI_UX_IMPLEMENTATION_PROTOCOL.md) (read in full before editing) |
 | Polish a section, form, list or dashboard | [Section polish](references/section-polish.md) |
 | Add or standardize controls, cards, dropdowns, FAQs, icons, tokens or sticky actions | [Shared system](references/shared-system.md) |
 | Verify a UI change and report evidence | [Verification](references/verification.md) |
@@ -27,6 +28,8 @@ Improve the requested surface with a coherent, production-ready interface. Exten
 | Audit responsive behavior across the application | [Responsive audit](responsive-audit.md) |
 
 For a section using existing controls, read section polish and verification. Read shared system when a gap requires extending the design system. Load other references only for their applicable mode.
+
+For reference-based work, inspect the real view with the available browser tools and exercise relevant controls through temporary interactions. A static image establishes only visible states. Use the protocol's matrix and compare the rendered Agopify view across equivalent states, viewports and available themes. Preserve an original Agopify design and record the coverage and limitations.
 
 ## Essential contracts
 

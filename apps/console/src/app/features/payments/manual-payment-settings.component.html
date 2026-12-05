@@ -1,17 +1,26 @@
-<ds-form-section title="Pagos manuales" icon="wallet" description="Ofrece pagos por QR o transferencia en tu tienda. Verifica cada abono en Pedidos antes de preparar el pedido.">
+<ds-form-section title="Cobros manuales" icon="wallet" description="Cobra por QR o transferencia. Verifica el abono en Pedidos antes de preparar el pedido.">
   @if (loading()) {
-    <div class="tw:console-list-skeleton" role="status" aria-busy="true" aria-label="Cargando medios de pago">
-      @for (row of [1, 2, 3]; track row) { <div aria-hidden="true"></div> }
+    <div class="tw:console-list-skeleton" role="status" aria-busy="true" aria-label="Cargando cobros manuales">
+      @for (row of [1, 2, 3]; track row) {
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <span class="tw:console-skeleton tw:size-10"></span>
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+      }
     </div>
   } @else if (loadFailed()) {
     <div class="manual-method__header">
-      <p class="tw:m-0 tw:text-sm" role="alert">No pudimos cargar los pagos manuales.</p>
+      <p class="tw:m-0 tw:text-body" role="alert">No pudimos cargar los cobros manuales.</p>
       <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
     </div>
   } @else {
     <form class="manual-payments" (ngSubmit)="save()">
       @if (!canManage()) {
-        <p class="tw:m-0 tw:text-sm tw:text-muted">Solo el propietario o un administrador puede editar estos medios de pago.</p>
+        <p class="tw:m-0 tw:text-body tw:text-muted">Solo el propietario o un administrador puede configurar los cobros manuales.</p>
       }
       @for (method of methods(); track method.kind) {
         <fieldset class="manual-method" [disabled]="!canManage() || saving() || readingQr()">
@@ -30,18 +39,18 @@
                   <div>
                     <strong>Cuentas bancarias</strong>
                     @if (!method.bankAccounts.length) {
-                      <p>Añade al menos una cuenta para ofrecer este medio de pago.</p>
+                      <p>Añade una cuenta para recibir transferencias.</p>
                     }
                   </div>
                   <ds-button type="button" variant="secondary" [disabled]="!canManage() || saving() || method.bankAccounts.length >= 10" (click)="addAccount(method)">
-                    <ds-icon name="plus" /> Añadir cuenta
+                    Añadir cuenta
                   </ds-button>
                 </div>
                 @for (account of method.bankAccounts; track account; let index = $index) {
                   <div class="bank-account" role="group" [attr.aria-label]="'Cuenta bancaria ' + (index + 1)">
                     <div class="manual-method__header">
                       <strong>{{ account.bank || 'Cuenta bancaria' }}</strong>
-                      <ds-button type="button" variant="ghost" [disabled]="!canManage() || saving()" (click)="removeAccount(method, account)">
+                      <ds-button type="button" variant="danger" [disabled]="!canManage() || saving()" (click)="removeAccount(method, account)">
                         <ds-icon name="trash" /> Quitar cuenta
                       </ds-button>
                     </div>
@@ -82,18 +91,18 @@
                   <span class="qr-attachment__action">{{ readingQr() ? 'Abriendo…' : method.qrImage ? 'Reemplazar' : 'Elegir imagen' }}</span>
                 </label>
                 @if (method.qrImage && canManage()) {
-                  <div><ds-button type="button" variant="ghost" [disabled]="saving() || readingQr()" (click)="removeQr(method)"><ds-icon name="trash" /> Quitar QR</ds-button></div>
+                  <div><ds-button type="button" variant="danger" [disabled]="saving() || readingQr()" (click)="removeQr(method)"><ds-icon name="trash" /> Quitar QR</ds-button></div>
                 }
               </div>
             }
           }
         </fieldset>
       }
-      @if (error(); as message) { <p class="tw:feedback tw:feedback-danger" role="alert">{{ message }}</p> }
-      @if (success(); as message) { <p class="tw:feedback tw:feedback-success" role="status">{{ message }}</p> }
+      @if (error(); as message) { <ng-container [dsNotify]="message" dsNotifyTone="error" /> }
+      @if (success(); as message) { <ng-container [dsNotify]="message" dsNotifyTone="success" /> }
       @if (canManage()) {
         <div class="manual-payments__actions">
-          <ds-button type="submit" variant="secondary" [disabled]="saving() || readingQr()">{{ saving() ? 'Guardando…' : 'Guardar pagos manuales' }}</ds-button>
+          <ds-button type="submit" variant="secondary" [disabled]="saving() || readingQr()">{{ saving() ? 'Guardando…' : 'Guardar' }}</ds-button>
         </div>
       }
     </form>

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiModelsModule } from '../ai-models/ai-models.module';
+import { CommerceIntegrationsModule } from '../commerce-integrations/commerce-integrations.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -13,6 +14,7 @@ import { SalesEngineOpsService } from './sales-engine-ops.service';
 @Module({
   imports: [
     AiModelsModule,
+    CommerceIntegrationsModule,
     OrdersModule,
     PaymentsModule,
     KnowledgeModule,

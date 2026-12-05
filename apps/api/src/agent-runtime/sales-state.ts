@@ -1,4 +1,5 @@
 import { normalizeText, PendingLine } from './conversation-context';
+import { ordinalReference, resolveChoiceOrdinal } from '../common/conversation-replies';
 import type {
   AgentToolTrace,
   CatalogProductView,
@@ -381,23 +382,13 @@ export function observeBuyer(
  * Presentation-slot index for Spanish ordinal references ("el primero", "la última").
  * Uses the original recommendation length so a missing/deactivated product never shifts the slot.
  */
-export function salesOrdinalIndex(
+export function salesOrdinalChoice(
   text: string,
   presentationLength: number,
-): number | null {
-  const ordinal = normalizeText(text).match(
-    /\b(?:el |la )?(primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|ultim[oa]|1ro|2do|3ro|4to|5to)\b/,
-  );
-  if (!ordinal) return null;
-  const token = ordinal[1];
-  if (/^(primer|1)/.test(token)) return 0;
-  if (/^(segund|2)/.test(token)) return 1;
-  if (/^(tercer|3)/.test(token)) return 2;
-  if (/^(cuart|4)/.test(token)) return 3;
-  if (/^(quint|5)/.test(token)) return 4;
-  if (/^ultim/.test(token))
-    return presentationLength > 0 ? presentationLength - 1 : null;
-  return null;
+) {
+  if (!presentationLength) return null;
+  const ordinal = ordinalReference(text);
+  return ordinal === null ? null : resolveChoiceOrdinal(ordinal, presentationLength);
 }
 
 /** Resolves only unambiguous references against the ordered, hydrated previous recommendations. */
@@ -410,10 +401,10 @@ export function resolveSalesReference(
   const ordered = state.recommendedProductIds.map((id) =>
     products.find((p) => p.id === id),
   );
-  const ordinalSlot = salesOrdinalIndex(text, state.recommendedProductIds.length);
-  if (ordinalSlot !== null) {
+  const ordinalChoice = salesOrdinalChoice(text, state.recommendedProductIds.length);
+  if (ordinalChoice) {
     // Missing/deactivated IDs must not fall through to "me gusta" / cheapest heuristics.
-    return ordered[ordinalSlot] ?? null;
+    return ordinalChoice.kind === 'select' ? ordered[ordinalChoice.index] ?? null : null;
   }
   const current = ordered.filter((p): p is CatalogProductView => Boolean(p));
   const standalone = wantsStandaloneOnly(text);
@@ -508,7 +499,7 @@ export function completeSalesTurn(
   if (shipping?.data?.awaitingDelivery && Array.isArray(shipping.data.lines)) {
     next.pendingLines = shipping.data.lines as PendingLine[];
     next.stage = 'CHECKOUT';
-    next.missingInformation = ['destination'];
+    next.missingInformation = [shipping.data.awaitingPickupChoice ? 'delivery_choice' : 'destination'];
   }
   const variant = result.tools.find((t) => t.name === 'select_variant');
   if (typeof variant?.data?.variantId === 'string' && next.selectedProduct)

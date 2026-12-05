@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  DsQuantityComponent, DsNotifyDirective,
   DsLinkComponent,
   DsIconComponent,
   DsBannerComponent,
@@ -51,6 +52,7 @@ const PLAN_NAMES: Record<string, string> = {
   selector: 'app-platform-page',
   standalone: true,
   imports: [
+    DsQuantityComponent, DsNotifyDirective,
     DsLinkComponent,
     DatePipe,
     JsonPipe,

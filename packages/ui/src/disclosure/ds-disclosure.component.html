@@ -1,4 +1,4 @@
-<details [attr.name]="group()">
-  <summary><span>{{ title() }}</span><ds-icon name="chevronDown" [size]="1" /></summary>
+<details [attr.name]="group()" [open]="open()" (toggle)="openChange.emit($any($event.target).open)">
+  <summary><span class="ds-disclosure-heading"><span>{{ title() }}</span>@if (detail()) { <small>{{ detail() }}</small> }</span><ds-icon name="chevronDown" [size]="1" /></summary>
   <div class="ds-disclosure-body"><ng-content /></div>
 </details>

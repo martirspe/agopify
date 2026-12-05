@@ -1,10 +1,10 @@
 .shipping { display: grid; gap: var(--ds-space-4); max-width: var(--ds-console-form-width); padding-bottom: var(--ds-space-8); }
 .shipping__form { display: grid; gap: var(--ds-space-4); align-content: start; min-width: 0; }
 .shipping__fields { display: grid; gap: var(--ds-space-4); min-width: 0; margin: 0; padding: 0; border: 0; }
-h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-2); margin: var(--ds-space-3) 0 0; font-size: var(--ds-type-sm); font-weight: 600; }
+h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-2); margin: var(--ds-space-3) 0 0; font-size: var(--ds-type-sm); font-weight: var(--ds-console-weight-semibold); }
 .shipping__free { border-top: var(--ds-border-width) solid var(--ds-color-divider); padding-top: var(--ds-space-4); }
 .hint { margin: 0; color: var(--ds-color-text-secondary); font-size: var(--ds-type-sm); }
-.optional, small { color: var(--ds-color-text-secondary); font-size: var(--ds-type-caption); font-weight: 400; }
+.optional, small { color: var(--ds-color-text-secondary); font-size: var(--ds-type-caption); font-weight: var(--ds-console-weight-normal); }
 .label-text { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: baseline; }
 .carriers, .shipping__carrier { display: grid; gap: var(--ds-space-3); min-width: 0; }
 .row--3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); align-items: start; }

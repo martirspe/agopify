@@ -20,7 +20,51 @@
   </nav>
   <div class="ds-page-frame__body tw:@container tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-5xl tw:gap-4">
     @if (loading() && !profile()) {
-      <div class="tw:console-list-panel" role="status" aria-busy="true" [attr.aria-label]="securityPage ? 'Cargando seguridad de la cuenta' : 'Cargando perfil'"><div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1,2,3]; track row) { <div></div> }</div></div>
+      <div class="tw:grid tw:gap-4" role="status" aria-busy="true" [attr.aria-label]="securityPage ? 'Cargando seguridad de la cuenta' : 'Cargando perfil'">
+        @if (securityPage) {
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <div class="tw:console-skeleton-row" aria-hidden="true">
+              <span class="tw:console-skeleton tw:size-10"></span>
+              <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              </div>
+              <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+            </div>
+            <div class="tw:console-skeleton-row" aria-hidden="true">
+              <span class="tw:console-skeleton tw:size-10"></span>
+              <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              </div>
+              <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+            </div>
+          </div>
+        } @else {
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <div class="tw:console-skeleton-row" aria-hidden="true">
+              <span class="tw:console-skeleton tw:size-9 tw:rounded-full"></span>
+              <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              </div>
+              <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+            </div>
+          </div>
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <div class="tw:grid tw:gap-2">
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              <span class="tw:console-skeleton tw:h-10 tw:w-full"></span>
+            </div>
+            <div class="tw:grid tw:gap-2">
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              <span class="tw:console-skeleton tw:h-10 tw:w-full"></span>
+            </div>
+          </div>
+        }
+      </div>
     } @else if (loadError() && !profile()) {
       <ds-empty-state [title]="securityPage ? 'No pudimos cargar la seguridad de tu cuenta' : 'No pudimos cargar tu perfil'" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
     } @else if (profile(); as p) {
@@ -77,7 +121,7 @@
             }
           </div>
           @if (securityNotice(); as notice) {
-            <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+            <ng-container [dsNotify]="notice.text" [dsNotifyTone]="notice.tone === 'danger' ? 'error' : 'success'" />
           }
         </ds-form-section>
 
@@ -102,7 +146,7 @@
                     }
                     @if (challengeId()) {
                       <div class="tw:grid tw:gap-1">
-                        <label for="password-code" class="tw:text-body tw:font-semibold">Código de verificación</label>
+                        <label for="password-code" class="tw:text-compact tw:font-label">Código de verificación</label>
                         <input #passwordCode id="password-code" class="tw:console-field" type="text" inputmode="numeric" autocomplete="one-time-code"
                           maxlength="6" pattern="[0-9]{6}" [value]="code()" (input)="code.set($event.target.value)" aria-describedby="password-code-help" />
                         <p id="password-code-help" class="tw:m-0 tw:text-caption tw:text-muted">Ingresa los 6 dígitos del último código. Vence en 10 minutos.</p>
@@ -115,13 +159,13 @@
                     @let error = passwordError(field.control);
                     @let id = 'profile-' + field.control;
                     <div class="tw:grid tw:min-w-0 tw:gap-1">
-                      <label [for]="id" class="tw:text-body tw:font-semibold">{{ field.label }}</label>
+                      <label [for]="id" class="tw:text-compact tw:font-label">{{ field.label }}</label>
                       <div class="tw:flex tw:min-w-0 tw:gap-2">
                         <input [id]="id" class="tw:console-field tw:min-w-0 tw:flex-1" [formControlName]="field.control"
                           [type]="visible()[field.visibility] ? 'text' : 'password'" [attr.autocomplete]="field.autocomplete" maxlength="256"
                           [attr.aria-invalid]="error ? 'true' : null"
                           [attr.aria-describedby]="field.visibility === 'next' ? id + '-help' + (error ? ' ' + id + '-error' : '') : error ? id + '-error' : null" />
-                        <ds-button type="button" variant="secondary" class="tw:shrink-0" [disabled]="busy() || loadError()"
+                        <ds-button type="button" variant="secondary" class="console-cta-icon tw:shrink-0" [disabled]="busy() || loadError()"
                           [label]="(visible()[field.visibility] ? 'Ocultar ' : 'Mostrar ') + (field.visibility === 'confirm' ? 'confirmación de contraseña' : field.label.toLowerCase())"
                           (click)="toggle(field.visibility)">
                           <ds-icon [name]="visible()[field.visibility] ? 'eyeOff' : 'eye'" />
@@ -144,7 +188,7 @@
                 }
               </fieldset>
               @if (passwordNotice(); as notice) {
-                <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+                <ng-container [dsNotify]="notice.text" [dsNotifyTone]="notice.tone === 'danger' ? 'error' : 'success'" />
               }
               <div class="tw:grid tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:pt-3">
                 <p class="tw:m-0 tw:text-caption tw:text-muted">
@@ -168,7 +212,7 @@
                 </ds-banner>
               }
               @if (sessionNotice(); as notice) {
-                <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+                <ng-container [dsNotify]="notice.text" [dsNotifyTone]="notice.tone === 'danger' ? 'error' : 'success'" />
               }
               @if (orderedSessions().length) {
                 <ul class="tw:m-0 tw:min-w-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
@@ -192,7 +236,14 @@
                 </ul>
               } @else if (loading() || refreshingSessions()) {
                 <div class="tw:console-list-skeleton tw:p-0" role="status" aria-busy="true" aria-label="Cargando sesiones">
-                  <div aria-hidden="true"></div>
+                  <div class="tw:console-skeleton-row" aria-hidden="true">
+                    <span class="tw:console-skeleton tw:size-10"></span>
+                    <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                      <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                      <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+                    </div>
+                    <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+                  </div>
                 </div>
               } @else if (!sessionsStale() && !loadError()) {
                 <p class="tw:m-0 tw:text-body tw:text-muted">No hay sesiones para mostrar.</p>
@@ -227,7 +278,7 @@
         <ds-form-section>
           <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
             <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
-              <span class="tw:grid tw:size-12 tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-canvas tw:text-section tw:font-semibold"
+              <span class="tw:grid tw:size-12 tw:shrink-0 tw:place-items-center tw:rounded-md tw:bg-canvas tw:text-section tw:font-medium"
                 aria-hidden="true">{{ initials() }}</span>
               <div class="tw:grid tw:min-w-0 tw:gap-1">
                 <h2 class="tw:m-0 tw:wrap-anywhere tw:text-(length:--ds-console-detail-title-size) tw:font-semibold">
@@ -256,7 +307,7 @@
             <ds-form-section title="Datos personales" icon="user">
               <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-1 tw:border-0 tw:p-0" [disabled]="busy() || loadError()">
                 <legend class="tw:sr-only">Nombre de la cuenta</legend>
-                <label for="profile-fullName" class="tw:text-body tw:font-semibold">Nombre completo</label>
+                <label for="profile-fullName" class="tw:text-compact tw:font-label">Nombre completo</label>
                 <input id="profile-fullName" class="tw:console-field" formControlName="fullName"
                   maxlength="120" autocomplete="name" required (input)="nameNotice.set(null)"
                   [attr.aria-invalid]="invalid('fullName') ? 'true' : null"
@@ -267,7 +318,7 @@
                 }
               </fieldset>
               @if (nameNotice(); as notice) {
-                <ds-banner [tone]="notice.tone === 'danger' ? 'critical' : 'success'">{{ notice.text }}</ds-banner>
+                <ng-container [dsNotify]="notice.text" [dsNotifyTone]="notice.tone === 'danger' ? 'error' : 'success'" />
               }
             </ds-form-section>
           </form>

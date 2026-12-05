@@ -7,9 +7,17 @@
   <div class="automation__body">
     <p class="description">Un recordatorio para quien dejó su compra a medias y eligió recibirlo.</p>
     @if (loading()) {
-      <p class="hint" aria-busy="true">Cargando configuración…</p>
+      <div class="tw:grid tw:gap-3" role="status" aria-busy="true" aria-label="Cargando configuración">
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+      </div>
     } @else {
-      @if (error()) { <p class="message message--error" role="alert">{{ error() }}</p> }
+      @if (error()) { <ng-container [dsNotify]="error()" dsNotifyTone="error" /> }
       @if (!loaded()) {
         <ds-button variant="secondary" (click)="load()">Volver a cargar</ds-button>
       } @else {
@@ -47,7 +55,7 @@
             </fieldset>
           }
           <p class="hint">Los avisos se detienen al reservar el pedido o cancelar los recordatorios.</p>
-          @if (success()) { <p class="message" role="status">{{ success() }}</p> }
+          @if (success()) { <ng-container [dsNotify]="success()" dsNotifyTone="success" /> }
           @if (auth.isManager()) {
             <ds-button type="submit" [disabled]="saving() || form.invalid || form.pristine">{{ saving() ? 'Guardando…' : 'Guardar configuración' }}</ds-button>
           }

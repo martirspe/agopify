@@ -547,14 +547,37 @@ describe('createOrderWithOptionalLink without payment provider', () => {
       configured: false,
     }),
   };
-  const prisma = { order: { findUnique: jest.fn().mockResolvedValue(null) } };
+  const prisma = {
+    order: { findFirst: jest.fn().mockResolvedValue(null) },
+    commerceIntegrationResource: { findMany: jest.fn().mockResolvedValue([]) },
+  };
   const tools = new SalesAgentToolsService(
     prisma as never,
     ordersService as never,
-    null as never,
+    { get: jest.fn().mockReturnValue(1440) } as never,
     payments as never,
   );
   const lineProduct = product('zentro', 12000);
+
+  it('requires a synchronized timestamp before creating an imported order', async () => {
+    prisma.commerceIntegrationResource.findMany.mockResolvedValueOnce([
+      {
+        syncStatus: 'active',
+        lastSyncedAt: null,
+        integration: { status: 'CONNECTED' },
+      },
+    ]);
+    const result = await tools.createOrderWithOptionalLink({
+      tenantId: 'tenant-a',
+      mode: 'production',
+      lines: [{ product: lineProduct, quantity: 1 }],
+      conversationId: 'conv-1',
+      createPaymentLink: true,
+    });
+    expect(result.externalCatalogUnverified).toBe(true);
+    expect(ordersService.create).not.toHaveBeenCalled();
+    expect(payments.providerStatus).not.toHaveBeenCalled();
+  });
 
   it('creates the order without a link and marks payment unavailable', async () => {
     ordersService.create.mockResolvedValue({

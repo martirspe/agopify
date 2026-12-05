@@ -20,6 +20,7 @@ import {
 } from './dto/collection.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { InventoryUpdateDto, MediaUploadDto } from './dto/inventory.dto';
+import { ShippingPackageDto } from './dto/shipping-package.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { MEDIA_CACHE_CONTROL, MediaService } from './media.service';
 
@@ -32,6 +33,15 @@ export class CatalogController {
     private readonly catalogImport: CatalogImportService,
     private readonly media: MediaService,
   ) {}
+
+  @Get('shipping-packages')
+  shippingPackages(@CurrentUser() user: AuthUserPayload) { return this.catalogService.listShippingPackages(user.tenantId); }
+  @Post('shipping-packages')
+  createShippingPackage(@CurrentUser() user: AuthUserPayload, @Body() dto: ShippingPackageDto) { return this.catalogService.saveShippingPackage(user.tenantId, dto); }
+  @Patch('shipping-packages/:id')
+  updateShippingPackage(@CurrentUser() user: AuthUserPayload, @Param('id') id: string, @Body() dto: ShippingPackageDto) { return this.catalogService.saveShippingPackage(user.tenantId, dto, id); }
+  @Delete('shipping-packages/:id')
+  removeShippingPackage(@CurrentUser() user: AuthUserPayload, @Param('id') id: string) { return this.catalogService.removeShippingPackage(user.tenantId, id); }
 
   @Get('products')
   list(@CurrentUser() user: AuthUserPayload) {

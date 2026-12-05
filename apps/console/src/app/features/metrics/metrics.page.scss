@@ -18,13 +18,13 @@
   display: grid;
   gap: var(--ds-space-1);
   font-size: var(--ds-type-sm);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .metrics-range {
   margin: 0 0 var(--ds-space-1);
   font-size: var(--ds-type-lg);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -68,8 +68,8 @@
 }
 
 .kpi-value {
-  font-size: clamp(var(--ds-type-lg), 5vw, var(--ds-console-welcome-size));
-  font-weight: 650;
+  font-size: var(--ds-console-type-stat);
+  font-weight: var(--ds-console-weight-semibold);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -115,7 +115,7 @@
 }
 
 .message-totals dd {
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 @media (min-width: 64rem) {

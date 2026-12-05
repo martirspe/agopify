@@ -18,8 +18,8 @@ if (!isDevelopment || !(DATABASE_URL === localDatabase || (isDockerDevelopment &
 }
 
 const password = 'AgopifyDev2026!'; // Public fixture password for the local accounts.
-const previousTenantName = 'Negocio de prueba';
-const tenant = { id: 'dev-seed-tenant', slug: 'negocio-de-prueba', name: 'Casa Norte' };
+const previousTenantNames = ['Negocio de prueba', 'Casa Norte'];
+const tenant = { id: 'dev-seed-tenant', slug: 'negocio-de-prueba', name: 'Mi negocio' };
 const owner = {
   id: 'dev-seed-owner',
   email: 'consola@example.test',
@@ -118,14 +118,14 @@ try {
           salesAgents: { create: { name: 'Ago', companyName: tenant.name } },
         },
       });
-    } else if (existingTenant.name === previousTenantName) {
+    } else if (previousTenantNames.includes(existingTenant.name)) {
       const renamed = await tx.tenant.updateMany({
-        where: { id: tenant.id, name: previousTenantName },
+        where: { id: tenant.id, name: existingTenant.name },
         data: { name: tenant.name },
       });
       if (renamed.count > 0) {
         await tx.salesAgent.updateMany({
-          where: { tenantId: tenant.id, name: 'Ago', companyName: previousTenantName },
+          where: { tenantId: tenant.id, name: 'Ago', companyName: { in: previousTenantNames } },
           data: { companyName: tenant.name },
         });
       }

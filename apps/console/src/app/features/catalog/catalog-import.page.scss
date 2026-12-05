@@ -4,8 +4,8 @@
   align-items: center;
   margin-bottom: var(--ds-space-3);
   color: var(--ds-color-text-secondary);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-weight-semibold);
   text-decoration: none;
 }
 
@@ -52,7 +52,7 @@
   border-radius: 999px;
   background: var(--ds-color-primary);
   color: var(--ds-color-ink);
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
   cursor: pointer;
 }
 
@@ -63,7 +63,7 @@
 
 .format summary,
 .issues summary {
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
   cursor: pointer;
 }
 
@@ -73,7 +73,7 @@
   gap: var(--ds-space-2);
   margin: 0;
   padding-left: 1.2rem;
-  font-size: 0.9rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .format[open],
@@ -130,13 +130,13 @@
 
 .stats strong {
   font-family: var(--ds-font-display);
-  font-size: 1.6rem;
+  font-size: var(--ds-console-type-stat);
   letter-spacing: -0.03em;
 }
 
 .stats span {
   color: var(--ds-color-text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .issues--error {
@@ -158,7 +158,7 @@
   margin: 0 0 var(--ds-space-2);
   padding-inline-start: 0;
   color: var(--ds-color-text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .products {
@@ -187,7 +187,7 @@
   background: var(--ds-color-surface);
   color: inherit;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--ds-console-type-sm);
   cursor: pointer;
 }
 
@@ -208,13 +208,13 @@
 
 .muted {
   color: var(--ds-color-text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--ds-console-type-compact);
 }
 
 .warn {
   color: var(--ds-color-danger);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .import__actions {

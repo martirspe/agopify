@@ -1,5 +1,13 @@
 @if (loading()) {
-  <section class="wrap confirmation"><p class="muted" aria-busy="true">Cargando tu pedido…</p></section>
+  <section class="wrap confirmation">
+    <div class="store-loading" role="status" aria-busy="true" aria-label="Cargando tu pedido">
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__value"></span>
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+      </div>
+    </div>
+  </section>
 } @else if (notFound()) {
   <section class="wrap not-found">
     <p class="eyebrow">TU PEDIDO</p>

@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
   effect,
@@ -15,6 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { DsIconComponent } from '@agopify/ui';
 import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
@@ -38,7 +40,7 @@ export type {
 @Component({
   selector: 'app-home-assistant-panel',
   standalone: true,
-  imports: [FormsModule, RouterLink, DsIconComponent, AssistantComposer],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, DsIconComponent, AssistantComposer],
   templateUrl: './home-assistant.panel.html',
   styleUrl: './home-assistant.panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,9 +48,9 @@ export type {
     class: 'assistant-panel-host',
     '[attr.data-mode]': 'mode()',
     '[attr.data-view]': 'view()',
-    role: 'dialog',
-    '[attr.aria-modal]': 'mode() === "full" ? "true" : null',
-    '[attr.aria-labelledby]': '"assistant-panel-title"',
+    '[attr.role]': 'contextSheet() ? null : "dialog"',
+    '[attr.aria-modal]': '!contextContent() && mode() === "full" ? "true" : null',
+    '[attr.aria-labelledby]': 'contextSheet() ? null : "assistant-panel-title"',
   },
 })
 export class HomeAssistantPanel {
@@ -61,7 +63,9 @@ export class HomeAssistantPanel {
   readonly mode = input.required<AssistantPanelMode>();
   /** Used as the seed title when persisting the active conversation. */
   readonly title = input('Empezar a configurar tu negocio');
-  readonly messages = input.required<AssistantPanelMessage[]>();
+  readonly messages = input<AssistantPanelMessage[]>([]);
+  readonly contextContent = input<TemplateRef<unknown>>();
+  readonly contextSheet = input(false);
   readonly drafting = input(false);
 
   readonly closed = output<void>();
@@ -91,6 +95,7 @@ export class HomeAssistantPanel {
   private readonly composer = viewChild(AssistantComposer);
   private readonly recentButton = viewChild<ElementRef<HTMLButtonElement>>('recentButton');
   private readonly historyBack = viewChild<ElementRef<HTMLButtonElement>>('historyBack');
+  private readonly contextClose = viewChild<ElementRef<HTMLButtonElement>>('contextClose');
   private readonly renameInputRef = viewChild<ElementRef<HTMLInputElement>>('renameInput');
 
   readonly placeholder = 'Pregúntale a Ago';
@@ -100,9 +105,12 @@ export class HomeAssistantPanel {
   readonly conversationGroups = computed(() => groupConversations(this.conversations()));
 
   constructor() {
-    void this.assistantStore.ensureLoaded();
+    effect(() => {
+      if (!this.contextContent()) untracked(() => void this.assistantStore.ensureLoaded());
+    });
 
     effect(() => {
+      if (this.contextContent()) return;
       const msgs = this.messages();
       if (!msgs.length || this.drafting()) return;
       untracked(() => this.persistActiveConversation(msgs));
@@ -143,6 +151,10 @@ export class HomeAssistantPanel {
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown);
     });
+  }
+
+  focusContext(): void {
+    this.contextClose()?.nativeElement.focus({ preventScroll: true });
   }
 
   openHistory(): void {

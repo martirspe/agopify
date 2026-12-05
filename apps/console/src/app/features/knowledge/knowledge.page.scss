@@ -26,7 +26,7 @@ label {
   width: 100%;
   min-width: 0;
   font-size: var(--ds-type-sm);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 textarea {
   resize: vertical;
@@ -78,7 +78,7 @@ input, textarea, select {
 .knowledge-stats dd {
   margin: 0;
   font-size: var(--ds-type-lg);
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
   font-variant-numeric: tabular-nums;
 }
 .inline-actions {
@@ -119,7 +119,7 @@ input, textarea, select {
 }
 .faq-list fieldset legend {
   margin-block-end: var(--ds-space-3);
-  font-weight: 650;
+  font-weight: var(--ds-console-weight-semibold);
 }
 .faq-list__copy {
   overflow-wrap: anywhere;
@@ -157,7 +157,7 @@ input, textarea, select {
   background: var(--ds-color-bg);
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-type-caption);
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
 }
 
 .pill--ok {

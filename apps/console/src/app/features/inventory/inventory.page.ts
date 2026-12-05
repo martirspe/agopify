@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, sig
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { DsLinkComponent, DsActionBarComponent, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
+import { DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { CatalogApiService, InventoryRow, InventoryUpdate } from '../../core/api/catalog-api.service';
 
 import { CatalogColumnDragDirective } from '../../shared/catalog-column-drag.directive';
@@ -24,7 +24,7 @@ function validStockQuantity(value: string): boolean {
 @Component({
   selector: 'app-inventory-page',
   standalone: true,
-  imports: [DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnDragDirective],
+  imports: [DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnDragDirective],
   templateUrl: './inventory.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

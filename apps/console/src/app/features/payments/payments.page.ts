@@ -1,4 +1,4 @@
-import { DsLinkComponent, DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsLinkComponent, DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,7 +20,7 @@ const CREDENTIAL = /^(APP_USR|TEST)-[A-Za-z0-9-]{20,200}$/;
 @Component({
   selector: 'app-payments-page',
   standalone: true,
-  imports: [DsLinkComponent, RouterLink, ManualPaymentSettingsComponent, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent],
+  imports: [DsNotifyDirective, DsLinkComponent, RouterLink, ManualPaymentSettingsComponent, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsFormSectionComponent, DsPageHeaderComponent, DsSelectComponent, DsDisclosureComponent],
   host: { class: 'ds-page-frame-host' },
   templateUrl: './payments.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -3,7 +3,32 @@
   <h1>Tu carrito</h1>
 
   @if (!cart.ready()) {
-    <p class="cart__loading" aria-busy="true">Cargando tu carrito…</p>
+    <div class="store-loading cart__layout" role="status" aria-busy="true" aria-label="Cargando tu carrito">
+      <div class="store-loading__panel" aria-hidden="true">
+        <div class="store-loading__item">
+          <span class="store-loading__media"></span>
+          <div class="store-loading__stack">
+            <span class="store-loading__title"></span>
+            <span class="store-loading__line"></span>
+          </div>
+          <span class="store-loading__value"></span>
+        </div>
+        <div class="store-loading__item">
+          <span class="store-loading__media"></span>
+          <div class="store-loading__stack">
+            <span class="store-loading__title"></span>
+            <span class="store-loading__line"></span>
+          </div>
+          <span class="store-loading__value"></span>
+        </div>
+      </div>
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+        <span class="store-loading__value"></span>
+        <span class="store-loading__field"></span>
+      </div>
+    </div>
   } @else if (cart.lines().length) {
     <div class="cart__layout">
       <ul class="lines" aria-label="Productos en el carrito">

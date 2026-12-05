@@ -3,7 +3,7 @@
   [lead]="
     phase() === 'code'
       ? 'Tu cuenta se creará al confirmar el código.'
-      : 'Crea tu cuenta y verifica tu correo. Sin contraseña.'
+      : 'Completa tus datos para recibir un código de verificación.'
   "
 >
   <ol class="auth-progress" aria-label="Pasos para crear tu cuenta">
@@ -15,9 +15,7 @@
     </li>
   </ol>
   @if (errorMessage(); as message) {
-    <p class="auth-alert" role="alert">
-      <ds-icon name="circleAlert" /><span>{{ message }}</span>
-    </p>
+    <ng-container [dsNotify]="message" dsNotifyTone="error" />
   }
   @if (phase() === 'code') {
     <app-auth-code-entry
@@ -43,7 +41,7 @@
         ><span class="auth-input"
           ><span class="auth-input__icon" aria-hidden="true"
             ><ds-icon name="user" [size]="1.05" /></span
-          ><input
+          ><input class="tw:console-field"
             id="register-fullName"
             formControlName="fullName"
             autocomplete="name"
@@ -60,7 +58,7 @@
         ><span class="auth-input"
           ><span class="auth-input__icon" aria-hidden="true"
             ><ds-icon name="store" [size]="1.05" /></span
-          ><input
+          ><input class="tw:console-field"
             id="register-businessName"
             formControlName="businessName"
             autocomplete="organization"
@@ -77,7 +75,7 @@
         ><span class="auth-input"
           ><span class="auth-input__icon" aria-hidden="true"
             ><ds-icon name="mail" [size]="1.05" /></span
-          ><input
+          ><input class="tw:console-field"
             id="register-email"
             formControlName="email"
             type="email"
@@ -136,7 +134,7 @@
             : 'Enviar código de verificación'
       }}</ds-button>
       @if (googleAvailable()) {
-        <p class="auth-divider">o continúa con Google</p>
+        <p class="auth-divider">o</p>
         <ds-button
           type="button"
           variant="secondary"

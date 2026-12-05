@@ -4,6 +4,9 @@ import type { PlanLimitsService } from '../src/billing/plan-limits.service';
 import type { MediaService } from '../src/catalog/media.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { reserveStock } from '../src/orders/stock';
+import { CommerceIntegrationsService } from '../src/commerce-integrations/commerce-integrations.service';
+import { CatalogSyncWriterService } from '../src/commerce-integrations/catalog-sync-writer.service';
+import { normalizeExternalProduct } from '../src/commerce-integrations/product-normalizer';
 
 /** Run only through test:docker, whose environment selects the isolated test database. */
 const suite = process.env.RUN_ISOLATED_COMMERCE_TESTS === '1' ? describe : describe.skip;
@@ -29,6 +32,42 @@ suite('catalog commerce persistence (isolated PostgreSQL)', () => {
     await prisma.productComponent.deleteMany({ where: { set: { tenantId: { in: tenants } } } });
     await prisma.tenant.deleteMany({ where: { id: { in: tenants } } });
     await prisma.$disconnect();
+  });
+  it('controls imported fields by tenant, authority and the displayed source version', async () => {
+    const integration = await prisma.commerceIntegration.create({
+      data: { tenantId, platform: 'WOOCOMMERCE', authenticationType: 'API_KEY', name: 'Tienda de prueba', encryptedCredentials: 'unused', syncSettings: { catalogContentMode: 'source' } },
+    });
+    const writer = new CatalogSyncWriterService(prisma);
+    const integrations = new CommerceIntegrationsService(prisma, {} as never, {} as never, {} as never, {} as never);
+    const origin = { tenantId, integrationId: integration.id, platform: 'woocommerce' as const };
+    const first = normalizeExternalProduct({ id: '1', title: 'Título externo', priceCents: 1000 }, origin);
+    const { productId } = await writer.upsertNormalizedProduct(tenantId, integration.id, first, 'source');
+    const product = await catalog.getById(tenantId, productId);
+    const policy = (await integrations.getProductContentPolicy(tenantId, productId))!;
+    const actor = { userId: 'owner', tenantId, email: 'owner@example.test', membershipRole: 'OWNER' };
+    const local = { field: 'name', mode: 'local', productVersion: product.updatedAt.toISOString(), sourceVersion: policy.sourceVersion.toISOString() } as const;
+    await expect(integrations.getProductContentPolicy(otherId, productId)).resolves.toBeNull();
+    await expect(integrations.updateProductContentPolicy({ ...actor, tenantId: otherId }, productId, local)).rejects.toThrow('origen conectado');
+    await expect(integrations.updateProductContentPolicy({ ...actor, membershipRole: 'AGENT' }, productId, local)).rejects.toThrow('administrador');
+    await expect(catalog.update(tenantId, productId, { name: 'Cambio local' })).rejects.toThrow('tienda externa');
+    await integrations.updateProductContentPolicy(actor, productId, local);
+    await catalog.update(tenantId, productId, { name: 'Mi título' });
+    await writer.upsertNormalizedProduct(tenantId, integration.id, { ...first, title: 'Título actualizado', priceCents: 1200 }, 'source');
+    const latest = await catalog.getById(tenantId, productId);
+    expect(latest).toMatchObject({ name: 'Mi título', basePriceCents: 1200 });
+    const external = { ...local, mode: 'source', productVersion: latest.updatedAt.toISOString() } as const;
+    await expect(integrations.updateProductContentPolicy(actor, productId, external)).rejects.toThrow('cambiaron');
+    const newPolicy = (await integrations.getProductContentPolicy(tenantId, productId))!;
+    await integrations.updateProductContentPolicy(actor, productId, { ...external, sourceVersion: newPolicy.sourceVersion.toISOString() });
+    expect(await catalog.getById(tenantId, productId)).toMatchObject({ name: 'Título actualizado' });
+    const restoredFrom = (await integrations.getProductContentPolicy(tenantId, productId))!;
+    const synchronized = await catalog.getById(tenantId, productId);
+    expect(restoredFrom.fields.find(field => field.field === 'name')?.archivedLocalAvailable).toBe(true);
+    await integrations.updateProductContentPolicy(actor, productId, {
+      field: 'name', mode: 'restoreLocal',
+      sourceVersion: restoredFrom.sourceVersion.toISOString(), productVersion: synchronized.updatedAt.toISOString(),
+    });
+    expect(await catalog.getById(tenantId, productId)).toMatchObject({ name: 'Mi título' });
   });
   it('creates, edits and reloads set pieces without changing identity or crossing tenants', async () => {
     const first = await catalog.create(tenantId, { name: 'Primera pieza', handle: 'first', basePriceCents: 1000 });
@@ -57,4 +96,24 @@ suite('catalog commerce persistence (isolated PostgreSQL)', () => {
     await catalog.update(tenantId, product.id, { variants: [{ id: variant.id, options, priceCents: 9500, isAvailable: false, stockQty: 0 }] });
     expect((await catalog.getById(tenantId, product.id)).variants[0].isAvailable).toBe(false);
   });
+  it('persists shipping selection and origin, isolates packages and keeps one default under concurrent changes', async () => {
+    const input = {name:'Caja',lengthMm:220,widthMm:137,heightMm:42,weightGrams:100,isDefault:true};
+    const first = await catalog.saveShippingPackage(tenantId,input);
+    const second = await catalog.saveShippingPackage(tenantId,{...input,name:'Sobre',isDefault:false});
+    const foreign = await catalog.saveShippingPackage(otherId,input);
+    expect((await catalog.listShippingPackages(tenantId)).map(p => p.id)).not.toContain(foreign.id);
+    await expect(catalog.saveShippingPackage(tenantId,input,foreign.id)).rejects.toThrow('Embalaje no encontrado');
+    const product = await catalog.create(tenantId,{name:'Envío',handle:'shipping',basePriceCents:1000,shippingPackageId:first.id,countryOfOrigin:'PE'});
+    expect(await catalog.getById(tenantId,product.id)).toMatchObject({shippingPackageId:first.id,countryOfOrigin:'PE'});
+    await expect(catalog.update(tenantId,product.id,{shippingPackageId:foreign.id})).rejects.toThrow('El embalaje seleccionado');
+    await catalog.update(tenantId,product.id,{shippingPackageId:second.id,countryOfOrigin:'CO'});
+    expect(await catalog.getById(tenantId,product.id)).toMatchObject({shippingPackageId:second.id,countryOfOrigin:'CO'});
+    await Promise.all([first,second].map(p => catalog.saveShippingPackage(tenantId,{...input,name:p.name},p.id)));
+    expect((await catalog.listShippingPackages(tenantId)).filter(p => p.isDefault)).toHaveLength(1);
+    await catalog.removeShippingPackage(tenantId,second.id);
+    expect(await catalog.getById(tenantId,product.id)).toMatchObject({shippingPackageId:null,countryOfOrigin:'CO'});
+    await expect(catalog.removeShippingPackage(tenantId,foreign.id)).rejects.toThrow('Embalaje no encontrado');
+    expect((await catalog.listShippingPackages(otherId)).map(p => p.id)).toContain(foreign.id);
+  });
+
 });

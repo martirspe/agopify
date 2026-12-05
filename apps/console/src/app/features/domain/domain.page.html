@@ -16,7 +16,7 @@
   <ds-page-header title="Dominio propio" icon="globe" />
   <div class="ds-page-frame__body store tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-5">
 
-  @if (errorMessage() && !loadFailed(); as error) {
+  @if (!loadFailed() && errorMessage(); as error) {
     <div class="tw:feedback tw:feedback-danger" role="alert">
       <ds-icon name="alert" />
       <span>{{ error }}</span>
@@ -26,14 +26,39 @@
     </div>
   }
   @if (successMessage(); as success) {
-    <div class="tw:feedback tw:feedback-success" role="status">
-      <ds-icon name="check" />
-      <span>{{ success }}</span>
-    </div>
+    <ng-container [dsNotify]="success" dsNotifyTone="success" />
   }
 
   @if (loading()) {
-    <div class="skeleton" aria-busy="true">Cargando tu dominio…</div>
+    <div class="tw:grid tw:min-w-0 tw:gap-4" role="status" aria-busy="true" aria-label="Cargando tu dominio">
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+      </div>
+      <div class="store__grid" aria-hidden="true">
+        <div class="store__form">
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <div class="tw:grid tw:gap-2">
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              <span class="tw:console-skeleton tw:h-10 tw:w-full"></span>
+            </div>
+          </div>
+        </div>
+        <aside class="store__rail">
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+        </aside>
+      </div>
+    </div>
   } @else if (loadFailed()) {
       <ds-empty-state title="No pudimos cargar esta sección" body="Revisa tu conexión e inténtalo de nuevo.">
         <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>

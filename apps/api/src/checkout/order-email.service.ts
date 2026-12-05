@@ -109,7 +109,7 @@ export class OrderEmailService {
     const channel = CHANNEL_LABELS[conversation.channel.type] ?? 'tu canal';
     const link = `${this.consoleOrigin}/app/messages?conversation=${encodeURIComponent(conversationId)}`;
     const html = emailLayout('Agopify', esc(conversation.tenant.name), 'Un cliente quiere hablar con una persona',
-      `<p>Un cliente pidió atención de tu equipo por ${channel}.</p><p>${agentPaused ? 'Ago Atención se pausó en esa conversación y no responderá hasta que lo reactives.' : 'Ago Atención sigue respondiendo en esa conversación.'}</p>${emailButton('Abrir conversación', link)}<p style="font-size:13px;color:#586174">Si el botón no funciona, abre este enlace: <a href="${esc(link)}">${esc(link)}</a></p>`,
+      `<p>Un cliente pidió atención de tu equipo por ${channel}.</p><p>${agentPaused ? 'Ago se pausó en esa conversación y no responderá hasta que lo reactives.' : 'Ago sigue respondiendo en esa conversación.'}</p>${emailButton('Abrir conversación', link)}<p style="font-size:13px;color:#586174">Si el botón no funciona, abre este enlace: <a href="${esc(link)}">${esc(link)}</a></p>`,
       `Recibes este aviso porque eres parte del equipo de ${esc(conversation.tenant.name)} en Agopify.`,
       'Un cliente pidió atención de tu equipo. Abre la conversación para responder.');
     const subject = `Un cliente quiere hablar con una persona · ${channel}`;

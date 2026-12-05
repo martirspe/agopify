@@ -205,13 +205,12 @@
                       <span class="ac__plus-label">{{ item.label }}</span>
                       <button
                         type="button"
-                        class="ac__switch"
+                        class="ds-switch"
                         role="switch"
                         [attr.aria-checked]="generateApps()"
                         [attr.aria-label]="item.label"
                         (click)="generateAppsToggle.emit()"
                       >
-                        <span class="ac__switch-thumb" aria-hidden="true"></span>
                       </button>
                       <button type="button" class="ac__plus-info" aria-label="Más información" disabled>
                         <ds-icon name="info" [size]="1.25" />

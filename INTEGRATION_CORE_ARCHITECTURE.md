@@ -80,6 +80,10 @@ Agopify mantiene una representación normalizada de esos datos para utilizarlos 
 
 No modificar el catálogo externo desde los procesos de sincronización de lectura.
 
+En la sincronización de contenido, la conexión sigue el origen o conserva las ediciones de Agopify. Un administrador puede elegir una excepción por título, descripción breve, descripción, marca o categorías importadas. Esta regla no interviene en el stock, los precios ni la selección de colecciones de la tienda Agopify.
+
+El vínculo guarda la última versión externa, la versión local desplazada cuando existe y las últimas 20 decisiones de autoridad. Recuperar un valor requiere la versión del producto y la del vínculo que se mostraron al usuario. Los registros previos adquieren una versión externa consultable en su siguiente sincronización.
+
 ## 2.2 Unified Product Catalog
 
 Todos los productos deben converger en el catálogo central existente (`Product`, `ProductVariant`, `ProductMedia`, …).
@@ -405,6 +409,8 @@ Prioridad sugerida: inventario → precios → productos nuevos → catálogo �
 ---
 
 # 10. AI COMMERCE LAYER
+
+La evolución de Ago se rige por los §§8–10 y 25 del [plan maestro](AGOPIFY_EVOLUTION_MASTER_PLAN.md). Integration Core conserva la propiedad de conexiones, credenciales, mappings, checkpoints y refresco autorizado. Las herramientas de Ago consumen el catálogo unificado a través del dominio comercial. La trazabilidad de frescura y la validación pendiente están en la [matriz de evolución](docs/architecture/AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md).
 
 El Integration Core alimenta el catálogo central. Los agentes (`sales-agent-tools`) **no** consultan APIs de plataforma por producto.
 

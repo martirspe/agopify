@@ -172,7 +172,7 @@
         @if (p.descriptionFull) {
           <div class="description">
             <h2>Descripción</h2>
-            <p>{{ p.descriptionFull }}</p>
+            <ds-rich-text [value]="p.descriptionFull" />
           </div>
         }
 

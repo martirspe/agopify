@@ -1,4 +1,4 @@
-<ds-toast />
+<ds-toast class="console-toast-host" />
 <ds-page-frame>
   <ds-page-header icon="bookOpen" title="Conocimiento" />
   <div class="ds-page-frame__body knowledge-page tw:mx-auto tw:min-w-0">
@@ -6,7 +6,18 @@
     @if (loading()) {
       <div class="tw:console-card tw:console-list-skeleton" role="status" aria-busy="true">
         <span class="tw:sr-only">Cargando preguntas y políticas…</span>
-        <div aria-hidden="true"></div>
+        <div class="tw:grid tw:gap-3" aria-hidden="true">
+          <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+          @for (row of [1, 2, 3]; track row) {
+            <div class="tw:console-skeleton-row" aria-hidden="true">
+              <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              </div>
+              <span class="tw:console-skeleton tw:h-2 tw:w-4"></span>
+            </div>
+          }
+        </div>
       </div>
     } @else if (knowledgeFailed()) {
       <ds-banner tone="critical" title="No pudimos cargar Conocimiento">
@@ -18,13 +29,13 @@
     } @else {
       <div class="knowledge-library" [attr.aria-busy]="knowledgeBusy()">
         @if (knowledgeError(); as error) {
-          <ds-banner class="knowledge-library__error" tone="critical">{{ error }}</ds-banner>
+          <ng-container [dsNotify]="error" dsNotifyTone="error" />
         }
         <ds-form-section title="Preguntas y políticas" icon="bookOpen">
           @if (faqs().length) {
             <div dsSectionActions class="knowledge-jump">
               <ds-button type="button" variant="secondary" [disabled]="knowledgeBusy()" (click)="newFaqQuestion.focus()">
-                <ds-icon name="plus" [size]="0.875" /> Nueva pregunta
+                Nueva pregunta
               </ds-button>
             </div>
           }
@@ -64,7 +75,7 @@
           @if (filteredFaqs().length === 0) {
             @if (faqs().length === 0) {
               <ds-empty-state title="Aún no hay preguntas ni políticas" body="Publica la primera respuesta que tus agentes podrán consultar.">
-                <ds-button type="button" variant="secondary" (click)="newFaqQuestion.focus()"><ds-icon name="plus" [size]="1" /> Escribir una pregunta</ds-button>
+                <ds-button type="button" variant="secondary" (click)="newFaqQuestion.focus()">Escribir una pregunta</ds-button>
               </ds-empty-state>
             } @else {
               <ds-empty-state title="No hay entradas en este tema" body="Elige otro tema o vuelve a ver todas las entradas.">
@@ -134,7 +145,7 @@
                     }
                     <ds-button
                       type="button"
-                      variant="ghost"
+                      variant="danger"
                       [disabled]="knowledgeBusy()"
                       (click)="deleteFaq(faq)"
                     >

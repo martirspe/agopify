@@ -1,3 +1,5 @@
+import type { CatalogContentField } from './catalog-content-policy';
+
 /** Capability flags declared by each commerce platform adapter. */
 export type PlatformCapability =
   | 'products.read'
@@ -128,6 +130,7 @@ export type ExternalProduct = {
 };
 
 export type NormalizedProduct = {
+  contentFields?: readonly CatalogContentField[];
   tenantId: string;
   title: string;
   slug?: string;
@@ -204,6 +207,7 @@ export interface CommercePlatformAdapter {
   fetchProductById(
     context: IntegrationContext,
     externalId: string,
+    signal?: AbortSignal,
   ): Promise<ExternalProduct | null>;
 
   fetchCategories?(
@@ -241,3 +245,4 @@ export interface CommercePlatformAdapter {
 
   disconnect(context: IntegrationContext): Promise<void>;
 }
+

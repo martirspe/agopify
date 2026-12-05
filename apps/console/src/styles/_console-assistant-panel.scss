@@ -1,0 +1,89 @@
+.assistant-panel__surface {
+  background: var(--ds-color-surface);
+  color: var(--ds-console-text);
+  font-family: var(--ds-font-console);
+}
+
+.assistant-panel__header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  min-height: var(--ds-page-header-height);
+  padding-inline: var(--ds-space-3);
+}
+
+.console-window-control {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--ds-console-header-button-height);
+  block-size: var(--ds-console-header-button-height);
+  padding: 0;
+  border: var(--ds-border-width) solid color-mix(in srgb, var(--ds-console-text) 10%, var(--ds-color-surface));
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-console-header-secondary-shadow);
+  color: var(--ds-console-text);
+  cursor: pointer;
+  appearance: none;
+  transition: background-color var(--ds-console-motion-feedback) var(--ds-ease-out);
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--ds-color-surface-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ds-color-focus-ring);
+    outline-offset: var(--ds-border-width);
+  }
+
+  @media (pointer: coarse) {
+    min-inline-size: var(--ds-touch-target);
+    min-block-size: var(--ds-touch-target);
+  }
+}
+
+.assistant-panel__title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ds-console-text);
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: var(--ds-space-5);
+  text-align: start;
+}
+
+.assistant-panel__text {
+  margin: 0;
+  font-size: var(--ds-console-type-sm);
+  font-weight: var(--ds-console-weight-normal);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.console-assistant-sheet {
+  --assistant-sheet-safe-bottom: env(safe-area-inset-bottom);
+  place-items: end stretch;
+  overflow: hidden;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .console-assistant-sheet[open]::backdrop {
+    animation: assistant-sheet-backdrop-enter var(--ds-motion-fast) var(--ds-ease-out);
+  }
+}
+
+@keyframes assistant-sheet-backdrop-enter {
+  from { opacity: 0; }
+}
+

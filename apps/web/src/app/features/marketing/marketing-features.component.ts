@@ -82,7 +82,7 @@ export class MarketingFeaturesComponent {
       text: 'Vincula un canal de venta y tu cuenta de Mercado Pago.',
     },
     {
-      title: 'Prueba Ago Atención',
+      title: 'Prueba Ago',
       text: 'Ajusta su estilo y ensaya una conversación antes de activarlo.',
     },
     {

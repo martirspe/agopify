@@ -1,6 +1,6 @@
 /*
  * Console content card — Admin Next surface without hard borders or ink stamps.
- * Quiet elevation, dense 13px type, muted icon.
+ * Quiet elevation, shared section type, muted icon.
  */
 :host {
   display: block;
@@ -48,9 +48,9 @@ header > ds-icon svg {
 h2 {
   margin: 0;
   font-family: var(--ds-font-console, var(--ds-font-ui));
-  font-size: var(--ds-console-type-sm, 0.8125rem);
-  font-weight: var(--ds-console-type-page-weight, 500);
-  line-height: 1.25rem;
+  font-size: var(--ds-console-type-lg, var(--ds-type-lg));
+  font-weight: var(--ds-console-weight-medium, 500);
+  line-height: var(--ds-console-leading-section, 1.4);
   letter-spacing: -0.01em;
   color: var(--ds-console-text, var(--ds-color-text-primary));
   overflow-wrap: anywhere;
@@ -58,9 +58,9 @@ h2 {
 p {
   margin: 0.125rem 0 0;
   color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
-  font-size: var(--ds-console-type-sm, 0.8125rem);
-  font-weight: 400;
-  line-height: 1.25rem;
+  font-size: var(--ds-console-type-sm, var(--ds-type-sm));
+  font-weight: var(--ds-console-weight-normal, 400);
+  line-height: var(--ds-console-leading-body, 1.45);
   overflow-wrap: anywhere;
 }
 .ds-form-section-body {
@@ -82,8 +82,24 @@ header > .ds-form-section-actions {
   gap: var(--ds-space-2);
   margin-bottom: var(--ds-space-2);
 }
+:host(.ds-form-section--compact) h2 {
+  font-size: var(--ds-console-type-compact, var(--ds-type-sm));
+  line-height: var(--ds-console-leading-breadcrumb, 1.5);
+}
 :host(.ds-form-section--compact) .ds-form-section-body {
   gap: var(--ds-space-2);
+}
+:host(.ds-form-section--tight) section {
+  padding: var(--ds-space-3);
+}
+:host(.ds-form-section--tight) header {
+  margin-bottom: var(--ds-space-2);
+}
+:host(.ds-form-section--tight) h2 {
+  font-size: var(--ds-console-type-sm, var(--ds-type-sm));
+}
+:host(.ds-form-section--tight) .ds-form-section-body {
+  gap: var(--ds-space-1);
 }
 @media (max-width: 40rem) {
   section {

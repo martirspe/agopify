@@ -31,6 +31,7 @@ import {
   DsMenuComponent,
   DsDisclosureComponent,
   DsToastComponent,
+  DsNotifyDirective,
   DsToastService,
 } from '@agopify/ui';
 import { SellerIdentityComponent } from './seller-identity.component';
@@ -57,7 +58,7 @@ import {
   selector: 'app-seller-page',
   standalone: true,
   providers: [DsToastService],
-  imports: [DsToastComponent, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent, DsBannerComponent,
+  imports: [DsToastComponent, DsNotifyDirective, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent, DsBannerComponent,
     DsMenuComponent, DsDisclosureComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -216,7 +217,7 @@ export class SellerPage {
     } catch {
       this.loadFailed.set(true);
       this.errorMessage.set(
-        'No pudimos cargar Ago Atención. Revisa tu conexión e inténtalo de nuevo.',
+        'No pudimos cargar Ago. Revisa tu conexión e inténtalo de nuevo.',
       );
     } finally {
       this.loading.set(false);

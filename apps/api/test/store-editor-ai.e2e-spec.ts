@@ -2,8 +2,10 @@ import {
   BadRequestException,
   ForbiddenException,
   ServiceUnavailableException,
+  ValidationPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -61,10 +63,11 @@ describe('Store editor AI texts (e2e)', () => {
   }
 
   function withKey(key: string | undefined): void {
+    const get = config.get.bind(config);
     jest
       .spyOn(config, 'get')
       .mockImplementation((name: string, fallback?: unknown) =>
-        name === 'OPENAI_API_KEY' ? key : fallback,
+        name === 'OPENAI_API_KEY' ? key : get(name, fallback),
       );
   }
 
@@ -91,6 +94,14 @@ describe('Store editor AI texts (e2e)', () => {
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
+    );
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -264,15 +275,40 @@ describe('Store editor AI texts (e2e)', () => {
         }),
       ),
     );
-    await expect(
-      ai.suggestPage(owner.tenantId, 'Cosmética natural'),
-    ).resolves.toEqual({
+    const token = await app.get(JwtService).signAsync(
+      {
+        sub: owner.userId,
+        email: owner.email,
+        tenantId: owner.tenantId,
+        membershipRole: owner.membershipRole,
+      },
+      {
+        secret: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        expiresIn: '5m',
+      },
+    );
+    const storefront = () =>
+      prisma.storefront.findUniqueOrThrow({
+        where: { tenantId: owner.tenantId },
+        select: { templateContent: true, templateDraft: true },
+      });
+    const before = await storefront();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/store/editor/ai/page',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { prompt: 'Cosmética natural' },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toEqual({
+      mode: 'rewrite',
       sections: { hero: { title: 'Cuida tu piel' } },
       blocks: [
         { type: 'benefits', texts: { title: 'Por qué elegirnos' } },
         { type: 'cta', texts: { title: 'Mira el catálogo' } },
       ],
     });
+    expect(await storefront()).toEqual(before);
     const sent = JSON.parse(
       (fetch.mock.calls[0][1] as RequestInit).body as string,
     ) as { messages: { content: string }[] };

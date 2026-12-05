@@ -153,6 +153,7 @@ export class MagentoAdapter implements CommercePlatformAdapter {
   async fetchProductById(
     context: IntegrationContext,
     externalId: string,
+    signal?: AbortSignal,
   ): Promise<ExternalProduct | null> {
     const origin = await this.origin(context.credentials, context.baseUrl);
     try {
@@ -160,8 +161,9 @@ export class MagentoAdapter implements CommercePlatformAdapter {
         origin,
         context.credentials,
         `/rest/V1/products/${encodeURIComponent(externalId)}`,
+        signal,
       );
-      return this.toExternalHydrated(origin, context.credentials, item);
+      return await this.toExternalHydrated(origin, context.credentials, item, signal);
     } catch {
       return null;
     }
@@ -185,15 +187,22 @@ export class MagentoAdapter implements CommercePlatformAdapter {
     origin: URL,
     credentials: IntegrationCredentials,
     item: MagentoProduct,
+    signal?: AbortSignal,
   ): Promise<ExternalProduct> {
     const base = this.toExternal(item, origin);
-    if (item.type_id !== 'configurable' || !item.sku) return base;
+    if (item.type_id !== 'configurable') return base;
+    if (!item.sku) {
+      if (signal) throw new Error('Checkout variants unavailable');
+      return base;
+    }
     try {
       const children = await this.requestJson<MagentoProduct[]>(
         origin,
         credentials,
         `/rest/V1/configurable-products/${encodeURIComponent(item.sku)}/children`,
+        signal,
       );
+      if (signal && !children.length) throw new Error('No checkout variants');
       const optionLabels =
         item.extension_attributes?.configurable_product_options?.map(
           (option) => option.label,
@@ -245,6 +254,7 @@ export class MagentoAdapter implements CommercePlatformAdapter {
         ];
       }
     } catch {
+      if (signal) throw new Error('Checkout variants unavailable');
       /* Keep configurable parent when children cannot be loaded. */
     }
     return base;
@@ -305,6 +315,7 @@ export class MagentoAdapter implements CommercePlatformAdapter {
     origin: URL,
     credentials: IntegrationCredentials,
     path: string,
+    signal = AbortSignal.timeout(15_000),
   ): Promise<T> {
     const token = credentials.accessToken;
     if (!token) throw new Error('accessToken required');
@@ -314,7 +325,7 @@ export class MagentoAdapter implements CommercePlatformAdapter {
         Accept: 'application/json',
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
+      signal,
     });
     if (!response.ok) {
       throw new Error(`Magento HTTP ${response.status}`);

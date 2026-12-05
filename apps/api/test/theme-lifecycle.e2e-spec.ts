@@ -40,6 +40,9 @@ const isolated = process.env.RUN_ISOLATED_COMMERCE_TESTS === '1';
     const slug = `theme-${run}-${++counter}`;
     const tenant = await prisma.tenant.create({ data: {
       name: 'Theme test merchant', slug,
+      planTier: 'GROW',
+      planTrial: false,
+      planExpiresAt: null,
       integrations: { create: { key: 'store' } },
       storefront: { create: {
         displayName: 'Mi comercio', industry, template, status: 'PUBLISHED', whatsappPhone: '51900000000',
@@ -64,7 +67,9 @@ const isolated = process.env.RUN_ISOLATED_COMMERCE_TESTS === '1';
   it('keeps theme management authenticated, rejects client tenant ids and invalid releases before writing', async () => {
     expect((await app.inject({ method: 'GET', url: '/store/themes' })).statusCode).toBe(401);
     const store = await fixture();
-    const view = (await store.request('GET', '/store/editor')).json<StoreEditorView>();
+    const response = await store.request('GET', '/store/editor');
+    expect(response.statusCode).toBe(200);
+    const view = response.json<StoreEditorView>();
     const base = { template: 'classic', version: '1.1.0', savedAt: view.savedAt };
     expect((await store.request('POST', '/store/themes/draft', { ...base, tenantId: 'other' })).statusCode).toBe(400);
     expect((await store.request('POST', '/store/themes/draft', { ...base, version: '9.0.0' })).statusCode).toBe(400);
@@ -149,8 +154,16 @@ const isolated = process.env.RUN_ISOLATED_COMMERCE_TESTS === '1';
     expect((await request('POST', '/catalog/products', { handle: 'merchant-product', name: 'Producto real', basePriceCents: 12000, stockQty: 8, status: 'ACTIVE', channelListings: [{ channel: 'STORE', isPublished: true }, { channel: 'WHATSAPP', isPublished: true }, { channel: 'INSTAGRAM', isPublished: true }] })).statusCode).toBe(201);
     expect((await request('PATCH', '/store', { displayName: 'Tienda de prueba', industry: 'moda', template: 'stride', whatsappPhone: '51900000000', contactEmail: 'merchant@example.test', sellerType: 'INDIVIDUAL', legalName: 'Comercio de prueba', dni: '00000000', legalAddress: 'Dirección de prueba', legalDistrict: 'Lima', complaintsBookUrl: 'https://example.test/reclamos' })).statusCode).toBe(200);
     await prisma.storefront.update({ where: { tenantId: auth.tenantId }, data: { pickupEnabled: true, pickupAddress: 'Dirección de prueba' } });
-    const view = (await request('GET', '/store/editor')).json<StoreEditorView>();
-    const staged = await request('POST', '/store/themes/draft', { template: 'stride', version: '1.1.0', preset: 'original', savedAt: view.savedAt });
+    const editorResponse = await request('GET', '/store/editor');
+    expect(editorResponse.statusCode).toBe(200);
+    const view = editorResponse.json<StoreEditorView>();
+    expect(view.template).toBe('stride');
+    const staged = await request('POST', '/store/themes/draft', {
+      template: view.template,
+      version: view.themeVersion,
+      preset: 'original',
+      savedAt: view.savedAt,
+    });
     expect(staged.statusCode).toBe(201);
     const content = { ...staged.json().content, theme: { primary: '#234567', font: 'editorial', corners: 'round', container: 'compact' }, sections: { ...staged.json().content.sections, hero: { title: 'Mi comercio' }, navigation: { label1: 'Mis productos', destination1: '/tienda' } } };
     const saved = await request('PUT', '/store/editor/draft', { savedAt: staged.json().savedAt, content });
@@ -158,11 +171,13 @@ const isolated = process.env.RUN_ISOLATED_COMMERCE_TESTS === '1';
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } });
     const previewToken = new URL(view.frameUrl).searchParams.get('editor')!;
     const preview = await app.inject({ method: 'GET', url: `/storefront/${tenant.slug}`, headers: { 'x-store-preview': previewToken } });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json().isPreview).toBe(true);
     expect(preview.json().templateContent.theme.primary).toBe('#234567');
     const published = await request('POST', '/store/publish', {});
     if (published.statusCode !== 201) throw new Error(published.json().message);
     const publicStore = (await app.inject({ method: 'GET', url: `/storefront/${tenant.slug}` })).json();
-    expect(publicStore.themeRelease).toMatchObject({ slug: 'stride', version: '1.1.0', safeMode: false });
+    expect(publicStore.themeRelease).toMatchObject({ slug: 'stride', version: view.themeVersion, safeMode: false });
     expect(publicStore.templateContent.sections.hero.title).toBe('Mi comercio');
     expect((await app.inject({ method: 'GET', url: `/storefront/${tenant.slug}/products` })).json().items).toHaveLength(1);
     const current = await editor.get(auth.tenantId);

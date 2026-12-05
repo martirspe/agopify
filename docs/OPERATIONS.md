@@ -38,6 +38,16 @@ El lanzador prepara el entorno de la API, inicia PostgreSQL en Docker, genera Pr
 
 Para una ejecución individual, arranca PostgreSQL con `npm run docker:up` y la API cuando el frontend la necesite. PostgreSQL usa el puerto 5432. `npm run dev:redis` inicia las cuatro apps y Redis. `npm run dev:all` añade Redis y Qdrant. Los procesos individuales aceptan `-- --redis` o `-- --vector` para apuntar a servicios que ya están en ejecución. `npm run dev:docker` ejecuta el stack completo en contenedores. Detén las apps locales antes de cambiar a ese modo. Usa `npm run docker:ps` y `npm run docker:logs` para inspeccionar Docker.
 
+En desarrollo se pueden arrancar ambos servicios sin reiniciar las aplicaciones:
+
+```powershell
+docker compose -f docker-compose.dev.yml --profile redis --profile recommendations-vector up -d --wait redis qdrant
+docker compose -f docker-compose.dev.yml exec -T redis redis-cli ping
+(Invoke-WebRequest http://127.0.0.1:6333/readyz).StatusCode
+```
+
+Redis debe responder `PONG` y Qdrant, HTTP 200. El Compose de desarrollo publica ambos puertos en loopback. Para iniciar los procesos locales de Agopify conectados a esos servicios se usa `npm run dev:all`.
+
 | Verificación | Comando |
 | --- | --- |
 | API unitaria | `npm run test -w @agopify/api -- --runInBand` |
@@ -72,7 +82,7 @@ docker compose -f docker-compose.dev.yml exec -w /app api npm run seed:dev
 
 La contraseña de prueba es `AgopifyDev2026!` para las tres cuentas. En la consola de negocios, elige **Usar contraseña**.
 
-El seed crea **Casa Norte**, su agente Ago, la cuenta del propietario y dos cuentas de Plataforma. El negocio usa el plan Inicia sin vencimiento. En **Productos** aparecen una taza de cerámica y un cuaderno A5 con stock, y una bolsa de lona agotada. Los tres tienen precio en soles, una imagen de catálogo generada con fondo blanco y publicación para el catálogo de WhatsApp. [Origen de las imágenes](../apps/api/seed-data/dev/CREDITS.md).
+El seed crea **Mi negocio**, su agente Ago, la cuenta del propietario y dos cuentas de Plataforma. El negocio usa el plan Inicia sin vencimiento. En **Productos** aparecen una taza de cerámica y un cuaderno A5 con stock, y una bolsa de lona agotada. Los tres tienen precio en soles, una imagen de catálogo generada con fondo blanco y publicación para el catálogo de WhatsApp. [Origen de las imágenes](../apps/api/seed-data/dev/CREDITS.md).
 
 El comando es manual e idempotente. Si ya ejecutaste el seed, repítelo para actualizar el nombre inicial y las imágenes de referencia del seed. El comando conserva las cuentas, los precios, el stock y las imágenes que hayas subido. Si un correo o identificador del seed ya pertenece a otro registro, la operación se revierte. Solo admite el PostgreSQL de desarrollo con la configuración estándar del repositorio.
 

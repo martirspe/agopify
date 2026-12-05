@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { generateCombinations, readOptions } from './variant-combinations';
+import { generateCombinations, orderVariantDrafts, readOptions } from './variant-combinations';
+
+it('reorders existing variant drafts without recreating removed combinations', () => {
+  const initial = [{ name: 'Talla', values: '35,36' }, { name: 'Color', values: 'Negro' }];
+  const edited = generateCombinations(initial, [], 100, 'TEST').map((draft, index) => ({
+    ...draft, id: String(index), stockQty: index + 3, price: index + 25, priceInherited: false,
+  }));
+  const reordered = orderVariantDrafts([initial[1], { ...initial[0], values: '36,35,37' }], edited);
+
+  expect(reordered).toEqual([edited[1], edited[0]].map(draft => ({ ...draft, options: [...draft.options].reverse() })));
+});
 
 describe('variant combinations', () => {
   it('generates one or several attributes with independent stock, SKU and price', () => {

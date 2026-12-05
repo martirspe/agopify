@@ -38,6 +38,20 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- La auditoría inicial de `AI-SALES-ENGINE.md` describe el ingreso de WhatsApp antes del soporte de voz. El flujo actual de audio está documentado en su sección «Mensajes de voz de WhatsApp».
+
+- La expectativa anterior de portada en `store-editor-ai.e2e-spec.ts` omitía `mode`. El DTO y el controlador conservan `rewrite` como valor predeterminado.
+
+- En `theme-lifecycle.e2e-spec.ts`, elegir Stride desde ajustes prepara la versión vigente del catálogo. El recorrido de alta usa esa selección al importar su muestra; las actualizaciones históricas se prueban por separado con versiones fijadas.
+
+- `conversion-isolation.e2e-spec.ts` asumía que `PUBLISHED` y la integración `store` bastaban para publicar. La ruta también exige un plan elegible en `storefront-availability.ts`; los fixtures declaran Crece.
+
+- La sección 4.4 de la hoja técnica se corrigió tras contrastarla con `auth/jwt.strategy.ts`. El rol proviene de la membresía vigente y los tokens con `sid` requieren sesión activa.
+
+- La tabla §2 de `INTEGRATION_CORE_GAP_ANALYSIS.md` precede a `commerce-integrations/`. Registry, normalizador, escritura de catálogo, sincronización y webhook ya tienen implementación. Verificar el adaptador y la capacidad concretos antes de ampliar el módulo.
+
+- La auditoría histórica de AI Core de octubre sitúa la consola en `apps/web` y los proveedores en `agent-runtime/models/`. En el árbol actual se encuentran en `apps/console` y `apps/api/src/ai-models/`. Para trabajo nuevo consultar la [matriz vigente](../architecture/AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md).
+
 - La consola de negocio y Operaciones usa Inter variable local para UI y títulos; la sección Identidad visual de la constitución recoge Manrope y Satoshi para la marca.
 
 - La consola aplica un radio de 12 px a las tarjetas densas mediante `console-scope`; Inicio usa el radio de 20 px de `--ds-console-home-card-radius`.

@@ -1,4 +1,5 @@
 import {
+  DsNotifyDirective,
   DsButtonComponent,
   DsDisclosureComponent,
   DsEmptyStateComponent,
@@ -24,6 +25,7 @@ type BusinessSettings = Pick<TenantDto, 'name' | 'country' | 'currency'>;
   selector: 'app-settings-page',
   standalone: true,
   imports: [
+    DsNotifyDirective,
     DsPageFrameComponent,
     DsSaveBarComponent,
     DsFormSectionComponent,

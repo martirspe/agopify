@@ -37,33 +37,24 @@
     </ds-page-header>
   }
 
-  @if (errorMessage() || successMessage() || infoMessage() || unsettledPaymentId()) {
-    <div #paymentFeedback tabindex="-1" class="tw:grid tw:gap-3">
-      @if (errorMessage(); as error) {
-        <ds-banner tone="critical">{{ error }}</ds-banner>
+  <ng-container [dsNotify]="errorMessage()" dsNotifyTone="error" />
+  <ng-container [dsNotify]="infoMessage()" dsNotifyTone="info" />
+  @if (successMessage(); as success) {
+    @if (reactivated() && overview()?.planStatus === 'ACTIVE') {
+      <ng-template #backToHome><a dsLink variant="secondary" routerLink="/">Volver al inicio</a></ng-template>
+      @if (overview(); as data) {
+        <ng-container [dsNotify]="'Tu suscripción está activa'" dsNotifyTone="success"
+          [dsNotifyDetail]="data.currentPlan.name + '. ' + periodLabel(data)" [dsNotifyAction]="backToHome" />
       }
-      @if (successMessage(); as success) {
-        @if (reactivated() && overview()?.planStatus === 'ACTIVE') {
-          <ds-banner tone="success" title="Tu suscripción está activa">
-            @if (overview(); as data) {
-              {{ data.currentPlan.name }}. {{ periodLabel(data) }}
-            }
-            <a dsLink variant="secondary" dsBannerAction routerLink="/">Volver al inicio</a>
-          </ds-banner>
-        } @else {
-          <ds-banner tone="success">{{ success }}</ds-banner>
-        }
-      }
-      @if (infoMessage(); as info) {
-        <ds-banner tone="info">{{ info }}</ds-banner>
-      }
-      @if (unsettledPaymentId() && canManage()) {
-        <div class="tw:flex tw:justify-start">
-          <ds-button variant="secondary" [disabled]="saving() || loading()" (click)="checkPayment()">
-            Consultar estado del pago
-          </ds-button>
-        </div>
-      }
+    } @else {
+      <ng-container [dsNotify]="success" dsNotifyTone="success" />
+    }
+  }
+  @if (unsettledPaymentId() && canManage()) {
+    <div #paymentFeedback tabindex="-1" class="tw:flex tw:justify-start">
+      <ds-button variant="secondary" [disabled]="saving() || loading()" (click)="checkPayment()">
+        Consultar estado del pago
+      </ds-button>
     </div>
   }
   @if (overviewError(); as error) {
@@ -91,7 +82,37 @@
 
   @if (loading() && !overview()) {
     <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando planes">
-      <div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1, 2, 3, 4]; track row) { <div></div> }</div>
+      <div class="tw:grid tw:min-w-0 tw:gap-4 " aria-hidden="true">
+        <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+          <div class="tw:console-skeleton-row" aria-hidden="true">
+            <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
+            <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+          </div>
+        </div>
+        <div class="tw:grid tw:min-w-0 tw:gap-4 tw:md:grid-cols-3" aria-hidden="true">
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-6 tw:w-20"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            <span class="tw:console-skeleton tw:h-9 tw:w-full"></span>
+          </div>
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-6 tw:w-20"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            <span class="tw:console-skeleton tw:h-9 tw:w-full"></span>
+          </div>
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-6 tw:w-20"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            <span class="tw:console-skeleton tw:h-9 tw:w-full"></span>
+          </div>
+        </div>
+      </div>
     </div>
   } @else if (overview(); as data) {
     @if (!canManage()) {
@@ -329,7 +350,7 @@
     @if (expired()) {
       @if (data.includedInAllPlans.length) {
         <ds-disclosure title="Qué incluyen los planes">
-          <ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-sm">
+          <ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-5 tw:text-body">
             @for (item of data.includedInAllPlans; track item) { <li>@if (expired()) { <ds-icon name="check" [size]="0.875" aria-hidden="true" /> }<span>{{ item }}</span></li> }
           </ul>
         </ds-disclosure>
@@ -368,10 +389,11 @@
 
     @if (helpOpen()) {
       <dialog dsModal class="tw:modal-frame" aria-labelledby="plans-help-title" (dsModalClose)="helpOpen.set(false)">
-        <section class="plans-help">
+        <ds-toast class="console-dialog-toast" />
+        <section class="ds-dialog-surface plans-help">
           <header class="plans-help__header">
             <h2 id="plans-help-title">Condiciones y ayuda</h2>
-            <ds-button type="button" variant="ghost" label="Cerrar ayuda" (click)="helpOpen.set(false)"><ds-icon name="x" /></ds-button>
+            <ds-button class="console-cta-icon" type="button" variant="ghost" label="Cerrar ayuda" (click)="helpOpen.set(false)"><ds-icon name="x" /></ds-button>
           </header>
           <div class="plans-help__body">
             <section>

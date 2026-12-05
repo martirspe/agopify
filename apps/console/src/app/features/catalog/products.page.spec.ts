@@ -1,12 +1,17 @@
+import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { Component, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { DsConfirmService } from '@agopify/ui';
-import { CatalogApiService, type CreateProductPayload, type ProductDto, type UpdateProductPayload } from '../../core/api/catalog-api.service';
+import { CatalogApiService, type CreateProductPayload, type ProductContentPolicy, type ProductDto, type UpdateProductPayload } from '../../core/api/catalog-api.service';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
+import { StoreApiService, type StoreSettingsView } from '../../core/api/store-api.service';
 import { ProductsPage } from './products.page';
+import { ShippingUnitInputDirective } from './shipping-unit-input.directive';
 import { catalogCsv, catalogStock, filterCatalog, type CatalogListState } from './catalog-list';
 
 const product = (id: string): ProductDto => ({
@@ -17,6 +22,61 @@ const product = (id: string): ProductDto => ({
 });
 
 const flushFocus = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+@Component({
+  imports: [ReactiveFormsModule, ShippingUnitInputDirective],
+  template: '<input type="number" [formControl]="measurement" [shippingUnitFactor]="factor()" />',
+})
+class ShippingMeasurementHost {
+  readonly factor = signal(1);
+  readonly measurement = new FormControl<number | null>(2.54, [Validators.min(0), Validators.max(3)]);
+}
+
+describe('shipping measurement units', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('converts the display without changing the saved value or dirty state', () => {
+    const fixture = TestBed.createComponent(ShippingMeasurementHost);
+    fixture.detectChanges();
+    const { factor, measurement } = fixture.componentInstance;
+    const field = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    factor.set(2.54);
+    fixture.detectChanges();
+    expect(field.value).toBe('1');
+    expect(measurement.value).toBe(2.54);
+    expect(measurement.pristine).toBe(true);
+
+    field.value = '2';
+    field.dispatchEvent(new Event('input'));
+    expect(measurement.value).toBe(5.08);
+    expect(measurement.hasError('max')).toBe(true);
+    field.value = '';
+    field.dispatchEvent(new Event('input'));
+    expect(measurement.value).toBeNull();
+  });
+
+  it('converts grams, ounces and pounds without rounding until persistence', () => {
+    const fixture = TestBed.createComponent(ShippingMeasurementHost);
+    const { factor, measurement } = fixture.componentInstance;
+    factor.set(0.001);
+    fixture.detectChanges();
+    const field = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    field.value = '250';
+    field.dispatchEvent(new Event('input'));
+    expect(measurement.value).toBe(0.25);
+    factor.set(0.028349523125);
+    fixture.detectChanges();
+    expect(field.valueAsNumber).toBeCloseTo(8.81849, 4);
+    expect(measurement.value).toBe(0.25);
+
+    factor.set(0.45359237);
+    fixture.detectChanges();
+    expect(field.valueAsNumber).toBeCloseTo(0.551156, 5);
+    field.value = '2';
+    field.dispatchEvent(new Event('input'));
+    expect(measurement.value).toBe(0.90718474);
+  });
+});
 
 describe('set editor round trip', () => {
   beforeEach(() => {
@@ -53,7 +113,7 @@ describe('set editor round trip', () => {
     expect(fixture.nativeElement.querySelector('[formControlName="name"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('input[type="file"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[formControlName="price"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('[formControlName="channelStore"]')).not.toBeNull();
+    expect(page.editorPublicationSummary()).toBe('Sin canales seleccionados');
     expect(page.components()[0]).toEqual({ productId: first.id, quantity: 2 });
     page.updateComponent(0, { productId: second.id, quantity: 3 });
     await page.saveProduct();
@@ -82,6 +142,97 @@ describe('catalog management', () => {
   beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })));
   afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
   const state: CatalogListState = { kind: 'todos', query: '', status: 'todos', publication: 'todos', sort: 'nombre', page: 1, pageSize: 25 };
+
+  it('filters organization values from the catalog and stages additions and removals', async () => {
+    const { page, fixture, api } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const source = { ...product('source'), categories: ['Edición especial', 'Verano'], tags: ['Envío gratis'] };
+    page.products.set([source]);
+    page.openCreate();
+    fixture.detectChanges();
+
+    expect(page.organizationMatches('collection', 'edicion')).toEqual(['Edición especial']);
+    expect(page.organizationMatches('tag', 'envio')).toEqual(['Envío gratis']);
+    const root: HTMLElement = fixture.nativeElement;
+    const panel = root.querySelector<HTMLElement>('#product-collections')!;
+    const trigger = panel.previousElementSibling as HTMLButtonElement;
+    const search = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+    panel.showPopover = vi.fn();
+    panel.hidePopover = vi.fn();
+    vi.spyOn(search, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList);
+    trigger.click();
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(search);
+    search.value = 'edicion';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    const option = panel.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')!;
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(option);
+    option.click();
+    fixture.detectChanges();
+    expect(option.getAttribute('aria-pressed')).toBe('true');
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    trigger.click();
+    fixture.detectChanges();
+    search.value = 'Invierno';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    search.dispatchEvent(enter);
+    fixture.detectChanges();
+    expect(enter.defaultPrevented).toBe(true);
+    expect(page.categoryChips()).toEqual(['Edición especial', 'Invierno']);
+    expect(document.activeElement).toBe(trigger);
+    page.toggleOrganizationValue('tag', 'Envío gratis');
+    expect(page.tags()).toEqual(['Envío gratis']);
+    page.toggleOrganizationValue('tag', 'Envío gratis');
+    expect(page.tags()).toEqual([]);
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it('stages channel selection in the publication dialog until applied', async () => {
+    const { page } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    page.openEdit(product('active'));
+    const original = page.productForm.getRawValue();
+    page.openEditorPublication();
+    page.toggleAllEditorPublicationChannels(true);
+    expect(page.editorPublicationDraft()?.size).toBe(page.publicationChannels().length);
+    expect(page.productForm.getRawValue()).toEqual(original);
+    page.toggleAllEditorPublicationChannels(false);
+    expect(page.editorPublicationDraft()?.size).toBe(0);
+    page.toggleAllEditorPublicationChannels(true);
+    page.applyEditorPublication();
+    expect(page.editorPublicationDraft()).toBeNull();
+    for (const channel of page.publicationChannels()) {
+      expect(page.productForm.controls[channel.field].value).toBe(true);
+    }
+  });
+
+  it('limits new or revised short descriptions while allowing the unchanged legacy value', async () => {
+    const { page, fixture } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const legacy = 'a'.repeat(240);
+    page.openEdit({ ...product('legacy'), descriptionShort: legacy });
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const brief = root.querySelector<HTMLTextAreaElement>('[formControlName="descriptionShort"]')!;
+    expect(root.querySelector('[formControlName="name"]')?.closest('label')?.nextElementSibling).toBe(brief.closest('label'));
+    expect(brief.maxLength).toBe(160);
+    const description = page.productForm.controls.descriptionShort;
+    expect(description.valid).toBe(true);
+    description.setValue('b'.repeat(161));
+    expect(description.hasError('maxlength')).toBe(true);
+    description.setValue('b'.repeat(160));
+    expect(description.valid).toBe(true);
+    page.openCreate();
+    description.setValue(legacy);
+    expect(description.hasError('maxlength')).toBe(true);
+  });
 
   it('closes search filters when focus moves to another toolbar menu', async () => {
     const { page, fixture } = await setup();
@@ -112,7 +263,9 @@ describe('catalog management', () => {
 
     const view = fixture.nativeElement as HTMLElement;
     expect(page.visibleProducts().map(item => item.id)).toEqual(['active']);
-    const heading = view.querySelector('.catalog-index-grid[aria-hidden="true"]')!;
+    const mobileLinks = view.querySelectorAll('#products-header-more a[role="menuitem"]');
+    expect(Array.from(mobileLinks, link => link.textContent?.trim())).toEqual(['Importar catálogo', 'Inventario']);
+    const heading = view.querySelector('.console-catalog-grid[aria-hidden="true"]')!;
     expect([...heading.querySelectorAll('span')].map(cell => cell.textContent?.trim())).toEqual(['Producto', 'Categoría', 'Estado', 'Inventario', 'Precio']);
     expect(view.textContent).not.toMatch(/\d+ resultados? de \d+/);
     view.querySelector<HTMLButtonElement>('button[aria-label="Mover Categoría"]')!
@@ -173,18 +326,25 @@ describe('catalog management', () => {
     expect(csv).toContain('100.00');
   });
 
-  async function setup() {
+  async function setup(reply = vi.fn(async () => ({ text: '', status: '' }))) {
+    const store = { get: vi.fn<() => Promise<StoreSettingsView>>().mockRejectedValue(new Error('Tienda no disponible')) };
     const params = new BehaviorSubject(convertToParamMap({ pagina: '99', porPagina: '25' }));
     const navigate = vi.fn(async () => true);
     const api = {
       list: async () => [],
       listCollections: async () => [],
       categories: async () => [],
+      categoryById: vi.fn(),
+      getContentPolicy: vi.fn<() => Promise<ProductContentPolicy | null>>(),
+      updateContentPolicy: vi.fn<() => Promise<ProductContentPolicy | null>>(),
+      getById: vi.fn<(id: string) => Promise<ProductDto>>(),
       create: vi.fn(async (_payload: CreateProductPayload) => product('saved')),
       update: vi.fn(async (id: string, payload: UpdateProductPayload) => ({ ...product(id), status: payload.status ?? 'ACTIVE' })),
     };
     TestBed.configureTestingModule({ imports: [ProductsPage], providers: [
       { provide: CatalogApiService, useValue: api },
+      { provide: StoreApiService, useValue: store },
+      { provide: ConsoleAssistantApiService, useValue: { reply } },
       { provide: AuthApiService, useValue: { isManager: () => true } },
       { provide: IntegrationsStateService, useValue: { isActive: () => true } },
       { provide: DsConfirmService, useValue: { confirm: async () => true } },
@@ -192,8 +352,352 @@ describe('catalog management', () => {
       { provide: Router, useValue: { navigate } },
     ] });
     const fixture = TestBed.createComponent(ProductsPage); fixture.detectChanges(); await fixture.whenStable();
-    return { page: fixture.componentInstance, fixture, params, navigate, api };
+    return { page: fixture.componentInstance, fixture, params, navigate, api, store };
   }
+
+  it('shows the storefront link only for a publicly available store and a published product', async () => {
+    const { page, fixture, store } = await setup();
+    const item = { ...product('visible'), isPublishedOnStore: true };
+    const url = 'https://demo.example.test';
+    for (const [status, publiclyAvailable, visible] of [
+      ['DRAFT', false, false],
+      ['PUBLISHED', false, false],
+      ['PUBLISHED', true, true],
+    ] as const) {
+      store.get.mockResolvedValue({ url, storefront: { status }, availability: { public: publiclyAvailable } } as StoreSettingsView);
+      page.openEdit(item);
+      await flushFocus();
+      page.products.set([item]);
+      fixture.detectChanges();
+      expect(page.editedProductUrl()).toBe(visible ? url + '/producto/visible' : null);
+    }
+  });
+
+  it('applies the last external value only after pending product edits are resolved', async () => {
+    const { page, fixture, api } = await setup();
+    const original = product('synced');
+    const policy: ProductContentPolicy = {
+      sourceName: 'Tienda externa', sourceVersion: '2026-10-06', lastSyncedAt: '2026-10-06', defaultMode: 'preserve',
+      fields: [{ field: 'name', mode: 'inherit', sourceAvailable: true, sourceValue: 'Título externo', archivedLocalAvailable: false }],
+    };
+    api.getContentPolicy.mockResolvedValue(policy);
+    api.updateContentPolicy.mockResolvedValue(policy);
+    api.getById.mockResolvedValue({ ...original, name: 'Título externo' });
+    page.openEdit(original);
+    await page.openContentPolicy();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Título externo');
+    page.productForm.controls.name.markAsDirty();
+    await page.setContentFieldMode('name', 'source');
+    expect(api.updateContentPolicy).not.toHaveBeenCalled();
+    page.openEdit(original);
+    await page.openContentPolicy();
+    await page.setContentFieldMode('name', 'source');
+    expect(api.updateContentPolicy).toHaveBeenCalledWith(original.id, {
+      field: 'name', mode: 'source', productVersion: original.updatedAt, sourceVersion: policy.sourceVersion,
+    });
+    expect(page.productForm.controls.name.value).toBe('Título externo');
+  });
+
+  it('stages channel changes, supports cancel, and applies only after confirmation', async () => {
+    const { page, fixture } = await setup();
+    page.openCreate();
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    const manage = root.querySelector<HTMLButtonElement>('button[aria-label="Gestionar publicación"]')!;
+    expect(manage.disabled).toBe(true);
+    expect(root.textContent).toContain('Sin publicar');
+
+    page.productForm.controls.status.setValue('ACTIVE');
+    fixture.detectChanges();
+    expect(manage.disabled).toBe(false);
+    manage.click();
+    fixture.detectChanges();
+    const modalButton = (name: string) =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('dialog button')).find(button => button.textContent?.trim() === name)!;
+    const whatsapp = () => Array.from(root.querySelectorAll<HTMLInputElement>('dialog input[type="checkbox"]'))
+      .find(input => input.labels?.[0]?.textContent?.trim() === 'WhatsApp')!;
+    expect(modalButton('Aplicar').disabled).toBe(true);
+    whatsapp().click();
+    fixture.detectChanges();
+    expect(page.productForm.controls.channelWhatsapp.value).toBe(false);
+    modalButton('Cancelar').click();
+    fixture.detectChanges();
+    expect(page.editorPending()).toBe(false);
+
+    manage.click();
+    fixture.detectChanges();
+    expect(whatsapp().checked).toBe(false);
+    whatsapp().click();
+    fixture.detectChanges();
+    modalButton('Aplicar').click();
+    fixture.detectChanges();
+    expect(page.editorPending()).toBe(true);
+    expect(root.querySelector('aside p[aria-live="polite"]')?.textContent).toBe('WhatsApp');
+
+    page.productForm.controls.status.setValue('DRAFT');
+    fixture.detectChanges();
+    expect(manage.disabled).toBe(true);
+    expect(page.productForm.controls.channelWhatsapp.value).toBe(true);
+    expect(root.querySelector('aside p[aria-live="polite"]')?.textContent).toBe('Sin publicar');
+  });
+
+  it('calculates gross margin from the selling price and cost, including sales below cost', async () => {
+    const { page } = await setup();
+    page.openCreate();
+    page.productForm.patchValue({ price: 80, cost: 100, currency: 'PEN' });
+    expect(page.priceMargin()).toEqual({ profit: page.formatPrice(-2000, 'PEN'), margin: '-25%' });
+    page.productForm.controls.price.setValue(0);
+    expect(page.priceMargin()).toBeNull();
+  });
+
+  it('groups optional pricing fields in the creation editor', async () => {
+    const { page, fixture } = await setup();
+    page.openCreate();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const price = root.querySelector<HTMLInputElement>('input[formcontrolname="price"]');
+    const cost = root.querySelector<HTMLInputElement>('input[formcontrolname="cost"]');
+    const disclosure = cost?.closest('details');
+    expect(price?.closest('details')).toBeNull();
+    expect(disclosure?.open).toBe(false);
+    const summary = disclosure!.querySelector('summary')!;
+    expect(summary.textContent).toContain('Precios adicionales');
+    summary.focus();
+    summary.click();
+    expect(disclosure?.open).toBe(true);
+    expect(document.activeElement).toBe(summary);
+    expect(disclosure?.querySelector('input[formcontrolname="compareAtPrice"]')).not.toBeNull();
+    expect(disclosure?.querySelector('input[formcontrolname="taxable"]')).not.toBeNull();
+    summary.click();
+    expect(disclosure?.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+  });
+
+  it('toggles stock tracking and adjusts the tracked quantity without losing it', async () => {
+    const { page, fixture } = await setup();
+    page.openCreate();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const tracking = root.querySelector<HTMLInputElement>('input[aria-label="Seguimiento de inventario"]')!;
+    const quantity = root.querySelector<HTMLElement>('#product-stock-quantity')!;
+    const add = root.querySelector<HTMLButtonElement>('button[aria-label="Sumar una unidad"]')!;
+    const subtract = root.querySelector<HTMLButtonElement>('button[aria-label="Restar una unidad"]')!;
+
+    if (!tracking.checked) tracking.click();
+    fixture.detectChanges();
+    expect(quantity.hidden).toBe(false);
+    expect(subtract.disabled).toBe(true);
+    add.click();
+    fixture.detectChanges();
+    expect(page.productForm.controls.stockQty.value).toBe(1);
+    expect(page.editorPending()).toBe(true);
+
+    tracking.click();
+    fixture.detectChanges();
+    expect(quantity.hidden).toBe(true);
+    expect(page.productForm.controls.stockUnlimited.value).toBe(true);
+    tracking.click();
+    fixture.detectChanges();
+    expect(page.productForm.controls.stockQty.value).toBe(1);
+    subtract.click();
+    fixture.detectChanges();
+    expect(page.productForm.controls.stockQty.value).toBe(0);
+  });
+
+  it('shows the search preview before editing and updates it with the SEO title', async () => {
+    const { page, fixture } = await setup();
+    page.openEdit(product('mochila'));
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.textContent).toContain('/producto/mochila');
+    expect(root.querySelector('input[formControlName="seoTitle"]')).toBeNull();
+    Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Editar SEO')!.click();
+    fixture.detectChanges();
+    const title = root.querySelector<HTMLInputElement>('input[formControlName="seoTitle"]')!;
+    title.value = 'Mochila de lona';
+    title.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('ds-form-section[title="Vista previa en buscadores"]')?.textContent).toContain('Mochila de lona');
+  });
+
+  it('previews formatted text safely and applies an assistant draft only on request', async () => {
+    const reply = vi.fn(async () => ({ text: 'Descripción sugerida', status: '' }));
+    const { fixture, page } = await setup(reply);
+    page.openCreate();
+    page.productForm.controls.name.setValue('Mochila de lona');
+    page.setDescriptionContent('<!--agopify:rich-text-->' + '## Material\n- **Lona**\n- <img src=x>\n- [Ficha](/products/mochila)\n- ~~Anterior~~\n- [Inválido](javascript:ejemplo)');
+    fixture.detectChanges();
+    const preview = fixture.nativeElement.querySelector('ds-rich-editor [role="textbox"]') as HTMLElement;
+    expect(preview.querySelector('h3')?.textContent).toBe('Material');
+    expect(preview.querySelector('li strong')?.textContent).toBe('Lona');
+    expect(preview.querySelector('img')).toBeNull();
+    expect(preview.querySelector('a')?.getAttribute('href')).toBe('/products/mochila');
+    expect(preview.querySelectorAll('a')).toHaveLength(1);
+    expect(preview.querySelector('s')?.textContent).toBe('Anterior');
+    expect(preview.textContent).toContain('<img src=x>');
+
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('ds-rich-editor button')) as HTMLButtonElement[];
+    buttons.find(button => button.getAttribute('aria-label') === 'HTML')!.click();
+    fixture.detectChanges();
+    const source = fixture.nativeElement.querySelector('ds-rich-editor textarea') as HTMLTextAreaElement;
+    source.value = '<p><u>Texto editado</u></p>';
+    source.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    const back = Array.from(fixture.nativeElement.querySelectorAll('ds-rich-editor button')) as HTMLButtonElement[];
+    back.find(button => button.getAttribute('aria-label') === 'Edición visual')!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('ds-rich-editor [role="textbox"] u')?.textContent).toBe('Texto editado');
+
+    const existing = page.productForm.controls.descriptionFull.value;
+    const root: HTMLElement = fixture.nativeElement;
+    const generateToolbar = root.querySelector<HTMLButtonElement>('ds-rich-editor button[aria-label="Generar texto"]')!;
+    generateToolbar.click();
+    fixture.detectChanges();
+    expect(generateToolbar.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('ds-rich-editor dialog')).toBeNull();
+    const prompt = root.querySelector<HTMLTextAreaElement>('ds-rich-editor #product-description-instruction')!;
+    const generate = root.querySelector<HTMLButtonElement>('.description-assistant__generate')!;
+    expect(generate.disabled).toBe(true);
+    prompt.value = 'Lona con dos bolsillos';
+    prompt.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(generate.disabled).toBe(false);
+    generate.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(reply).toHaveBeenCalledWith(expect.stringContaining('Lona con dos bolsillos'), [], 'products');
+    expect(page.productForm.controls.descriptionFull.value).toBe(existing);
+    Array.from(root.querySelectorAll<HTMLButtonElement>('ds-rich-editor button')).find(button => button.textContent?.trim() === 'Usar texto')!.click();
+    fixture.detectChanges();
+    expect(page.productForm.controls.descriptionFull.value).toBe('Descripción sugerida');
+    expect(page.descriptionSuggestionOpen()).toBe(false);
+  });
+
+  it('shows the block format at the caret and offers all heading levels and a quote', async () => {
+    const { page, fixture } = await setup();
+    page.openCreate();
+    page.setDescriptionContent('<!--agopify:html--><h4>Detalles</h4><blockquote>Una cita</blockquote>');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const editor = root.querySelector<HTMLElement>('ds-rich-editor [contenteditable]')!;
+    const menu = root.querySelector<HTMLElement>('ds-rich-editor #rich-description-block-style')!;
+    const trigger = menu.previousElementSibling as HTMLButtonElement;
+    expect([...menu.querySelectorAll('button')].map(option => option.textContent?.trim())).toEqual([
+      'Párrafo', 'Encabezado 1', 'Encabezado 2', 'Encabezado 3', 'Encabezado 4',
+      'Encabezado 5', 'Encabezado 6', 'Cita en bloque',
+    ]);
+    const selection = document.getSelection()!;
+    for (const [tag, label] of [['h4', 'Encabezado 4'], ['blockquote', 'Cita en bloque']]) {
+      selection.collapse(editor.querySelector(tag)!.firstChild, 0);
+      editor.dispatchEvent(new Event('keyup'));
+      fixture.detectChanges();
+      expect(trigger.getAttribute('aria-label')).toBe('Estilo de párrafo: ' + label);
+      expect(menu.querySelector('[aria-current="true"]')?.getAttribute('data-format')).toBe(tag);
+    }
+  });
+
+  it('uses editor panels to browse categories and toggle their metafields without submitting', async () => {
+    const { page, fixture, api } = await setup();
+    const parent = { id: 'clothing', name: 'Ropa', kind: 'PRODUCT' as const, parentId: null, path: [], attributes: [], hasChildren: true };
+    const child = {
+      ...parent, id: 'shirts', name: 'Camisas', parentId: parent.id, hasChildren: false,
+      attributes: [{ key: 'color', name: 'Color', required: true, values: ['Azul', 'Verde'] }],
+    };
+    api.categoryById.mockResolvedValue(child);
+    page.openCreate();
+    page.categories.set([parent, child]);
+    fixture.detectChanges();
+    const view = fixture.nativeElement as HTMLElement;
+    const setupPanel = (id: string) => {
+      const panel = view.querySelector<HTMLElement>('#' + id)!;
+      const trigger = panel.previousElementSibling as HTMLButtonElement;
+      const search = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+      let open = false;
+      panel.showPopover = () => { open = true; };
+      panel.hidePopover = () => { open = false; };
+      const matches = panel.matches.bind(panel);
+      vi.spyOn(panel, 'matches').mockImplementation(selector => selector === ':popover-open' ? open : matches(selector));
+      vi.spyOn(search, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList);
+      trigger.click();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(search);
+      return { panel, trigger, search };
+    };
+
+    const categories = setupPanel('product-category');
+    categories.panel.querySelector<HTMLButtonElement>('button[aria-label="Ver subcategorías de Ropa"]')!.click();
+    fixture.detectChanges();
+    const shirts = [...categories.panel.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Camisas')!;
+    shirts.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.categoryId()).toBe(child.id);
+    expect(categories.trigger.getAttribute('aria-expanded')).toBe('false');
+
+    const color = setupPanel('product-attribute-color');
+    color.panel.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')!.click();
+    fixture.detectChanges();
+    expect(page.attributeValues()['color']).toEqual(['Azul']);
+    expect(color.trigger.getAttribute('aria-expanded')).toBe('true');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    color.search.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    color.search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(color.trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(color.trigger);
+  });
+
+  it('adds, edits and removes product metafields in the product draft', async () => {
+    const { page, fixture, api } = await setup();
+    page.openEdit({ ...product('mochila'), metafields: [{ namespace: 'catalog', key: 'material', value: 'Lona' }] });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const section = [...root.querySelectorAll('ds-form-section')]
+      .find(item => item.querySelector('h2')?.textContent === 'Metacampos del producto')!;
+    const add = section.querySelector<HTMLButtonElement>('button')!;
+    expect(section.querySelector<HTMLInputElement>('input')?.value).toBe('material');
+
+    add.focus();
+    add.click();
+    fixture.detectChanges();
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-labelledby="product-metafield-title"]')!;
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(root.contains(dialog)).toBe(false);
+    expect(document.activeElement).toBe(add);
+    expect(page.productMetafields()).toHaveLength(1);
+
+    add.click();
+    fixture.detectChanges();
+    const form = root.querySelector<HTMLFormElement>('dialog[aria-labelledby="product-metafield-title"] form')!;
+    const [key, value] = form.querySelectorAll('input');
+    key.value = '!!!';
+    value.value = 'Limpiar con un paño';
+    const submit = () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    submit();
+    fixture.detectChanges();
+    expect(form.querySelector('[role="alert"]')).not.toBeNull();
+    key.value = 'Guía de cuidado';
+    submit();
+    fixture.detectChanges();
+    expect(page.productMetafields()).toEqual([
+      { namespace: 'catalog', key: 'material', value: 'Lona' },
+      { key: 'guia_de_cuidado', value: 'Limpiar con un paño' },
+    ]);
+
+    const updatedValue = section.querySelectorAll('input')[3];
+    updatedValue.value = 'Lavar a mano';
+    updatedValue.dispatchEvent(new Event('input', { bubbles: true }));
+    section.querySelector<HTMLButtonElement>('button[aria-label="Quitar metacampo material"]')!.click();
+    expect(page.productMetafields()).toEqual([{ key: 'guia_de_cuidado', value: 'Lavar a mano' }]);
+    expect(page.editorPending()).toBe(true);
+    expect(api.update).not.toHaveBeenCalled();
+  });
 
   it('selects visible rows without opening the editor and keeps failures selected after an archive', async () => {
     const { page, fixture, params, api } = await setup();
@@ -288,6 +792,45 @@ describe('catalog management', () => {
     });
   });
 
+  it('opens a blank product from the editing menu and saves it as a new record', async () => {
+    const { page, api, fixture } = await setup();
+    const original = product('original');
+    page.openEdit(original);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const action = [...root.querySelectorAll<HTMLButtonElement>('#product-editor-more [role="menuitem"]')]
+      .find(button => button.textContent?.trim() === 'Agregar producto')!;
+    action.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(page.editingId()).toBeNull();
+    expect(page.productForm.getRawValue()).toMatchObject({
+      name: '', handle: '', status: 'DRAFT', channelStore: false, channelWhatsapp: false, channelInstagram: false,
+    });
+    expect(api.create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(root.querySelector('input[formControlName="name"]'));
+    page.productForm.patchValue({ name: 'Producto nuevo', handle: 'nuevo', descriptionShort: 'Descripción del producto nuevo', price: 25 });
+    await page.saveProduct();
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Producto nuevo', status: 'DRAFT' }));
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps the current draft when creating another product is canceled', async () => {
+    const { page } = await setup();
+    const confirm = vi.spyOn(TestBed.inject(DsConfirmService), 'confirm')
+      .mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    page.openEdit(product('original'));
+    page.productForm.controls.name.setValue('Nombre editado');
+    page.productForm.controls.name.markAsDirty();
+    await page.createAfterEditing();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ cancelLabel: 'Seguir editando' }));
+    expect(page.editingId()).toBe('original');
+    expect(page.productForm.controls.name.value).toBe('Nombre editado');
+    await page.createAfterEditing();
+    expect(page.editingId()).toBeNull();
+    expect(page.productForm.controls.name.value).toBe('');
+  });
+
   it('duplicates a published product as an unpublished draft with a distinct handle', async () => {
     const { page, api } = await setup();
     await vi.waitFor(() => expect(page.loading()).toBe(false));
@@ -360,6 +903,28 @@ describe('catalog management', () => {
     expect(api.create).not.toHaveBeenCalled(); expect(page.editorOpen()).toBe(true);
   });
 
+  it('adds a catalog photo once and opens the inspector for the cover at index zero', async () => {
+    const { page, fixture } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const photo = { id: 'photo', url: 'https://example.test/photo.webp', kind: 'image', alt: 'Cerámica', caption: null, sortOrder: 0 };
+    page.products.set([{ ...product('one'), media: [photo] }, { ...product('two'), media: [photo] }]);
+    page.openCreate();
+    page.openMediaLibrary();
+    page.mediaLibrarySearch.set('ceramica');
+    expect(page.mediaLibrary()).toHaveLength(1);
+    page.toggleLibraryPhoto(photo.url, true);
+    page.mediaLibrarySearch.set('sin coincidencias');
+    expect(page.mediaLibrary()).toHaveLength(0);
+    page.applyLibraryPhotos();
+    expect(page.media()).toEqual([{ url: photo.url, kind: 'image', alt: 'Cerámica', caption: '' }]);
+    page.openMediaLibrary();
+    expect(page.mediaLibrary()).toHaveLength(0);
+    page.mediaLibrarySelection.set(null);
+    page.selectMedia(0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('input[aria-label="Texto alternativo"]').value).toBe('Cerámica');
+  });
+
   it('shows a drop target while reordering media and clears it after moving the image', async () => {
     const { page } = await setup();
     page.media.set([
@@ -378,6 +943,30 @@ describe('catalog management', () => {
     expect(page.mediaDropTargetIndex()).toBeNull();
   });
 
+  it('keeps unsaved products open when going back and directs focus to Save', async () => {
+    const { page, fixture } = await setup();
+    const original = product('pending');
+    page.products.set([original]);
+    page.openEdit(original);
+    page.productForm.controls.name.markAsDirty();
+    page.productForm.controls.name.setValue('Nombre pendiente');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const back = root.querySelector<HTMLButtonElement>('button[aria-label="Volver a productos"]')!;
+    const save = root.querySelector<HTMLButtonElement>('ds-save-bar button[type="submit"]');
+    back.click();
+    fixture.detectChanges();
+    expect(page.editorOpen()).toBe(true);
+    expect(page.productForm.controls.name.value).toBe('Nombre pendiente');
+    expect(document.activeElement).toBe(save);
+    expect(page.canLeaveEditor()).toBe(false);
+    page.discardEditorChanges();
+    fixture.detectChanges();
+    expect(page.canLeaveEditor()).toBe(true);
+    back.click();
+    expect(page.editorOpen()).toBe(false);
+  });
+
   it('shows a top contextual save bar only when dirty and discard restores the loaded product', async () => {
     const { page, fixture } = await setup();
     const saved = product('p-1');
@@ -390,7 +979,7 @@ describe('catalog management', () => {
     expect(header?.textContent ?? '').toContain('Productos');
     expect(header?.querySelector('ds-menu [role="menuitem"][data-danger]')?.textContent).toContain('Eliminar producto');
     expect(fixture.nativeElement.querySelector('.ds-page-header__back')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.publish-danger')?.textContent).toContain('Eliminar producto');
+    expect(fixture.nativeElement.querySelector('.publish-danger')).toBeNull();
     page.productForm.controls.name.setValue('Nombre editado');
     page.productForm.controls.name.markAsDirty();
     fixture.detectChanges();
@@ -469,6 +1058,30 @@ describe('catalog management', () => {
     expect(page.visibleProducts()).toEqual([]); expect(page.listStart()).toBe(0);
   });
 
+  it('expands visible groups and applies a group price only to its combinations', async () => {
+    const { page } = await setup();
+    page.openCreate();
+    page.toggleVariants(true);
+    page.updateAxis(0, { name: 'Color', values: 'Negro, Blanco' });
+    page.addAxis();
+    page.updateAxis(1, { name: 'Talla', values: 'S, M' });
+    page.generateVariants();
+
+    expect(page.variantGroupsOpen().size).toBe(0);
+    page.toggleAllVariantGroups();
+    expect(page.allVariantGroupsOpen()).toBe(true);
+    page.toggleAllVariantGroups();
+    expect(page.variantGroupsOpen().size).toBe(0);
+
+    const group = page.variantGroups().find(group => group.key === 'Negro')!;
+    const input = document.createElement('input');
+    input.value = '12,5';
+    page.commitVariantPrice(group.indexes, input, group.price);
+    expect(input.value).toBe('12,50');
+    expect(page.variantDrafts().filter(variant => variant.price === 12.5)).toHaveLength(2);
+    expect(group.indexes.every(index => !page.variantDrafts()[index].priceInherited)).toBe(true);
+  });
+
   it('regroups by any option without modifying prices, stock, identity or photos, including rows on later pages', async () => {
     const { page } = await setup();
     page.openCreate(); page.toggleVariants(true);
@@ -490,5 +1103,39 @@ describe('catalog management', () => {
     expect(page.variantDrafts()[0]).toMatchObject({ id: 'saved', price: 125, stockQty: 4, imageUrl: 'https://assets.example.test/negro.webp' });
     page.updateAxis(0, { name: 'Acabado' }); page.generateVariants();
     expect(page.variantDrafts()[0]).toMatchObject({ id: 'saved', price: 125, stockQty: 4 });
+  });
+});
+
+describe('product shipping editor', () => {
+  afterEach(() => { TestBed.resetTestingModule(); });
+  function setup() {
+    const pack = { id: 'box', name: 'Caja', lengthMm: 220, widthMm: 137, heightMm: 42, weightGrams: 100, isDefault: true };
+    const api = { list: vi.fn(async () => []), categories: vi.fn(async () => []), listCollections: vi.fn(async () => []), shippingPackages: vi.fn(async () => [pack]), saveShippingPackage: vi.fn(async () => pack), removeShippingPackage: vi.fn(async () => ({})), update: vi.fn(async () => product('p')) };
+    TestBed.configureTestingModule({ imports: [ProductsPage], providers: [
+      { provide: CatalogApiService, useValue: api }, { provide: IntegrationsStateService, useValue: { isActive: () => true } },
+      { provide: AuthApiService, useValue: { isManager: () => true } }, { provide: DsConfirmService, useValue: { confirm: async () => true } },
+      { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } }, { provide: Router, useValue: { navigate: async () => true } },
+    ] });
+    const page = TestBed.createComponent(ProductsPage).componentInstance;
+    return { page, api, pack };
+  }
+  it('hydrates package and origin and resets them for a new product', () => {
+    const {page} = setup(); page.openEdit({...product('p'), shippingPackageId:'box', countryOfOrigin:'PE'});
+    expect(page.productForm.controls.shippingPackageId.value).toBe('box');
+    expect(page.productForm.controls.countryOfOrigin.value).toBe('PE');
+    page.openCreate(); expect(page.productForm.controls.shippingPackageId.value).toBe(''); expect(page.productForm.controls.countryOfOrigin.value).toBe('');
+  });
+  it('converts package dimensions to millimetres and mass to grams and selects the saved package', async () => {
+    const {page, api} = setup(); page.openShippingPackage();
+    page.shippingPackageForm.setValue({name:'Caja',length:22,width:13.7,height:4.2,weight:0.1,isDefault:true});
+    await page.saveShippingPackage();
+    expect(api.saveShippingPackage).toHaveBeenCalledWith({name:'Caja',lengthMm:220,widthMm:137,heightMm:42,weightGrams:100,isDefault:true}, undefined);
+    expect(page.productForm.controls.shippingPackageId.value).toBe('box');
+    expect(page.productForm.dirty).toBe(true);
+  });
+  it('keeps the package form open on API failure without losing input', async () => {
+    const {page, api} = setup(); api.saveShippingPackage.mockRejectedValueOnce(new Error('offline'));
+    page.openShippingPackage(); page.shippingPackageForm.setValue({name:'Caja',length:22,width:13.7,height:4.2,weight:0.1,isDefault:false});
+    await page.saveShippingPackage(); expect(page.shippingPackageDialog()).toBe('create'); expect(page.shippingPackageForm.controls.name.value).toBe('Caja'); expect(page.shippingPackageError()).toBeTruthy(); expect(page.shippingPackageBusy()).toBe(false);
   });
 });

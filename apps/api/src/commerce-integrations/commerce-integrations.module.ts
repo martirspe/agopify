@@ -29,6 +29,6 @@ import { PlatformRegistryService } from './platform-registry.service';
     CommerceWebhookService,
     CommerceIntegrationsService,
   ],
-  exports: [CommerceIntegrationsService, PlatformRegistryService],
+  exports: [CommerceIntegrationsService, CommerceSyncService, PlatformRegistryService],
 })
 export class CommerceIntegrationsModule {}

@@ -1,11 +1,11 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { DsConfirmDialogComponent } from '@agopify/ui';
+import { DsConfirmDialogComponent, DsToastComponent } from '@agopify/ui';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, DsConfirmDialogComponent],
-  template: `<router-outlet /><ds-confirm-dialog />`,
+  imports: [RouterOutlet, DsConfirmDialogComponent, DsToastComponent],
+  template: `<router-outlet /><ds-confirm-dialog /><ds-toast class="console-toast-host" />`,
   styles: `
     :host {
       display: block;

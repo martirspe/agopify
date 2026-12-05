@@ -5,8 +5,9 @@ import { normalizeText } from './conversation-context';
 
 /** How the order's delivery is settled before the payment link. */
 export type DeliveryPlan =
-  /** The business configured no delivery mode: no shipping is charged, delivery is coordinated in the chat. */
+  /** The business has no configured delivery mode. */
   | { kind: 'none' }
+  | { kind: 'unavailable'; place: UbigeoDistrict; pickupAddress: string | null; pickupAvailable: boolean }
   | { kind: 'quote'; charge: ShippingCharge; place: UbigeoDistrict | null; address: string | null; pickupAddress: string | null }
   /** The district is still needed; `candidates` lists same-name districts when the buyer's was ambiguous. */
   | { kind: 'ask'; pickupAddress: string | null; candidates: UbigeoDistrict[] };
@@ -28,6 +29,7 @@ const DISTRICT_NAMES = UBIGEO_DISTRICTS.map((district) => ({
 }));
 
 export function wantsPickup(text: string): boolean {
+  if (/\bno\s+(?:(?:quiero|puedo|voy a|prefiero|me queda bien)\s+)?(?:recojo|recoger|recogerlo|paso a recoger|retiro|retirar)\b/.test(normalizeText(text))) return false;
   return /\b(recojo|recoger|recogerlo|recogerla|recogerlos|paso a recoger|paso por|retiro|retirar|retirarlo|en tienda)\b/.test(
     normalizeText(text),
   );
@@ -47,6 +49,10 @@ export function matchDistrict(
   for (const phrase of ignore) {
     const normalized = words(phrase).trim();
     if (normalized) haystack = haystack.split(` ${normalized} `).join(' ');
+  }
+  if (/\b(?:cercado de lima|lima cercado|lima centro)\b/.test(haystack)) {
+    const lima = UBIGEO_DISTRICTS.find((district) => district.code === '150101');
+    if (lima) return { district: lima, candidates: [] };
   }
   const aliased = withDistrictAliases(haystack);
   if (aliased !== haystack) {
@@ -137,15 +143,13 @@ export function planDelivery(params: {
       : null;
   };
 
-  if (!couriers.length) {
-    return pickupQuote() ?? { kind: 'none' };
-  }
+  const { district, candidates } = matchDistrict(params.text, params.ignore);
+  if (!couriers.length && !district) return pickupQuote() ?? { kind: 'none' };
   if (pickup && wantsPickup(params.text)) {
     const quote = pickupQuote();
     if (quote) return quote;
   }
 
-  const { district, candidates } = matchDistrict(params.text, params.ignore);
   if (!district) {
     return { kind: 'ask', pickupAddress, candidates };
   }
@@ -154,7 +158,7 @@ export function planDelivery(params: {
     .filter((charge): charge is ShippingCharge => Boolean(charge))
     .sort((a, b) => a.cents - b.cents);
   if (!charges.length) {
-    return { kind: 'ask', pickupAddress, candidates: [] };
+    return { kind: 'unavailable', place: district, pickupAddress, pickupAvailable: Boolean(pickup) };
   }
   const address = /\d/.test(params.text) ? params.text.trim().slice(0, MAX_ADDRESS_CHARS) : null;
   return { kind: 'quote', charge: charges[0], place: district, address, pickupAddress };

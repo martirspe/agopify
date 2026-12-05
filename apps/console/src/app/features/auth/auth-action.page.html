@@ -67,12 +67,12 @@
     </div>
   } @else if (mode === 'google') {
     <div class="auth-status" [attr.aria-busy]="busy()">
-      <span class="auth-status__icon"><ds-icon name="lockKeyhole" [size]="1.5" /></span>
       @if (busy()) {
+        <span class="auth-status__icon" aria-hidden="true"><ds-icon name="lockKeyhole" [size]="1.5" /></span>
         <p role="status">Comprobando tu sesión…</p>
       }
       @if (error(); as message) {
-        <p class="auth-alert" role="alert">{{ message }}</p>
+        <ng-container [dsNotify]="message" dsNotifyTone="error" />
         <div class="auth-status__actions">
           <a dsLink routerLink="/auth/login" [queryParams]="loginQuery">Volver a iniciar sesión</a>
         </div>
@@ -80,9 +80,7 @@
     </div>
   } @else if (mode === 'verify' && !hasLink()) {
     @if (error(); as message) {
-      <p class="auth-alert" role="alert">
-        <ds-icon name="circleAlert" /><span>{{ message }}</span>
-      </p>
+      <ng-container [dsNotify]="message" dsNotifyTone="error" />
     }
     @if (verificationChallenge()) {
       <app-auth-code-entry
@@ -127,7 +125,7 @@
           <label for="recovery-email">Correo de tu cuenta</label>
           <span class="auth-input"
             ><span class="auth-input__icon" aria-hidden="true"><ds-icon name="mail" /></span
-            ><input
+            ><input class="tw:console-field"
               id="recovery-email"
               type="email"
               formControlName="email"
@@ -152,7 +150,7 @@
           <label for="reset-password">Nueva contraseña</label>
           <span class="auth-input auth-input--password"
             ><span class="auth-input__icon" aria-hidden="true"><ds-icon name="lockKeyhole" /></span
-            ><input
+            ><input class="tw:console-field"
               id="reset-password"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
@@ -161,7 +159,7 @@
               [attr.aria-invalid]="!!field('password')"
               aria-describedby="reset-password-help" /><button
               type="button"
-              class="auth-input__toggle"
+              class="auth-input__toggle tw:console-icon-button"
               [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
               [attr.aria-pressed]="showPassword()"
               (click)="showPassword.set(!showPassword())"
@@ -187,7 +185,7 @@
           <label for="reset-confirm">Confirma la nueva contraseña</label>
           <span class="auth-input"
             ><span class="auth-input__icon" aria-hidden="true"><ds-icon name="lockKeyhole" /></span
-            ><input
+            ><input class="tw:console-field"
               id="reset-confirm"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="confirm"
@@ -208,9 +206,7 @@
         />
       }
       @if (error(); as message) {
-        <p class="auth-alert" role="alert">
-          <ds-icon name="circleAlert" /><span>{{ message }}</span>
-        </p>
+        <ng-container [dsNotify]="message" dsNotifyTone="error" />
         @if (mode === 'reset') {
           <a dsLink variant="ghost" routerLink="/auth/forgot-password" [queryParams]="loginQuery"
             >Solicitar otro enlace</a
@@ -228,7 +224,7 @@
       </ds-button>
     </form>
   }
-  @if (!success() && !invalidLink() && mode !== 'google') {
+  @if (!success() && !invalidLink() && (mode === 'forgot' || mode === 'reset' || (mode === 'verify' && hasLink()))) {
     <p class="auth-switch" authFooter>
       <a routerLink="/auth/login" [queryParams]="loginQuery"
         ><ds-icon name="arrowLeft" [size]="0.9" />Volver a iniciar sesión</a

@@ -1,6 +1,7 @@
 # Phase 0 — Repository audit (Agopify AI Core)
 
 **Date:** 2026-10-30  
+**Historical snapshot:** Current console and model-provider paths, risks and verification are tracked in the [evolution audit](../architecture/AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md).
 **Authority:** Executable code > this report.  
 **Stack verified:** npm workspaces; `apps/api` NestJS 11 + Fastify + Prisma 6; `apps/web` / `apps/store` Angular 22; PostgreSQL; Redis; optional Qdrant.
 

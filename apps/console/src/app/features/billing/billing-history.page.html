@@ -21,10 +21,21 @@
         </select>
       </ds-select>
     </div>
-    @if (exportError()) { <ds-banner tone="critical">No pudimos descargar el archivo. Vuelve a intentarlo.</ds-banner> }
+    @if (exportError()) { <ng-container [dsNotify]="'No pudimos descargar el archivo. Vuelve a intentarlo.'" dsNotifyTone="error" /> }
     @if (loading()) {
       <div role="status" aria-busy="true" aria-label="Cargando historial de facturación" class="tw:console-list-skeleton">
-        @for (row of [1, 2, 3, 4]; track row) { <div aria-hidden="true"></div> }
+        @for (row of [1, 2, 3, 4]; track row) {
+          <div class="tw:console-skeleton-row" aria-hidden="true">
+            <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
+            <div class="tw:hidden tw:sm:block">
+              <span class="tw:console-skeleton tw:h-2.5 tw:w-16"></span>
+            </div>
+            <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+          </div>
+        }
       </div>
     } @else if (error()) {
       <ds-empty-state title="No pudimos cargar tu facturación" body="Revisa tu conexión y vuelve a intentarlo.">
@@ -39,7 +50,7 @@
       } @else {
         <div class="tw:console-index-table">
           <div class="tw:console-index-heading tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
-            <h2 class="tw:m-0 tw:text-section tw:font-semibold tw:text-foreground">Historial de pagos</h2>
+            <h2 class="tw:m-0 tw:text-section tw:font-medium tw:text-foreground">Historial de pagos</h2>
             <span class="tw:text-caption tw:text-muted" role="status">{{ data.total }} registros · Página {{ data.page }} de {{ pages() }}</span>
           </div>
           <ul class="tw:m-0 tw:list-none tw:p-0">

@@ -55,12 +55,12 @@ import { DsConfirmService } from './ds-confirm.service';
       max-width: none;
       padding: 0;
       border: var(--ds-border-width) solid var(--ds-overlay-border);
-      border-radius: var(--ds-radius-lg);
-      box-shadow: var(--ds-shadow-overlay);
+      border-radius: var(--ds-dialog-radius, var(--ds-radius-lg));
+      box-shadow: var(--ds-dialog-shadow, var(--ds-shadow-overlay));
       background: var(--ds-color-surface);
       color: var(--ds-color-text-primary);
       font-family: var(--ds-font-ui);
-      animation: ds-confirm-rise var(--ds-motion-base) var(--ds-ease-out);
+
     }
 
     .ds-confirm::backdrop {
@@ -71,7 +71,7 @@ import { DsConfirmService } from './ds-confirm.service';
       display: grid;
       grid-template-columns: auto 1fr;
       gap: var(--ds-space-4);
-      padding: var(--ds-space-6);
+      padding: var(--ds-dialog-padding, var(--ds-space-6));
     }
 
     .ds-confirm__icon {
@@ -116,6 +116,10 @@ import { DsConfirmService } from './ds-confirm.service';
       .ds-confirm__actions {
         flex-direction: column-reverse;
       }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .ds-confirm { animation: ds-confirm-rise var(--ds-motion-base) var(--ds-ease-out); }
     }
 
     @keyframes ds-confirm-rise {

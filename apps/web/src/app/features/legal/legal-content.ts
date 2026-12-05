@@ -73,7 +73,7 @@ const identity = table(
 
 const processors: Inline[][] = [
   ['Amazon Web Services', 'Guardar y servir las imágenes del catálogo y de las tiendas; enviar correos de pedidos', 'Imágenes, correo del comprador y detalle del pedido', 'Estados Unidos'],
-  ['OpenAI', 'Redactar las respuestas del asistente Ago Atención y los textos e imágenes del editor de la tienda', 'Mensajes de la conversación, datos del catálogo e instrucciones del negocio', 'Estados Unidos'],
+  ['OpenAI', 'Redactar las respuestas del asistente Ago y los textos e imágenes del editor de la tienda', 'Mensajes de la conversación, datos del catálogo e instrucciones del negocio', 'Estados Unidos'],
   ['Meta (WhatsApp e Instagram)', 'Recibir y enviar los mensajes de los canales que el negocio conecta', 'Número o usuario y contenido de los mensajes', 'Estados Unidos y otros países'],
   ['Cloudflare', 'DNS, dominios propios de las tiendas y verificación contra bots', 'Dirección IP y datos técnicos del navegador', 'Estados Unidos y otros países'],
   ['Proveedor de servidores en la nube', 'Alojar la plataforma y su base de datos', 'Todos los datos de la plataforma, cifrados en tránsito', MISSING],
@@ -82,12 +82,12 @@ const processors: Inline[][] = [
 const terms: LegalDoc = {
   slug: 'terminos',
   title: 'Términos y Condiciones',
-  description: `Condiciones de uso de ${brand} para negocios: Ago Atención, consola y tienda web.`,
+  description: `Condiciones de uso de ${brand} para negocios: Ago, consola y tienda web.`,
   summary: [
     [`${brand} es un servicio de ${owner} que te da un vendedor con inteligencia artificial para WhatsApp e Instagram, una consola y una tienda web para tu negocio.`],
     ['Tú eres el vendedor frente a tus clientes: decides tus precios, tu stock y tus envíos, y respondes por tus productos.'],
     ['Pagas tu plan por adelantado. No hay contratos ni cobros automáticos; si no renuevas, el servicio se detiene al vencer.'],
-    ['El asistente Ago Atención trabaja con tu catálogo, pero puede equivocarse: revisa su configuración y supervisa tus conversaciones.'],
+    ['El asistente Ago trabaja con tu catálogo, pero puede equivocarse: revisa su configuración y supervisa tus conversaciones.'],
     ['Si algo sale mal, escríbenos a ', email, ' o usa nuestro ', book, '.'],
   ],
   sections: [
@@ -96,7 +96,7 @@ const terms: LegalDoc = {
       id: 'aceptacion',
       title: 'Objeto, aceptación y versión aplicable',
       blocks: [
-        p(`Estos términos regulan el uso de ${brand}, su consola, el asistente Ago Atención, la tienda web y los demás servicios que ofrecemos a negocios. Forman un solo contrato con la `, billingLink, ', la ', useLink, ', el ', dataLink, ' y la ', privacyLink, '.'),
+        p(`Estos términos regulan el uso de ${brand}, su consola, el asistente Ago, la tienda web y los demás servicios que ofrecemos a negocios. Forman un solo contrato con la `, billingLink, ', la ', useLink, ', el ', dataLink, ' y la ', privacyLink, '.'),
         p('Al crear tu cuenta o aceptar una invitación marcas que los aceptas. La aceptación por medios electrónicos tiene plena validez conforme a los artículos 141 y 1374 del Código Civil, modificados por la Ley N.° 27291. Guardamos la fecha y la versión que aceptaste.'),
       ],
     },
@@ -109,7 +109,7 @@ const terms: LegalDoc = {
           [strong('Negocio o tú: '), 'la persona natural o jurídica que crea la cuenta y contrata un plan.'],
           [strong('Equipo: '), 'las personas que el Negocio invita a su consola como dueño, administrador o asesor.'],
           [strong('Comprador: '), 'la persona que conversa con el Negocio o le compra por sus canales o su tienda.'],
-          [strong('Ago Atención: '), 'el asistente que responde a los Compradores en nombre del Negocio.'],
+          [strong('Ago: '), 'el asistente de Agopify. En los canales del Negocio, responde a los Compradores en nombre del Negocio.'],
           [strong('Tienda: '), 'la tienda web del Negocio, en un subdominio de la plataforma o en su dominio propio.'],
         ),
       ],
@@ -126,18 +126,18 @@ const terms: LegalDoc = {
       id: 'servicio',
       title: 'El servicio',
       blocks: [
-        p('Según tu plan, la plataforma te permite conectar WhatsApp e Instagram, cargar tu catálogo, configurar tu asistente Ago Atención, atender conversaciones, registrar pedidos, cobrar con Mercado Pago, publicar tu Tienda y ver métricas. Las funciones y los límites de cada plan se muestran en la página de planes y en tu consola.'),
+        p('Según tu plan, la plataforma te permite conectar WhatsApp e Instagram, cargar tu catálogo, configurar tu asistente Ago, atender conversaciones, registrar pedidos, cobrar con Mercado Pago, publicar tu Tienda y ver métricas. Las funciones y los límites de cada plan se muestran en la página de planes y en tu consola.'),
         p('Mejoramos la plataforma de forma continua. Podemos cambiar o retirar funciones siempre que no reduzcamos de forma sustancial lo que incluye tu plan durante el periodo que ya pagaste.'),
       ],
     },
     {
       id: 'vendedor-ia',
-      title: 'Ago Atención',
+      title: 'Ago',
       blocks: [
-        p('El asistente Ago Atención responde con la información de tu catálogo, tus envíos y la configuración que tú defines. Está diseñado para no inventar precios, stock ni costos de envío y para avisar al Comprador cuando un dato no está disponible.'),
-        p('Aun así, la inteligencia artificial puede cometer errores o interpretar mal un mensaje. Por eso debes mantener tu catálogo actualizado, probar tu asistente antes de activarlo y supervisar tus conversaciones. Puedes pausar el asistente Ago Atención en una conversación con el control «Pausar IA» de la bandeja; seguirá pausado hasta que lo reactives.'),
+        p('El asistente Ago responde con la información de tu catálogo, tus envíos y la configuración que tú defines. Está diseñado para no inventar precios, stock ni costos de envío y para avisar al Comprador cuando un dato no está disponible.'),
+        p('Aun así, la inteligencia artificial puede cometer errores o interpretar mal un mensaje. Por eso debes mantener tu catálogo actualizado, probar tu asistente antes de activarlo y supervisar tus conversaciones. Puedes pausar el asistente Ago en una conversación con el control «Pausar IA» de la bandeja; seguirá pausado hasta que lo reactives.'),
         p('Las respuestas se redactan con proveedores de inteligencia artificial, como OpenAI. Si llegas al límite de respuestas con IA de tu plan, el vendedor sigue respondiendo con respuestas básicas de tu catálogo.'),
-        p('No configures al asistente Ago Atención para negar que es un asistente automático cuando un Comprador lo pregunte, ni para pedir datos sensibles, como información de salud, claves o datos completos de tarjetas.'),
+        p('No configures al asistente Ago para negar que es un asistente automático cuando un Comprador lo pregunte, ni para pedir datos sensibles, como información de salud, claves o datos completos de tarjetas.'),
       ],
     },
     {
@@ -213,7 +213,7 @@ const terms: LegalDoc = {
       title: 'Suspensión, cierre y fin del servicio',
       blocks: [
         p('Puedes dejar de usar la plataforma cuando quieras: como no hay cobros automáticos, basta con no renovar. Para cerrar tu cuenta y pedir que eliminemos tus datos, escríbenos a ', email, ' desde el correo de la cuenta del dueño.'),
-        p('Podemos suspender el asistente Ago Atención, la Tienda o la cuenta si incumples estos términos o la Política de Uso Aceptable. Te avisaremos antes y te daremos un plazo razonable para corregirlo, salvo que exista un riesgo grave e inmediato (fraude, actividad ilegal, daño a Compradores o a la plataforma), en cuyo caso podremos actuar primero y avisarte después explicando el motivo.'),
+        p('Podemos suspender el asistente Ago, la Tienda o la cuenta si incumples estos términos o la Política de Uso Aceptable. Te avisaremos antes y te daremos un plazo razonable para corregirlo, salvo que exista un riesgo grave e inmediato (fraude, actividad ilegal, daño a Compradores o a la plataforma), en cuyo caso podremos actuar primero y avisarte después explicando el motivo.'),
         p(`Al cerrar tu cuenta, o si tu plan vence y no lo renuevas, conservamos tus datos durante ${RETENTION_DAYS} días para que puedas pedir una copia o retomar el servicio. Luego los eliminamos o anonimizamos, salvo lo que la ley nos obligue a conservar.`),
       ],
     },
@@ -303,7 +303,7 @@ const billing: LegalDoc = {
       id: 'vencimiento',
       title: 'Si tu plan vence',
       blocks: [
-        p('No hay plan gratuito. Al vencer la prueba o el periodo pagado, el asistente Ago Atención deja de atender chats nuevos, se detienen las respuestas con IA, no puedes agregar productos y se desactivan las integraciones, incluida la Tienda. Tu Equipo conserva el acceso a la consola y tus datos se mantienen durante el plazo indicado en los ', termsLink, '. Al pagar, todo vuelve a funcionar.'),
+        p('No hay plan gratuito. Al vencer la prueba o el periodo pagado, el asistente Ago deja de atender chats nuevos, se detienen las respuestas con IA, no puedes agregar productos y se desactivan las integraciones, incluida la Tienda. Tu Equipo conserva el acceso a la consola y tus datos se mantienen durante el plazo indicado en los ', termsLink, '. Al pagar, todo vuelve a funcionar.'),
       ],
     },
     {
@@ -396,7 +396,7 @@ const privacy: LegalDoc = {
       blocks: [
         ul(
           'Crear y administrar tu cuenta y la de tu equipo.',
-          'Prestarte el servicio contratado: Ago Atención, consola, tienda, integraciones y métricas.',
+          'Prestarte el servicio contratado: Ago, consola, tienda, integraciones y métricas.',
           'Cobrar tu plan, emitir comprobantes y cumplir obligaciones tributarias y legales.',
           'Enviarte avisos del servicio, como cambios en tu plan, en estos documentos o incidentes de seguridad.',
           'Atender consultas, reclamos y solicitudes de derechos.',
@@ -562,7 +562,7 @@ const dataProcessing: LegalDoc = {
         table(
           ['Datos', 'Para qué los tratamos'],
           [
-            ['Nombre, número de WhatsApp o usuario de Instagram y contenido de las conversaciones', 'Que el asistente Ago Atención y tu equipo respondan, y mostrarte el historial en tu bandeja'],
+            ['Nombre, número de WhatsApp o usuario de Instagram y contenido de las conversaciones', 'Que el asistente Ago y tu equipo respondan, y mostrarte el historial en tu bandeja'],
             ['Correo, celular, documento de identidad y dirección de entrega', 'Registrar y entregar pedidos y enviar sus confirmaciones'],
             ['Productos, montos, cupones y estado del pago', 'Gestionar pedidos, cobros y métricas de tu negocio'],
           ],
@@ -624,7 +624,7 @@ const dataProcessing: LegalDoc = {
           'Informar a tus compradores cómo tratas sus datos, por ejemplo con la política de privacidad de tu tienda, e indicar a los subencargados como destinatarios.',
           'Contar con una base legal para cada tratamiento y pedir consentimiento cuando la ley lo exija, como para enviar publicidad.',
           'Inscribir tu banco de datos en el Registro Nacional de Protección de Datos Personales cuando corresponda.',
-          'No pedir ni configurar el asistente Ago Atención para pedir datos sensibles, salvo que la ley te lo permita y sea indispensable.',
+          'No pedir ni configurar el asistente Ago para pedir datos sensibles, salvo que la ley te lo permita y sea indispensable.',
         ),
       ],
     },
@@ -671,7 +671,7 @@ const acceptableUse: LegalDoc = {
       blocks: [
         ul(
           'No envíes mensajes masivos o publicidad a personas que no te lo autorizaron.',
-          'No te hagas pasar por otra persona o empresa, ni configures el asistente Ago Atención para negar que es un asistente automático cuando se lo pregunten.',
+          'No te hagas pasar por otra persona o empresa, ni configures el asistente Ago para negar que es un asistente automático cuando se lo pregunten.',
           'No uses publicidad engañosa, precios de referencia falsos ni promociones que no piensas cumplir.',
           'No publiques contenido difamatorio, discriminatorio, violento o que incite al odio.',
           'No pidas claves, códigos de verificación ni datos completos de tarjetas por chat.',
@@ -694,7 +694,7 @@ const acceptableUse: LegalDoc = {
       id: 'consecuencias',
       title: 'Consecuencias',
       blocks: [
-        p('Si detectamos un incumplimiento, podemos retirar el contenido, pausar el asistente Ago Atención o la tienda, o suspender la cuenta, como se explica en los ', termsLink, '. Si la ley lo exige, colaboraremos con las autoridades.'),
+        p('Si detectamos un incumplimiento, podemos retirar el contenido, pausar el asistente Ago o la tienda, o suspender la cuenta, como se explica en los ', termsLink, '. Si la ley lo exige, colaboraremos con las autoridades.'),
       ],
     },
     {

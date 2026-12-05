@@ -16,6 +16,7 @@ export type CommercePlatformDescriptor = {
 };
 
 export type CommerceSyncSettings = {
+  catalogContentMode: 'preserve' | 'source';
   automaticSyncEnabled: boolean;
   syncProducts: boolean;
   syncVariants: boolean;

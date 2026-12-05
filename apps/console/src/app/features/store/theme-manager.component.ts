@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { DsButtonComponent, DsIconComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsIconComponent } from '@agopify/ui';
 import { StoreApiService, type StoreThemeCatalog } from '../../core/api/store-api.service';
 import { compareVersions } from '@agopify/themes/catalog';
 
 @Component({
   selector: 'app-theme-manager',
-  imports: [RouterLink, DsButtonComponent, DsIconComponent],
+  imports: [DsNotifyDirective, RouterLink, DsButtonComponent, DsIconComponent],
   templateUrl: './theme-manager.component.html',
   styleUrl: './theme-manager.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

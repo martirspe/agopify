@@ -21,7 +21,7 @@
 .setup summary {
   cursor: pointer;
   min-height: var(--ds-touch-target);
-  font-weight: bold;
+  font-weight: var(--ds-console-weight-bold);
   padding: var(--ds-space-3);
 }
 .setup .panel {
@@ -40,7 +40,7 @@
 }
 .eyebrow {
   color: var(--ds-color-text-secondary);
-  font-weight: bold;
+  font-weight: var(--ds-console-weight-bold);
 }
 h1,
 h2,
@@ -51,7 +51,7 @@ p {
 .notice {
   padding: var(--ds-space-4);
   background: var(--ds-color-surface);
-  border-inline-start: var(--ds-space-1) solid var(--ds-color-primary);
+  border: var(--ds-border-width) solid var(--ds-color-border);
   border-radius: var(--ds-radius-sm);
 }
 .notice--error {
@@ -83,10 +83,10 @@ small {
 }
 dd {
   margin: 0;
-  font-weight: bold;
+  font-weight: var(--ds-console-weight-bold);
 }
 .metrics dd {
-  font-size: 1.4rem;
+  font-size: var(--ds-console-type-stat);
 }
 label {
   display: grid;
@@ -113,7 +113,6 @@ textarea {
   background: var(--ds-color-surface);
   border: thin solid var(--ds-color-border);
   border-radius: var(--ds-radius-sm);
-  font: inherit;
 }
 input.ng-invalid.ng-touched,
 select.ng-invalid.ng-touched {

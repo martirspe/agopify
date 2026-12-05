@@ -57,7 +57,7 @@ describe('sales agent buyer replies', () => {
     });
     expect(showProducts).toHaveBeenCalledTimes(1);
     expect(sample.replyText).toContain(product.priceLabel);
-    expect(sample.replyText).not.toContain('¿Te lo preparo?');
+    expect(sample.replyText).not.toContain('¿Te gustaría hacer el pedido?');
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
   });
 
@@ -191,12 +191,74 @@ describe('sales agent buyer replies', () => {
     const reply = await runtime.generateReply({
       tenantId: 'tenant-1', inboundText: 'Hola, quiero comprar Perfume de prueba', history,
     });
-    expect(reply.replyText).toMatch(/preparo/i);
+    expect(reply.replyText).toContain('¿Te gustaría hacer el pedido?');
     expect(reply.replyText).toContain(product.name);
     expect(reply.replyText.toLowerCase()).not.toContain('distrito');
     expect(reply.usedCatalog).toBe(true);
     expect(reply.images).toEqual([]);
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+  });
+
+  it.each(['Café Cajamarca', 'Lámpara de mesa'])(
+    'keeps the destination and quantity for %s when shipping is unconfigured',
+    async (name) => {
+      aiEnabled = true;
+      const item = { ...product, name, variants: [], basePriceCents: 3000 };
+      jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([item]);
+      jest.spyOn(tools, 'shippingRules').mockResolvedValue(null);
+      const state = initialSalesState();
+      state.recommendedProductIds = [item.id];
+      const selection = await runtime.generateReply({
+        tenantId: 'tenant-1', inboundText: `El ${name}`, salesState: state,
+      });
+      expect(selection.salesState?.selectedProduct?.productId).toBe(item.id);
+      expect(selection.replyText).not.toMatch(/envío|distrito/i);
+      const destination = await runtime.generateReply({
+        tenantId: 'tenant-1', inboundText: 'soy de lima, cercado', salesState: selection.salesState,
+        history: [{ role: 'agent', text: selection.replyText }],
+      });
+      expect(destination.replyText).toContain('¿Cuántas unidades te gustaría pedir?');
+      const reply = await runtime.generateReply({
+        tenantId: 'tenant-1', mode: 'playground', inboundText: '3 unidades', salesState: destination.salesState,
+        history: [{ role: 'agent', text: destination.replyText }],
+      });
+      expect(reply.replyText).toContain(`3 × ${name}`);
+      expect(reply.replyText).toContain('S/ 90.00');
+      expect(reply.replyText).toContain('envío a Lima');
+      expect(reply.escalate).toBe(true);
+      expect(reply.pauseOnHandoff).toBe(true);
+      expect(reply.checkoutUrl).toBeUndefined();
+      const repeated = await runtime.generateReply({
+        tenantId: 'tenant-1', mode: 'playground', inboundText: 'Sí, prepárame el pedido', salesState: reply.salesState,
+      });
+      expect(repeated.replyText).toContain('sigue con el equipo');
+      expect(repeated.escalate).toBe(false);
+      expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves the order lines when the buyer accepts pickup instead of delivery', async () => {
+    jest.spyOn(tools, 'shippingRules').mockResolvedValue({
+      deliveryEnabled: false, pickupEnabled: true, pickupAddress: 'Local central',
+      freeShippingFromCents: null, shippingOriginUbigeo: null, carrierRates: null,
+    });
+    const state = initialSalesState();
+    state.selectedProduct = { productId: product.id };
+    state.pendingLines = [{ productId: product.id, quantity: 2, variantId: null }];
+    const offer = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Cercado de Lima', salesState: state,
+    });
+    expect(offer.replyText).toContain('recogerlo gratis en Local central');
+    expect(offer.escalate).toBe(false);
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+    await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Paso a recoger', salesState: offer.salesState,
+    });
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledWith(expect.objectContaining({
+      lines: [expect.objectContaining({ quantity: 2 })],
+      delivery: expect.objectContaining({ charge: expect.objectContaining({ mode: 'PICKUP' }) }),
+    }));
   });
 
   it('pins an option selection without jumping to district (B6)', async () => {
@@ -216,7 +278,7 @@ describe('sales agent buyer replies', () => {
       salesState: state,
     });
     expect(reply.replyText).toContain(product.name);
-    expect(reply.replyText).toMatch(/preparo/i);
+    expect(reply.replyText).toContain('¿Te gustaría hacer el pedido?');
     expect(reply.replyText.toLowerCase()).not.toContain('distrito');
     expect(reply.salesState?.selectedProduct?.productId).toBe(product.id);
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
@@ -685,7 +747,7 @@ describe('sales agent buyer replies', () => {
   it('uses a buyer-facing closing question in fallback instead of the internal script', async () => {
     const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: product.name });
     expect(reply.replyText).toContain(product.name);
-    expect(reply.replyText).toContain('¿Te lo preparo?');
+    expect(reply.replyText).toContain('¿Te gustaría hacer el pedido?');
     expect(reply.replyText).not.toContain(closeScript);
   });
 
@@ -836,7 +898,7 @@ describe('sales agent buyer replies', () => {
     } }] }) } as Response);
     const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: product.name });
     expect(reply.replyText).not.toContain(leak);
-    expect(reply.replyText).toContain('¿Te lo preparo?');
+    expect(reply.replyText).toContain('¿Te gustaría hacer el pedido?');
     expect(reply.usedAi).not.toBe(true);
     expect(reply.images).toEqual([]);
   });

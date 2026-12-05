@@ -1,8 +1,20 @@
 <div class="tw:grid tw:w-full tw:min-w-0 tw:gap-5">
-  @if (errorMessage() && !loadFailed(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ error }}</span></div> }
-  @if (successMessage(); as success) { <div class="tw:feedback tw:feedback-success" role="status"><ds-icon name="check" /><span>{{ success }}</span></div> }
+  @if (!loadFailed() && errorMessage(); as error) { <ng-container [dsNotify]="error" dsNotifyTone="error" /> }
+  @if (successMessage(); as success) { <ng-container [dsNotify]="success" dsNotifyTone="success" /> }
   @if (loading()) {
-    <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando conexión de Instagram"><div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1,2,3]; track row) { <div></div> }</div></div>
+    <div class="tw:grid tw:min-w-0 tw:gap-4" role="status" aria-busy="true" aria-label="Cargando conexión de Instagram">
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <span class="tw:console-skeleton tw:size-9 tw:rounded-full"></span>
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+        <span class="tw:console-skeleton tw:h-9 tw:w-32"></span>
+      </div>
+    </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar Instagram" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else if (!active()) {
@@ -13,7 +25,7 @@
         <div class="tw:grid tw:min-w-0 tw:gap-2">
           <span class="tw:w-fit tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted" [class.tw:bg-success/10]="connected()" [class.tw:text-success-text]="connected()">{{ connected() ? 'Conectada' : s.channel ? 'Requiere revisión' : 'Sin conectar' }}</span>
           <strong class="tw:wrap-anywhere">{{ s.channel?.displayName || 'Cuenta profesional de Instagram' }}</strong>
-          <p class="tw:m-0 tw:text-sm tw:text-muted">{{ connected() && receiving() ? 'Cuenta conectada y recepción habilitada en la plataforma.' : connected() ? 'Cuenta conectada. Falta habilitar la recepción de mensajes.' : 'Completa los datos para conectar o verificar tu cuenta.' }}</p>
+          <p class="tw:m-0 tw:text-body tw:text-muted">{{ connected() && receiving() ? 'Cuenta conectada y recepción habilitada en la plataforma.' : connected() ? 'Cuenta conectada. Falta habilitar la recepción de mensajes.' : 'Completa los datos para conectar o verificar tu cuenta.' }}</p>
         </div>
         @if (s.channel && canManage) { <ds-button variant="ghost" [disabled]="saving()" (click)="disconnect()">{{ operation() === 'disconnect' ? 'Desconectando…' : 'Desconectar' }}</ds-button> }
       </div>
@@ -25,8 +37,8 @@
           <form id="instagram-connect-form" class="tw:grid tw:min-w-0 tw:gap-4" [formGroup]="form" (ngSubmit)="connect()">
             <fieldset class="tw:m-0 tw:min-w-0 tw:border-0 tw:p-0" [disabled]="saving()"><legend class="tw:sr-only">Datos de conexión de Instagram</legend>
               <ds-form-section [title]="connected() ? 'Actualizar cuenta' : 'Conectar cuenta'" description="Utiliza los datos de tu cuenta profesional de Meta.">
-                <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">Token de acceso de Instagram<input class="tw:console-field" formControlName="accessToken" type="password" autocomplete="off" spellcheck="false" [attr.aria-invalid]="!!fieldError('accessToken')" aria-describedby="instagram-token-help" /> <small id="instagram-token-help" class="tw:text-caption tw:font-normal" [class.tw:text-danger-text]="!!fieldError('accessToken')">{{ fieldError('accessToken') || 'No se muestra después de guardar la conexión.' }}</small></label>
-                <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">ID de la cuenta · opcional<input class="tw:console-field" formControlName="accountId" autocomplete="off" spellcheck="false" inputmode="numeric" [attr.aria-invalid]="!!fieldError('accountId')" aria-describedby="instagram-account-help" /><small id="instagram-account-help" class="tw:text-caption tw:font-normal" [class.tw:text-danger-text]="!!fieldError('accountId')">{{ fieldError('accountId') || 'Se detecta con el token. Complétalo sólo si es necesario.' }}</small></label>
+                <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">Token de acceso de Instagram<input class="tw:console-field" formControlName="accessToken" type="password" autocomplete="off" spellcheck="false" [attr.aria-invalid]="!!fieldError('accessToken')" aria-describedby="instagram-token-help" /> <small id="instagram-token-help" class="tw:text-caption tw:font-normal" [class.tw:text-danger-text]="!!fieldError('accessToken')">{{ fieldError('accessToken') || 'No se muestra después de guardar la conexión.' }}</small></label>
+                <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">ID de la cuenta · opcional<input class="tw:console-field" formControlName="accountId" autocomplete="off" spellcheck="false" inputmode="numeric" [attr.aria-invalid]="!!fieldError('accountId')" aria-describedby="instagram-account-help" /><small id="instagram-account-help" class="tw:text-caption tw:font-normal" [class.tw:text-danger-text]="!!fieldError('accountId')">{{ fieldError('accountId') || 'Se detecta con el token. Complétalo sólo si es necesario.' }}</small></label>
               </ds-form-section>
             </fieldset>
           </form>
@@ -34,7 +46,7 @@
       </div>
       <aside class="tw:grid tw:min-w-0 tw:gap-4" aria-label="Ayuda para conectar Instagram">
         <ds-form-section title="Requisitos" description="Requisitos de la cuenta">
-          <ul class="tw:m-0 tw:grid tw:gap-3 tw:pl-4 tw:text-sm tw:text-muted"><li>Usa una cuenta profesional de empresa o creador.</li><li>Autoriza el acceso a sus mensajes para las herramientas conectadas.</li><li>Obtén el token de acceso de tu cuenta desde Meta.</li></ul>
+          <ul class="tw:m-0 tw:grid tw:gap-3 tw:pl-4 tw:text-body tw:text-muted"><li>Usa una cuenta profesional de empresa o creador.</li><li>Autoriza el acceso a sus mensajes para las herramientas conectadas.</li><li>Obtén el token de acceso de tu cuenta desde Meta.</li></ul>
         </ds-form-section>
         <ds-disclosure title="¿Dónde gestiono los mensajes?"><p>Las conversaciones llegan a Mensajes. Tu equipo puede responder sin pausar la IA; usa «Pausar IA» en esa conversación si quieres atenderla solo tú.</p></ds-disclosure>
       </aside>

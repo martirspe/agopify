@@ -23,7 +23,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
   imports: [DsIconComponent, DsStickyEdgeDirective, RouterLink],
   encapsulation: ViewEncapsulation.None,
   template: `
-    <header class="ds-page-header" dsStickyEdge>
+    <header class="ds-page-header" [class.ds-page-header--transparent]="surface() === 'transparent'" dsStickyEdge>
       <div class="ds-page-header__toolbar">
         <div
           class="ds-page-header__heading"
@@ -146,6 +146,36 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       border-block-end: 0;
     }
 
+    .ds-page-header--transparent {
+      background: transparent;
+    }
+
+    ds-page-header.publish-header--scrolled .ds-page-header {
+      background: var(--ds-console-workspace-bg, var(--ds-color-surface));
+    }
+
+    ds-page-header.publish-header--scrolled .ds-page-header::after {
+      opacity: 1;
+    }
+
+    ds-page-header.publish-header :is(.ds-page-header__crumb-divider, .ds-page-header__title) {
+      transition:
+        opacity var(--ds-motion-fast) var(--ds-ease-out),
+        transform var(--ds-motion-fast) var(--ds-ease-out);
+    }
+
+    ds-page-header.publish-header:not(.publish-header--scrolled) :is(.ds-page-header__crumb-divider, .ds-page-header__title) {
+      opacity: 0;
+      transform: translateY(var(--ds-space-1));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      ds-page-header.publish-header :is(.ds-page-header__crumb-divider, .ds-page-header__title) {
+        transition: none;
+        transform: none;
+      }
+    }
+
     .ds-page-header::after {
       content: '';
       position: absolute;
@@ -211,6 +241,7 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       gap: 0.25rem; /* 4px */
       min-width: 0;
       height: 1.75rem;
+      --ds-page-header-title-leading: var(--ds-console-leading-breadcrumb);
     }
 
     /*
@@ -315,9 +346,9 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       background: none;
       color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
       font-family: var(--ds-font-console, var(--ds-font-ui));
-      font-size: var(--ds-console-type-page);
-      font-weight: 400;
-      line-height: 1.25rem; /* 20px */
+      font-size: var(--ds-console-type-breadcrumb, var(--ds-type-sm));
+      font-weight: var(--ds-console-weight-label, 450);
+      line-height: var(--ds-console-leading-breadcrumb);
       letter-spacing: -0.01em;
       text-decoration: none;
       cursor: pointer;
@@ -365,24 +396,23 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       padding: 0 0.25rem; /* 0 4px — measured Admin breadcrumb-divider */
       color: var(--ds-console-text-secondary, var(--ds-color-text-secondary));
       font-family: var(--ds-font-console, var(--ds-font-ui));
-      font-size: 0.8125rem; /* 13px */
-      font-weight: 400;
-      line-height: 1.25rem; /* 20px */
+      font-size: var(--ds-console-type-breadcrumb, var(--ds-type-sm));
+      font-weight: var(--ds-console-weight-normal, 400);
+      line-height: var(--ds-console-leading-breadcrumb);
     }
 
     .ds-page-header__icon {
       color: var(--ds-console-text, var(--ds-color-text-primary));
     }
 
-    /* Admin h1.heading.has-breadcrumbs: 13px / 500 / line-height 28px */
     .ds-page-header__title {
       margin: 0;
       min-width: 0;
       overflow: hidden;
       font-family: var(--ds-font-console, var(--ds-font-ui));
-      font-size: var(--ds-console-type-page);
-      font-weight: var(--ds-console-type-page-weight, 500);
-      line-height: 1.75rem; /* 28px */
+      font-size: var(--ds-console-page-header-size);
+      font-weight: var(--ds-console-page-header-weight);
+      line-height: var(--ds-page-header-title-leading, var(--ds-console-page-header-leading));
       letter-spacing: -0.01em;
       color: var(--ds-console-text, var(--ds-color-text-primary));
       text-overflow: ellipsis;
@@ -446,7 +476,6 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
     }
 
     .ds-page-header__action-group .ds-button,
-    .ds-page-header__action-group .ds-button-host .ds-button,
     .ds-page-header__action-group button {
       width: 1.75rem;
       min-width: 1.75rem;
@@ -470,6 +499,7 @@ export class DsPageHeaderComponent {
   readonly description = input<string | null>(null);
   /** Optional 16px leading glyph. With parentTitle, uses 14px on the parent crumb. */
   readonly icon = input<DsIconName | null>(null);
+  readonly surface = input<'workspace' | 'transparent'>('workspace');
   /**
    * Parent section label shown before `/` (e.g. Productos). When set, renders the
    * nested chrome: circular back + crumb + current title.

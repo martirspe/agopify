@@ -334,11 +334,13 @@ body.tpl-stride {
   }
   .stride-skeleton div {
     aspect-ratio: var(--store-media-ratio);
-    background: var(--store-surface);
+    background: var(--store-surface-strong);
+    border-radius: var(--store-radius-card);
   }
   .stride-skeleton span {
-    min-height: var(--ds-space-4);
-    background: var(--store-surface);
+    min-height: var(--ds-space-3);
+    background: var(--store-surface-strong);
+    border-radius: var(--store-radius-card);
     width: 75%;
   }
   .stride-skeleton span:last-child {

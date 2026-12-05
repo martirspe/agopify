@@ -1,4 +1,4 @@
-import { DsEmptyStateComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsEmptyStateComponent } from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DsButtonComponent, DsDisclosureComponent, DsFormSectionComponent, DsConfirmService, DsIconComponent } from '@agopify/ui';
@@ -12,7 +12,7 @@ import { IntegrationGateComponent } from '../integrations/integration-gate.compo
 @Component({
   selector: 'app-instagram-channel-panel',
   standalone: true,
-  imports: [DsEmptyStateComponent, DsDisclosureComponent, DsFormSectionComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, IntegrationGateComponent],
+  imports: [DsNotifyDirective, DsEmptyStateComponent, DsDisclosureComponent, DsFormSectionComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, IntegrationGateComponent],
   templateUrl: './instagram-channel.panel.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -176,12 +176,17 @@
           <div
             class="store-grid catalog__grid"
             [class.catalog__grid--list]="listView()"
-            aria-label="Cargando tienda"
+            role="status"
+            aria-busy="true"
+            aria-label="Cargando productos"
           >
             @for (item of skeletons; track item) {
               <div class="catalog__skeleton" aria-hidden="true">
-                <div></div>
-                <span></span><span></span>
+                <div class="catalog__skeleton-media"></div>
+                <div class="catalog__skeleton-copy">
+                  <span></span>
+                  <span></span>
+                </div>
               </div>
             }
           </div>

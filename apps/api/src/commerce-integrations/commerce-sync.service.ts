@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue, Worker } from 'bullmq';
@@ -11,6 +12,16 @@ import { CatalogSyncWriterService } from './catalog-sync-writer.service';
 import { CommerceCredentialsService } from './commerce-credentials.service';
 import type { CommercePlatformId } from './commerce-platform.types';
 import { PlatformRegistryService } from './platform-registry.service';
+import { externalVariantKey } from './product-normalizer';
+import { catalogContentMode } from './catalog-content-policy';
+
+type CheckoutSelection = {
+  productId: string;
+  variantId: string | null;
+  quantity: number;
+  unitCents: number;
+  currency: string;
+};
 
 type SyncJob = {
   tenantId: string;
@@ -107,6 +118,178 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
     }
     // Without Redis (local/dev), run inline so connect→sync still works.
     await this.process(job);
+  }
+
+  /** Verify the authorized origin and reconcile prices without touching stock or checkpoints. */
+  async verifyCheckoutSelection(
+    tenantId: string,
+    sourceId: string,
+    selections: CheckoutSelection[],
+    signal: AbortSignal,
+  ): Promise<boolean | 'price_updated'> {
+    const productId = selections[0]?.productId;
+    if (!productId || signal.aborted) return false;
+    try {
+      const source = await this.prisma.commerceIntegrationResource.findFirst({
+        where: {
+          id: sourceId,
+          tenantId,
+          resourceType: 'PRODUCT',
+          syncStatus: 'active',
+          internalId: productId,
+          integration: {
+            tenantId,
+            status: { in: ['CONNECTED', 'SYNCING', 'ERROR'] },
+          },
+        },
+        include: { integration: true },
+      });
+      if (!source || signal.aborted) return false;
+      const integration = source.integration;
+      const adapter = this.registry.get(
+        integration.platform.toLowerCase() as CommercePlatformId,
+      );
+      if (
+        !adapter.descriptor.connectable ||
+        !adapter.capabilities.has('products.read') ||
+        !adapter.capabilities.has('pricing.read') ||
+        !adapter.capabilities.has('inventory.read')
+      )
+        return false;
+
+      const context = {
+        tenantId,
+        integrationId: integration.id,
+        baseUrl: integration.baseUrl,
+        credentials: this.credentials.open(integration.encryptedCredentials),
+        configuration: (integration.configuration ?? {}) as Record<
+          string,
+          unknown
+        >,
+      };
+      const listener = new AbortController();
+      let external;
+      try {
+        external = await Promise.race([
+          adapter.fetchProductById(context, source.externalId, signal),
+          once(signal, 'abort', { signal: listener.signal }).then(() => null),
+        ]);
+      } finally {
+        listener.abort();
+      }
+      if (!external || signal.aborted || external.id !== source.externalId)
+        return false;
+      const remote = adapter.normalizeProduct(external, context);
+      if (remote.status !== 'active' || !remote.isAvailable) return false;
+
+      const [currentSource, local] = await Promise.all([
+        this.prisma.commerceIntegrationResource.findFirst({
+          where: {
+            id: source.id,
+            tenantId,
+            internalId: productId,
+            updatedAt: source.updatedAt,
+            integration: { tenantId, updatedAt: integration.updatedAt },
+          },
+          select: { id: true },
+        }),
+        this.prisma.product.findFirst({
+          where: { id: productId, tenantId, status: 'ACTIVE' },
+          select: {
+            currency: true,
+            updatedAt: true,
+            basePriceCents: true,
+            variants: {
+              select: { id: true, combinationKey: true, priceCents: true },
+            },
+          },
+        }),
+      ]);
+      if (!currentSource || !local || signal.aborted) return false;
+      const priceUpdates = new Map<string | null, { from: number; to: number }>();
+      const matches = selections.every((selection) => {
+        if (
+          local.currency !== selection.currency ||
+          (remote.currency && remote.currency !== selection.currency)
+        )
+          return false;
+        const variant = local.variants.find(
+          ({ id }) => id === selection.variantId,
+        );
+        if (selection.variantId && !variant) return false;
+        const offer = variant
+          ? remote.variants.find(
+              (candidate) =>
+                externalVariantKey(candidate) === variant.combinationKey,
+            )
+          : remote.variants.length || local.variants.length
+            ? undefined
+            : remote;
+        const quantity = selections
+          .filter((item) => item.variantId === selection.variantId)
+          .reduce((sum, item) => sum + item.quantity, 0);
+        if (!offer?.isAvailable ||
+            (offer.availableQuantity != null && offer.availableQuantity < quantity) ||
+            (variant?.priceCents ?? local.basePriceCents) !== selection.unitCents ||
+            !Number.isSafeInteger(offer.priceCents) || offer.priceCents < 0 ||
+            offer.priceCents > 2_147_483_647) return false;
+        if (offer.priceCents !== selection.unitCents) {
+          // Adapters may normalize an omitted amount to zero.
+          if (offer.priceCents === 0) return false;
+          priceUpdates.set(selection.variantId, {
+            from: selection.unitCents,
+            to: offer.priceCents,
+          });
+        }
+        return true;
+      });
+      if (!matches || !priceUpdates.size || signal.aborted)
+        return matches && !signal.aborted;
+      if (source.externalUpdatedAt && remote.source.externalUpdatedAt &&
+          new Date(remote.source.externalUpdatedAt) < source.externalUpdatedAt)
+        return false;
+      await this.prisma.$transaction(async (tx) => {
+        const current = await tx.commerceIntegrationResource.findFirst({
+          where: {
+            id: source.id,
+            tenantId,
+            updatedAt: source.updatedAt,
+            internalId: productId,
+            integration: { tenantId, updatedAt: integration.updatedAt },
+          },
+          select: { id: true },
+        });
+        if (!current || signal.aborted) throw new Error('Checkout source changed');
+        for (const [variantId, price] of priceUpdates) {
+          const productWhere = {
+            tenantId,
+            id: productId,
+            updatedAt: local.updatedAt,
+            status: 'ACTIVE' as const,
+          };
+          const changed = variantId
+            ? await tx.productVariant.updateMany({
+                where: {
+                  id: variantId,
+                  product: productWhere,
+                  combinationKey: local.variants.find(({ id }) => id === variantId)?.combinationKey,
+                  isAvailable: true,
+                  priceCents: price.from,
+                },
+                data: { priceCents: price.to },
+              })
+            : await tx.product.updateMany({
+                where: { ...productWhere, basePriceCents: price.from },
+                data: { basePriceCents: price.to },
+              });
+          if (changed.count !== 1 || signal.aborted)
+            throw new Error('Checkout offer changed');
+        }
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return 'price_updated';
+    } catch {
+      return false;
+    }
   }
 
   private async enqueuePhotos(
@@ -209,6 +392,7 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
             tenantId,
             integrationId,
             normalized,
+            catalogContentMode(integration.syncSettings),
           );
           await this.enqueuePhotos(job, result.importedPhotos);
           if (result.operation === 'created') created += 1;
@@ -239,6 +423,7 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
                 tenantId,
                 integrationId,
                 normalized,
+                catalogContentMode(integration.syncSettings),
               );
               await this.enqueuePhotos(job, result.importedPhotos);
               if (result.operation === 'created') created += 1;

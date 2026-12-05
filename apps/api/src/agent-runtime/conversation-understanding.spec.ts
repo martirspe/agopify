@@ -120,6 +120,29 @@ describe('conversation understanding', () => {
     }
   });
 
+  it.each([
+    ['café molido', 'café en grano'],
+    ['perfume floral', 'perfume cítrico'],
+  ])('resolves a brief choice between %s and %s without confirming a purchase', (first, second) => {
+    const history = [{
+      role: 'agent' as const,
+      text: `Tengo ${first} y ${second}. ¿Cuál prefieres?`,
+      productIds: ['first', 'second'],
+    }];
+    expect(understandBuyerTurn('La segunda', history)).toMatchObject({
+      looksLikeOptionPick: true,
+      confirmsPurchase: false,
+    });
+    expect(understandBuyerTurn('Sí', history)).toMatchObject({
+      continuation: { kind: 'clarify_choice' },
+      confirmsPurchase: false,
+    });
+    expect(understandBuyerTurn('Mejor no', history).declinesOffer).toBe(true);
+    expect(understandBuyerTurn('Sí, quiero saber', [
+      { role: 'agent', text: '¿Te lo preparo para la compra?' },
+    ]).confirmsPurchase).toBe(false);
+  });
+
   it('parses quantity including sólo uno', () => {
     expect(parseBuyerQuantity('Si, sólo uno')).toBe(1);
     expect(parseBuyerQuantity('quiero dos')).toBe(2);

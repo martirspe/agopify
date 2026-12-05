@@ -34,7 +34,8 @@ describe('orders recovery', () => {
     await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
     expect(fixture.componentInstance.loadFailed()).toBe(false);
-    expect(fixture.nativeElement.textContent).toContain('No hay pedidos pendientes');
+    expect(fixture.nativeElement.textContent).toContain('Aún no hay pedidos');
+    expect(fixture.nativeElement.textContent).not.toContain('Ver todos los pedidos');
   });
 });
 
@@ -61,6 +62,20 @@ describe('order list UX', () => {
     return { fixture, page: fixture.componentInstance, api, params, navigate };
   }
 
+
+  it('offers the order history when there are completed orders but no pending ones', async () => {
+    const { page, fixture, api, navigate } = await setup();
+    api.list.mockResolvedValueOnce([]).mockResolvedValueOnce([order('COMPLETED')]);
+    await page.load();
+    fixture.detectChanges();
+
+    const empty = fixture.nativeElement.querySelector('ds-empty-state') as HTMLElement;
+    expect(empty.textContent).toContain('No hay pedidos pendientes');
+    const history = Array.from(empty.querySelectorAll('button')).find(button => button.textContent?.includes('Ver todos los pedidos'));
+    expect(history).toBeDefined();
+    history?.click();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ pestana: 'todos' }) }));
+  });
 
   it('removes either URL filter while preserving the other and the view', async () => {
     const { fixture, navigate } = await setup({ pestana: 'todos', vista: 'kanban', estado: 'PAID', q: 'prueba' });
@@ -91,13 +106,16 @@ describe('order list UX', () => {
     expect(page.nextActions(pending)).toContainEqual({ status: 'PAID', label: 'Confirmar abono' });
   });
 
-  it('does not claim a connected payment provider merely because test mode is off', async () => {
+  it('shows test mode only next to a collectable order', async () => {
     const { page, fixture } = await setup();
-    page.mockMode.set(false); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('Mercado Pago');
-    expect(fixture.nativeElement.textContent).not.toContain('Pagos en modo de prueba');
-    page.mockMode.set(true); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Pagos en modo de prueba');
+    const view = fixture.nativeElement as HTMLElement;
+    expect(view.textContent).not.toContain('Cobro de prueba');
+    page.selected.set(order('PENDING_PAYMENT'));
+    fixture.detectChanges();
+    expect(view.querySelector('dialog')?.textContent).toContain('Cobro de prueba');
+    page.mockMode.set(false);
+    fixture.detectChanges();
+    expect(view.textContent).not.toContain('Cobro de prueba');
   });
 
   it('shows a single temporary confirmation inside the order dialog and keeps copy failures visible', async () => {
@@ -123,7 +141,9 @@ describe('order list UX', () => {
       await page.copyLink('https://example.test/payment');
       vi.advanceTimersByTime(5000);
       fixture.detectChanges();
-      expect(host.querySelector('dialog ds-banner [role="alert"]')?.textContent).toContain('Abre la página de pago');
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(host.querySelector('dialog ds-toast [role="alert"]')?.textContent).toContain('Abre la página de pago');
     } finally {
       if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
       else Reflect.deleteProperty(navigator, 'clipboard');

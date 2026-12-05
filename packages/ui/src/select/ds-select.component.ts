@@ -1,7 +1,7 @@
 import { afterEveryRender, afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, ViewEncapsulation } from '@angular/core';
 import { DsIconComponent } from '../icon/ds-icon.component';
 
-interface SelectOption { label: string; disabled: boolean; selected: boolean; group: string }
+interface SelectOption { label: string; description: string; disabled: boolean; selected: boolean; group: string }
 let nextSelectId = 0;
 
 /** Enhances a projected single-select without replacing Angular's native value accessor. */
@@ -48,7 +48,7 @@ export class DsSelectComponent {
       const media = win.matchMedia('(max-width: 47.5rem), (hover: none), (pointer: coarse)');
       const adapt = () => {
         this.close();
-        const enhance = !media.matches && typeof select.showPopover === 'function';
+        const enhance = (!media.matches || Boolean(select.querySelector('option[data-description]'))) && typeof select.showPopover === 'function';
         this.enhanced.set(enhance);
         if (enhance) { select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); }
         else {
@@ -92,7 +92,7 @@ export class DsSelectComponent {
     const native = this.native;
     if (!native) return;
     const options = Array.from(native.options, option => ({
-      label: option.text, selected: option.selected,
+      label: option.text, description: option.dataset['description'] ?? '', selected: option.selected,
       disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
       group: option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : '',
     }));
@@ -150,9 +150,10 @@ export class DsSelectComponent {
     // Grow to the longest option; never narrower than the trigger; clamp to viewport.
     panel.style.minWidth = `${triggerWidth}px`;
     panel.style.maxWidth = 'none';
-    panel.style.width = 'max-content';
+    const detailed = this.options().some(option => option.description);
+    panel.style.width = detailed ? '19rem' : 'max-content';
     const spans = panel.querySelectorAll<HTMLElement>('.ds-select-option > span');
-    spans.forEach((span) => {
+    if (!detailed) spans.forEach((span) => {
       span.style.minWidth = 'max-content';
       span.style.overflow = 'visible';
       span.style.textOverflow = 'clip';

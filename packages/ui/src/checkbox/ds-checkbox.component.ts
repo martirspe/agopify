@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@angular/core';
 
 /**
- * Projects a native checkbox styled as a console switch.
+ * Projects a native checkbox as a switch or a compact selection control.
  * Preserves Angular forms, label click, disabled/fieldset and indeterminate.
  */
 @Component({
@@ -14,5 +14,6 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@a
 export class DsCheckboxComponent {
   /** `panel` = setting row (switch trailing); `inline` = compact labeled switch. */
   readonly variant = input<'panel' | 'inline'>('panel');
+  readonly appearance = input<'switch' | 'checkbox'>('switch');
   readonly description = input('');
 }

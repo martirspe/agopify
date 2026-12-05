@@ -541,6 +541,7 @@ describe('AI Sales Engine regression/evaluation', () => {
       result.salesState?.stage === 'CHECKOUT' ||
         result.salesState?.stage === 'PAYMENT_PENDING' ||
         Boolean(result.checkoutUrl) ||
+        (result.escalate && /envío.*por confirmar/i.test(result.replyText)) ||
         /distrito/i.test(result.replyText),
     ).toBe(true);
   });
@@ -566,10 +567,31 @@ describe('AI Sales Engine regression/evaluation', () => {
       'Cuéntame qué producto buscas',
     );
   });
-  it('J: an immediate purchase with size skips discovery and uses backend commerce', async () => {
+  it('answers a pickup question about the pending variant without creating an order', async () => {
+    jest.spyOn(tools, 'shippingRules').mockResolvedValue({
+      deliveryEnabled: false, pickupEnabled: true, pickupAddress: 'Local central',
+      freeShippingFromCents: null, shippingOriginUbigeo: null, carrierRates: null,
+    });
+    const state = initialSalesState();
+    state.selectedProduct = { productId: 'one', variantId: 'one-v40' };
+    state.pendingLines = [{ productId: 'one', variantId: 'one-v40', quantity: 2 }];
+    const result = await runtime.generateReply({
+      tenantId: 'tenant-a', inboundText: '¿Y si lo recojo?', salesState: state, assertOwned: jest.fn(),
+    });
+    expect(result.replyText).toContain('2 × Zapatilla negra Uno — Negro / 40');
+    expect(result.replyText).toContain('Local central');
+    expect(result.salesState?.pendingLines).toEqual(state.pendingLines);
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+  });
+
+  it('J: an immediate purchase with size and pickup uses backend commerce', async () => {
+    jest.spyOn(tools, 'shippingRules').mockResolvedValue({
+      deliveryEnabled: false, pickupEnabled: true, pickupAddress: 'Local central',
+      freeShippingFromCents: null, shippingOriginUbigeo: null, carrierRates: null,
+    });
     const result = await runtime.generateReply({
       tenantId: 'tenant-a',
-      inboundText: 'Quiero comprar Zapatilla negra Uno talla 40',
+      inboundText: 'Quiero comprar Zapatilla negra Uno talla 40, paso a recoger',
       salesState: initialSalesState(),
       assertOwned: jest.fn(),
     });

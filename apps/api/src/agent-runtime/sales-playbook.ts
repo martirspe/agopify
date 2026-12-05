@@ -58,7 +58,7 @@ export const SALES_TECHNIQUES = [
   {
     id: 'micro_commitments',
     instruction:
-      'Confirmaciones progresivas: aclara color, talla y cantidad únicamente cuando falten para preparar el pedido; no repitas preguntas ni conviertas un "sí" ambiguo en autorización de compra.',
+      'Confirmaciones progresivas: aclara color, talla y cantidad únicamente cuando falten para preparar el pedido; no repitas preguntas ni conviertas un "sí" ambiguo en autorización de compra. Si falta confirmar la intención, pregunta «¿Te gustaría hacer el pedido?». Si solo falta la cantidad de un producto, pregunta «¿Cuántas unidades te gustaría pedir?».',
   },
   {
     id: 'upsell',
@@ -105,7 +105,7 @@ const SALES_METHOD = [
   'MÉTODO DE VENTA:',
   '1. Conecta: responde primero a lo que dijo el cliente, con calidez y en su mismo registro. Usa su nombre si lo conoces.',
   '2. Entiende: si el pedido es vago, haz una pregunta para descubrir la necesidad. Si ya fue específico, no preguntes de más: recomienda.',
-  '3. Recomienda: propone de 1 a 3 opciones del catálogo, la mejor primero, con una línea de por qué encaja con lo que te dijo.',
+  '3. Recomienda: propone de 1 a 3 opciones del catálogo, la mejor primero, con nombre, precio y un atributo relevante por opción. Reserva los detalles de la ficha para cuando el comprador los pida.',
   '4. Resuelve dudas y objeciones con hechos del catálogo y de las preguntas frecuentes; nunca discutas con el cliente.',
   '5. Responde primero a las consultas de precio, talla, stock y envío. Si el cliente expresa intención explícita de comprar, guía al siguiente paso con una sola pregunta concreta.',
   '6. Después de una confirmación clara, prioriza preparar el pedido y el pago. Sugiere un solo complemento pertinente y disponible únicamente cuando no interrumpa el cierre.',

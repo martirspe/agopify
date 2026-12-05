@@ -3,6 +3,7 @@ import { ChannelCredentialsService } from './channel-credentials.service';
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'node:crypto';
 import type { MetaTemplate } from '../conversations/message-templates';
+import { AudioHttpError, retryAudioRequest } from '../common/audio-request-retry';
 
 function metaSendError(code: number | undefined, status: number): string {
   const reasons: Record<number, string> = {
@@ -25,6 +26,12 @@ function metaSendError(code: number | undefined, status: number): string {
 /** Meta keeps uploaded media for 30 days; ids are reused well inside that window. */
 const MEDIA_ID_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MEDIA_ID_CACHE_MAX = 500;
+const AUDIO_MAX_BYTES = 16 * 1024 * 1024;
+const AUDIO_EXTENSIONS = new Map([
+  ['audio/ogg', 'ogg'],
+  ['audio/mpeg', 'mp3'],
+  ['audio/mp4', 'm4a'],
+]);
 
 function isPlaceholderToken(token: string): boolean {
   return !token.startsWith('enc:') && (token.length < 20 || /placeholder|replace|demo|test/i.test(token));
@@ -48,6 +55,64 @@ export class MetaWhatsAppClient {
   }
   private readonly logger = new Logger(MetaWhatsAppClient.name);
   private readonly mediaIds = new Map<string, { id: string; expiresAt: number }>();
+
+  async downloadAudio(
+    mediaId: string,
+    params: { phoneNumberId: string; accessToken: string; appSecretEnc?: string },
+  ): Promise<File | null> {
+    if (!/^\d+$/.test(mediaId)) return null;
+    const lookup = new URL(this.authenticatedUrl(mediaId, params));
+    lookup.searchParams.set('phone_number_id', params.phoneNumberId);
+    const headers = { Authorization: `Bearer ${this.token(params.accessToken)}` };
+    // A new lookup on retry also refreshes a download URL that expired.
+    return retryAudioRequest((signal) => this.fetchAudio(lookup, headers, signal), 8000, 17_000);
+  }
+
+  private async fetchAudio(lookup: URL, headers: HeadersInit, signal: AbortSignal): Promise<File | null> {
+    const options = { headers, redirect: 'error' as const, signal };
+    const metadata = await fetch(lookup, options);
+    if (!metadata.ok) {
+      await metadata.body?.cancel();
+      throw new AudioHttpError(metadata, 'WhatsApp audio lookup failed');
+    }
+    const { url, mime_type, file_size } = await metadata.json() as {
+      url: string;
+      mime_type?: string;
+      file_size?: number;
+    };
+    const mime = mime_type?.split(';')[0].trim().toLowerCase() ?? '';
+    const extension = AUDIO_EXTENSIONS.get(mime);
+    if (!extension || (file_size !== undefined && file_size > AUDIO_MAX_BYTES)) return null;
+
+    const download = new URL(url);
+    if (download.origin !== 'https://lookaside.fbsbx.com' || download.username || download.password) {
+      throw new Error('Invalid WhatsApp media origin');
+    }
+    const response = await fetch(download, options);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new AudioHttpError(response, 'WhatsApp audio download failed', true);
+    }
+    if (!response.body) return null;
+    const reader = response.body.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > AUDIO_MAX_BYTES) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(new Uint8Array(value));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return size ? new File(chunks, `audio.${extension}`, { type: mime }) : null;
+  }
 
   async verifyCredentials(params: {
     phoneNumberId: string;

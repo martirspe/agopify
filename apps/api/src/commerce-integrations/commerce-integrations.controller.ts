@@ -22,6 +22,7 @@ import { CommerceWebhookService } from './commerce-webhook.service';
 import {
   ConnectCommerceIntegrationDto,
   StartCommerceSyncDto,
+  UpdateCatalogContentFieldDto,
   UpdateCommerceSyncSettingsDto,
 } from './dto/commerce-integrations.dto';
 
@@ -82,6 +83,22 @@ export class CommerceIntegrationsController {
     @Body() dto: UpdateCommerceSyncSettingsDto,
   ) {
     return this.integrations.updateSettings(user, id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Get('products/:productId/sync-content')
+  getProductContentPolicy(@CurrentUser() user: AuthUserPayload, @Param('productId') productId: string) {
+    return this.integrations.getProductContentPolicy(user.tenantId, productId);
+  }
+
+  @ApiBearerAuth()
+  @Patch('products/:productId/sync-content')
+  updateProductContentPolicy(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('productId') productId: string,
+    @Body() dto: UpdateCatalogContentFieldDto,
+  ) {
+    return this.integrations.updateProductContentPolicy(user, productId, dto);
   }
 
   @ApiBearerAuth()

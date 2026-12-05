@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -58,6 +59,41 @@ export class AssistantTurnDto {
   @IsString()
   @MaxLength(2000)
   text!: string;
+}
+
+const INBOX_ASSISTANT_ACTIONS = ['draft', 'summary', 'question'] as const;
+const INBOX_ASSISTANT_SPEAKERS = ['customer', 'business'] as const;
+
+export class InboxAssistantTurnDto {
+  @ApiProperty({ enum: INBOX_ASSISTANT_SPEAKERS })
+  @IsIn(INBOX_ASSISTANT_SPEAKERS)
+  speaker!: (typeof INBOX_ASSISTANT_SPEAKERS)[number];
+
+  @ApiProperty({ maxLength: 500 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  text!: string;
+}
+
+export class InboxAssistantReplyDto {
+  @ApiProperty({ enum: INBOX_ASSISTANT_ACTIONS })
+  @IsIn(INBOX_ASSISTANT_ACTIONS)
+  action!: (typeof INBOX_ASSISTANT_ACTIONS)[number];
+
+  @ApiProperty({ type: [InboxAssistantTurnDto], minItems: 1, maxItems: 12 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(12)
+  @ValidateNested({ each: true })
+  @Type(() => InboxAssistantTurnDto)
+  transcript!: InboxAssistantTurnDto[];
+
+  @ApiPropertyOptional({ maxLength: 600 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(600)
+  question?: string;
 }
 
 export class PublicAssistantReplyDto {

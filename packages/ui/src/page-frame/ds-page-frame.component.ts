@@ -97,7 +97,8 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
-      padding-block-end: var(--ds-space-10);
+      padding-block-end: var(--ds-workspace-scroll-end, var(--ds-space-10));
+      scroll-padding-block-end: var(--ds-workspace-scroll-end, 0px);
     }
 
     /* Sticky page header flush to the top of the frame (Productos parity). */

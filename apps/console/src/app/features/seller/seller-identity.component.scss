@@ -44,7 +44,7 @@
 .seller-identity__eyebrow {
   font-size: var(--ds-type-caption);
   color: var(--ds-console-nav-muted);
-  font-weight: 550;
+  font-weight: var(--ds-console-weight-medium);
 }
 .seller-identity__title {
   flex-wrap: wrap;
@@ -54,8 +54,8 @@
 .seller-identity__copy h2 {
   margin: 0;
   font-family: var(--ds-font-display);
-  font-size: var(--ds-marketing-type-subheading);
-  font-weight: 700;
+  font-size: var(--ds-console-detail-title-size);
+  font-weight: var(--ds-console-weight-bold);
   letter-spacing: -0.035em;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -81,7 +81,7 @@
   background: color-mix(in srgb, var(--ds-color-warning) 14%, transparent);
   color: color-mix(in srgb, var(--ds-color-warning) 60%, var(--ds-console-nav-text-active));
   font-size: var(--ds-type-caption);
-  font-weight: 550;
+  font-weight: var(--ds-console-weight-medium);
   line-height: 1.25rem;
   white-space: nowrap;
 }

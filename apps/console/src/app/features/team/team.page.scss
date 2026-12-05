@@ -27,7 +27,7 @@
 .people__who span {
   overflow-wrap: anywhere;
   color: var(--ds-color-text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--ds-console-type-sm);
 }
 
 .card .people__role {

@@ -5,9 +5,7 @@ ds-checkbox {
   min-width: 0;
 }
 
-/* Shopify Admin setting row: label left, switch right, no per-row chrome. */
 ds-checkbox .ds-checkbox-label {
-  @include checkbox.switch-tokens;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -33,87 +31,16 @@ ds-checkbox .ds-checkbox-label:not(.ds-checkbox-label--inline) .ds-checkbox-cont
 }
 
 ds-checkbox .ds-checkbox-control {
-  position: relative;
-  display: block;
+  display: grid;
   flex-shrink: 0;
-  width: var(--ds-switch-track-width);
-  height: var(--ds-switch-track-height);
-  line-height: 0;
 }
 
-/* Hit target overlays the painted track (Shopify button + track/thumb). */
-ds-checkbox .ds-checkbox-control > input[type='checkbox'] {
-  appearance: none;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  cursor: inherit;
-  outline: none;
+ds-checkbox .ds-checkbox-label:not(.ds-checkbox-label--box) input[type='checkbox'] {
+  @include checkbox.switch-control;
 }
 
-ds-checkbox .ds-switch-track {
-  position: absolute;
-  inset: 0;
-  display: block;
-  border-radius: 999px;
-  background-color: var(--ds-switch-off);
-  pointer-events: none;
-  transition: background-color var(--ds-switch-motion);
-}
-
-ds-checkbox .ds-switch-thumb {
-  position: absolute;
-  top: var(--ds-switch-thumb-offset);
-  left: var(--ds-switch-thumb-offset);
-  width: var(--ds-switch-thumb-size);
-  height: var(--ds-switch-thumb-size);
-  border-radius: 999px;
-  background-color: var(--ds-switch-thumb);
-  box-shadow: var(--ds-switch-thumb-shadow);
-  transform: translate(0);
-  transition: transform var(--ds-switch-motion);
-}
-
-ds-checkbox .ds-checkbox-label:hover:not(:has(input:disabled)) .ds-switch-track {
-  background-color: var(--ds-switch-off-hover);
-}
-
-ds-checkbox .ds-checkbox-control > input:checked + .ds-switch-track {
-  background-color: var(--ds-switch-on);
-}
-
-ds-checkbox .ds-checkbox-label:hover:not(:has(input:disabled)) .ds-checkbox-control > input:checked + .ds-switch-track {
-  background-color: var(--ds-switch-on-hover);
-}
-
-ds-checkbox .ds-checkbox-control > input:checked + .ds-switch-track .ds-switch-thumb {
-  transform: translateX(var(--ds-switch-travel));
-  background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
-}
-
-ds-checkbox .ds-checkbox-control > input:indeterminate + .ds-switch-track {
-  background-color: color-mix(in srgb, var(--ds-switch-on) 55%, var(--ds-switch-off));
-}
-
-ds-checkbox .ds-checkbox-control > input:indeterminate + .ds-switch-track .ds-switch-thumb {
-  transform: translateX(calc(var(--ds-switch-travel) / 2));
-  background-color: var(--ds-toggle-thumb-on, var(--ds-switch-thumb));
-}
-
-ds-checkbox .ds-checkbox-control > input:disabled + .ds-switch-track {
-  background-color: var(--ds-switch-disabled-track);
-}
-
-ds-checkbox .ds-checkbox-control > input:disabled + .ds-switch-track .ds-switch-thumb {
-  background-color: var(--ds-switch-thumb-disabled);
+ds-checkbox .ds-checkbox-label--box input[type='checkbox'] {
+  @include checkbox.compact-checkbox-control;
 }
 
 ds-checkbox .ds-checkbox-copy {
@@ -131,10 +58,6 @@ ds-checkbox .ds-checkbox-copy small {
   font-weight: 400;
 }
 
-ds-checkbox .ds-checkbox-label:has(input:focus-visible) .ds-switch-track {
-  box-shadow: 0 0 0 0.125rem var(--ds-color-focus-ring, rgba(80, 131, 240, 1));
-}
-
 ds-checkbox .ds-checkbox-label:has(input:disabled) {
   opacity: 1;
   cursor: not-allowed;
@@ -142,10 +65,6 @@ ds-checkbox .ds-checkbox-label:has(input:disabled) {
 
 ds-checkbox .ds-checkbox-label:has(input:disabled) .ds-checkbox-copy {
   opacity: 0.55;
-}
-
-ds-checkbox .ds-checkbox-label:has(input[aria-invalid='true']) .ds-switch-track {
-  box-shadow: 0 0 0 0.125rem var(--ds-color-danger);
 }
 
 ds-checkbox .ds-checkbox-label.ds-checkbox-label--inline {
@@ -162,23 +81,4 @@ ds-checkbox .ds-checkbox-label--inline .ds-checkbox-copy {
   order: 0;
   flex: 0 1 auto;
   font-weight: 400;
-}
-
-@media (forced-colors: active) {
-  ds-checkbox .ds-switch-track {
-    outline: 1px solid ButtonText;
-  }
-  ds-checkbox .ds-switch-thumb {
-    background-color: ButtonText;
-  }
-  ds-checkbox .ds-checkbox-control > input:checked + .ds-switch-track {
-    background-color: Highlight;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ds-checkbox .ds-switch-track,
-  ds-checkbox .ds-switch-thumb {
-    transition: none;
-  }
 }

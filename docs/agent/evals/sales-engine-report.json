@@ -2,16 +2,16 @@
   "mode": "deterministic-offline",
   "datasetVersion": "2026.12.03",
   "dataset": "sales-engine",
-  "fixtureCount": 40,
-  "runtimeCases": 37,
+  "fixtureCount": 41,
+  "runtimeCases": 38,
   "integrationCases": 3,
   "metrics": {
     "context_retention": {
-      "samples": 11,
+      "samples": 12,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 37,
+      "samples": 38,
       "value": 0
     },
     "intent_accuracy": {
@@ -23,7 +23,7 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 22,
+      "samples": 21,
       "value": 1
     },
     "inventory_accuracy": {
@@ -31,7 +31,7 @@
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 37,
+      "samples": 38,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -39,7 +39,7 @@
       "value": 1
     },
     "state_transition_accuracy": {
-      "samples": 12,
+      "samples": 13,
       "value": 1
     },
     "reference_resolution_accuracy": {
@@ -47,7 +47,7 @@
       "value": 1
     },
     "handoff_accuracy": {
-      "samples": 31,
+      "samples": 32,
       "value": 1
     },
     "sales_progression": {
@@ -55,11 +55,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 2,
+      "samples": 3,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 2,
+      "samples": 3,
       "value": 1
     },
     "image_accuracy": {
@@ -68,6 +68,19 @@
     }
   },
   "cases": [
+    {
+      "id": "shipping-missing-after-confirmation",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "state_transition_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
     {
       "id": "district-quote-without-purchase",
       "metrics": {
@@ -432,7 +445,6 @@
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
-        "price_accuracy": 1,
         "reference_resolution_accuracy": 1,
         "handoff_accuracy": 1
       }
@@ -442,7 +454,6 @@
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
-        "price_accuracy": 1,
         "reference_resolution_accuracy": 1,
         "handoff_accuracy": 1
       }

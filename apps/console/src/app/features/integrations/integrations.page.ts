@@ -9,8 +9,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { LiveApiService, TikTokStatus } from '../../core/api/live-api.service';
-import { DsButtonComponent, DsConfirmService, DsPageHeaderComponent, DsSelectComponent, DsEmptyStateComponent } from '@agopify/ui';
-import { DsIconComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsConfirmService, DsPageHeaderComponent, DsSelectComponent, DsEmptyStateComponent } from '@agopify/ui';
+import { DsIconComponent, type DsIconName } from '@agopify/ui';
 import type { IntegrationKey } from '../../core/api/billing-api.service';
 import { IntegrationState, IntegrationsApiService } from '../../core/api/integrations-api.service';
 import { MessagingApiService, WhatsAppSignupConfiguration } from '../../core/api/messaging-api.service';
@@ -52,10 +52,10 @@ type FeatureCard = IntegrationInfo & {
 type IntegrationCard = {
   id: string;
   name: string;
+  icon: DsIconName;
   category: Exclude<IntegrationCategory, 'ALL'>;
   status: 'connected' | 'ready' | 'waitlist' | 'syncing' | 'connecting' | 'attention' | 'reauth' | 'unknown';
   summary: string;
-  nextStep: string;
   link?: string;
   actions?: Array<{ label: string; link: string; disabled: boolean }>;
 };
@@ -63,7 +63,7 @@ type IntegrationCard = {
 @Component({
   selector: 'app-integrations-page',
   standalone: true,
-  imports: [DatePipe, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, DsSelectComponent, DsEmptyStateComponent],
+  imports: [DsNotifyDirective, DatePipe, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, DsSelectComponent, DsEmptyStateComponent],
   templateUrl: './integrations.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -140,15 +140,13 @@ export class IntegrationsPage {
     const list: IntegrationCard[] = [
       {
         id: 'whatsapp',
+        icon: 'whatsapp',
         name: 'WhatsApp',
         category: 'Channel',
         status: this.whatsappConnected() ? 'connected' : 'ready',
         summary: this.whatsappConnected()
           ? 'Número vinculado. Revisa el estado en Canales.'
           : 'Autoriza tu negocio con Meta o conecta las credenciales de tu propia app.',
-        nextStep: this.whatsappConnected()
-          ? 'Ver estado en Canales.'
-          : 'Conecta WhatsApp para empezar a vender.',
         link: '/channels',
         actions: [
           { label: 'Conectar con Meta', link: '/channels?connection=meta', disabled: !this.canManage || !this.whatsappConfiguration()?.available },
@@ -157,6 +155,7 @@ export class IntegrationsPage {
       },
       {
         id: 'mercadopago',
+        icon: 'mercadoPago',
         name: 'Mercado Pago',
         category: 'Payments',
         status: this.paymentAccount()?.connected ? 'connected' : 'ready',
@@ -167,58 +166,57 @@ export class IntegrationsPage {
               ? 'Desactivado en el checkout de la tienda.'
               : 'Configura la clave de notificaciones en Cobros para activar Mercado Pago.'
             : 'Conecta tu cuenta para aceptar pagos automáticos.',
-        nextStep: 'Gestiona las credenciales y las notificaciones en Cobros.',
         link: this.paymentAccount()?.checkoutEnabled ? '/payments' : '/payments?configurar=mercado-pago',
       },
       {
         id: 'magento',
+        icon: 'magento',
         name: 'Magento / Adobe Commerce',
         category: 'E-commerce',
         status: this.storeStatus('magento'),
-        summary: 'Importa productos configurables, precios e inventario al catálogo unificado.',
-        nextStep: 'Gestiona la conexión y la sincronización de la tienda.',
+        summary: 'Importa productos, variantes, precios e inventario.',
         link: '/commerce-integrations',
       },
       {
         id: 'woocommerce',
+        icon: 'wooCommerce',
         name: 'WooCommerce',
         category: 'E-commerce',
         status: this.storeStatus('woocommerce'),
-        summary: 'Sincroniza productos variables, stock y webhooks de cambios.',
-        nextStep: 'Gestiona la conexión y la sincronización de la tienda.',
+        summary: 'Sincroniza productos, variantes e inventario.',
         link: '/commerce-integrations',
       },
       {
         id: 'shopify',
+        icon: 'shoppingBag',
         name: 'Shopify',
         category: 'E-commerce',
         status: 'waitlist',
-        summary: 'Conector mapeado en el Integration Core; activación en un hito posterior.',
-        nextStep: 'Mientras tanto, usa Magento, WooCommerce o carga productos en Productos.',
+        summary: 'La conexión aún no está disponible.',
       },
       {
         id: 'prestashop',
+        icon: 'prestaShop',
         name: 'PrestaShop',
         category: 'E-commerce',
         status: 'waitlist',
-        summary: 'Conector mapeado sobre la Webservice API; aún no disponible para activar.',
-        nextStep: 'Usa Magento o WooCommerce, o carga el catálogo en Productos.',
+        summary: 'La conexión aún no está disponible.',
       },
       {
         id: 'shipping',
+        icon: 'truck',
         name: 'Envíos',
         category: 'Shipping',
         status: 'waitlist',
         summary: 'El conector para etiquetas y seguimiento no está disponible para activar.',
-        nextStep: 'Puedes registrar el código de seguimiento en Pedidos.',
       },
       {
         id: 'erp',
+        icon: 'layers',
         name: 'ERP / stock',
         category: 'ERP',
         status: 'waitlist',
         summary: 'El conector con sistemas de gestión no está disponible para activar.',
-        nextStep: 'Mientras tanto, administra tu stock en Inventario.',
       },
     ];
 
@@ -297,7 +295,7 @@ export class IntegrationsPage {
         const paused = dependents.length
           ? ` En pausa hasta que reactives la tienda, sin perder su configuración: ${dependents.join(' y ')}.`
           : '';
-        return `Tu tienda dejará de abrir para tus clientes. Ago Atención sigue vendiendo por chat con fotos, precios y links de pago, solo sin enlaces a la tienda. Tu catálogo, tus pedidos y la configuración de la tienda se conservan.${paused}`;
+        return `Tu tienda dejará de abrir para tus clientes. Ago sigue vendiendo por chat con fotos, precios y links de pago, solo sin enlaces a la tienda. Tu catálogo, tus pedidos y la configuración de la tienda se conservan.${paused}`;
       }
       case 'custom_domain':
         return 'Tu tienda dejará de abrir en tu dominio y volverá a su dirección de Agopify. Puedes activarla de nuevo cuando quieras.';

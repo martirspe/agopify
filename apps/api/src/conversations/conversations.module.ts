@@ -9,9 +9,10 @@ import { ConversationsController } from './conversations.controller';
 import { ConversationsService } from './conversations.service';
 import { SalesInfrastructureModule } from '../agent-runtime/sales-infrastructure.module';
 import { SalesGatewayService } from './sales-gateway.service';
+import { AiModelsModule } from '../ai-models/ai-models.module';
 
 @Module({
-  imports: [AgentRuntimeModule, AppointmentsModule, MetaWhatsAppModule, BillingModule, CatalogModule, CheckoutModule, SalesInfrastructureModule],
+  imports: [AgentRuntimeModule, AppointmentsModule, MetaWhatsAppModule, BillingModule, CatalogModule, CheckoutModule, SalesInfrastructureModule, AiModelsModule],
   controllers: [ConversationsController],
   providers: [ConversationsService, SalesGatewayService],
   exports: [ConversationsService],

@@ -69,7 +69,7 @@
           }
         </p>
         @if (p.descriptionFull) {
-          <p class="description">{{ p.descriptionFull }}</p>
+          <ds-rich-text class="description" [value]="p.descriptionFull" />
         }
         @if (p.details.family) {
           <div class="fragrance-tags">

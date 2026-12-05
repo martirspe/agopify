@@ -1,7 +1,9 @@
+import { ConsoleAccountMenuComponent } from './console-account-menu.component';
 import { ConsoleSidebarComponent } from './console-sidebar.component';
 import { ConsoleBrandRowComponent } from './console-brand-row.component';
 import { ConsoleWorkspaceComponent } from './console-workspace.component';
 import { ConsoleNavigationLinksComponent } from './console-navigation-links.component';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,7 +30,6 @@ import {
   IntegrationsStateService,
 } from '../core/integrations/integrations-state.service';
 import {
-  DsAppearanceComponent,
   DsIconComponent,
   DsIconName,
   DsBannerComponent,
@@ -84,8 +85,8 @@ type QuotaWarning = {
   selector: 'app-console-shell',
   standalone: true,
   imports: [
+    ConsoleAccountMenuComponent,
     DsLinkComponent,
-    DsAppearanceComponent,
     RouterOutlet,
     ConsoleWorkspaceComponent,
     ConsoleSidebarComponent,
@@ -96,6 +97,7 @@ type QuotaWarning = {
     DsIconComponent,
     DsBannerComponent,
     DsModalDirective,
+    NgTemplateOutlet,
     DsMenuComponent,
     ConsoleRailTooltipDirective,
     AssistantComposer,
@@ -138,7 +140,7 @@ export class ConsoleShellLayout {
   readonly searchFilters = [
     { id: 'todos', label: 'Todo' }, { id: 'productos', label: 'Productos' },
     { id: 'pedidos', label: 'Pedidos' },
-    { id: 'vendedor', label: 'Ago Atención' }, { id: 'conexiones', label: 'Conexiones' },
+    { id: 'vendedor', label: 'Ago' }, { id: 'conexiones', label: 'Conexiones' },
     { id: 'ajustes', label: 'Ajustes' },
   ] as const;
   readonly activeSearchFilter = computed(() =>
@@ -184,7 +186,7 @@ export class ConsoleShellLayout {
         { label: 'Inventario', path: '/inventory', icon: 'layers', parentPath: '/products' },
         { label: 'Mensajes', path: '/messages', icon: 'message' },
         { label: 'Reservas', path: '/appointments', icon: 'calendar', managerOnly: true },
-        { label: 'Descuentos', path: '/coupons', icon: 'ticketPercent', integration: 'store' },
+        { label: 'Descuentos', path: '/discounts', icon: 'ticketPercent', integration: 'store' },
         { label: 'Métricas', path: '/metrics', icon: 'chartColumn' },
       ],
     },
@@ -192,7 +194,7 @@ export class ConsoleShellLayout {
       id: 'business',
       label: 'Configurar a Ago',
       items: [
-        { label: 'Ago Atención', path: '/seller', icon: 'bot' },
+        { label: 'Ago', path: '/seller', icon: 'bot' },
         { label: 'Conocimiento', path: '/knowledge', icon: 'bookOpen', parentPath: '/seller' },
       ],
     },
@@ -295,6 +297,12 @@ export class ConsoleShellLayout {
     { initialValue: this.router.url },
   );
   readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/');
+  readonly isMessages = computed(() => this.currentUrl().split(/[;?#]/)[0] === '/messages');
+  readonly assistantContext = computed(() => this.isMessages() ? this.assistant.context() : null);
+  readonly assistantContextSheet = computed(() => !!this.assistantContext() && this.assistant.contextSheet());
+  readonly assistantDockOpen = computed(() => this.isMessages()
+    ? !!this.assistantContext() && !this.assistantContextSheet()
+    : this.assistant.dockOpen());
   readonly isPlans = computed(() => this.currentUrl().split(/[?#]/)[0] === '/plans');
   readonly context = computed(() => contextForUrl(this.currentUrl()));
   /**
@@ -302,9 +310,8 @@ export class ConsoleShellLayout {
  * (no Expandir control; preference restored on leave).
  */
   readonly railCollapsed = computed(() => !!this.context() || this.navCollapsed());
-  /** Floating chat on every console view except Inicio (hero composer owns that page). */
   readonly showAssistantFloat = computed(
-    () => !this.isHome() && !this.assistant.fullOpen() && !(this.isPlans() && this.canReactivate()),
+    () => !this.isHome() && !this.isMessages() && !this.assistant.fullOpen() && !(this.isPlans() && this.canReactivate()),
   );
   /**
    * Full-panel left inset: condensed rail, or rail + context sidebar when settings/store is open.
@@ -327,7 +334,7 @@ export class ConsoleShellLayout {
     if (this.context()) return { group: this.context()!.label, label: this.contextLocation() ?? this.context()!.label };
     const path = this.currentUrl().split(/[?#]/)[0];
     const sellerSection = SELLER_SECTIONS.find(section => path === `/seller/${section.id}`);
-    if (sellerSection) return { group: 'Ago Atención', label: sellerSection.label };
+    if (sellerSection) return { group: 'Ago', label: sellerSection.label };
     if (path === '/products/import') return { group: 'Productos', label: 'Importar catálogo' };
     for (const group of [...this.navGroups(), ...this.baseNavGroups]) {
       for (const item of group.items) {
@@ -387,7 +394,7 @@ export class ConsoleShellLayout {
     },
     {
       id: 'test-seller',
-      label: 'Probar Ago Atención',
+      label: 'Probar Ago',
       hint: 'Prueba el vendedor sin clientes reales',
       path: '/seller/profile',
       icon: 'bot',
@@ -395,7 +402,7 @@ export class ConsoleShellLayout {
     ...SELLER_SECTIONS.map((section) => ({
       id: `seller-${section.id}`,
       label: section.label,
-      hint: `Ago Atención · ${section.hint}`,
+      hint: `Ago · ${section.hint}`,
       path: `/seller/${section.id}`,
       icon: section.icon,
     })),
@@ -424,7 +431,7 @@ export class ConsoleShellLayout {
       id: 'coupons',
       label: 'Descuentos',
       hint: 'Promociones para tu tienda web',
-      path: '/coupons',
+      path: '/discounts',
       icon: 'ticketPercent',
       integration: 'store',
     },
@@ -512,7 +519,7 @@ export class ConsoleShellLayout {
     const sections = this.filteredPalette().filter(action => {
       switch (filter) {
         case 'todos': return true;
-        case 'productos': return ['/products', '/products/import', '/inventory', '/coupons'].includes(action.path);
+        case 'productos': return ['/products', '/products/import', '/inventory', '/discounts'].includes(action.path);
         case 'pedidos': return ['/orders', '/shipping'].includes(action.path);
         case 'vendedor': return action.path.startsWith('/seller') || action.path === '/knowledge';
         case 'conexiones': return action.id.startsWith('integration-') || ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path);
@@ -534,10 +541,13 @@ export class ConsoleShellLayout {
   constructor() {
     effect(() => {
       const panel = this.assistantPanel();
-      this.assistant.registerHistoryOpener(panel ? () => panel.openHistory() : null);
+      const context = this.assistantContext();
+      this.assistant.registerHistoryOpener(panel && !context ? () => panel.openHistory() : null);
+      if (panel && context && !this.assistantContextSheet()) panel.focusContext();
     });
     this.destroyRef.onDestroy(() => {
       this.assistant.registerHistoryOpener(null);
+      this.assistant.closeContext(false);
       this.assistant.close();
       this.assistant.resetChat();
       this.assistant.prompt.set('');
@@ -622,19 +632,19 @@ export class ConsoleShellLayout {
       this.quotaWarning.set(canReactivate ? null : {
         tone: 'critical',
         title: 'Tu plan venció',
-        message: 'Ago Atención no atiende chats nuevos. Pide al propietario o a un administrador que reactive el plan.',
+        message: 'Ago no atiende chats nuevos. Pide al propietario o a un administrador que reactive el plan.',
       });
     } else if (usage.conversationAtLimit) {
       this.quotaWarning.set({
         tone: 'warning',
         title: null,
-        message: `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Ago Atención sigue atendiendo a quienes ya te escribieron.`,
+        message: `Usaste tus ${usage.conversationQuota} chats nuevos de este mes. Ago sigue atendiendo a quienes ya te escribieron.`,
       });
     } else if (usage.aiAtLimit) {
       this.quotaWarning.set({
         tone: 'warning',
         title: null,
-        message: 'Usaste las respuestas con IA de este mes. Ago Atención sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
+        message: 'Usaste las respuestas con IA de este mes. Ago sigue atendiendo con respuestas básicas. Suma chats extra o cambia de plan en Planes.',
       });
     } else if (usage.productAtLimit) {
       this.quotaWarning.set({
@@ -653,6 +663,33 @@ export class ConsoleShellLayout {
       });
     } else {
       this.quotaWarning.set(null);
+    }
+  }
+
+  private mobileAgoTrigger?: HTMLButtonElement;
+
+  openMobileAgo(trigger: HTMLButtonElement): void {
+    this.mobileAgoTrigger = trigger;
+    this.assistant.openPanel('full');
+    afterNextRender(() => {
+      this.element.nativeElement.querySelector<HTMLButtonElement>('#console-assistant-panel button[aria-label="Cerrar Ago"]')?.focus();
+    }, { injector: this.injector });
+  }
+
+  closeAgo(): void {
+    const trigger = this.mobileAgoTrigger;
+    this.mobileAgoTrigger = undefined;
+    this.assistant.close();
+    if (trigger) afterNextRender(() => trigger.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  onAgoEscape(event: Event): void {
+    if (event.defaultPrevented) return;
+    if (this.assistantContext()) {
+      if (!this.assistantContextSheet()) this.assistant.closeContext();
+    } else if (this.mobileAgoTrigger) {
+      event.preventDefault();
+      this.closeAgo();
     }
   }
 

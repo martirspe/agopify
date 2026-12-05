@@ -19,7 +19,7 @@
 .manual-method__description {
   margin: var(--ds-space-1) 0 0;
   color: var(--ds-color-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
 }
 
 .manual-method__details,
@@ -40,7 +40,7 @@
 .bank-account__fields label {
   display: grid;
   gap: var(--ds-space-1);
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
 }
 
 .manual-method__header {
@@ -55,7 +55,7 @@
 .qr-attachment__text > span {
   margin: 0;
   color: var(--ds-color-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
 }
 
 .bank-account,
@@ -114,7 +114,7 @@
 }
 
 .qr-attachment__action {
-  font-weight: 600;
+  font-weight: var(--ds-console-weight-semibold);
   text-decoration: underline;
   text-underline-offset: var(--ds-space-1);
 }

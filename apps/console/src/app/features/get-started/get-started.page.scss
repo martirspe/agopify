@@ -1,3 +1,5 @@
+@use "../../../styles/chat-composer" as chat;
+
 :host {
   display: block;
 }
@@ -35,7 +37,7 @@
 .home__welcome {
   margin: 0;
   color: var(--ds-color-text-primary);
-  font: 500 var(--ds-console-welcome-size)/1.2 var(--ds-font-ui);
+  font: var(--ds-console-weight-medium) var(--ds-console-welcome-size)/1.2 var(--ds-font-ui);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
@@ -51,10 +53,33 @@
   min-width: 0;
 }
 
-.home-loading__command,
 .home-assistant-panel {
   width: min(100%, 40rem);
   margin-inline: auto;
+}
+
+.home-loading__welcome {
+  gap: 0;
+  width: 100%;
+
+  > span {
+    width: min(100%, 10rem);
+    height: calc(var(--ds-console-welcome-size) * 1.2);
+    border-block: calc(var(--ds-console-welcome-size) * 0.3) solid transparent;
+    background-clip: padding-box;
+  }
+
+  > span + span { width: min(100%, 17rem); }
+}
+
+.home-loading__composer {
+  @include chat.surface;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  min-height: calc(2 * var(--ds-page-header-height));
+  padding: var(--ds-space-3) calc(var(--ds-space-3) + 2 * var(--ds-border-width));
 }
 
 .home-offer {
@@ -79,7 +104,7 @@
 }
 
 .home-offer__question {
-  font: 600 var(--ds-console-welcome-size)/1.2 var(--ds-font-display);
+  font: var(--ds-console-weight-semibold) var(--ds-console-welcome-size)/1.2 var(--ds-font-display);
 }
 
 @media (prefers-reduced-motion: no-preference) {

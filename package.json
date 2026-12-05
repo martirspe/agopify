@@ -55,6 +55,7 @@
     "build:console": "npm run build -w @agopify/console",
     "dev:console": "node scripts/dev/local.mjs console",
     "check:boundaries": "node scripts/qa/check-frontend-boundaries.mjs",
+    "check:console-typography": "node scripts/qa/check-console-typography.mjs",
     "check:frontend-runtime": "node scripts/qa/check-frontend-runtime.mjs"
   },
   "overrides": {

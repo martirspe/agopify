@@ -4,7 +4,7 @@
     isPlatform
       ? 'Acceso para el equipo de Agopify.'
       : phase() === 'email'
-        ? 'Accede con un código por correo, sin recordar contraseñas.'
+        ? 'Ingresa tu correo para recibir un código de acceso.'
         : null
   "
 >
@@ -21,9 +21,7 @@
     <p class="auth-divider">o continúa con tu correo</p>
   }
   @if (errorMessage(); as error) {
-    <p class="auth-alert" role="alert">
-      <ds-icon name="circleAlert" /><span>{{ error }}</span>
-    </p>
+    <ng-container [dsNotify]="error" dsNotifyTone="error" />
   }
   @if (phase() === 'code') {
     <app-auth-code-entry
@@ -55,7 +53,7 @@
         ><span class="auth-input"
           ><span class="auth-input__icon" aria-hidden="true"
             ><ds-icon name="mail" [size]="1.05" /></span
-          ><input
+          ><input class="tw:console-field"
             id="login-email"
             formControlName="email"
             type="email"
@@ -85,7 +83,7 @@
           <span class="auth-input auth-input--password"
             ><span class="auth-input__icon" aria-hidden="true"
               ><ds-icon name="lockKeyhole" [size]="1.05" /></span
-            ><input
+            ><input class="tw:console-field"
               id="login-password"
               formControlName="password"
               [type]="showPassword() ? 'text' : 'password'"
@@ -94,7 +92,7 @@
               [attr.aria-invalid]="!!passwordError()"
               [attr.aria-describedby]="passwordError() ? 'login-password-error' : null" /><button
               type="button"
-              class="auth-input__toggle"
+              class="auth-input__toggle tw:console-icon-button"
               [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
               [attr.aria-pressed]="showPassword()"
               (click)="showPassword.set(!showPassword())"

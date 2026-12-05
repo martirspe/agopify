@@ -11,6 +11,9 @@ description: Workflow to implement a feature or fix a bug in Agopify (NestJS api
 
 Also load, only if the task touches them: `agopify-data` (schema/migrations), `agopify-security` (auth, webhooks, payments, Meta, public store API), `agopify-ui` (templates/styles/UX states), `agopify-storefront-premium` (luxury-grade tenant storefront templates), `agopify-store-editor` (visual store editor, preview bridge, editor AI copilot, `TEMPLATE_SECTIONS`).
 
+## Reference-based UI implementation
+When the user supplies a reference via `@`, browser tab, screenshot, or URL and requests an equivalent Agopify view, load `agopify-ui` and read [the complete UI/UX implementation protocol](../../../docs/engineering/UI_UX_IMPLEMENTATION_PROTOCOL.md) before editing. Locate the equivalent route and inspect the actual reference with the available browser tools. Use the protocol's equivalence matrix to drive implementation, then render, compare, correct, and verify each relevant block. Apply its completion criteria alongside the checks below.
+
 ## Inputs
 - Task statement; files or module named by the user (start there, exclusively).
 - Affected surfaces: api / web / store / packages.

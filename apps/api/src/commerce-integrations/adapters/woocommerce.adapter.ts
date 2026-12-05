@@ -147,6 +147,7 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
   async fetchProductById(
     context: IntegrationContext,
     externalId: string,
+    signal?: AbortSignal,
   ): Promise<ExternalProduct | null> {
     const origin = await this.origin(context.credentials, context.baseUrl);
     try {
@@ -154,8 +155,9 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
         origin,
         context.credentials,
         `/wp-json/wc/v3/products/${encodeURIComponent(externalId)}`,
+        signal,
       );
-      return this.toExternalHydrated(origin, context.credentials, item);
+      return await this.toExternalHydrated(origin, context.credentials, item, signal);
     } catch {
       return null;
     }
@@ -216,15 +218,22 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
     origin: URL,
     credentials: IntegrationCredentials,
     item: WooProduct,
+    signal?: AbortSignal,
   ): Promise<ExternalProduct> {
     const base = this.toExternal(item);
-    if (item.type !== 'variable' || !(item.variations?.length)) return base;
+    if (item.type !== 'variable') return base;
+    if (!item.variations?.length) {
+      if (signal) throw new Error('Checkout variants unavailable');
+      return base;
+    }
     try {
       const variations = await this.requestJson<WooVariation[]>(
         origin,
         credentials,
         `/wp-json/wc/v3/products/${item.id}/variations?per_page=100`,
+        signal,
       );
+      if (signal && !variations.length) throw new Error('No checkout variants');
       base.variants = variations.map((variation) => {
         const price = Number(variation.price || variation.regular_price || 0);
         const compare = variation.sale_price
@@ -265,6 +274,7 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
         ];
       }
     } catch {
+      if (signal) throw new Error('Checkout variants unavailable');
       /* Keep parent product when variation fetch fails. */
     }
     return base;
@@ -289,7 +299,7 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
       updatedAt: item.date_modified_gmt
         ? `${item.date_modified_gmt}Z`
         : undefined,
-      categories: (item.categories ?? []).map((category) => ({
+      categories: item.categories?.map((category) => ({
         id: String(category.id),
         name: category.name,
       })),
@@ -342,8 +352,9 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
     origin: URL,
     credentials: IntegrationCredentials,
     path: string,
+    signal?: AbortSignal,
   ): Promise<T> {
-    const { body } = await this.requestRaw(origin, credentials, path);
+    const { body } = await this.requestRaw(origin, credentials, path, signal);
     return JSON.parse(body) as T;
   }
 
@@ -351,6 +362,7 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
     origin: URL,
     credentials: IntegrationCredentials,
     path: string,
+    signal = AbortSignal.timeout(15_000),
   ): Promise<{ body: string; headers: Headers }> {
     const response = await fetch(`${storeOrigin(origin)}${path}`, {
       headers: {
@@ -358,7 +370,7 @@ export class WooCommerceAdapter implements CommercePlatformAdapter {
         Accept: 'application/json',
       },
       redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
+      signal,
     });
     if (!response.ok) throw new Error(`WooCommerce HTTP ${response.status}`);
     return { body: await response.text(), headers: response.headers };

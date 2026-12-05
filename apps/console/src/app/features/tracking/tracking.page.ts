@@ -1,4 +1,4 @@
-import { DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -15,7 +15,7 @@ const GA4_ID = /^G-[A-Z0-9]{4,12}$/;
 @Component({
   selector: 'app-tracking-page',
   standalone: true,
-  imports: [DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, IntegrationGateComponent],
+  imports: [DsNotifyDirective, DsDisclosureComponent, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, ReactiveFormsModule, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, IntegrationGateComponent],
   host: { class: 'ds-page-frame-host' },
   templateUrl: './tracking.page.html',
   styleUrls: ['../store/store.page.scss', '../payments/payments.page.scss'],

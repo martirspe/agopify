@@ -1,4 +1,4 @@
-<ds-toast />
+<ds-toast class="console-toast-host" />
 <section class="editor tw:console-scope" (keydown)="onKeydown($event)">
   @if (assistantOpen()) {
     <app-home-assistant-panel
@@ -30,7 +30,19 @@
           </a>
           <span class="editor__toolbar-title">Diseño de tu tienda</span>
         </div>
-        <div class="editor__canvas is-shell"><div class="skeleton-block"></div></div>
+        <div class="editor__canvas is-shell" role="status" aria-label="Cargando vista previa">
+          <div class="tw:grid tw:gap-4 tw:p-4" aria-hidden="true">
+            <div class="tw:flex tw:items-center tw:justify-between">
+              <span class="tw:console-skeleton tw:h-4 tw:w-24"></span>
+              <span class="tw:console-skeleton tw:h-4 tw:w-12"></span>
+            </div>
+            <span class="tw:console-skeleton tw:aspect-video tw:w-full"></span>
+            <div class="tw:grid tw:grid-cols-2 tw:gap-4">
+              <span class="tw:console-skeleton tw:aspect-square tw:w-full"></span>
+              <span class="tw:console-skeleton tw:aspect-square tw:w-full"></span>
+            </div>
+          </div>
+        </div>
       </div>
     } @else if (loadError(); as error) {
       <div class="editor__workspace tw:min-w-0">
@@ -67,10 +79,7 @@
           </ds-banner>
         }
         @if (notice(); as error) {
-          <ds-banner tone="critical">
-            {{ error.text }}
-            <ds-button dsBannerAction type="button" variant="ghost" (click)="notice.set(null)">Cerrar aviso</ds-button>
-          </ds-banner>
+          <ng-container [dsNotify]="error.text" dsNotifyTone="error" />
         }
         <div class="editor__stage">
           <div class="editor__toolbar" role="toolbar" aria-label="Editor de tienda">
@@ -190,7 +199,7 @@
                           <button type="button" class="tool" [disabled]="blockCount() >= maxBlocks" [attr.aria-label]="'Duplicar ' + s.label" title="Duplicar sección" (click)="duplicateSection(s.id)">
                             <ds-icon name="copy" [size]="1" />
                           </button>
-                          <button type="button" class="tool tool--danger" [attr.aria-label]="'Quitar ' + s.label" title="Quitar sección" (click)="removeSection(s.id)">
+                          <button type="button" class="tool" data-danger [attr.aria-label]="'Quitar ' + s.label" title="Quitar sección" (click)="removeSection(s.id)">
                             <ds-icon name="trash" [size]="1" />
                           </button>
                         }
@@ -509,7 +518,7 @@
                                 <div class="menu-editor__actions">
                                   <button type="button" class="tool" [disabled]="i === 0" [attr.aria-label]="'Subir ' + (link.label || 'enlace')" (click)="moveMenuLink(i, -1)"><ds-icon name="chevronUp" [size]="1" /></button>
                                   <button type="button" class="tool" [disabled]="i === links.length - 1" [attr.aria-label]="'Bajar ' + (link.label || 'enlace')" (click)="moveMenuLink(i, 1)"><ds-icon name="chevronDown" [size]="1" /></button>
-                                  <button type="button" class="tool tool--danger" [attr.aria-label]="'Quitar ' + (link.label || 'enlace')" (click)="removeMenuLink(i)"><ds-icon name="trash" [size]="1" /></button>
+                                  <button type="button" class="tool" data-danger [attr.aria-label]="'Quitar ' + (link.label || 'enlace')" (click)="removeMenuLink(i)"><ds-icon name="trash" [size]="1" /></button>
                                 </div>
                               </div>
                               <label class="field" [attr.for]="'menu-label-' + i">Nombre
@@ -524,7 +533,7 @@
                             </li>
                           }
                         </ol>
-                        @if (links.length < maxMenuLinks) { <ds-button variant="secondary" (click)="addMenuLink()"><ds-icon name="plus" [size]="1" /> Añadir enlace</ds-button> }
+                        @if (links.length < maxMenuLinks) { <ds-button variant="secondary" (click)="addMenuLink()">Añadir enlace</ds-button> }
                         @else { <p class="hint">Máximo de {{ maxMenuLinks }} enlaces. Quita uno para añadir otro.</p> }
                         <button type="button" class="link" (click)="restoreMenu()">Volver al menú de la plantilla</button>
                       } @else {
@@ -600,8 +609,17 @@
             <p class="hint">Cada vez que publiques guardaremos aquí el diseño anterior, para que puedas volver a él.</p>
           }
         } @else {
-          <div class="skeleton-line" aria-label="Cargando versiones"></div>
-          <div class="skeleton-line"></div>
+          <div class="tw:grid tw:gap-3" role="status" aria-busy="true" aria-label="Cargando versiones">
+            @for (row of [1, 2]; track row) {
+              <div class="tw:console-skeleton-row" aria-hidden="true">
+                <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                  <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                  <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+                </div>
+                <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+              </div>
+            }
+          </div>
         }
       </section>
     </div>
@@ -955,13 +973,13 @@
               <input class="tw:console-field" [id]="'faq-q-' + i" maxlength="200" [value]="row.question" (input)="editFaq(i, 'question', $any($event.target).value)" />
               <label [attr.for]="'faq-a-' + i" class="visually-hidden">Respuesta {{ i + 1 }}</label>
               <textarea class="tw:console-field" [id]="'faq-a-' + i" rows="3" maxlength="1200" [value]="row.answer" (input)="editFaq(i, 'answer', $any($event.target).value)"></textarea>
-              <button type="button" class="link link--danger" (click)="removeFaq(i)">
+              <ds-button type="button" variant="danger" (click)="removeFaq(i)">
                 <ds-icon name="trash" [size]="0.85" /> Quitar
-              </button>
+              </ds-button>
             </div>
           }
           <ds-button variant="secondary" [disabled]="faq.length >= maxFaq" (click)="addFaq()">
-            <ds-icon name="plus" /> Agregar pregunta
+            Agregar pregunta
           </ds-button>
         } @else {
           <p class="hint">

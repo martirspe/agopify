@@ -29,7 +29,7 @@ export class HelpPage {
     },
     {
       icon: 'sparkles',
-      title: 'Ago Atención',
+      title: 'Ago',
       body: 'Personalidad, preguntas frecuentes y límites. Puedes probar el vendedor sin clientes reales.',
       link: '/seller',
       cta: 'Configurar vendedor',

@@ -1,0 +1,30 @@
+@media (prefers-reduced-motion: no-preference) {
+  .console-workspace-scroll > router-outlet + *,
+  .console-reveal:not([hidden]) {
+    animation: console-content-enter var(--ds-motion-fast) var(--ds-ease-out);
+  }
+
+  @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition:
+        block-size var(--ds-motion-base) var(--ds-ease-out),
+        opacity var(--ds-motion-fast) var(--ds-ease-out),
+        content-visibility var(--ds-motion-base) allow-discrete,
+        overflow var(--ds-motion-base) allow-discrete;
+    }
+
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      overflow: visible;
+    }
+  }
+}
+
+@keyframes console-content-enter {
+  from { opacity: 0.78; }
+}

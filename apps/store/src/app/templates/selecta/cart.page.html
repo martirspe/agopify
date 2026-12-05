@@ -6,7 +6,32 @@
     <a class="text-link" routerLink="/tienda">Seguir explorando <app-icon name="arrow" /></a>
   </header>
   @if (!cart.ready()) {
-    <p class="muted" aria-busy="true">Cargando tu bolsa…</p>
+    <div class="store-loading cart-layout" role="status" aria-busy="true" aria-label="Cargando tu bolsa">
+      <div class="store-loading__panel" aria-hidden="true">
+        <div class="store-loading__item">
+          <span class="store-loading__media"></span>
+          <div class="store-loading__stack">
+            <span class="store-loading__title"></span>
+            <span class="store-loading__line"></span>
+          </div>
+          <span class="store-loading__value"></span>
+        </div>
+        <div class="store-loading__item">
+          <span class="store-loading__media"></span>
+          <div class="store-loading__stack">
+            <span class="store-loading__title"></span>
+            <span class="store-loading__line"></span>
+          </div>
+          <span class="store-loading__value"></span>
+        </div>
+      </div>
+      <div class="store-loading__panel" aria-hidden="true">
+        <span class="store-loading__title"></span>
+        <span class="store-loading__line"></span>
+        <span class="store-loading__value"></span>
+        <span class="store-loading__field"></span>
+      </div>
+    </div>
   } @else if (rows().length) {
     <div class="cart-layout">
       <div class="bag-selection">

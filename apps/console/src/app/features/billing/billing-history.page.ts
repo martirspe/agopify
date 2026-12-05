@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DOCUMENT } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DsLinkComponent, DsBannerComponent, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsLinkComponent, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { BillingApiService, type BillingHistory, type BillingPaymentStatus } from '../../core/api/billing-api.service';
 import { billingHistoryCsv, BILLING_STATUS_LABELS } from './billing-history.csv';
 
 @Component({
   selector: 'app-billing-history-page',
-  imports: [DsLinkComponent, RouterLink, DsBannerComponent, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsPageHeaderComponent, DsSelectComponent],
+  imports: [DsNotifyDirective, DsLinkComponent, RouterLink, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsPageHeaderComponent, DsSelectComponent],
   templateUrl: './billing-history.page.html',
   styleUrl: './billing-history.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

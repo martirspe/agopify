@@ -5,7 +5,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Prisma } from '@prisma/client';
+import { Channel, Message, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   SalesAgentRuntimeService,
@@ -36,6 +36,8 @@ import { sanitizeShadowArtifacts } from '../agent-runtime/shadow-delivery';
 import { recordSecurityEvent } from '../agent-runtime/security-events';
 import { readAppointmentCommand } from '../appointments/appointment-command';
 import { AppointmentsService } from '../appointments/appointments.service';
+import { OpenAiTranscriptionService } from '../ai-models/openai-transcription.service';
+import { readWhatsAppAudio, WHATSAPP_AUDIO_RETRY, WHATSAPP_AUDIO_UNREADABLE } from './whatsapp-audio';
 
 @Injectable()
 export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
@@ -57,6 +59,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
     private readonly events: InboxEventsService,
     private readonly emails: OrderEmailService,
     private readonly appointments: AppointmentsService,
+    private readonly transcription: OpenAiTranscriptionService,
   ) {}
   /** Global default when the agent uses `inherit`. Prefer `usesDurablePath`. */
   get enabled(): boolean {
@@ -140,13 +143,29 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
       /* Durable inbox is enough. */
     }
   }
+  private get debounceMs(): number {
+    return Number(this.config.get('SALES_DEBOUNCE_MS', 2000));
+  }
+
   async drain(): Promise<void> {
     if (this.busy || this.stopped) return;
     this.busy = true;
     try {
+      const debounce = this.debounceMs;
+      const quietSince = new Date(Date.now() - debounce);
       const [pending, unfinished] = await Promise.all([
         this.prisma.message.findMany({
-          where: { enginePending: true },
+          where: {
+            enginePending: true,
+            conversation: {
+              tenant: { suspendedAt: null },
+              ...(debounce > 0 && {
+                messages: {
+                  none: { enginePending: true, createdAt: { gt: quietSince } },
+                },
+              }),
+            },
+          },
           orderBy: { createdAt: 'asc' },
           take: 100,
           select: {
@@ -156,7 +175,10 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           distinct: ['conversationId'],
         }),
         this.prisma.salesEngineTurn.findMany({
-          where: { status: { in: ['STARTED', 'READY', 'SENDING'] } },
+          where: {
+            status: { in: ['STARTED', 'READY', 'SENDING'] },
+            tenant: { suspendedAt: null },
+          },
           take: 20,
           orderBy: { updatedAt: 'asc' },
           select: { tenantId: true, conversationId: true },
@@ -172,22 +194,71 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         ].map((c) => [`${c.tenantId}/${c.conversationId}`, c]),
       );
       // Long advisory transactions reserve pool connections; concurrency must leave room for queries.
-      const batch = [...conversations.values()].slice(
-        0,
+      const slots = Math.min(
+        conversations.size,
         Number(this.config.get('SALES_GATEWAY_CONCURRENCY', 1)),
       );
-      await Promise.allSettled(
-        batch.map((c) => this.process(c.tenantId, c.conversationId)),
-      );
+      const candidates = conversations.values();
+      const runSlot = async () => {
+        while (!this.stopped) {
+          const next = candidates.next();
+          if (next.done) return;
+          const { tenantId, conversationId } = next.value;
+          if (await this.tryProcess(tenantId, conversationId)) return;
+        }
+      };
+      await Promise.allSettled(Array.from({ length: slots }, runSlot));
     } finally {
       this.busy = false;
     }
   }
 
   async process(tenantId: string, conversationId: string): Promise<void> {
+    await this.tryProcess(tenantId, conversationId);
+  }
+
+  private async prepareAudio(
+    channel: Channel,
+    message: Message,
+    assertOwned: () => Promise<void>,
+  ): Promise<Message> {
+    const source = readWhatsAppAudio(message.metadata);
+    if (!source?.mediaId || channel.type !== 'WHATSAPP') return message;
+    const connection = asWhatsAppMetadata(channel.metadata);
+    let transcript: string | null = null;
+    if (connection && connection.phoneNumberId === channel.externalId) {
+      try {
+        const audio = await this.whatsapp.downloadAudio(source.mediaId, connection);
+        if (audio) transcript = await this.transcription.transcribe(audio);
+      } catch {
+        this.logger.warn('WhatsApp audio transcription unavailable');
+      }
+    }
+    await assertOwned();
+    const body = transcript ?? WHATSAPP_AUDIO_UNREADABLE;
+    const metadata = { source: 'whatsapp_audio', unreadable: !transcript };
+    await this.prisma.message.updateMany({
+      where: {
+        id: message.id,
+        enginePending: true,
+        conversation: { id: message.conversationId, tenantId: channel.tenantId, channelId: channel.id },
+      },
+      data: { body, metadata },
+    });
+    this.events.publish(channel.tenantId, message.conversationId);
+    return { ...message, body, metadata };
+  }
+
+  /** A slot is consumed once the lock owner enters, even if the inbox changed. */
+  private async tryProcess(
+    tenantId: string,
+    conversationId: string,
+  ): Promise<boolean> {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { suspendedAt: true } });
-    if (!tenant || tenant.suspendedAt) return;
+    if (!tenant || tenant.suspendedAt) return false;
+    let acquired = false;
     await this.locks.run(tenantId, conversationId, async (assertOwned) => {
+      acquired = true;
       const conversation = await this.prisma.conversation.findFirst({
         where: { id: conversationId, tenantId },
         include: { channel: true },
@@ -228,7 +299,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         }
         return;
       }
-      const pending = await this.prisma.message.findMany({
+      const queued = await this.prisma.message.findMany({
         where: {
           conversationId,
           enginePending: true,
@@ -237,7 +308,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: 20,
       });
-      if (!pending.length) return;
+      if (!queued.length) return;
       const latest = await this.prisma.message.findFirst({
         where: {
           conversationId,
@@ -247,9 +318,26 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         orderBy: { createdAt: 'desc' },
         select: { createdAt: true },
       });
-      const debounce = Number(this.config.get('SALES_DEBOUNCE_MS', 2000));
+      const debounce = this.debounceMs;
       if (debounce > 0 && Date.now() - latest!.createdAt.getTime() < debounce)
         return;
+      // Process at most one transcription per lease, with adjacent text in the same turn.
+      const firstAudio = queued.findIndex((message) => readWhatsAppAudio(message.metadata));
+      let pending = queued;
+      let unreadableAudio = false;
+      if (firstAudio >= 0) {
+        const audio = await this.prepareAudio(conversation.channel, queued[firstAudio], assertOwned);
+        const secondAudio = queued.findIndex((message, index) =>
+          index > firstAudio && readWhatsAppAudio(message.metadata),
+        );
+        queued[firstAudio] = audio;
+        pending = secondAudio < 0 ? queued : queued.slice(0, secondAudio);
+        if (readWhatsAppAudio(audio.metadata)?.unreadable) {
+          // A failed audio gets its own reply. Text stays eligible for the normal runtime.
+          pending = queued.slice(0, Math.max(1, firstAudio));
+          unreadableAudio = firstAudio === 0;
+        }
+      }
       if (!conversation.agentEnabled) {
         await this.prisma.message.updateMany({
           where: {
@@ -364,13 +452,20 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
             state.stage = 'WON';
         }
         const inboundTexts = pending.map((message) => message.body);
-        const appointmentCommand = !shadow && conversation.channel.type === 'WHATSAPP'
+        const appointmentCommand = !unreadableAudio && !shadow && conversation.channel.type === 'WHATSAPP'
           ? readAppointmentCommand(inboundTexts) : undefined;
         if (appointmentCommand) await assertActive();
         const appointment = appointmentCommand && await this.appointments.reply({
           tenantId, channelId: conversation.channelId, conversationId,
         }, appointmentCommand);
-        const result: AgentReplyResult = appointment ? {
+        const result: AgentReplyResult = unreadableAudio ? {
+          replyText: WHATSAPP_AUDIO_RETRY,
+          usedCatalog: false,
+          escalate: false,
+          pauseOnHandoff: false,
+          tools: [],
+          images: [],
+        } : appointment ? {
           replyText: appointment.text,
           usedCatalog: false,
           escalate: false,
@@ -411,7 +506,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           if (!claimed.count) throw new Error('SALES_TURN_INTERRUPTED');
           const active = await tx.conversation.updateMany({
             where: { id: conversationId, tenantId, agentEnabled: true },
-            data: {
+            data: unreadableAudio ? { updatedAt: new Date() } : {
               salesState: appointment ? conversation.salesState as Prisma.InputJsonValue
                 : result.salesState as unknown as Prisma.InputJsonValue,
             },
@@ -479,6 +574,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         );
       }
     });
+    return acquired;
   }
 
   private async deliver(

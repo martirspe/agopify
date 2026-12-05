@@ -49,6 +49,8 @@ class EnvironmentVariables {
   SALES_LOCK_TTL_MS?: number;
   @IsOptional() @IsInt() @Min(1000) @Max(15000)
   SALES_TOOL_TIMEOUT_MS?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(10080)
+  SALES_EXTERNAL_CATALOG_MAX_AGE_MINUTES?: number;
   @IsOptional() @IsInt() @Min(1) @Max(40)
   SALES_RETRIEVAL_TOP_K?: number;
   @IsOptional() @Min(0) @Max(1)

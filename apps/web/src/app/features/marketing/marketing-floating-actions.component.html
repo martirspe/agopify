@@ -3,23 +3,23 @@
     <section id="ago-marketing-panel" class="floating-actions__advisor" aria-labelledby="ago-heading" (keydown.escape)="toggleAdvisor()">
       <header class="ago-header">
         <span class="ago-mark ago-mark--small"><ds-icon name="sparkles" [size]="1" /></span>
-        <h2 #heading id="ago-heading" tabindex="-1">Ago Guía</h2>
+        <h2 #heading id="ago-heading" tabindex="-1">Ago</h2>
         @if (advisorMessages().length && !advisorBusy()) {
           <button type="button" class="ago-minimize" aria-label="Nueva conversación" title="Nueva conversación" (click)="startNewConversation()">
             <ds-icon name="plus" [size]="1" />
           </button>
         }
-        <button type="button" class="ago-minimize" aria-label="Minimizar Ago Guía" (click)="toggleAdvisor()">
+        <button type="button" class="ago-minimize" aria-label="Minimizar Ago" (click)="toggleAdvisor()">
           <ds-icon name="minus" [size]="1" />
         </button>
       </header>
 
-      <div #content class="ago-content ds-scrollbar" [class.ago-content--welcome]="!advisorMessages().length" tabindex="0" role="region" aria-label="Contenido de Ago Guía">
+      <div #content class="ago-content ds-scrollbar" [class.ago-content--welcome]="!advisorMessages().length" tabindex="0" role="region" aria-label="Conversación con Ago">
         @if (!advisorMessages().length) {
           <div class="ago-welcome">
             <span class="ago-mark"><ds-icon name="sparkles" [size]="1.5" /></span>
             <h3>Hola, soy Ago.</h3>
-            <p>Pregúntame por Ago Atención, tu tienda web o los planes.</p>
+            <p>Pregúntame cómo puedo ayudarte a vender, cómo crear tu tienda web o qué incluye cada plan.</p>
           </div>
           <ul class="ago-suggestions" aria-label="Preguntas sugeridas">
             @for (suggestion of advisorSuggestions; track suggestion.label) {
@@ -96,7 +96,7 @@
       [attr.aria-expanded]="advisorOpen()"
       [attr.aria-controls]="advisorOpen() ? 'ago-marketing-panel' : null"
       (click)="toggleAdvisor()"
-    ><ds-icon name="sparkles" [size]="1" /> Ago Guía</button>
+    ><ds-icon name="sparkles" [size]="1" /> Ago</button>
     <button
       type="button"
       class="floating-actions__top"

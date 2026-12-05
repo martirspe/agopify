@@ -36,7 +36,7 @@
     }
   } @else {
     <a
-      class="tw:flex tw:h-9 tw:min-w-0 tw:items-center tw:gap-2 tw:px-1 tw:text-[13px] tw:font-semibold tw:text-[color:var(--ds-console-nav-text-active)] tw:no-underline"
+      class="tw:flex tw:h-9 tw:min-w-0 tw:items-center tw:gap-2 tw:px-1 tw:text-compact tw:font-semibold tw:text-[color:var(--ds-console-nav-text-active)] tw:no-underline"
       [class.tw:px-0.5]="!mobile()"
       [routerLink]="home()"
       aria-label="Agopify"
@@ -51,7 +51,7 @@
   @if (mobile()) {
     <button
       type="button"
-      class="tw:console-rail-button"
+      class="tw:console-rail-button tw:rounded-full"
       aria-label="Cerrar navegación"
       (click)="closed.emit()"
     >

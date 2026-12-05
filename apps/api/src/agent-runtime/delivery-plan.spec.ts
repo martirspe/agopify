@@ -77,6 +77,19 @@ describe('wantsPickup', () => {
 });
 
 describe('planDelivery', () => {
+  it.each(['Cercado de Lima', 'Lima, Cercado'])('resolves %s to the district of Lima', (text) => {
+    expect(matchDistrict(text).district?.code).toBe('150101');
+  });
+
+  it('offers configured pickup when a known destination cannot be quoted', () => {
+    const settings = rules({ deliveryEnabled: false, pickupEnabled: true, pickupAddress: 'Local central' });
+    expect(planDelivery({ rules: settings, text: 'Cercado de Lima', subtotalCents: 9000 })).toMatchObject({
+      kind: 'unavailable', place: { code: '150101' }, pickupAvailable: true,
+    });
+    expect(planDelivery({ rules: settings, text: 'Paso a recoger', subtotalCents: 9000 })).toMatchObject({
+      kind: 'quote', charge: { mode: 'PICKUP' },
+    });
+  });
   it('charges nothing when the business configured no delivery mode', () => {
     expect(planDelivery({ rules: null, text: 'Miraflores', subtotalCents: 5000 })).toEqual({ kind: 'none' });
     expect(

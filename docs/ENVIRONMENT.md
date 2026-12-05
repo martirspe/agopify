@@ -47,3 +47,7 @@ En el VPS, compara los nombres de `/opt/agopify/.env` con la plantilla de produc
 `PUBLIC_API_URL` representa un origen. `PUBLIC_API_BASE_URL` incluye `/api/v1`. Conserva el nombre que corresponda al consumidor.
 
 Desde `/opt/agopify`, ejecuta `bash scripts/deploy.sh check`. Verifica las claves de cifrado y el respaldo de la base antes de seguir la [actualización en el VPS](OPERATIONS.md#actualización-y-diagnóstico).
+
+## Frescura del catálogo en Ago
+
+`SALES_EXTERNAL_CATALOG_MAX_AGE_MINUTES` acepta entre 1 y 10 080 minutos y usa 1 440 por defecto. Se aplica al crear un pedido nuevo de Ago con productos vinculados a Integration Core. El valor mide la antigüedad desde la última verificación del producto en la sincronización.

@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
-import { DsButtonComponent, DsIconComponent, DsTurnstileComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsIconComponent, DsTurnstileComponent } from '@agopify/ui';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { authErrorMessage, CHALLENGE_PENDING } from './auth-errors';
 import { LEGAL_LINKS } from '../legal/legal-identity';
@@ -40,6 +40,7 @@ const FIELD_MESSAGES: Record<RegisterField, FieldMessages> = {
   selector: 'app-register-page',
   standalone: true,
   imports: [
+    DsNotifyDirective,
     ReactiveFormsModule,
     RouterLink,
     DsButtonComponent,

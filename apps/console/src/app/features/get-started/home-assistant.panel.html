@@ -1,18 +1,29 @@
 <div
-  class="assistant-panel"
-  [class.assistant-panel--dock]="mode() === 'dock'"
-  [class.assistant-panel--full]="mode() === 'full'"
+  class="assistant-panel assistant-panel__surface"
+  [class.assistant-panel--dock]="!contextSheet() && mode() === 'dock'"
+  [class.assistant-panel--full]="!contextContent() && mode() === 'full'"
+  [class.assistant-panel--contextual]="contextContent()"
+  [class.assistant-panel--sheet]="contextSheet()"
   [class.assistant-panel--history]="view() === 'history'"
 >
-  @if (view() === 'history') {
+  @if (contextContent(); as content) {
+    <header class="assistant-panel__header">
+      <h2 id="assistant-panel-title" class="assistant-panel__title">{{ title() }}</h2>
+      <button #contextClose type="button" autofocus class="console-window-control"
+        aria-label="Cerrar ayuda de Ago" title="Cerrar" (click)="closed.emit()">
+        <ds-icon name="x" [size]="0.95" />
+      </button>
+    </header>
+    <ng-container [ngTemplateOutlet]="content" />
+  } @else if (view() === 'history') {
     <header class="assistant-panel__header">
       <div class="assistant-panel__history-lead">
-        <button #historyBack type="button" class="assistant-panel__chrome-btn" aria-label="Volver al chat" (click)="closeHistory()">
+        <button #historyBack type="button" class="console-window-control" aria-label="Volver al chat" (click)="closeHistory()">
           <ds-icon name="chevronLeft" [size]="1" />
         </button>
-        <h2 id="assistant-panel-title" class="assistant-panel__history-title">Conversaciones de Ago</h2>
+        <h2 id="assistant-panel-title" class="assistant-panel__title">Conversaciones de Ago</h2>
       </div>
-      <button type="button" class="assistant-panel__chrome-btn" aria-label="Nueva conversación" (click)="onNewChat()">
+      <button type="button" class="console-window-control" aria-label="Nueva conversación" (click)="onNewChat()">
         <ds-icon name="pencil" [size]="0.95" />
       </button>
     </header>
@@ -52,7 +63,7 @@
                       </button>
                     </div>
                   } @else {
-                    <button type="button" class="assistant-panel__history-item" (click)="selectConversation(item)">
+                    <button type="button" class="assistant-panel__history-item" data-interactive-surface (click)="selectConversation(item)">
                       <span class="assistant-panel__history-item-title">{{ item.title }}</span>
                       <span class="assistant-panel__history-item-time">{{ relativeTime(item.updatedAt) }}</span>
                     </button>
@@ -78,7 +89,8 @@
                           <div class="assistant-panel__history-menu-divider" role="separator"></div>
                           <button
                             type="button"
-                            class="assistant-panel__history-menu-item assistant-panel__history-menu-item--danger"
+                            class="assistant-panel__history-menu-item"
+                            data-danger
                             role="menuitem"
                             (click)="deleteConversation(item, $event)"
                           >
@@ -98,15 +110,15 @@
     </div>
   } @else {
     <header class="assistant-panel__header">
-      <h2 id="assistant-panel-title" class="tw:sr-only">Ago Asistente</h2>
-      <button #recentButton type="button" class="assistant-panel__chrome-btn assistant-panel__recent-btn" (click)="openHistory()">
+      <h2 id="assistant-panel-title" class="tw:sr-only">Ago</h2>
+      <button #recentButton type="button" class="console-window-control assistant-panel__recent-btn" (click)="openHistory()">
         <ds-icon name="history" [size]="0.95" />
         Recientes
       </button>
       <div class="assistant-panel__header-actions">
         <button
           type="button"
-          class="assistant-panel__chrome-btn"
+          class="console-window-control"
           aria-label="Configuración de memoria"
           title="Configuración de memoria"
           [attr.aria-expanded]="memoryOpen()"
@@ -117,14 +129,14 @@
         </button>
         <button
           type="button"
-          class="assistant-panel__chrome-btn"
+          class="console-window-control"
           [attr.aria-label]="mode() === 'full' ? 'Mostrar como panel' : 'Ampliar al tamaño del área principal'"
           [title]="mode() === 'full' ? 'Mostrar como panel' : 'Ampliar vista'"
           (click)="toggleMode()"
         >
           <ds-icon [name]="mode() === 'full' ? 'minimize2' : 'maximize2'" [size]="0.95" />
         </button>
-        <button type="button" class="assistant-panel__chrome-btn" aria-label="Cerrar Ago Asistente" title="Cerrar" (click)="closed.emit()">
+        <button type="button" class="console-window-control" aria-label="Cerrar Ago" title="Cerrar" (click)="closed.emit()">
           <ds-icon name="x" [size]="0.95" />
         </button>
         @if (memoryOpen()) {
@@ -139,13 +151,12 @@
               <span class="assistant-panel__memory-title" id="assistant-memory-label">Memoria</span>
               <button
                 type="button"
-                class="assistant-panel__switch"
+                class="ds-switch"
                 role="switch"
                 [attr.aria-checked]="memoryEnabled()"
                 aria-labelledby="assistant-memory-label"
                 (click)="toggleMemory()"
               >
-                <span class="assistant-panel__switch-thumb" aria-hidden="true"></span>
               </button>
             </div>
             <p class="assistant-panel__memory-hint">

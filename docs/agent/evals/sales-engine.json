@@ -4,6 +4,20 @@
   "description": "Deterministic offline golden set for AI Core / sales-engine-v2 (understanding + commerce continuity)",
   "cases": [
     {
+      "id": "shipping-missing-after-confirmation",
+      "selected": "one",
+      "recommended": ["one"],
+      "history": ["Soy de Lima, Cercado", "Quiero 2 pares"],
+      "text": "Sí, prepárame el pedido",
+      "expected": {
+        "stage": "HUMAN_HANDOFF",
+        "handoff": true,
+        "hasCheckout": false,
+        "replyIncludes": ["2 × Zapatilla negra Uno", "S/ 300.00", "está por confirmar"],
+        "replyExcludes": ["¿Te lo preparo?", "¿Te gustaría hacer el pedido?"]
+      }
+    },
+    {
       "id": "district-quote-without-purchase",
       "text": "SJL, Lima",
       "deliveryEnabled": true,
@@ -122,7 +136,8 @@
     },
     {
       "id": "10-immediate-purchase",
-      "text": "Quiero comprar Zapatilla negra Uno talla 40",
+      "pickupEnabled": true,
+      "text": "Quiero comprar Zapatilla negra Uno talla 40, paso a recoger",
       "expected": {
         "stage": "PAYMENT_PENDING",
         "intent": "purchase",
@@ -344,7 +359,8 @@
     },
     {
       "id": "30-order-idempotency",
-      "text": "Quiero comprar Zapatilla negra Uno talla 40",
+      "pickupEnabled": true,
+      "text": "Quiero comprar Zapatilla negra Uno talla 40, paso a recoger",
       "expected": {
         "stage": "PAYMENT_PENDING",
         "intent": "purchase",
@@ -393,6 +409,7 @@
     },
     {
       "id": "35-yes-one-after-prepare",
+      "deliveryEnabled": true,
       "text": "Si, quiero uno",
       "selected": "one",
       "recommended": [
@@ -408,6 +425,7 @@
     },
     {
       "id": "36-solo-uno-after-prepare",
+      "deliveryEnabled": true,
       "text": "Si, sólo uno",
       "selected": "one",
       "recommended": [

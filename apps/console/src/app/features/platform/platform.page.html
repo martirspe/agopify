@@ -23,9 +23,7 @@
   </ds-page-header>
   <div class="tw:mx-auto tw:grid tw:w-full tw:max-w-page tw:min-w-0 tw:gap-5">
   @if (success()) {
-    <ds-banner tone="success"
-      ><span role="status">{{ success() }}</span></ds-banner
-    >
+    <ng-container [dsNotify]="success()" dsNotifyTone="success" />
   }
   @if (error()) {
     <ds-banner tone="critical"
@@ -69,7 +67,16 @@
       aria-label="Cargando operaciones"
     >
       @for (row of [1, 2, 3, 4]; track row) {
-        <div aria-hidden="true"></div>
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <div class="tw:hidden tw:sm:block">
+            <span class="tw:console-skeleton tw:h-2.5 tw:w-16"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
       }
     </div>
   } @else if (!loadFailed()) {
@@ -190,7 +197,7 @@
                   <div class="tw:grid tw:content-start tw:gap-2">
                     <label class="tw:text-caption tw:font-medium" for="activation-amount"
                       >Importe recibido (S/)</label
-                    ><input
+                    ><ds-quantity [decimalText]="true"><input
                       id="activation-amount"
                       class="tw:console-field"
                       inputmode="decimal"
@@ -199,7 +206,7 @@
                       [readonly]="activation.controls.kind.value === 'courtesy'"
                       [attr.aria-invalid]="invalid('activation', 'amount')"
                       aria-describedby="amount-help"
-                    /><small class="tw:text-caption tw:text-muted" id="amount-help">{{
+                    /></ds-quantity><small class="tw:text-caption tw:text-muted" id="amount-help">{{
                       invalid('activation', 'amount')
                         ? 'Ingresa un importe con hasta dos decimales.'
                         : activation.controls.kind.value === 'courtesy'

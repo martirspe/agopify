@@ -8,6 +8,8 @@ See [Ago experiences and shared execution policy](AGO_EXPERIENCES.md) and the [W
 
 ## 1. Vision and principles
 
+Los perfiles del [plan maestro](../../AGOPIFY_EVOLUTION_MASTER_PLAN.md) comparten acceso a modelos mediante `ai-models/`. Cada experiencia conserva sus permisos, memoria y fuentes de contexto. Las operaciones de pedido y pago pasan por sus servicios propietarios. La [matriz de evolución](../architecture/AGOPIFY_ARCHITECTURE_GAP_ANALYSIS.md) distingue la implementación actual de las capacidades propuestas, como scoring y automatización.
+
 Shared engine that turns configurable sales agents into digital sellers with memory, verified knowledge and permissioned commercial actions. Channels only transport messages.
 
 **Central rule:** the model reasons and proposes; the backend validates, authorizes and executes.

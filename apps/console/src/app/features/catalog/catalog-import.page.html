@@ -11,10 +11,7 @@
   <div class="tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-page tw:gap-5">
 
   @if (errorMessage(); as error) {
-    <div class="tw:feedback tw:feedback-danger" role="alert">
-      <ds-icon name="alert" />
-      <span>{{ error }}</span>
-    </div>
+    <ng-container [dsNotify]="error" dsNotifyTone="error" />
   }
 
   @switch (step()) {
@@ -135,7 +132,7 @@
 
         <div class="card options">
           <h2>Opciones</h2>
-          <ds-checkbox description="Si no lo marcas, se mantiene el precio que tienen en tu catálogo.">
+          <ds-checkbox appearance="checkbox" description="Si no lo marcas, se mantiene el precio que tienen en tu catálogo.">
             <input
               type="checkbox"
               [checked]="options().updatePrices"
@@ -144,7 +141,7 @@
             />
             Actualizar precios de los productos que ya existen
           </ds-checkbox>
-          <ds-checkbox description="Reemplaza las unidades actuales de los productos que ya existen.">
+          <ds-checkbox appearance="checkbox" description="Reemplaza las unidades actuales de los productos que ya existen.">
             <input
               type="checkbox"
               [checked]="options().updateStock"
@@ -153,7 +150,7 @@
             />
             Actualizar el stock con el inventario del archivo
           </ds-checkbox>
-          <ds-checkbox description="Saca de la tienda web lo que no está en el archivo o figura inactivo. No borra nada.">
+          <ds-checkbox appearance="checkbox" description="Saca de la tienda web lo que no está en el archivo o figura inactivo. No borra nada.">
             <input
               type="checkbox"
               [checked]="options().fullSync"
@@ -171,7 +168,7 @@
             </p>
           }
           @if (r.store.available) {
-            <ds-checkbox description="Plantilla, envíos e imágenes. El origen, las tarifas y las imágenes que ya configuraste no se reemplazan.">
+            <ds-checkbox appearance="checkbox" description="Plantilla, envíos e imágenes. El origen, las tarifas y las imágenes que ya configuraste no se reemplazan.">
               <input
                 type="checkbox"
                 [checked]="options().applyStoreSettings"

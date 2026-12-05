@@ -47,7 +47,7 @@ export const MARKETING_PLANS = [
 ] as const;
 
 export const MARKETING_INCLUDED_IN_ALL = [
-  'Ago Atención para WhatsApp e Instagram',
+  'Ago para WhatsApp e Instagram',
   'Catálogo con precios y stock',
   'Enlaces de pago por chat',
   'Bandeja de mensajes y pedidos',
@@ -60,7 +60,7 @@ export const MARKETING_QUESTIONS = [
       'Tienes 7 días del plan Inicia y hasta 50 conversaciones nuevas. Empiezas sin tarjeta ni cobros automáticos. Al terminar, elige un plan para seguir vendiendo con Agopify.',
   },
   {
-    question: '¿Cómo recomienda productos Ago Atención?',
+    question: '¿Cómo recomienda productos Ago?',
     answer:
       'Usa el contexto de la conversación y consulta los precios, variantes y stock de tu catálogo. Puedes cargar productos desde la consola o importarlos desde un archivo.',
   },

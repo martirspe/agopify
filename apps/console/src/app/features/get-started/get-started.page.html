@@ -1,13 +1,78 @@
 <div class="home" [inert]="assistant.fullOpen()">
   @if (loading()) {
-    <div class="home-loading" aria-busy="true" role="status">
-      <span class="tw:sr-only">Revisando tu avance…</span>
-      <div class="home-loading__command tw:console-list-skeleton" aria-hidden="true">
-        <div></div><div></div><div></div>
+    <div class="home-loading" aria-busy="true" role="status" aria-label="Cargando inicio">
+      @let awaitingOffer = businessSetup()?.canManage && !offerPath();
+      <div class="home-command" aria-hidden="true">
+        <div class="home-command__header home-loading__welcome">
+          <span class="tw:console-skeleton"></span>
+          @if (!awaitingOffer) { <span class="tw:console-skeleton"></span> }
+        </div>
+        @if (awaitingOffer) {
+          <div class="home-offer home-offer--initial tw:grid tw:gap-3">
+            <span class="tw:console-skeleton tw:h-8 tw:w-20"></span>
+            <span class="tw:console-skeleton tw:h-16 tw:w-full"></span>
+            <div class="tw:flex tw:flex-wrap tw:gap-2">
+              @for (offer of offerChoices; track offer.kind) {
+                <span class="tw:console-skeleton tw:h-9 tw:w-20"></span>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="home-assistant-panel">
+            <div class="home-loading__composer">
+              <span class="tw:console-skeleton tw:h-3 tw:w-1/2 tw:max-w-52"></span>
+              <div class="tw:flex tw:items-center tw:gap-1">
+                <span class="tw:console-skeleton tw:size-5"></span>
+                <div class="tw:ms-auto tw:flex tw:items-center tw:gap-1">
+                  <span class="tw:console-skeleton tw:h-6 tw:w-16 tw:rounded-full"></span>
+                  <span class="tw:console-skeleton tw:size-6 tw:rounded-full"></span>
+                  <span class="tw:console-skeleton tw:size-6 tw:rounded-full"></span>
+                  <span class="tw:console-skeleton tw:size-9 tw:rounded-full"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          @if (businessSetup()?.canManage && offerPath()) {
+            <div class="home-offer tw:flex tw:items-center tw:gap-3">
+              <span class="tw:console-skeleton tw:h-4 tw:w-20"></span>
+              <span class="tw:console-skeleton tw:h-8 tw:w-16"></span>
+            </div>
+          }
+        }
       </div>
-      <div class="home-loading__tasks tw:console-list-skeleton" aria-hidden="true">
-        <div></div><div></div><div></div>
+      <div class="home-orders tw:console-list-panel" aria-hidden="true">
+        <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+          <span class="tw:console-skeleton tw:h-4 tw:w-40 tw:max-w-full"></span>
+          <span class="tw:console-skeleton tw:h-9 tw:w-24"></span>
+        </div>
+        <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-72"></span>
       </div>
+      @if (!awaitingOffer) {
+        <div class="home-workspace" aria-hidden="true">
+          <div class="home-guide tw:grid tw:min-w-0 tw:gap-4">
+            <div class="tw:console-list-panel">
+              <div class="tw:grid tw:gap-3 tw:p-4 tw:sm:p-5">
+                <div class="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
+                  <span class="tw:console-skeleton tw:h-4 tw:w-36"></span>
+                  <span class="tw:console-skeleton tw:h-3 tw:w-28"></span>
+                </div>
+                <span class="home-progress"></span>
+              </div>
+              <div class="tw:grid tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:p-4 tw:sm:p-5">
+                <span class="tw:console-skeleton tw:h-2 tw:w-20"></span>
+                <div class="tw:flex tw:items-start tw:gap-3">
+                  <span class="home-icon"></span>
+                  <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                    <span class="tw:console-skeleton tw:h-4 tw:w-2/3 tw:max-w-48"></span>
+                    <span class="tw:console-skeleton tw:h-3 tw:w-4/5 tw:max-w-72"></span>
+                  </div>
+                </div>
+                <span class="tw:console-skeleton tw:h-9 tw:w-28"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   } @else if (errorMessage(); as error) {
     <div class="tw:feedback tw:feedback-danger tw:flex-wrap" role="alert">
@@ -32,7 +97,7 @@
       </header>
       @if (!needsOffer) {
         <section class="home-assistant-panel" aria-labelledby="home-assistant-title">
-          <h2 id="home-assistant-title" class="tw:sr-only">Ago Asistente</h2>
+          <h2 id="home-assistant-title" class="tw:sr-only">Ago</h2>
           <div
             class="home-assistant"
             [class.home-assistant--active]="composerActive()"
@@ -44,7 +109,7 @@
               <app-assistant-composer
                 variant="box"
                 inputId="home-assistant-input"
-                ariaLabel="Ago Asistente"
+                ariaLabel="Ago"
                 [animatedHints]="assistantHints()"
                 [value]="prompt()"
                 (valueChange)="prompt.set($event)"
@@ -130,7 +195,7 @@
 
     <section class="home-orders tw:console-list-panel" aria-labelledby="home-orders-title">
       <header class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-        <h2 id="home-orders-title" class="tw:m-0 tw:text-section tw:font-semibold">Pedidos por atender</h2>
+        <h2 id="home-orders-title" class="tw:m-0 tw:text-section tw:font-medium">Pedidos por atender</h2>
         <a dsLink variant="secondary" routerLink="/orders" [queryParams]="{ pestana: 'todos' }">Ver pedidos <ds-icon name="arrowRight" [size]="0.9" /></a>
       </header>
       @if (recentOrderTasks().length) {
@@ -153,7 +218,7 @@
           <div class="tw:console-list-panel">
             <header class="tw:grid tw:gap-3 tw:p-4 tw:sm:p-5">
               <div class="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
-                <h2 id="home-guide-title" class="tw:m-0 tw:text-section tw:font-semibold">Tu configuración</h2>
+                <h2 id="home-guide-title" class="tw:m-0 tw:text-section tw:font-medium">Tu configuración</h2>
                 <span class="tw:text-caption tw:font-medium tw:text-muted">
                   {{ completedCount() }} de {{ items().length }} pasos completados
                 </span>
@@ -169,7 +234,7 @@
                 <div class="tw:flex tw:items-start tw:gap-3">
                   <span class="home-icon home-icon--next" aria-hidden="true"><ds-icon [name]="step.icon" [size]="1.2" /></span>
                   <div class="tw:min-w-0">
-                    <h3 id="offer-next-title" class="tw:m-0 tw:text-section tw:font-semibold">{{ step.title }}</h3>
+                    <h3 id="offer-next-title" class="tw:m-0 tw:text-section tw:font-medium">{{ step.title }}</h3>
                     <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">{{ step.body }}</p>
                   </div>
                 </div>
@@ -192,7 +257,7 @@
 
           @if (remainingSteps().length) {
             <section class="home-pending" aria-labelledby="home-cards-title">
-              <h3 id="home-cards-title" class="tw:m-0 tw:text-section tw:font-semibold">Otros pasos pendientes</h3>
+              <h3 id="home-cards-title" class="tw:m-0 tw:text-section tw:font-medium">Otros pasos pendientes</h3>
               <ul class="home-pending__list">
                 @for (task of remainingSteps(); track task.id) {
                   <li>
@@ -223,7 +288,7 @@
                 <li><a [routerLink]="start.link">{{ start.label }}</a></li>
                 <li><a routerLink="/products">Revisar precios y stock</a></li>
                 @if (canStartConversation()) {
-                  <li><a routerLink="/channels">Conectar mi canal de venta</a> y <a routerLink="/seller/profile" [queryParams]="{ playground: '1' }">probar Ago Atención</a></li>
+                  <li><a routerLink="/channels">Conectar mi canal de venta</a> y <a routerLink="/seller/profile" [queryParams]="{ playground: '1' }">probar Ago</a></li>
                 }
               </ol>
             </section>
@@ -243,7 +308,7 @@
               <p class="tw:mt-2 tw:mb-0 tw:text-caption tw:text-muted">Configuración de Ago: {{ agentScore() }}/{{ agentMaxScore() }} puntos</p>
             </div>
             <a dsLink variant="secondary" class="tw:justify-self-start" routerLink="/seller/profile" [queryParams]="{ playground: '1' }">
-              Probar Ago Atención <ds-icon name="arrowRight" [size]="0.9" />
+              Probar Ago <ds-icon name="arrowRight" [size]="0.9" />
             </a>
           </aside>
         }

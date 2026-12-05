@@ -72,9 +72,9 @@
   width: var(--ds-touch-target);
   height: var(--ds-touch-target);
   border-radius: var(--ds-radius-lg);
-  background: var(--ago-inverse);
+  background: var(--ds-color-primary);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ago-surface) 22%, transparent);
-  color: var(--ago-surface);
+  color: var(--ds-color-primary-contrast);
 }
 
 .ago-mark--small {
@@ -175,8 +175,8 @@
   width: var(--ds-space-6);
   height: var(--ds-space-6);
   border-radius: var(--ds-radius-sm);
-  background: var(--ago-soft);
-  color: var(--ago-text);
+  background: var(--ds-color-primary);
+  color: var(--ds-color-primary-contrast);
 }
 
 .ago-suggestion-label {

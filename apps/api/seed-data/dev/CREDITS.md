@@ -1,6 +1,6 @@
 # Imágenes del catálogo de desarrollo
 
-Las tres imágenes se generaron con ImageGen para el catálogo ficticio de Casa Norte y se exportaron a JPEG de 1024 × 1024 píxeles.
+Las tres imágenes se generaron con ImageGen para el catálogo ficticio de Mi negocio y se exportaron a JPEG de 1024 × 1024 píxeles.
 
 | Archivo | Indicaciones de generación |
 | --- | --- |

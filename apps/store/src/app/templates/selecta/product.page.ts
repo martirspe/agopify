@@ -1,3 +1,4 @@
+import { DsRichTextComponent } from '@agopify/ui';
 import { RecommendationsComponent } from '../../components/recommendations.component';
 import { DsSelectComponent } from '@agopify/ui';
 import {
@@ -42,7 +43,7 @@ import { SelectaPhoto, SelectaProductImage } from './selecta-photo';
 
 @Component({
   selector: 'selecta-product',
-  imports: [RecommendationsComponent, DsSelectComponent,
+  imports: [DsRichTextComponent, RecommendationsComponent, DsSelectComponent,
     RouterLink,
     MoneyPipe,
     SelectaIcon,

@@ -6,7 +6,7 @@ import { DsIconComponent, type DsIconName } from '../icon/ds-icon.component';
   imports: [DsIconComponent],
   templateUrl: './ds-form-section.component.html',
   styleUrl: './ds-form-section.component.scss',
-  host: { '[class.ds-form-section--plain]': 'variant() === "plain"', '[class.ds-form-section--compact]': 'density() === "compact"' },
+  host: { '[class.ds-form-section--plain]': 'variant() === "plain"', '[class.ds-form-section--compact]': 'density() === "compact"', '[class.ds-form-section--tight]': 'density() === "tight"' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DsFormSectionComponent {
@@ -15,5 +15,5 @@ export class DsFormSectionComponent {
   readonly description = input('');
   readonly icon = input<DsIconName | null>(null);
   readonly variant = input<'panel' | 'plain'>('panel');
-  readonly density = input<'comfortable' | 'compact'>('comfortable');
+  readonly density = input<'comfortable' | 'compact' | 'tight'>('comfortable');
 }

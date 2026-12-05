@@ -50,8 +50,8 @@
 .payment-result__title {
   margin: 0;
   font-family: var(--ds-font-display);
-  font-size: clamp(1.5rem, 4vw, 1.8rem);
-  font-weight: 700;
+  font-size: var(--ds-console-type-hero);
+  font-weight: var(--ds-console-weight-bold);
   letter-spacing: -0.03em;
   line-height: 1.15;
 }
@@ -64,5 +64,5 @@
 }
 
 .payment-result__hint {
-  font-size: 0.875rem;
+  font-size: var(--ds-console-type-sm);
 }

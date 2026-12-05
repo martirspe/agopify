@@ -45,7 +45,7 @@
     >
       <ds-icon name="whatsapp" [size]="1.15" />
       <span class="tw:min-w-0 tw:grid tw:gap-0.5">
-        <strong class="tw:text-[0.8125rem] tw:font-medium tw:leading-5">WhatsApp</strong>
+        <strong class="tw:text-compact tw:font-medium tw:leading-5">WhatsApp</strong>
         <span class="tw:text-caption tw:font-normal tw:text-muted">{{ whatsappConnected() ? 'Conectado' : 'Listo para conectar' }}</span>
       </span>
     </button>
@@ -58,7 +58,7 @@
     >
       <ds-icon name="instagram" [size]="1.15" />
       <span class="tw:min-w-0 tw:grid tw:gap-0.5">
-        <strong class="tw:text-[0.8125rem] tw:font-medium tw:leading-5">Instagram</strong>
+        <strong class="tw:text-compact tw:font-medium tw:leading-5">Instagram</strong>
         <span class="tw:text-caption tw:font-normal tw:text-muted">{{ instagramActive() ? 'Activo en el plan' : 'Actívalo en Integraciones' }}</span>
       </span>
     </button>
@@ -67,77 +67,98 @@
   @if (tab() === 'instagram') {
     <app-instagram-channel-panel />
   } @else {
-  @if (errorMessage(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ error }}</span></div> }
-  @if (successMessage(); as success) { <div class="tw:feedback tw:feedback-success" role="status"><ds-icon name="check" /><span>{{ success }}</span></div> }
+  @if (errorMessage(); as error) { <ng-container [dsNotify]="error" dsNotifyTone="error" /> }
+  @if (successMessage(); as success) { <ng-container [dsNotify]="success" dsNotifyTone="success" /> }
   @if (loading()) {
-    <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando WhatsApp"><div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1,2,3]; track row) { <div></div> }</div></div>
+    <div class="tw:grid tw:min-w-0 tw:gap-4" role="status" aria-busy="true" aria-label="Cargando WhatsApp">
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <span class="tw:console-skeleton tw:size-9 tw:rounded-full"></span>
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+        <div class="tw:grid tw:min-w-0 tw:gap-4 tw:sm:grid-cols-2" aria-hidden="true">
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+        </div>
+      </div>
+    </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar WhatsApp" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else {
     <ds-form-section title="WhatsApp" description="Número de tu negocio para vender por chat." icon="whatsapp">
       @if (whatsapp; as channel) {
         <span class="tw:w-fit tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption" [class.tw:text-success-text]="channel.healthStatus === 'CONNECTED'">{{ statusLabel(channel.healthStatus) }}</span>
-        <dl class="tw:m-0 tw:grid tw:gap-4 tw:text-sm tw:sm:grid-cols-2"><div><dt class="tw:text-caption tw:text-muted">Negocio</dt><dd class="tw:m-0 tw:mt-1 tw:wrap-anywhere tw:font-semibold">{{ channel.displayName || 'WhatsApp Business' }}</dd></div><div><dt class="tw:text-caption tw:text-muted">Conexión</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ channel.connectionMode === 'COEXISTENCE' ? 'WhatsApp Business y API' : 'API de WhatsApp' }}</dd></div></dl>
+        <dl class="tw:m-0 tw:grid tw:gap-4 tw:text-body tw:sm:grid-cols-2"><div><dt class="tw:text-caption tw:text-muted">Negocio</dt><dd class="tw:m-0 tw:mt-1 tw:wrap-anywhere tw:font-semibold">{{ channel.displayName || 'WhatsApp Business' }}</dd></div><div><dt class="tw:text-caption tw:text-muted">Conexión</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ channel.connectionMode === 'COEXISTENCE' ? 'WhatsApp Business y API' : 'API de WhatsApp' }}</dd></div></dl>
         <p class="tw:m-0 tw:text-caption tw:text-muted">{{ channel.metadata?.onboarding === 'MANUAL' ? 'Credenciales propias' : channel.metadata?.onboarding === 'EMBEDDED_SIGNUP' ? 'Autorización con Meta' : 'Conexión existente' }}</p>
         @if (configuration()?.canManage && channel.healthStatus !== 'DISCONNECTED') { <ds-button dsSectionActions variant="secondary" [disabled]="saving() || preparing()" (click)="disconnect()">{{ operation() === 'disconnect' ? 'Desconectando…' : 'Desconectar' }}</ds-button> }
-      } @else { <p class="tw:m-0 tw:text-sm tw:text-muted">Aún no conectaste WhatsApp. Elige una modalidad para empezar.</p> }
+      } @else { <p class="tw:m-0 tw:text-body tw:text-muted">Aún no conectaste WhatsApp. Elige una modalidad para empezar.</p> }
     </ds-form-section>
     @if (configuration()?.canManage) {
       <ds-form-section title="Modalidad de conexión" description="Mantén una sola conexión activa por negocio. Desconecta antes de cambiar de modalidad.">
-        <div class="tw:grid tw:gap-2"><label for="whatsapp-mode" class="tw:text-sm tw:font-semibold">Cómo quieres conectar WhatsApp</label><ds-select><select id="whatsapp-mode" [value]="mode()" [disabled]="saving() || phones().length > 0" (change)="changeMode($event)"><option value="meta">Conectar con Meta · recomendado</option><option value="manual">Credenciales propias · configuración avanzada</option></select></ds-select></div>
+        <div class="tw:grid tw:gap-2"><label for="whatsapp-mode" class="tw:text-compact tw:font-label">Cómo quieres conectar WhatsApp</label><ds-select><select id="whatsapp-mode" [value]="mode()" [disabled]="saving() || phones().length > 0" (change)="changeMode($event)"><option value="meta">Conectar con Meta · recomendado</option><option value="manual">Credenciales propias · configuración avanzada</option></select></ds-select></div>
       </ds-form-section>
     }
     <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:lg:grid-cols-3">
       <div class="tw:grid tw:min-w-0 tw:gap-4 tw:lg:col-span-2">
         @if (!configuration()?.canManage) {
-          <ds-form-section title="Gestión de la conexión"><p class="tw:m-0 tw:text-sm tw:text-muted">El dueño o un administrador del negocio puede conectar y desconectar WhatsApp.</p></ds-form-section>
+          <ds-form-section title="Gestión de la conexión"><p class="tw:m-0 tw:text-body tw:text-muted">El dueño o un administrador del negocio puede conectar y desconectar WhatsApp.</p></ds-form-section>
         } @else if (mode() === 'manual') {
           @if (manualConnection) {
             <ds-form-section title="Webhook de tu app de Meta" description="En tu app de Meta, configura el webhook con estos datos y el evento de mensajes.">
-              @if (setupLoading()) { <p class="tw:m-0 tw:text-sm tw:text-muted" role="status">Consultando configuración…</p> }
-              @if (setupFailed()) { <p class="tw:m-0 tw:text-sm tw:text-danger-text" role="alert">No pudimos consultar los datos del webhook.</p><ds-button variant="secondary" [disabled]="setupLoading() || saving()" (click)="loadManualSetup()">Reintentar</ds-button> }
+              @if (setupLoading()) { <p class="tw:m-0 tw:text-body tw:text-muted" role="status">Consultando configuración…</p> }
+              @if (setupFailed()) { <p class="tw:m-0 tw:text-body tw:text-danger-text" role="alert">No pudimos consultar los datos del webhook.</p><ds-button variant="secondary" [disabled]="setupLoading() || saving()" (click)="loadManualSetup()">Reintentar</ds-button> }
               @if (manualWebhook(); as webhook) {
-                <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">URL de devolución de llamada<input class="tw:console-field" type="text" readonly [value]="webhook.callbackUrl" /></label>
-                <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">Token de verificación<input class="tw:console-field" type="text" readonly autocomplete="off" [value]="webhook.verifyToken" /></label>
+                <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">URL de devolución de llamada<input class="tw:console-field" type="text" readonly [value]="webhook.callbackUrl" /></label>
+                <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">Token de verificación<input class="tw:console-field" type="text" readonly autocomplete="off" [value]="webhook.verifyToken" /></label>
                 <p class="tw:m-0 tw:text-caption tw:text-muted">Este token corresponde únicamente a tu conexión. Tu token de acceso y el secreto de la app permanecen privados.</p>
               }
             </ds-form-section>
           } @else if (hasConnection) {
-            <ds-form-section title="Credenciales propias"><p class="tw:m-0 tw:text-sm tw:text-muted">Desconecta el número actual antes de configurar tu propia app de Meta.</p></ds-form-section>
+            <ds-form-section title="Credenciales propias"><p class="tw:m-0 tw:text-body tw:text-muted">Desconecta el número actual antes de configurar tu propia app de Meta.</p></ds-form-section>
           } @else if (!configuration()?.manualAvailable) {
-            <ds-form-section title="Credenciales propias"><p class="tw:m-0 tw:text-sm tw:text-muted">{{ configuration()?.manualMessage || 'La conexión con credenciales propias aún no está disponible. Contacta con soporte.' }}</p><ds-button variant="secondary" (click)="load()">Revisar disponibilidad</ds-button></ds-form-section>
+            <ds-form-section title="Credenciales propias"><p class="tw:m-0 tw:text-body tw:text-muted">{{ configuration()?.manualMessage || 'La conexión con credenciales propias aún no está disponible. Contacta con soporte.' }}</p><ds-button variant="secondary" (click)="load()">Revisar disponibilidad</ds-button></ds-form-section>
           } @else {
             <form id="whatsapp-manual-form" [formGroup]="manualForm" (ngSubmit)="connectManual()" class="tw:grid tw:min-w-0 tw:gap-4">
               <ds-form-section title="Conecta tu propia app de Meta" description="App y número activos en WhatsApp. Usa un token con permisos de administración y mensajería. Tus credenciales se guardan cifradas.">
                 <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0" [disabled]="saving()"><legend class="tw:sr-only">Credenciales de WhatsApp</legend>
-                  <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">ID de la app de Meta<input class="tw:console-field" inputmode="numeric" maxlength="30" formControlName="appId" [attr.aria-invalid]="manualForm.controls.appId.touched && manualForm.controls.appId.invalid" />@if (manualForm.controls.appId.touched && manualForm.controls.appId.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el ID numérico de tu app.</small> }</label>
-                  <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">Secreto de la app<input class="tw:console-field" type="password" maxlength="32" autocomplete="new-password" formControlName="appSecret" [attr.aria-invalid]="manualForm.controls.appSecret.touched && manualForm.controls.appSecret.invalid" />@if (manualForm.controls.appSecret.touched && manualForm.controls.appSecret.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el secreto de 32 caracteres de tu app.</small> }</label>
-                  <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">Token de acceso<input class="tw:console-field" type="password" maxlength="4096" autocomplete="new-password" formControlName="accessToken" [attr.aria-invalid]="manualForm.controls.accessToken.touched && manualForm.controls.accessToken.invalid" />@if (manualForm.controls.accessToken.touched && manualForm.controls.accessToken.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa un token válido de tu app.</small> }</label>
-                  <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">ID de la cuenta de WhatsApp Business (WABA)<input class="tw:console-field" inputmode="numeric" maxlength="30" formControlName="wabaId" [attr.aria-invalid]="manualForm.controls.wabaId.touched && manualForm.controls.wabaId.invalid" />@if (manualForm.controls.wabaId.touched && manualForm.controls.wabaId.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el ID numérico de la cuenta.</small> }</label>
-                  <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">ID del número de teléfono (Phone Number ID)<input class="tw:console-field" inputmode="numeric" maxlength="30" formControlName="phoneNumberId" [attr.aria-invalid]="manualForm.controls.phoneNumberId.touched && manualForm.controls.phoneNumberId.invalid" />@if (manualForm.controls.phoneNumberId.touched && manualForm.controls.phoneNumberId.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el ID del número, no el teléfono.</small> }</label>
+                  <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">ID de la app de Meta<input class="tw:console-field" inputmode="numeric" maxlength="30" formControlName="appId" [attr.aria-invalid]="manualForm.controls.appId.touched && manualForm.controls.appId.invalid" />@if (manualForm.controls.appId.touched && manualForm.controls.appId.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el ID numérico de tu app.</small> }</label>
+                  <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">Secreto de la app<input class="tw:console-field" type="password" maxlength="32" autocomplete="new-password" formControlName="appSecret" [attr.aria-invalid]="manualForm.controls.appSecret.touched && manualForm.controls.appSecret.invalid" />@if (manualForm.controls.appSecret.touched && manualForm.controls.appSecret.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el secreto de 32 caracteres de tu app.</small> }</label>
+                  <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">Token de acceso<input class="tw:console-field" type="password" maxlength="4096" autocomplete="new-password" formControlName="accessToken" [attr.aria-invalid]="manualForm.controls.accessToken.touched && manualForm.controls.accessToken.invalid" />@if (manualForm.controls.accessToken.touched && manualForm.controls.accessToken.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa un token válido de tu app.</small> }</label>
+                  <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">ID de la cuenta de WhatsApp Business (WABA)<input class="tw:console-field" inputmode="numeric" maxlength="30" formControlName="wabaId" [attr.aria-invalid]="manualForm.controls.wabaId.touched && manualForm.controls.wabaId.invalid" />@if (manualForm.controls.wabaId.touched && manualForm.controls.wabaId.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el ID numérico de la cuenta.</small> }</label>
+                  <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">ID del número de teléfono (Phone Number ID)<input class="tw:console-field" inputmode="numeric" maxlength="30" formControlName="phoneNumberId" [attr.aria-invalid]="manualForm.controls.phoneNumberId.touched && manualForm.controls.phoneNumberId.invalid" />@if (manualForm.controls.phoneNumberId.touched && manualForm.controls.phoneNumberId.invalid) { <small class="tw:text-caption tw:text-danger-text">Ingresa el ID del número, no el teléfono.</small> }</label>
                 </fieldset>
               </ds-form-section>
             </form>
           }
         } @else if (manualConnection) {
-          <ds-form-section title="Conectar con Meta"><p class="tw:m-0 tw:text-sm tw:text-muted">Desconecta la conexión con credenciales propias antes de autorizar el negocio con Meta.</p></ds-form-section>
+          <ds-form-section title="Conectar con Meta"><p class="tw:m-0 tw:text-body tw:text-muted">Desconecta la conexión con credenciales propias antes de autorizar el negocio con Meta.</p></ds-form-section>
         } @else if (!configuration()?.available) {
-          <ds-form-section title="Conexión con Meta"><p class="tw:m-0 tw:text-sm tw:text-muted">{{ configuration()?.message }}</p><ds-button variant="secondary" (click)="load()">Revisar disponibilidad</ds-button></ds-form-section>
+          <ds-form-section title="Conexión con Meta"><p class="tw:m-0 tw:text-body tw:text-muted">{{ configuration()?.message }}</p><ds-button variant="secondary" (click)="load()">Revisar disponibilidad</ds-button></ds-form-section>
         } @else if (phones().length) {
           <form id="whatsapp-activation-form" [formGroup]="activationForm" (ngSubmit)="activate()" class="tw:grid tw:min-w-0 tw:gap-4">
             <ds-form-section title="Confirma tu número" description="Estos números pertenecen a las cuentas que autorizaste en Meta.">
               <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0" [disabled]="saving()"><legend class="tw:sr-only">Activación de WhatsApp</legend>
-                <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">Número de WhatsApp<ds-select><select formControlName="phoneNumberId">@for (phone of phones(); track phone.id) { <option [value]="phone.id">{{ phone.displayPhoneNumber || phone.displayName }} · {{ phone.displayName }}</option> }</select></ds-select></label>
+                <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">Número de WhatsApp<ds-select><select formControlName="phoneNumberId">@for (phone of phones(); track phone.id) { <option [value]="phone.id">{{ phone.displayPhoneNumber || phone.displayName }} · {{ phone.displayName }}</option> }</select></ds-select></label>
                 @if (requiresPin) {
-                  <label class="tw:grid tw:gap-2 tw:text-sm tw:font-semibold">PIN de verificación en dos pasos<input class="tw:console-field" type="password" inputmode="numeric" maxlength="6" autocomplete="off" formControlName="pin" aria-describedby="whatsapp-pin-help" [attr.aria-invalid]="activationForm.controls.pin.touched && pinInvalid" /><small id="whatsapp-pin-help" class="tw:text-caption tw:font-normal tw:text-muted">Usa el PIN de seis dígitos del número. Si es nuevo, elige uno y guárdalo en un lugar seguro.</small>@if (activationForm.controls.pin.touched && pinInvalid) { <small class="tw:text-caption tw:text-danger-text" role="alert">Ingresa un PIN de seis dígitos.</small> }</label>
+                  <label class="tw:grid tw:gap-2 tw:text-compact tw:font-label">PIN de verificación en dos pasos<input class="tw:console-field" type="password" inputmode="numeric" maxlength="6" autocomplete="off" formControlName="pin" aria-describedby="whatsapp-pin-help" [attr.aria-invalid]="activationForm.controls.pin.touched && pinInvalid" /><small id="whatsapp-pin-help" class="tw:text-caption tw:font-normal tw:text-muted">Usa el PIN de seis dígitos del número. Si es nuevo, elige uno y guárdalo en un lugar seguro.</small>@if (activationForm.controls.pin.touched && pinInvalid) { <small class="tw:text-caption tw:text-danger-text" role="alert">Ingresa un PIN de seis dígitos.</small> }</label>
                 }
-                @if (selectedPhone?.coexistence) { <p class="tw:m-0 tw:text-sm tw:text-muted">Meta identificó un número de WhatsApp Business. La conexión utilizará coexistencia cuando esté habilitada para tu cuenta.</p> }
+                @if (selectedPhone?.coexistence) { <p class="tw:m-0 tw:text-body tw:text-muted">Meta identificó un número de WhatsApp Business. La conexión utilizará coexistencia cuando esté habilitada para tu cuenta.</p> }
               </fieldset>
             </ds-form-section>
           </form>
         } @else {
           <ds-form-section title="Conectar con Meta" description="Inicia sesión en Meta y selecciona la cuenta y el número de tu negocio. Tus credenciales se guardan de forma privada.">
-            <ol class="tw:m-0 tw:grid tw:gap-3 tw:pl-5 tw:text-sm tw:text-muted"><li>Usa una cuenta de Meta con acceso de administración al negocio.</li><li>Selecciona o crea tu cuenta de WhatsApp y completa la verificación del número.</li><li>Autoriza los permisos y confirma la conexión en Agopify.</li></ol>
+            <ol class="tw:m-0 tw:grid tw:gap-3 tw:pl-5 tw:text-body tw:text-muted"><li>Usa una cuenta de Meta con acceso de administración al negocio.</li><li>Selecciona o crea tu cuenta de WhatsApp y completa la verificación del número.</li><li>Autoriza los permisos y confirma la conexión en Agopify.</li></ol>
           </ds-form-section>
         }
         <ds-disclosure title="Si ya usas la app WhatsApp Business"><p>La conexión puede conservar el uso de la app mediante coexistencia cuando Meta lo habilite para tu cuenta y número. Sigue el flujo que te muestre Meta antes de confirmar.</p></ds-disclosure>
@@ -146,11 +167,11 @@
       <aside class="tw:grid tw:min-w-0 tw:gap-4" aria-label="Estado de WhatsApp">
         <ds-form-section title="Estado de la conexión" description="Permisos y disponibilidad del número.">
           <ds-button dsSectionActions variant="ghost" [disabled]="diagnosticsLoading() || saving()" (click)="loadDiagnostics()">{{ diagnosticsLoading() ? 'Revisando…' : 'Actualizar' }}</ds-button>
-          @if (diagnosticsFailed()) { <p class="tw:m-0 tw:text-sm tw:text-danger-text" role="alert">No pudimos actualizar el diagnóstico. Inténtalo de nuevo.</p> }
-          @if (diagnosticsLoading()) { <p class="tw:m-0 tw:text-sm tw:text-muted" role="status">Revisando conexión…</p> }
+          @if (diagnosticsFailed()) { <p class="tw:m-0 tw:text-body tw:text-danger-text" role="alert">No pudimos actualizar el diagnóstico. Inténtalo de nuevo.</p> }
+          @if (diagnosticsLoading()) { <p class="tw:m-0 tw:text-body tw:text-muted" role="status">Revisando conexión…</p> }
           @if (diagnostics(); as diag) {
-            <ul class="tw:m-0 tw:grid tw:list-none tw:gap-4 tw:p-0">@for (check of diag.checks; track check.id) { <li class="tw:grid tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-border tw:pb-4"><strong class="tw:text-sm">{{ check.label }}</strong><span class="tw:text-caption" [class.tw:text-success-text]="check.status === 'ok'" [class.tw:text-warning-text]="check.status === 'warn'" [class.tw:text-danger-text]="check.status === 'error'">{{ checkStatusLabel(check.status) }}</span><p class="tw:m-0 tw:wrap-anywhere tw:text-caption tw:text-muted">{{ check.detail }}</p></li> }</ul>
-            @if (diag.nextSteps.length) { <strong class="tw:text-sm">Siguientes pasos</strong><ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-4 tw:text-sm tw:text-muted">@for (step of diag.nextSteps; track step) { <li>{{ step }}</li> }</ul> }
+            <ul class="tw:m-0 tw:grid tw:list-none tw:gap-4 tw:p-0">@for (check of diag.checks; track check.id) { <li class="tw:grid tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-border tw:pb-4"><strong class="tw:text-body">{{ check.label }}</strong><span class="tw:text-caption" [class.tw:text-success-text]="check.status === 'ok'" [class.tw:text-warning-text]="check.status === 'warn'" [class.tw:text-danger-text]="check.status === 'error'">{{ checkStatusLabel(check.status) }}</span><p class="tw:m-0 tw:wrap-anywhere tw:text-caption tw:text-muted">{{ check.detail }}</p></li> }</ul>
+            @if (diag.nextSteps.length) { <strong class="tw:text-body">Siguientes pasos</strong><ul class="tw:m-0 tw:grid tw:gap-2 tw:pl-4 tw:text-body tw:text-muted">@for (step of diag.nextSteps; track step) { <li>{{ step }}</li> }</ul> }
           }
         </ds-form-section>
       </aside>

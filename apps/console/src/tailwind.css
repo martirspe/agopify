@@ -6,9 +6,40 @@
 @source "./app/features";
 @source "../../../packages/ui";
 
+@layer base {
+  :where(.tw\:console-scope) :where(
+    input:not([type]),
+    input:is([type='text'], [type='email'], [type='password'], [type='tel'], [type='url'],
+      [type='number'], [type='date'], [type='time'], [type='datetime-local'], [type='search']),
+    textarea,
+    select
+  ) {
+    font-family: var(--ds-font-ui);
+    font-size: var(--ds-console-input-font-size);
+    font-weight: var(--ds-console-weight-normal);
+    line-height: var(--ds-console-leading-body);
+  }
+
+  :where(.tw\:console-scope input[type='search']) {
+    font-size: var(--ds-console-search-font-size);
+  }
+
+  :where(.tw\:console-scope) :where(input, textarea)::placeholder {
+    color: var(--ds-color-text-secondary);
+    opacity: 1;
+  }
+}
+
 /* The existing design system owns values; Tailwind supplies their utilities. */
 @theme inline {
   --color-*: initial;
+  --text-*: initial;
+  --font-weight-*: initial;
+  --font-weight-normal: var(--ds-console-weight-normal);
+  --font-weight-label: var(--ds-console-weight-label);
+  --font-weight-medium: var(--ds-console-weight-medium);
+  --font-weight-semibold: var(--ds-console-weight-semibold);
+  --font-weight-bold: var(--ds-console-weight-bold);
   --color-canvas: var(--ds-color-bg);
   --color-surface: var(--ds-color-surface);
   --color-foreground: var(--ds-color-text-primary);
@@ -54,15 +85,19 @@
   --container-form: var(--ds-console-form-width);
   --text-welcome: var(--ds-console-welcome-size);
   --text-body: var(--ds-type-sm);
-  --text-body--line-height: var(--ds-space-5);
+  --text-body--line-height: var(--ds-console-leading-body);
+  --text-compact: var(--ds-console-type-compact);
+  --text-compact--line-height: var(--ds-console-leading-body);
+  --text-avatar: var(--ds-console-type-avatar);
+  --text-avatar--line-height: 1;
   --text-caption: var(--ds-type-caption);
   --text-caption--line-height: var(--ds-space-4);
   --text-page: var(--ds-type-page);
-  --text-page--line-height: var(--ds-space-5);
+  --text-page--line-height: var(--ds-console-leading-title);
   --text-section: var(--ds-type-lg);
-  --text-section--line-height: var(--ds-space-5);
+  --text-section--line-height: var(--ds-console-leading-section);
   --text-detail: var(--ds-console-detail-title-size);
-  --text-detail--line-height: calc(var(--ds-space-6) + var(--ds-space-1));
+  --text-detail--line-height: var(--ds-console-leading-title);
   --shadow-sm: var(--ds-shadow-sm);
   --shadow-dropdown: var(--ds-shadow-dropdown);
   --ease-out: var(--ds-ease-out);
@@ -78,8 +113,6 @@
  /* consola / surface (scoped; marketing keeps brand tokens). */
   position: relative;
   isolation: isolate;
-  --ds-font-ui: var(--ds-font-console);
-  --ds-font-display: var(--ds-font-console);
   --ds-color-primary: var(--ds-console-primary);
   --ds-color-primary-contrast: var(--ds-console-primary-contrast);
   --ds-color-bg: var(--ds-console-bg);
@@ -95,16 +128,10 @@
   --ds-color-info: var(--ds-console-info, #005bd3);
   --ds-color-info-text: var(--ds-console-info-text);
   --ds-color-success-text: var(--ds-console-success-text);
-  --ds-type-sm: var(--ds-console-type-sm);
-  --ds-type-lg: var(--ds-console-type-lg);
-  --ds-type-page: var(--ds-console-type-page);
-  --ds-type-caption: 0.75rem;
   --ds-radius-sm: 0.5rem;
   --ds-radius-md: 0.5rem;
   --ds-radius-lg: 0.75rem;
   --ds-console-card-radius: var(--ds-radius-lg);
-  --ds-button-radius: var(--ds-radius-pill);
-  --ds-button-padding-inline: 0.75rem;
   --ds-action-bg: var(--ds-console-action-bg);
   --ds-action-text: #ffffff;
   --ds-action-padding: var(--ds-console-action-padding);
@@ -115,8 +142,8 @@
  /* design token (menú de cuenta / búsqueda). */
 
   @apply tw:font-ui tw:text-body tw:text-foreground tw:bg-canvas;
-  font-weight: 400;
-  line-height: var(--ds-space-5);
+  font-weight: var(--ds-console-weight-normal);
+  line-height: var(--ds-console-leading-body);
  font-feature-settings: 'calt' 0; /* consola */
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
@@ -124,8 +151,11 @@
 
   --ds-control-padding-block: var(--ds-space-2);
   --ds-control-padding-inline: var(--ds-space-3);
-  --ds-control-font-size: var(--ds-type-sm);
-  @media (min-width: 56.25rem) and (hover: hover) and (pointer: fine) {
+  --ds-control-font-size: var(--ds-console-type-sm);
+  @media (width < 48rem), (hover: none), (pointer: coarse) {
+    --ds-console-control-height: var(--ds-touch-target);
+  }
+  @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
     --ds-touch-target: var(--ds-console-control-height);
     --ds-action-control-height: var(--ds-console-control-height);
     --ds-control-padding-block: var(--ds-space-1);
@@ -171,10 +201,8 @@
 
   /* Navigation utilities own their desktop density and touch interaction floor.
      Compact assistant/composer controls keep their designed 16–28px targets. */
-  & button:not(:where(.ds-button)):not([class~='tw:console-rail-button']):not([class~='tw:console-rail-expand']):not([class~='tw:console-rail-link']):not([class~='tw:console-rail-search-field']):not([class~='tw:console-search-panel__chip']):not([class~='tw:console-search-panel__icon-btn']):not([class~='tw:console-search-panel__open']):not([class~='tw:console-search-panel__result']):not([class~='tw:console-account-menu__item']):not(.ds-menu-trigger):not(.home-assistant__plus-item):not(.assistant-panel__plus-item):not(.home-assistant__switch):not(.assistant-panel__switch):not(.home-assistant__plus-info):not(.assistant-panel__plus-info):not(.ac__btn):not(.ac__switch):not(.ac__plus-info):not(.ac__plus-item):not(.ac__pill):not(.assistant-panel__icon-btn):not(.assistant-panel__chrome-btn):not(.assistant-panel__history-more):not(.assistant-panel__history-rename-btn):not(.console-catalog-filter-chip):not(.console-catalog-view__grip):not(.catalog-index-filters__add),
-  & summary,
-  & .switch {
-    @apply tw:min-h-touch! tw:min-w-touch!;
+  & :where(button:not(:where(.ds-button)):not([class~='tw:console-rail-button']):not([class~='tw:console-rail-expand']):not([class~='tw:console-rail-link']):not([class~='tw:console-rail-search-field']):not([class~='tw:console-search-panel__chip']):not([class~='tw:console-search-panel__icon-btn']):not([class~='tw:console-search-panel__open']):not([class~='tw:console-search-panel__result']):not([class~='tw:console-account-menu__item']):not(.ds-menu-trigger):not(.home-assistant__plus-item):not(.assistant-panel__plus-item):not(.ds-switch):not(.ds-quantity__step):not(.home-assistant__plus-info):not(.assistant-panel__plus-info):not(.ac__btn):not(.ac__plus-info):not(.ac__plus-item):not(.ac__pill):not(.assistant-panel__icon-btn):not(.console-window-control):not(.assistant-panel__history-more):not(.assistant-panel__history-rename-btn):not(.console-catalog-filter-chip):not(.console-catalog-view__grip):not(.catalog-index-filters__add), summary, .switch) {
+    @apply tw:min-h-touch tw:min-w-touch;
   }
 
   /* console scrollbars: thin thumb only — no ↑/↓ buttons (Windows Chrome). */
@@ -293,8 +321,8 @@
   margin: 0;
   font-family: var(--ds-font-ui);
   font-size: var(--ds-console-type-page);
-  font-weight: var(--ds-console-type-page-weight, 500);
-  line-height: 1.25rem; /* heading-medium */
+  font-weight: var(--ds-console-type-page-weight);
+  line-height: var(--ds-console-leading-title);
   letter-spacing: -0.005em;
   color: var(--ds-console-text, #101010);
   overflow-wrap: anywhere;
@@ -329,7 +357,16 @@
 
 @utility console-list-skeleton {
   @apply tw:grid tw:gap-4 tw:p-4;
-  & div { @apply tw:h-10 tw:rounded-sm tw:bg-canvas; }
+}
+
+@utility console-skeleton {
+  @apply tw:block tw:rounded-sm tw:bg-divider;
+}
+
+@utility console-skeleton-row {
+  @apply tw:flex tw:min-w-0 tw:items-center tw:gap-3;
+  & > span { @apply tw:shrink-0; }
+  & + & { @apply tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:pt-3; }
 }
 
 @utility console-nav-link {
@@ -402,10 +439,10 @@
   margin: 0.75rem 0.75rem 0;
   padding: 0.25rem 0.75rem 0.25rem 0.375rem;
   border: 0;
-  border-radius: 0.5rem; /* radius-200 */
+  border-radius: var(--ds-radius-pill);
   color: #dcdcdc !important;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-medium);
   line-height: 1.25rem;
   text-decoration: none;
   background: transparent;
@@ -437,7 +474,7 @@
   display: grid;
   grid-template-areas: 'label';
   line-height: 1.25rem;
-  font-weight: 700;
+  font-weight: var(--ds-console-weight-bold);
   perspective: 3.125rem;
   perspective-origin: center center;
 }
@@ -497,8 +534,8 @@
   border-radius: 0.35rem;
   background: var(--ds-color-primary);
   color: var(--ds-color-ink);
-  font-size: 0.5625rem;
-  font-weight: 700;
+  font-size: var(--ds-console-type-avatar);
+  font-weight: var(--ds-console-weight-bold);
   line-height: 1;
 }
 
@@ -510,8 +547,8 @@
 
 @utility console-context-identity__name {
   overflow: hidden;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-medium);
   line-height: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -537,8 +574,8 @@
   border-radius: calc(var(--ds-radius-sm) + 3 * var(--ds-border-width));
   background: transparent;
   color: #dcdcdc !important;
-  font-size: 0.8125rem;
-  font-weight: 450;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-label);
   line-height: 1.25rem;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -611,8 +648,8 @@
   & > p {
     margin: 0.5rem 1rem 0.125rem;
     color: var(--ds-console-nav-muted, #8a8a8a);
-    font-size: 0.75rem;
-    font-weight: 400;
+    font-size: var(--ds-console-type-caption);
+    font-weight: var(--ds-console-weight-normal);
     line-height: 1rem;
   }
 }
@@ -631,26 +668,17 @@
   gap: 0;
 }
 
-@utility console-account-menu__store {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.5rem; /* spacing token */
-  padding: 0.375rem 0.5rem 0.5rem; /* space-150 / space-200 */
-  color: var(--ds-console-text, #101010);
-}
-
 @utility console-account-menu__avatar {
   display: grid;
   flex-shrink: 0;
   place-items: center;
   width: 1.5rem; /* 24px — s-avatar size=small */
   height: 1.5rem;
-  border-radius: var(--ds-button-radius, var(--ds-radius-pill));
+  border-radius: var(--ds-radius-pill);
   background: var(--ds-color-primary);
   color: var(--ds-color-ink);
-  font-size: 0.625rem;
-  font-weight: 700;
+  font-size: var(--ds-console-type-avatar);
+  font-weight: var(--ds-console-weight-bold);
   line-height: 1;
   letter-spacing: -0.02em;
 }
@@ -664,8 +692,8 @@
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  font-size: 0.8125rem; /* bodyMd 13px */
-  font-weight: 600;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-semibold);
   line-height: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -697,8 +725,8 @@
 
 @utility console-account-menu__profile-name {
   overflow: hidden;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-medium);
   line-height: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -707,8 +735,8 @@
 @utility console-account-menu__profile-email {
   overflow: hidden;
   color: var(--ds-console-text-secondary, #4a4a4a);
-  font-size: 0.75rem; /* bodySm 12px */
-  font-weight: 400;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -723,12 +751,12 @@
   gap: 0.5rem; /* spacing token */
   padding: 0.25rem 0.375rem; /* 4px 6px */
   border: 0;
-  border-radius: 0.75rem; /* 12px */
+  border-radius: var(--ds-dropdown-radius, var(--ds-radius-lg));
   background: transparent;
   color: var(--ds-console-text, #101010) !important;
   font-family: var(--ds-font-ui);
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.25rem;
   text-align: start;
   text-decoration: none;
@@ -763,6 +791,36 @@
   }
 }
 
+@utility console-mobile-header {
+  @apply tw:flex tw:min-w-0 tw:shrink-0 tw:items-center tw:justify-between tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:bg-surface tw:px-gutter tw:py-1 tw:console:hidden;
+}
+
+@utility console-mobile-drawer {
+  padding-block: max(var(--ds-space-2), env(safe-area-inset-top)) max(var(--ds-space-2), env(safe-area-inset-bottom));
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  inline-size: min(var(--ds-console-mobile-drawer-width), calc(100vw - 3rem));
+  max-inline-size: calc(100vw - 3rem);
+  overscroll-behavior: contain;
+}
+
+[class~='tw:console-mobile-drawer'] nav[data-mobile] {
+  flex: 1 1 0;
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-console-scrollbar-rail-thumb) transparent;
+}
+
+[class~='tw:console-mobile-drawer'] [class~='tw:console-rail-search-field'] {
+  min-height: var(--ds-touch-target);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-console-nav-hover);
+  margin-block-start: var(--ds-space-4);
+  margin-block-end: var(--ds-space-2);
+}
+
 @utility console-frame {
  /* consola : viewport-locked white sheet; content scrolls inside
  . Document/html do not scroll — the rounded panel stays put. */
@@ -784,11 +842,29 @@
   margin-inline-end = assistant width + 4px gap (356 + 4 → 364).
   The assistant is a separate fixed white sheet — not a column inside Main.
   */
-  &[data-assistant-dock] {
-    /* width + gap(4) + sidebar right inset(4) = 364 when assistant is 356. */
-    margin-inline-end: calc(
-      var(--ds-console-assistant-width, 22.25rem) + 2 * var(--ds-space-1)
-    );
+  @media (width < 56.25rem) {
+    margin: 0;
+    border-radius: 0;
+    box-sizing: border-box;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  @media (width >= 56.25rem) {
+    &:has(> [class~='tw:console-assistant-float']) {
+      --ds-console-assistant-float-offset: max(var(--ds-space-4), env(safe-area-inset-bottom, 0px));
+      --ds-workspace-scroll-end: calc(
+        var(--ds-console-assistant-float-offset) + var(--ds-page-header-height) + var(--ds-space-6)
+      );
+    }
+
+    &[data-assistant-dock] {
+      /* width + gap(4) + sidebar right inset(4) = 364 when assistant is 356. */
+      margin-inline-end: calc(
+        var(--ds-console-assistant-width, 22.25rem) + 2 * var(--ds-space-1)
+      );
+    }
   }
 }
 
@@ -800,7 +876,7 @@
   position: absolute;
   z-index: 25;
   left: 50%;
-  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  inset-block-end: var(--ds-console-assistant-float-offset, var(--ds-space-4));
   display: flex;
   justify-content: center;
   width: calc(100% - 2 * var(--ds-space-3));
@@ -809,6 +885,8 @@
   & > * {
     pointer-events: auto;
   }
+
+  @media (width < 56.25rem) { display: none; }
 }
 
 @utility setup-progress {
@@ -828,16 +906,14 @@
 
 @utility console-workspace-scroll {
  /* ``: sole vertical scroller inside the locked frame. */
-  @apply tw:w-full tw:min-w-0 tw:flex-1 tw:px-4 tw:pt-4 tw:pb-10;
+  @apply tw:w-full tw:min-w-0 tw:flex-1 tw:px-4 tw:pt-4;
+  padding-block-end: var(--ds-workspace-scroll-end, var(--ds-space-10));
+  scroll-padding-block-end: var(--ds-workspace-scroll-end, 0px);
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 
-  /* Leave room for the global assistant float + home-indicator on phones. */
-  @media (max-width: 56.249rem) {
-    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 /*
@@ -870,13 +946,6 @@
   margin: 0;
 }
 
-.thread-head__actions > .thread-menu[data-variant='button'] > .ds-menu-trigger {
-  inline-size: var(--ds-touch-target);
-  min-block-size: var(--ds-touch-target);
-  padding: 0;
-  border-radius: var(--ds-radius-pill);
-}
-
 .thread-menu .thread-menu__content {
   .thread-menu__action,
   .ds-checkbox-label {
@@ -892,7 +961,7 @@
     color: var(--ds-color-text-primary);
     font: inherit;
     font-size: var(--ds-type-sm);
-    font-weight: 600;
+    font-weight: var(--ds-console-weight-semibold);
     text-align: start;
     cursor: pointer;
   }
@@ -928,15 +997,6 @@
 
 }
 
-/* Keep the global assistant below the inbox so it cannot cover the reply controls. */
-[class~='tw:console-frame']:has(app-messages-page) > [class~='tw:console-assistant-float'] {
-  position: static;
-  flex-shrink: 0;
-  align-self: center;
-  margin-block: var(--ds-space-2) max(var(--ds-space-2), env(safe-area-inset-bottom, 0px));
-  transform: none;
-}
-
 /*
  consola-next + :
  pad 1 4 1 8; gap 2; r12; inactive text #dcdcdc; fill via surface hover/selected.
@@ -958,8 +1018,8 @@
   background: transparent;
  color: #dcdcdc !important; /* Item text */
   font-family: var(--ds-font-ui);
-  font-size: 0.8125rem;
-  font-weight: 450;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-label);
   line-height: 1.25rem;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -1044,8 +1104,8 @@
   background: none;
   color: var(--ds-console-nav-text) !important;
   font-family: var(--ds-font-ui);
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.25rem;
   text-align: start;
   cursor: pointer;
@@ -1094,8 +1154,8 @@
     background: transparent;
     padding: 0;
     font-family: inherit;
-    font-size: 0.75rem;
-    font-weight: 400;
+    font-size: var(--ds-console-type-caption);
+    font-weight: var(--ds-console-weight-normal);
     line-height: 1.25rem;
     color: var(--ds-console-nav-muted);
   }
@@ -1138,8 +1198,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #fff;
-  font-size: 0.8125rem; /* --p-font-size-325 */
-  font-weight: 500; /* --p-font-weight-medium */
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-medium); /* --p-font-weight-medium */
   line-height: 1.25rem; /* --p-font-line-height-500 */
   letter-spacing: -0.005em; /* --p-font-letter-spacing-dense */
 }
@@ -1234,8 +1294,8 @@
   white-space: nowrap;
   padding: 0 var(--ds-space-3);
   color: #a6a6a6; /* measured channel Label */
-  font-size: 0.75rem; /* 12px Label */
-  font-weight: 500;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-medium);
   letter-spacing: normal;
   line-height: 1rem;
 }
@@ -1311,22 +1371,14 @@
       background: var(--ds-console-nav-hover);
       box-shadow: none;
     }
-    &::after {
-      content: '';
-      position: absolute;
-      inset-block: var(--ds-space-2);
-      inset-inline-start: 0;
-      border-inline-start: calc(2 * var(--ds-border-width)) solid var(--ds-color-primary);
-      border-radius: var(--ds-radius-pill);
-      pointer-events: none;
-    }
   }
   &[aria-current='page']:is(:hover, :focus-visible)::before {
     background: var(--ds-console-nav-selected);
   }
 }
 
-nav[data-mobile] [class~='tw:console-rail-link'] {
+nav[data-mobile] [class~='tw:console-rail-link'],
+[class~='tw:console-mobile-drawer'] [class~='tw:console-rail-link'] {
   min-height: var(--ds-touch-target);
 }
 
@@ -1355,6 +1407,10 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
 
 @utility console-index-row {
   @apply tw:min-w-0 tw:px-4 tw:py-3 tw:text-body tw:md:min-h-12 tw:md:py-2;
+
+  &:is(button, a) {
+    transition: background-color var(--ds-console-motion-feedback) var(--ds-ease-out);
+  }
 
   &:is(button, a):is(:hover, :focus-visible) {
     background: var(--ds-color-surface-hover);
@@ -1492,6 +1548,15 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   }
 }
 
+@utility console-search-input-feedback {
+  --ds-search-input-padding: var(--ds-space-2);
+  --ds-search-input-radius: var(--ds-radius-pill);
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 var(--ds-border-width) var(--ds-color-focus-ring);
+  }
+}
+
 @utility console-filter-action {
   border-radius: var(--ds-radius-md);
   color: var(--ds-color-text-primary);
@@ -1502,7 +1567,7 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   }
 
   &[aria-selected='true'] {
-    font-weight: 600;
+    font-weight: var(--ds-console-weight-semibold);
   }
 
   @media (hover: hover) {
@@ -1541,7 +1606,7 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   padding-block: 0;
   border-radius: var(--ds-radius-md);
   background: var(--ds-color-surface-hover);
-  font-weight: 500;
+  font-weight: var(--ds-console-weight-medium);
 
   @media (hover: none), (pointer: coarse), (max-width: 40rem) {
     --ds-index-selection-size: var(--ds-touch-target);
@@ -1571,16 +1636,6 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--ds-index-filter-inset);
-
-  @media (max-width: 40rem) {
-    & > .tw\:console-search-interaction {
-      grid-area: 2 / 1 / 3 / -1;
-    }
-
-    & > .console-filter-menu--icon {
-      grid-column: 3;
-    }
-  }
 }
 
 @utility console-index-pagination {
@@ -1609,11 +1664,15 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   }
 
   & tbody th {
-    font-weight: 500;
+    font-weight: var(--ds-console-weight-medium);
   }
 
   & tr > .tw\:console-index-number {
     text-align: end;
+  }
+
+  & tbody tr {
+    transition: background-color var(--ds-console-motion-feedback) var(--ds-ease-out);
   }
 
   & tbody tr:is(:hover, :focus-within) {
@@ -1654,7 +1713,7 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
 }
 
 @utility console-rail-button {
-  @apply tw:flex tw:size-touch tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-md tw:border-0 tw:bg-transparent tw:text-navigation-muted;
+  @apply tw:flex tw:size-touch tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-full tw:border-0 tw:bg-transparent tw:text-navigation-muted;
   &[data-nav-toggle] {
     border-radius: var(--ds-radius-pill);
     transition:
@@ -1761,25 +1820,25 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   @apply tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-card tw:border tw:border-solid tw:border-border tw:bg-surface tw:p-2;
 }
 
-/* Admin IndexTable search: one soft ring shell + bare input. Never nest console-field. */
+/* The search shell owns the border and focus treatment. */
 @utility console-filter-search {
   @apply tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2 tw:bg-surface tw:px-3;
   box-sizing: border-box;
   min-height: var(--ds-console-control-height, 2rem);
-  border: 0;
+  border: var(--ds-border-width) solid var(--ds-console-field-border);
   border-radius: var(--ds-console-field-radius, 0.75rem);
-  box-shadow: var(--ds-console-field-shadow);
   color: var(--ds-color-text-secondary);
-  transition: box-shadow var(--ds-motion-fast) var(--ds-ease-out);
+  transition:
+    border-color var(--ds-console-motion-feedback) var(--ds-ease-out),
+    box-shadow var(--ds-console-motion-feedback) var(--ds-ease-out);
 
   &:hover {
-    box-shadow:
-      rgb(0 0 0 / 4%) 0 1px 2px 0,
-      rgb(0 0 0 / 12%) 0 0 0 1px;
+    border-color: var(--ds-console-field-border-hover);
   }
 
   &:focus-within {
-    box-shadow: var(--ds-console-field-shadow-focus);
+    border-color: var(--ds-console-field-focus-color);
+    box-shadow: var(--ds-console-field-focus-halo);
     color: var(--ds-console-text, var(--ds-color-text-primary));
   }
 
@@ -1792,8 +1851,8 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
     border-radius: 0;
     background: transparent !important;
     box-shadow: none !important;
-    font-size: var(--ds-console-type-sm, 0.8125rem);
-    font-weight: 400;
+    font-size: var(--ds-console-search-font-size);
+    font-weight: var(--ds-console-weight-normal);
     line-height: 1.25rem;
     color: var(--ds-console-text, var(--ds-color-text-primary));
     outline: none;
@@ -1849,43 +1908,106 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   }
 }
 
+@utility console-option-state {
+  @apply tw:rounded-md tw:px-1;
+  background-color: color-mix(in srgb, var(--ds-console-border) 94%, var(--ds-color-surface));
+}
+
 @utility console-field {
-  /* Quiet Admin field: 32px, 12px radius, soft ring — no hard border. */
+  /* Use the console control height for the active input mode. */
   @apply tw:w-full tw:min-w-0 tw:bg-surface tw:font-ui;
   box-sizing: border-box;
   min-height: var(--ds-console-control-height, 2rem);
   padding: 0.375rem 0.75rem;
-  border: 0;
+  border: var(--ds-border-width) solid var(--ds-console-field-border);
   border-radius: var(--ds-console-field-radius, 0.75rem);
-  box-shadow: var(--ds-console-field-shadow);
-  font-size: var(--ds-console-type-sm, 0.8125rem);
-  font-weight: 400;
-  line-height: 1.25rem;
+  font-size: var(--ds-console-input-font-size);
+  font-weight: var(--ds-console-weight-normal);
+  line-height: var(--ds-console-leading-body);
   color: var(--ds-console-text, var(--ds-color-text-primary));
   outline: none;
-  transition: box-shadow var(--ds-motion-fast) var(--ds-ease-out);
+  transition:
+    border-color var(--ds-motion-fast) var(--ds-ease-out),
+    box-shadow var(--ds-motion-fast) var(--ds-ease-out);
   &:hover:not(:disabled):not(:focus-visible) {
-    box-shadow:
-      rgb(0 0 0 / 4%) 0 1px 2px 0,
-      rgb(0 0 0 / 12%) 0 0 0 1px;
+    border-color: var(--ds-console-field-border-hover);
   }
   &:focus-visible {
-    box-shadow: var(--ds-console-field-shadow-focus);
+    border-color: var(--ds-console-field-focus-color);
+    outline: var(--ds-border-width) solid transparent;
+    box-shadow: var(--ds-console-field-focus-halo);
   }
   &[aria-invalid='true'] {
-    box-shadow:
-      rgb(0 0 0 / 3%) 0 1px 2px 0,
-      0 0 0 1px var(--ds-color-danger);
+    border-color: var(--ds-color-danger);
   }
-  @media (max-width: 40rem) {
-    min-height: var(--ds-touch-target);
+  &[type='search'] {
+    font-size: var(--ds-console-search-font-size);
   }
 }
 
 @utility console-icon-button {
-  @apply tw:flex tw:size-touch tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-sm tw:border-0 tw:bg-transparent tw:text-muted;
+  @apply tw:flex tw:size-touch tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-full tw:border-0 tw:bg-transparent tw:text-muted;
   &:hover {
     @apply tw:bg-canvas tw:text-foreground;
+  }
+  &[data-danger] {
+    color: var(--ds-color-danger-text);
+    transition:
+      background-color var(--ds-motion-fast) var(--ds-ease-out),
+      color var(--ds-motion-fast) var(--ds-ease-out);
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--ds-color-danger-text) 9%, transparent);
+      color: var(--ds-color-danger-text);
+    }
+  }
+}
+
+@utility console-card-disclosure {
+  margin: var(--ds-space-1) calc(-1 * var(--ds-space-4)) calc(-1 * var(--ds-space-4));
+  border-block-start: var(--ds-border-width) solid var(--ds-color-divider);
+}
+
+@utility console-card-disclosure-trigger {
+  @apply tw:flex tw:min-h-10 tw:w-full tw:cursor-pointer tw:list-none tw:items-center tw:justify-between tw:gap-2 tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-start tw:text-compact;
+  border-radius: 0;
+  transition:
+    background-color var(--ds-motion-fast) var(--ds-ease-out),
+    border-radius var(--ds-motion-base) var(--ds-ease-out);
+
+  &:is(details:not([open]) > summary, [aria-expanded='false']) {
+    border-end-start-radius: var(--ds-console-card-radius, var(--ds-radius-lg));
+    border-end-end-radius: var(--ds-console-card-radius, var(--ds-radius-lg));
+  }
+
+  &:hover { background: var(--ds-color-surface-hover); }
+  &:focus-visible { outline-offset: calc(-2 * var(--ds-border-width)); }
+  &::-webkit-details-marker { display: none; }
+
+  & > ds-icon {
+    flex-shrink: 0;
+    @media (prefers-reduced-motion: no-preference) {
+      transition: transform var(--ds-motion-fast) var(--ds-ease-out);
+    }
+  }
+
+  &:is(details[open] > summary, [aria-expanded='true']) > ds-icon {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes console-card-disclosure-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--ds-space-1)));
+  }
+}
+
+@utility console-card-disclosure-body {
+  padding: var(--ds-space-2) var(--ds-space-4) var(--ds-space-4);
+  @media (prefers-reduced-motion: no-preference) {
+    &:is(details[open] > *, :not(details > *)) {
+      animation: console-card-disclosure-reveal var(--ds-motion-base) var(--ds-ease-out) both;
+    }
   }
 }
 
@@ -1928,8 +2050,8 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   background: transparent;
   color: var(--ds-console-text);
   font-family: var(--ds-font-ui);
-  font-size: 0.8125rem; /* body-medium 13px */
-  font-weight: 400;
+  font-size: var(--ds-console-search-font-size);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.25rem;
   letter-spacing: -0.01em;
   appearance: none;
@@ -1950,7 +2072,7 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--ds-radius-sm);
+  border-radius: var(--ds-radius-pill);
   background: transparent;
   color: var(--ds-console-text-secondary);
   cursor: pointer;
@@ -1985,8 +2107,8 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   background: var(--ds-color-surface);
   color: var(--ds-console-text-secondary);
   font-family: var(--ds-font-ui);
-  font-size: 0.75rem !important; /* 12px — beat console text-body */
-  font-weight: 500 !important;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-medium);
   line-height: 1.125rem;
   cursor: pointer;
   &:hover {
@@ -2018,8 +2140,8 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   margin: 0;
   padding: 0.5rem 0.75rem 0.25rem;
   color: var(--ds-console-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 550;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-medium);
 }
 
 @utility console-search-panel__result {
@@ -2048,15 +2170,15 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   gap: 0.125rem;
   & strong {
     overflow: hidden;
-    font-size: 0.8125rem;
-    font-weight: 500;
+    font-size: var(--ds-console-type-compact);
+    font-weight: var(--ds-console-weight-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   & small {
     overflow: hidden;
     color: var(--ds-console-text-secondary);
-    font-size: 0.75rem;
+    font-size: var(--ds-console-type-caption);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -2072,8 +2194,8 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   & p {
     margin: 0;
     color: var(--ds-console-text);
-    font-size: 0.9375rem; /* bodyLg 15px */
-    font-weight: 400;
+    font-size: var(--ds-console-type-lg);
+    font-weight: var(--ds-console-weight-normal);
     line-height: 1.375rem;
   }
 }
@@ -2085,7 +2207,7 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   gap: 0.5rem;
   padding: 1rem 0.75rem;
   color: var(--ds-console-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
 }
 
 @utility console-search-panel__footer {
@@ -2099,7 +2221,7 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   border-block-start: 1px solid var(--ds-console-border);
   background: var(--ds-color-bg);
   color: var(--ds-console-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--ds-console-type-compact);
 }
 
 @utility console-search-panel__keys {
@@ -2117,8 +2239,8 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
   background: var(--ds-color-surface);
   color: var(--ds-console-text);
   font-family: var(--ds-font-ui);
-  font-size: 0.75rem; /* design token */
-  font-weight: 700;
+  font-size: var(--ds-console-type-caption);
+  font-weight: var(--ds-console-weight-bold);
   line-height: 1.25rem;
   cursor: pointer;
   &:hover:not(:disabled) {
@@ -2140,13 +2262,17 @@ nav[data-mobile] [class~='tw:console-rail-link'] {
     background: var(--ds-color-bg);
     color: var(--ds-console-text-secondary);
     font-family: inherit;
-    font-size: 0.6875rem;
-    font-weight: 500;
+    font-size: var(--ds-console-type-caption);
+    font-weight: var(--ds-console-weight-medium);
   }
 }
 
 @utility modal-frame {
   @apply tw:fixed tw:inset-0 tw:m-0 tw:grid tw:h-dvh tw:max-h-none tw:w-full tw:max-w-none tw:place-items-center tw:overflow-y-auto tw:border-0 tw:bg-transparent tw:p-4 tw:text-foreground;
+  padding-block: max(var(--ds-space-3), env(safe-area-inset-top)) max(var(--ds-space-3), env(safe-area-inset-bottom));
+  padding-inline: max(var(--ds-space-3), env(safe-area-inset-left)) max(var(--ds-space-3), env(safe-area-inset-right));
+  overscroll-behavior: contain;
+  align-items: safe center;
   &::backdrop {
     @apply tw:bg-overlay;
     -webkit-backdrop-filter: blur(var(--ds-overlay-blur));

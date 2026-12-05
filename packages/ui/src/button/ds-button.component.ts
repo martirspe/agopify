@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 
-export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-icon" | "option";
 
 @Component({
   selector: "ds-button",
@@ -12,6 +12,8 @@ export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger";
       [class.ds-button--secondary]="variant() === 'secondary'"
       [class.ds-button--ghost]="variant() === 'ghost'"
       [class.ds-button--danger]="variant() === 'danger'"
+      [class.ds-button--danger-icon]="variant() === 'danger-icon'"
+      [class.ds-button--option]="variant() === 'option'"
       [class.ds-button--block]="block()"
       [disabled]="disabled()"
       [attr.type]="type()"

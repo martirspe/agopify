@@ -1,4 +1,4 @@
-<ds-toast class="seller-toast" />
+<ds-toast class="console-toast-host" />
 <ds-page-frame>
   @if ((dirty() || saving()) && agentId()) {
     <ds-save-bar
@@ -13,7 +13,7 @@
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
     </ds-save-bar>
   }
-  <ds-page-header icon="bot" title="Ago Atención">
+  <ds-page-header icon="bot" title="Ago">
       <div dsPageActions>
         <ds-button type="button" variant="primary" [disabled]="loading() || loadFailed() || agentLoading() || agentLoadFailed() || saving() || agentBusy() || !agentId()" (click)="openPlayground()">
           <ds-icon name="play" [size]="0.875" />
@@ -95,17 +95,35 @@
     }
 
   @if (!loadFailed() && !agentLoadFailed() && errorMessage(); as error) {
-    <div class="tw:feedback tw:feedback-danger" role="alert">
-      <ds-icon name="alert" />
-      <span>{{ error }}</span>
-    </div>
+    <ng-container [dsNotify]="error" dsNotifyTone="error" />
   }
 
   @if (loading()) {
     <div class="tw:grid tw:gap-4" aria-busy="true" role="status">
       <span class="tw:sr-only">Cargando agente…</span>
-      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true"><div></div></div>
-      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true"><div></div><div></div><div></div></div>
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+        <div class="tw:console-skeleton-row" aria-hidden="true">
+          <span class="tw:console-skeleton tw:size-9 tw:rounded-full"></span>
+          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          </div>
+          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+        </div>
+      </div>
+      <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+        <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+        @for (row of [1, 2]; track row) {
+          <div class="tw:console-skeleton-row" aria-hidden="true">
+            <span class="tw:console-skeleton tw:size-10"></span>
+            <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
+            <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+          </div>
+        }
+      </div>
     </div>
   } @else if (loadFailed() || agentLoadFailed()) {
     <ds-banner tone="critical" title="No pudimos cargar la configuración">
@@ -114,14 +132,14 @@
     </ds-banner>
   } @else if (!agents().length) {
     @if (!newAgentOpen()) {
-      <ds-empty-state title="Configura Ago Atención" body="Crea tu primer agente para definir cómo se presenta y dónde atiende a tus clientes.">
-        <ds-button type="button" [disabled]="agentBusy()" (click)="toggleNewAgent()"><ds-icon name="plus" [size]="1" /> Crear agente</ds-button>
+      <ds-empty-state title="Configura Ago" body="Crea tu primer agente para definir cómo se presenta y dónde atiende a tus clientes.">
+        <ds-button type="button" [disabled]="agentBusy()" (click)="toggleNewAgent()">Crear agente</ds-button>
       </ds-empty-state>
     }
   } @else {
     <div class="seller__layout" [class.is-loading]="agentLoading()" [attr.aria-busy]="agentLoading()">
       <aside class="seller-navigation">
-        <nav class="seller-navigation__links" aria-label="Secciones de Ago Atención">
+        <nav class="seller-navigation__links" aria-label="Secciones de Ago">
           @for (item of sections; track item.id) {
             <a class="tw:console-nav-link" [routerLink]="['/seller', item.id]" [queryParams]="sectionQuery()"
               [class.is-active]="section() === item.id" [attr.aria-current]="section() === item.id ? 'page' : null">
@@ -131,7 +149,7 @@
           }
         </nav>
         <label class="seller-navigation__mobile">
-          Sección de Ago Atención
+          Sección de Ago
           <ds-select><select [value]="section()" (change)="navigateSection($event)">
             @for (item of sections; track item.id) { <option [value]="item.id" [selected]="section() === item.id">{{ item.label }}</option> }
           </select></ds-select>
@@ -331,7 +349,17 @@
                     }
                   } @else if (analyticsLoading()) {
                     <div class="tw:console-list-skeleton" role="status" aria-busy="true">
-                      <span class="tw:sr-only">Cargando actividad…</span><div aria-hidden="true"></div><div aria-hidden="true"></div>
+                      <span class="tw:sr-only">Cargando actividad…
+                      </span>
+                      @for (row of [1, 2]; track row) {
+                        <div class="tw:console-skeleton-row" aria-hidden="true">
+                          <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                            <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                            <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+                          </div>
+                          <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+                        </div>
+                      }
                     </div>
                   }
               </ds-form-section>

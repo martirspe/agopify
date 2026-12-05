@@ -1,5 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { completeSalesTurn, observeBuyer, resolveSalesReference, salesOrdinalIndex, SalesState } from './sales-state';
+import { completeSalesTurn, observeBuyer, resolveSalesReference, salesOrdinalChoice, SalesState } from './sales-state';
 import { contextMessages } from './sales-context';
 import { validateSalesResponse } from './sales-response-validator';
 import { SalesToolRegistry } from './sales-tool-registry.service';
@@ -44,6 +44,7 @@ import {
 } from './conversation-understanding';
 import type { PublishedDiscountView } from './sales-agent-tools.service';
 import { DeliveryPlan, matchDistrict, planDelivery, wantsPickup } from './delivery-plan';
+import { truncateCatalogText } from '../catalog/catalog-copy';
 import { catalogContext, promptHistory } from './catalog-context';
 import {
   AgentRuntimeMode,
@@ -308,6 +309,16 @@ export class SalesAgentRuntimeService {
       this.tools.catalogOverview(params.tenantId, params.channelId),
     ]);
     const lastAgent = [...history].reverse().find((turn) => turn.role === 'agent');
+    const awaitingPickupChoice = state?.missingInformation.includes('delivery_choice') ||
+      lastAgent?.pendingDelivery?.awaitingPickupChoice;
+    if (mode === 'playground' && !cancelAsked &&
+        ['shipping_rate_unavailable', 'payment_provider_missing'].includes(state?.handoffReason ?? '')) {
+      const pendingStep = state?.handoffReason === 'payment_provider_missing' ? 'el pago' : 'los datos de entrega';
+      return {
+        replyText: `Tu solicitud sigue con el equipo. Te responderán por aquí para confirmar ${pendingStep}.`,
+        escalate: false, usedCatalog: false, pauseOnHandoff: false, tools: [], images: [], usedAi: false,
+      };
+    }
     const acceptsOffer = isPurchaseAffirmativeText(params.inboundText);
     const giftPreference = /^(?:(?:prefiero|quiero|busco|mejor) )?(?:algo |un regalo )?(?:practic[oa]|util|funcional|decorativ[oa]|para (?:uso diario|el dia a dia|el cuidado personal))(?: por favor)?$/.test(
       normalizeText(params.inboundText).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(),
@@ -505,7 +516,7 @@ export class SalesAgentRuntimeService {
     if (releasingCheckout && state) {
       state.pendingLines = [];
     }
-    const pendingLines = releasingCheckout || state?.orderId
+    let pendingLines = releasingCheckout || state?.orderId
       ? []
       : state?.pendingLines.length
         ? state.pendingLines
@@ -576,15 +587,12 @@ export class SalesAgentRuntimeService {
       .filter((product): product is CatalogProductView => Boolean(product));
     const reference = state ? resolveSalesReference(params.inboundText, state, products) : null;
     if (state && reference) state.selectedProduct = { productId: reference.id, ...(state.selectedProduct?.productId === reference.id && state.selectedProduct.variantId ? { variantId: state.selectedProduct.variantId } : {}) };
-    if (
-      state &&
-      salesOrdinalIndex(params.inboundText, state.recommendedProductIds.length) !== null &&
-      !reference &&
-      state.recommendedProductIds.length
-    ) {
+    const ordinalChoice = state ? salesOrdinalChoice(params.inboundText, state.recommendedProductIds.length) : null;
+    if (ordinalChoice && !reference) {
       return {
-        replyText:
-          'Esa opción ya no está disponible en el catálogo. Puedo ayudarte a revisar alternativas.',
+        replyText: ordinalChoice.kind === 'clarify_choice'
+          ? 'No había una opción en esa posición. Dime cuál de las que te mostré te interesa.'
+          : 'Esa opción ya no está disponible en el catálogo. Puedo ayudarte a revisar alternativas.',
         escalate: false,
         usedCatalog: false,
         pauseOnHandoff: agent.pauseOnHandoff,
@@ -593,8 +601,10 @@ export class SalesAgentRuntimeService {
       };
     }
     const destination = state?.customerFacts.destination?.value ?? state?.requirements.destination?.value;
-    const inboundPlace = pendingLines.length || askedForDistrict(history)
-      ? matchDistrict(params.inboundText)
+    const selectedName = products.find((product) => product.id === state?.selectedProduct?.productId)?.name;
+    const locationUpdate = /\b(?:soy de|vivo en|estoy en|mi distrito es|envio a|entrega en)\b/.test(normalizeText(params.inboundText));
+    const inboundPlace = pendingLines.length || askedForDistrict(history) || locationUpdate
+      ? matchDistrict(params.inboundText, selectedName ? [selectedName] : [])
       : null;
     const turn = understandBuyerTurn(params.inboundText, history);
     if (state && turn.declinesOffer) {
@@ -667,6 +677,19 @@ export class SalesAgentRuntimeService {
       if (standalonePref && isBundleProduct(p)) return false;
       return true;
     });
+    if (turn.continuation.kind === 'clarify_choice' && !reference) {
+      const options = usableContext.filter((product) => !isSoldOut(product));
+      return {
+        replyText: options.length > 1
+          ? `¿Con cuál de estas opciones quieres seguir? ${options.map((product) => product.name).join(' · ')}.`
+          : 'Dime cuál de las opciones te interesa y reviso si está disponible.',
+        escalate: false,
+        usedCatalog: options.length > 1,
+        pauseOnHandoff: agent.pauseOnHandoff,
+        tools: [],
+        images: [],
+      };
+    }
     const contextPick =
       reference ?? (usableContext.length === 1
         ? usableContext[0]
@@ -709,6 +732,33 @@ export class SalesAgentRuntimeService {
       Boolean(reference) && isOptionSelectionOnly(params.inboundText);
     const buyerIntents = state?.intents ?? extractBuyerIntents(params.inboundText).intents;
     const shippingAsked = buyerIntents.includes('shipping_inquiry');
+    const pickupAsked = wantsPickup(params.inboundText) &&
+      /^(?:y si|(?:lo |la )?puedo|se puede|donde|como)\b/.test(turn.normalized);
+    const pickupProduct = reference ?? anchored ?? contextPick;
+    if (pickupAsked && pickupProduct && !state?.orderId && !isSoldOut(pickupProduct) &&
+        !pickupProduct.isService && !pickupProduct.isDigital) {
+      const rules = await this.tools.shippingRules(params.tenantId);
+      const requestedLine = pendingLines.find(line => line.productId === pickupProduct.id);
+      const quantity = requestedLine?.quantity ?? state?.requirements.quantity?.value;
+      const variantId = requestedLine?.variantId ?? state?.selectedProduct?.variantId;
+      const variant = pickupProduct.variants.find(item => item.id === variantId && item.isAvailable);
+      const item = [pickupProduct.name, variant?.label].filter(Boolean).join(' — ');
+      const summary = quantity ? `${quantity} × ${item}` : item;
+      const plan = planDelivery({
+        rules, text: params.inboundText,
+        subtotalCents: this.tools.subtotalCents([{ product: pickupProduct, variant, quantity: Number(quantity ?? 1) }]),
+      });
+      const pickupAvailable = plan.kind === 'quote' && plan.charge.mode === 'PICKUP';
+      return {
+        replyText: variantId && !variant
+          ? 'Esa variante ya no está disponible. Puedo revisar las opciones que quedan.'
+          : pickupAvailable
+          ? `Puedes recoger ${summary} sin costo${plan.pickupAddress ? ` en ${plan.pickupAddress}` : ''}.`
+          : `Por ahora el recojo no está habilitado para ${summary}.`,
+        escalate: false, usedCatalog: true, pauseOnHandoff: agent.pauseOnHandoff,
+        tools: [], images: [],
+      };
+    }
     const productSelectionText = turn.normalized.replace(/^(?:el|la|los|las)\s+/, '');
     const selectedForDetails = reference && (
       /^(?:primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|ultim[oa]|[1-5](?:ro|do|to))$/.test(productSelectionText) ||
@@ -728,6 +778,7 @@ export class SalesAgentRuntimeService {
       !releasingWithoutNamedSku &&
       !cancelAsked &&
       (turn.confirmsPurchase ||
+        (Boolean(anchored ?? contextPick) && isPurchaseCommitAnaphora(params.inboundText)) ||
         ((!openProductNeed || Boolean(namedPurchaseTarget)) &&
           this.tools.wantsPurchase(params.inboundText)));
     if (!buying && !photoAskedEarly && !cancelAsked && !pendingLines.length && !state?.orderId) {
@@ -743,7 +794,10 @@ export class SalesAgentRuntimeService {
             ? params.inboundText : destination ?? params.inboundText,
           subtotalCents: this.tools.subtotalCents([line]),
         });
-        const replyText = plan.kind === 'ask' ? this.deliveryQuestion(plan)
+        const replyText = locationUpdate && !shippingAsked && currentPlace.district && !state?.requirements.quantity
+          ? `Anotado, ${placeLabel(currentPlace.district)}. ¿Cuántas unidades te gustaría pedir?`
+          : plan.kind === 'ask' ? this.deliveryQuestion(plan)
+          : plan.kind === 'unavailable' ? this.unavailableDeliveryText(plan)
           : plan.kind === 'none' ? 'La entrega se coordina por este chat. Todavía no tengo una tarifa de envío para cotizarte.'
             : plan.charge.mode === 'PICKUP' ? `El recojo en tienda es gratis${plan.pickupAddress ? ` en ${plan.pickupAddress}` : ''}.`
               : `Envío${plan.place ? ` a ${placeLabel(plan.place)}` : ''}: ${plan.charge.free ? 'sin costo' : moneyLabel(shippingProduct.currency, plan.charge.cents)}.`;
@@ -1071,27 +1125,240 @@ export class SalesAgentRuntimeService {
     let resumedCheckout = false;
     let pending: PendingChoice = null;
     const cartLines = this.tools.orderLinesFromRefs(refs, products);
+    let acceptsPartialCheckout = false;
+    if (
+      state &&
+      pendingLines.length > 1 &&
+      !cartLines.length &&
+      !openProductNeed &&
+      !cancelAsked &&
+      !turn.declinesOffer &&
+      !photoAsked &&
+      !this.tools.wantsHuman(params.inboundText)
+    ) {
+      const candidates = pendingLines.map((line) =>
+        this.tools.orderLinesFromPending([line], products)[0],
+      );
+      const offered = pendingLines.some(
+        (line) => line.offeredForPartialCheckout !== undefined,
+      );
+      if (
+        candidates.some(Boolean) &&
+        (offered || candidates.some((line) => !line))
+      ) {
+        const change = /^cambia (\d{1,2}) por (\d{1,2})[.!]*$/.exec(
+          normalizeText(params.inboundText).trim(),
+        );
+        const otherProducts = /^alternativas para (\d{1,2})[.!]*$/.exec(
+          normalizeText(params.inboundText).trim(),
+        );
+        const otherIndex = otherProducts ? Number(otherProducts[1]) - 1 : -1;
+        const availableLine = candidates.find(Boolean);
+        const eligibleProduct = (product: CatalogProductView, line: { quantity: number }) =>
+          product.isAvailable &&
+          !product.variants.length &&
+          !product.isService &&
+          !product.isDigital &&
+          product.currency === availableLine?.product.currency &&
+          !pendingLines.some((item) => item.productId === product.id) &&
+          (product.stockUnlimited || product.stockQty == null || product.stockQty >= line.quantity);
+        if (pendingLines[otherIndex] && !candidates[otherIndex]) {
+          const target = pendingLines[otherIndex];
+          const original = products.find((product) => product.id === target.productId);
+          const alternatives = await this.tools.browseProducts(params.tenantId, {
+            channelId: params.channelId,
+            categoryNames: original?.categories,
+            excludeIds: pendingLines.map((line) => line.productId),
+          });
+          const options = alternatives.products
+            .filter((product) => eligibleProduct(product, target))
+            .slice(0, 3);
+          state.pendingLines = pendingLines.map((line, index) => ({
+            ...line,
+            replacementVariantIds: undefined,
+            replacementProductIds: index === otherIndex
+              ? options.map((product) => product.id)
+              : undefined,
+          }));
+          return {
+            replyText: options.length
+              ? [
+                  `Productos para reemplazar la línea ${otherIndex + 1}:`,
+                  ...options.map((product, index) =>
+                    `• Opción ${index + 1}: ${product.name} · ${product.priceLabel} por unidad`,
+                  ),
+                  `Para elegir la primera, responde «cambia ${otherIndex + 1} por 1».`,
+                ].join('\n')
+              : 'No encontré otro producto disponible para esa línea. Puedes responder «solo lo disponible».',
+            escalate: false,
+            pauseOnHandoff: agent.pauseOnHandoff,
+            usedCatalog: true,
+            tools: [],
+            images: [],
+          };
+        }
+        const replacements = pendingLines.map((line, index) => {
+          if (candidates[index] || !line.variantId) return [];
+          const product = products.find((item) => item.id === line.productId);
+          if (!product?.isAvailable) return [];
+          return product.variants.filter((variant) =>
+            variant.isAvailable &&
+            (variant.stockQty == null || variant.stockQty >= line.quantity) &&
+            !pendingLines.some((item) => item.variantId === variant.id),
+          ).slice(0, 3);
+        });
+        const lineIndex = change ? Number(change[1]) - 1 : -1;
+        const replacementId = change
+          ? pendingLines[lineIndex]?.replacementVariantIds?.[Number(change[2]) - 1]
+          : undefined;
+        const replacement = replacements[lineIndex]?.find(
+          (variant) => variant.id === replacementId,
+        );
+        const replacementProductId = change
+          ? pendingLines[lineIndex]?.replacementProductIds?.[Number(change[2]) - 1]
+          : undefined;
+        const replacementProduct = replacementProductId && !candidates[lineIndex]
+          ? (await this.tools.getProducts(params.tenantId, [replacementProductId], params.channelId))
+              .find((product) => eligibleProduct(product, pendingLines[lineIndex]))
+          : undefined;
+        if (replacement || replacementProduct) {
+          state.pendingLines = pendingLines.map((line, index) => ({
+            ...line,
+            productId: index === lineIndex && replacementProduct ? replacementProduct.id : line.productId,
+            variantId: index === lineIndex ? replacement?.id ?? null : line.variantId,
+            quotedUnitCents: index === lineIndex
+              ? replacement?.priceCents ?? replacementProduct?.basePriceCents
+              : line.quotedUnitCents,
+            requiresPriceConfirmation: true,
+            offeredForPartialCheckout: undefined,
+            replacementVariantIds: undefined,
+            replacementProductIds: undefined,
+          }));
+          const updated = this.tools.orderLinesFromPending(
+            state.pendingLines,
+            replacementProduct ? [...products, replacementProduct] : products,
+          );
+          const subtotal = this.tools.subtotalCents(updated);
+          const revisedDelivery = replacementProduct && updated.length && destination
+            ? planDelivery({
+                rules: await this.tools.shippingRules(params.tenantId),
+                text: destination,
+                subtotalCents: subtotal,
+                ignore: updated.map(({ product }) => product.name),
+              })
+            : null;
+          const revisedTotal = revisedDelivery?.kind === 'quote'
+            ? subtotal + revisedDelivery.charge.cents
+            : null;
+          return {
+            replyText: updated.length
+              ? [
+                  'Actualicé tu selección:',
+                  ...updated.map(({ product, variant, quantity }) =>
+                    `• ${quantity} × ${product.name}${variant ? ` · ${variant.label}` : ''}: ${moneyLabel(product.currency, variant?.priceCents ?? product.basePriceCents)} por unidad`,
+                  ),
+                  `Subtotal de productos: ${moneyLabel(updated[0].product.currency, subtotal)}.`,
+                  ...(revisedTotal == null ? [] :
+                    [`Total con envío: ${moneyLabel(updated[0].product.currency, revisedTotal)}.`]),
+                  '¿Confirmas este carrito? Responde «sí» para continuar.',
+                ].join('\n')
+              : `Añadí ${replacement?.label ?? replacementProduct?.name} como reemplazo. Quedan líneas pendientes de resolver.`,
+            escalate: false,
+            pauseOnHandoff: agent.pauseOnHandoff,
+            usedCatalog: true,
+            tools: [],
+            images: [],
+          };
+        }
+        const unchanged = pendingLines.every(
+          (line, index) => line.offeredForPartialCheckout === Boolean(candidates[index]),
+        );
+        acceptsPartialCheckout = unchanged &&
+          /^solo lo disponible[.!\s]*$/.test(normalizeText(params.inboundText).trim());
+        if (!acceptsPartialCheckout) {
+          state.pendingLines = pendingLines.map((line, index) => ({
+            ...line,
+            offeredForPartialCheckout: Boolean(candidates[index]),
+            replacementVariantIds: replacements[index].map((variant) => variant.id),
+            replacementProductIds: undefined,
+          }));
+          return {
+            replyText: [
+              change ? 'Esa opción ya no está disponible para reemplazar la línea.' : '',
+              'La disponibilidad de tu carrito cambió. Estas son las líneas que puedes conservar:',
+              ...candidates.flatMap((line) => line
+                ? [`• ${line.quantity} × ${line.product.name}${line.variant ? ` · ${line.variant.label}` : ''}`]
+                : []),
+              ...replacements.flatMap((variants, index) => variants.length
+                ? [
+                    `Alternativas para la línea ${index + 1}:`,
+                    ...variants.map((variant, option) =>
+                      `• Opción ${option + 1}: ${variant.label} · ${variant.priceLabel} por unidad`,
+                    ),
+                    `Para elegir la primera, responde «cambia ${index + 1} por 1».`,
+                  ]
+                : []),
+              ...candidates.flatMap((line, index) => line ? [] :
+                [`Para buscar otro producto para la línea ${index + 1}, responde «alternativas para ${index + 1}».`]),
+              'Responde «solo lo disponible» para continuar con estas líneas.',
+            ].filter(Boolean).join('\n'),
+            escalate: false,
+            pauseOnHandoff: agent.pauseOnHandoff,
+            usedCatalog: true,
+            tools: [],
+            images: [],
+          };
+        }
+        pendingLines = pendingLines
+          .filter((_, index) => Boolean(candidates[index]))
+          .map((line) => ({
+            ...line,
+            offeredForPartialCheckout: undefined,
+            replacementVariantIds: undefined,
+            replacementProductIds: undefined,
+          }));
+        state.pendingLines = pendingLines;
+      }
+    }
     let lines: OrderLine[] = [];
     if (buying && !this.tools.wantsHuman(params.inboundText)) {
       lines = cartLines;
       // Prefer the checkout already in progress over re-guessing the product from
       // a short message like "dame el link" or "quiero comprarlo".
       if (!lines.length && pendingLines.length && !openProductNeed) {
-        const resumed = this.tools.orderLinesFromPending(pendingLines, products);
-        if (resumed.length) {
-          lines = resumed;
-          resumedCheckout = true;
-          matches = resumed.map((line) => line.product);
-          searchTrace = {
-            ...searchTrace,
-            data: {
-              ...searchTrace.data,
-              matchIds: matches.map((item) => item.id),
-              count: matches.length,
-              fromConversation: true,
-            },
+        const resumed = this.tools.orderLinesFromPending(
+          pendingLines,
+          products,
+        );
+        if (!resumed.length) {
+          if (state) {
+            state.pendingLines = [];
+            state.selectedProduct = undefined;
+            state.missingInformation = [];
+            state.stage = 'PRODUCT_SEARCH';
+          }
+          return {
+            replyText:
+              'Tu selección ya no está disponible. ¿Quieres que te muestre otras opciones?',
+            escalate: false,
+            pauseOnHandoff: false,
+            usedCatalog: true,
+            tools: [],
+            images: [],
           };
         }
+        lines = resumed;
+        resumedCheckout = true;
+        matches = resumed.map((line) => line.product);
+        searchTrace = {
+          ...searchTrace,
+          data: {
+            ...searchTrace.data,
+            matchIds: matches.map((item) => item.id),
+            count: matches.length,
+            fromConversation: true,
+          },
+        };
       }
       if (!lines.length) {
         const selected =
@@ -1188,38 +1455,126 @@ export class SalesAgentRuntimeService {
         rules: await this.tools.shippingRules(params.tenantId),
         text: deliveryTextHint,
         subtotalCents: this.tools.subtotalCents(lines),
-        ignore: lines.flatMap((line) =>
-          [line.product.name, line.variant?.label ?? '']
-            .flatMap((name) => name.split(/\s+/))
-            .filter((word) => word.length > 3),
-        ),
+        ignore: lines.map((line) => line.product.name),
       });
     }
     // Remembered destination must not auto-create an order on the first SKU lock.
-    // Named SKU + no shipping config (kind none) may commit; quoted shipping still needs confirm.
+    // An explicit pickup request and a named SKU can proceed without a second confirmation.
     // Anaphora ("lo quiero") already commits the current SKU → district is OK.
-    const mayCommitOrder =
+    let mayCommitOrder =
+      acceptsPartialCheckout ||
       cartLines.length > 0 ||
-      (resumedCheckout && !photoAsked && Boolean(buying || inboundPlace?.district || wantsPickup(params.inboundText))) ||
+      (resumedCheckout && !photoAsked && Boolean(buying || inboundPlace?.district || wantsPickup(params.inboundText) ||
+        (awaitingPickupChoice &&
+          /\b(?:envio|entrega|a domicilio|confirma(?:r|me)?)\b/.test(normalizeText(params.inboundText))))) ||
       turn.confirmsPurchase ||
       isPurchaseCommitAnaphora(params.inboundText) ||
-      (Boolean(namedPurchaseTarget) && delivery?.kind === 'none');
-    // Interest / named SKU without commit: always "¿Te lo preparo?" first — never jump to district.
+      (Boolean(namedPurchaseTarget) && (delivery?.kind === 'none' ||
+        (delivery?.kind === 'quote' && delivery.charge.mode === 'PICKUP' && wantsPickup(params.inboundText))));
+    // Ask for purchase confirmation before opening the delivery step.
     if (lines.length && delivery && !mayCommitOrder && !resumedCheckout) {
-      const place =
-        delivery.kind === 'quote' && delivery.place
-          ? ` para ${delivery.place.district}`
-          : '';
-      pending = {
-        kind: 'delivery',
-        question: `¿Te lo preparo${place}?`,
-      };
+      pending = { kind: 'delivery', question: '¿Te gustaría hacer el pedido?' };
       // Do not persist awaitingDelivery until the buyer confirms prepare.
       delivery = null;
     } else if (delivery?.kind === 'ask') {
       pending = { kind: 'delivery', question: this.deliveryQuestion(delivery) };
     }
     if (state && delivery?.kind === 'quote') delivery.address = state.requirements.address?.value ?? (/\b(?:calle|avenida|av\.|jiron|jr\.)\s+.+\d/i.test(params.inboundText) ? params.inboundText : null);
+    if (resumedCheckout && state && lines.length &&
+        !cancelAsked && !turn.declinesOffer && !photoAsked) {
+      const quantities = this.tools.availablePendingQuantities(lines);
+      const shortage = quantities.some((quantity, index) => quantity < lines[index].quantity);
+      const offered = pendingLines.some((line) => line.offeredQuantity !== undefined);
+      if (shortage || offered) {
+        const unchanged = pendingLines.every(
+          (line, index) => line.offeredQuantity === quantities[index],
+        );
+        const accepted = unchanged && quantities.some((quantity) => quantity > 0) &&
+          /^acepto las cantidades[.!\s]*$/.test(normalizeText(params.inboundText).trim());
+        if (accepted) {
+          state.pendingLines = pendingLines.flatMap((line, index) =>
+            quantities[index] > 0 ? [{
+              ...line,
+              quantity: quantities[index],
+              offeredQuantity: undefined,
+              requiresPriceConfirmation: true,
+            }] : [],
+          );
+          return {
+            replyText:
+              'Actualicé las cantidades de tu carrito. ¿Confirmas el pedido? Responde «sí» para continuar.',
+            escalate: false,
+            pauseOnHandoff: agent.pauseOnHandoff,
+            usedCatalog: true,
+            tools: [],
+            images: [],
+          };
+        }
+        state.pendingLines = pendingLines.map((line, index) => ({
+          ...line,
+          offeredQuantity: quantities[index],
+        }));
+        return {
+          replyText: [
+            'Revisé las cantidades de tu carrito:',
+            ...lines.map(({ product, variant, quantity }, index) =>
+              `• ${product.name}${variant ? ` · ${variant.label}` : ''}: ${quantities[index]} de ${quantity} disponibles.`,
+            ),
+            quantities.some((quantity) => quantity > 0)
+              ? 'Responde «acepto las cantidades» para ajustar el carrito a lo disponible.'
+              : '¿Quieres que te muestre otras opciones?',
+          ].join('\n'),
+          escalate: false,
+          pauseOnHandoff: agent.pauseOnHandoff,
+          usedCatalog: true,
+          tools: [],
+          images: [],
+        };
+      }
+    }
+    if (resumedCheckout && state && lines.length) {
+      const currentOffer = lines.map(({ product, variant, quantity }) => ({
+        productId: product.id,
+        variantId: variant?.id ?? null,
+        quantity,
+        quotedUnitCents: variant?.priceCents ?? product.basePriceCents,
+      }));
+      const priceChanged = currentOffer.some((line, index) =>
+        pendingLines[index]?.quotedUnitCents !== undefined &&
+        pendingLines[index].quotedUnitCents !== line.quotedUnitCents,
+      );
+      const awaitingConfirmation = pendingLines.some(
+        (line) => line.requiresPriceConfirmation,
+      );
+      const acceptsUpdatedPrice = /^(?:si|si confirmo|confirmo|acepto|acepto el nuevo precio)[.!\s]*$/.test(
+        normalizeText(params.inboundText).trim(),
+      );
+      if (priceChanged || (awaitingConfirmation && !acceptsUpdatedPrice)) {
+        state.pendingLines = currentOffer.map((line) => ({
+          ...line,
+          requiresPriceConfirmation: true,
+        }));
+        return {
+          replyText: [
+            priceChanged ? 'El precio de tu selección cambió.' : 'Tu selección sigue pendiente de confirmación.',
+            ...lines.map(({ product, variant, quantity }, index) =>
+              `• ${quantity} × ${product.name}${variant ? ` · ${variant.label}` : ''}: ${moneyLabel(product.currency, currentOffer[index].quotedUnitCents)} por unidad`,
+            ),
+            '¿Confirmas el pedido con estos precios? Responde «sí» para continuar.',
+          ].join('\n'),
+          escalate: false,
+          pauseOnHandoff: agent.pauseOnHandoff,
+          usedCatalog: true,
+          tools: [],
+          images: [],
+          usedAi: false,
+        };
+      }
+      if (awaitingConfirmation && acceptsUpdatedPrice) {
+        state.pendingLines = currentOffer;
+        mayCommitOrder = true;
+      }
+    }
     traces.push(searchTrace);
 
     for (const match of matches.slice(0, 2)) {
@@ -1273,7 +1628,46 @@ export class SalesAgentRuntimeService {
     }
 
     if (lines.length && delivery) {
-      traces.push(this.tools.deliveryTrace(delivery, lines));
+      const trace = this.tools.deliveryTrace(delivery, lines);
+      traces.push(trace);
+      if (mayCommitOrder && (delivery.kind === 'none' || delivery.kind === 'unavailable')) {
+        const place = delivery.kind === 'unavailable' ? delivery.place
+          : matchDistrict(deliveryTextHint, lines.map((line) => line.product.name)).district;
+        const subtotal = moneyLabel(lines[0].product.currency, this.tools.subtotalCents(lines));
+        const summary = [
+          ...lines.map(({ product, variant, quantity }) =>
+            `• ${quantity} × ${product.name}${variant ? ` · ${variant.label}` : ''}`),
+          `Productos: ${subtotal}.`,
+        ];
+        if (delivery.kind === 'unavailable' && delivery.pickupAvailable && !awaitingPickupChoice) {
+          trace.data = {
+            ...trace.data,
+            awaitingDelivery: true,
+            awaitingPickupChoice: true,
+            lines: lines.map(({ product, variant, quantity }) => ({
+              productId: product.id,
+              variantId: variant?.id ?? null,
+              quantity,
+              quotedUnitCents: variant?.priceCents ?? product.basePriceCents,
+            })),
+          };
+          return {
+            replyText: [...summary, this.unavailableDeliveryText(delivery),
+              '¿Prefieres recogerlo o que el equipo confirme el envío?'].join('\n'),
+            escalate: false, usedCatalog: true, pauseOnHandoff: agent.pauseOnHandoff,
+            tools: traces, images: [], usedAi: false,
+          };
+        }
+        traces.push(this.tools.escalateTrace('shipping_rate_unavailable'));
+        return {
+          replyText: [...summary,
+            place ? `El envío a ${placeLabel(place)} está por confirmar.` : 'El costo de envío está por confirmar.',
+            'Pasé tu solicitud al equipo para que confirme la entrega y cómo continuar con el pedido.',
+          ].join('\n'),
+          escalate: true, usedCatalog: true, pauseOnHandoff: true,
+          tools: traces, images: [], usedAi: false,
+        };
+      }
     }
     let deliveryText: DeliveryText = { summary: null, note: null };
     if (lines.length && delivery?.kind !== 'ask' && mayCommitOrder) {
@@ -1287,8 +1681,58 @@ export class SalesAgentRuntimeService {
         customerPhone: params.customerPhone,
         createPaymentLink: !cartLines.length,
         delivery: delivery?.kind === 'quote' ? delivery : undefined,
+        channelId: params.channelId,
+        assertOwned: params.assertOwned,
       });
       traces.push(...commerce.traces);
+      if (commerce.externalCatalogPriceUpdated && state) {
+        const selection = lines.map(({ product, variant, quantity }) => ({
+          productId: product.id,
+          variantId: variant?.id ?? null,
+          quantity,
+        }));
+        const current = await this.tools.getProducts(
+          params.tenantId,
+          selection.map((line) => line.productId),
+          params.channelId,
+        );
+        const updated = this.tools.orderLinesFromPending(selection, current);
+        if (updated.length) {
+          state.pendingLines = selection.map((line, index) => ({
+            ...line,
+            quotedUnitCents: updated[index].variant?.priceCents ?? updated[index].product.basePriceCents,
+            requiresPriceConfirmation: true,
+          }));
+          return {
+            replyText: [
+              'El precio de tu selección cambió.',
+              ...updated.map(({ product, variant, quantity }) =>
+                `• ${quantity} × ${product.name}${variant ? ` · ${variant.label}` : ''}: ${moneyLabel(product.currency, variant?.priceCents ?? product.basePriceCents)} por unidad`,
+              ),
+              '¿Confirmas el pedido con estos precios? Responde «sí» para continuar.',
+            ].join('\n'),
+            escalate: false,
+            pauseOnHandoff: agent.pauseOnHandoff,
+            usedCatalog: true,
+            usedAi: false,
+            tools: traces.filter((trace) => trace.data?.awaitingDelivery !== true),
+            images: [],
+          };
+        }
+      }
+      if (commerce.externalCatalogUnverified || commerce.externalCatalogPriceUpdated) {
+        traces.push(this.tools.escalateTrace('external_catalog_unverified'));
+        return {
+          replyText:
+            'Por ahora no puedo confirmar el precio y la disponibilidad de tu selección. El equipo lo revisará y te responderá por aquí.',
+          escalate: true,
+          usedCatalog: true,
+          pauseOnHandoff: true,
+          usedAi: false,
+          tools: traces,
+          images: [],
+        };
+      }
       orderId = commerce.orderId;
       orderRef = commerce.orderRef;
       checkoutUrl = commerce.checkoutUrl;
@@ -1871,6 +2315,13 @@ export class SalesAgentRuntimeService {
     return 'Por ahora no hay descuentos publicados y activos.\n';
   }
 
+  private unavailableDeliveryText(plan: Extract<DeliveryPlan, { kind: 'unavailable' }>): string {
+    const pickup = plan.pickupAvailable
+      ? ` Puedes recogerlo gratis${plan.pickupAddress ? ` en ${plan.pickupAddress}` : ''}.`
+      : '';
+    return `El envío a ${placeLabel(plan.place)} está por confirmar.${pickup}`;
+  }
+
   /** Asks where to deliver, offering pickup when the business has it. */
   private deliveryQuestion(
     plan: Extract<DeliveryPlan, { kind: 'ask' }>,
@@ -2055,9 +2506,8 @@ export class SalesAgentRuntimeService {
       }
       const [first, second] = params.catalogMatches;
       if (asksSellerRecommendation(params.inboundText) && first) {
-        const why = first.descriptionShort
-          ? ` ${first.descriptionShort.replace(/\.\s*$/, '')}.`
-          : '';
+        const description = truncateCatalogText(first.descriptionShort, 100);
+        const why = description ? ` ${description.replace(/\.\s*$/, '')}.` : '';
         const alt =
           second != null
             ? ` Si prefieres otra, también tienes ${second.name}.`
@@ -2067,14 +2517,13 @@ export class SalesAgentRuntimeService {
           usedCatalog: true,
           pauseOnHandoff: agent.pauseOnHandoff,
           replyText: withMulti(
-            `De las opciones que te mostré, te recomiendo ${first.name} (${first.priceLabel}, ${first.stockLabel}).${why}${alt} ¿Te lo preparo?`,
+            `De las opciones que te mostré, te recomiendo ${first.name} (${first.priceLabel}, ${first.stockLabel}).${why}${alt} ¿Te gustaría hacer el pedido?`,
           ),
         };
       }
       const lines = params.catalogMatches.map((product) => {
-        const blurb = product.descriptionShort
-          ? ` — ${product.descriptionShort}`
-          : '';
+        const description = truncateCatalogText(product.descriptionShort, 100);
+        const blurb = description ? ` — ${description}` : '';
         if (browse) {
           const prices = [...new Set(product.variants.filter((variant) => variant.isAvailable).map((variant) => variant.priceCents))];
           const price = prices.length ? moneyLabel(product.currency, Math.min(...prices)) : product.priceLabel;
@@ -2100,7 +2549,7 @@ export class SalesAgentRuntimeService {
             ? `¿Cuál te gusta más, ${first.name} o ${second.name}?`
             : second
               ? '¿Cuál de estas opciones prefieres?'
-              : '¿Te lo preparo?';
+              : '¿Te gustaría hacer el pedido?';
       const intro =
         params.pending?.kind === 'product'
           ? 'Tengo estas opciones para ti:'
@@ -2127,7 +2576,7 @@ export class SalesAgentRuntimeService {
         pauseOnHandoff: agent.pauseOnHandoff,
         replyText: this.applyTone(
           agent,
-          `Perfecto, seguimos con ${product.name} (${product.priceLabel}, ${product.stockLabel}). ¿Te lo preparo?`,
+          `Perfecto, seguimos con ${product.name} (${product.priceLabel}, ${product.stockLabel}). ¿Te gustaría hacer el pedido?`,
           { keepLines: true },
         ),
       };

@@ -83,6 +83,43 @@ describe('memory-policy', () => {
     expect(merged.customerFacts.price).toBeUndefined();
   });
 
+  it.each([
+    [
+      'destination',
+      'Miraflores',
+      'San Borja',
+      '¿Para qué distrito es el envío?',
+    ],
+    ['explicitPreference', 'sin azúcar', 'sin cafeína', undefined],
+  ])(
+    'projects a newer durable correction for %s after restoring older state',
+    (key, previous, corrected, question) => {
+      const state = initialSalesState();
+      state.customerFacts[key] = fact(previous);
+      state.answeredQuestions[key] = previous;
+      state.summary.confirmedFacts[key] = previous;
+      state.summary.confirmedFacts[key] = previous;
+
+      const restored = mergeCustomerMemory(state, {
+        [key]: fact(corrected, 'customer', {
+          timestamp: '2026-02-01T00:00:00.000Z',
+        }),
+      });
+
+      expect(restored.customerFacts[key].value).toBe(corrected);
+      expect(restored.answeredQuestions[key]).toBe(corrected);
+      expect(restored.summary.confirmedFacts[key]).toBe(corrected);
+      expect(restored.summary.confirmedFacts[key]).toBe(corrected);
+      expect(knownFactsPromptBlock(restored)).toContain(
+        `- ${key}: ${corrected}`,
+      );
+      if (question)
+        expect(isRepeatedKnownQuestion(question.toLowerCase(), restored)).toBe(
+          true,
+        );
+    },
+  );
+
   it('drops expired memory and never persists dynamic commerce keys', () => {
     const state = initialSalesState();
     const merged = mergeCustomerMemory(state, {

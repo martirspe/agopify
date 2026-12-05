@@ -1,3 +1,4 @@
+import { DsRichTextComponent } from '@agopify/ui';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,7 +16,7 @@ import { TemplateDemo } from "../../core/template-demo";
 import { RosalineCartOverlay } from "./cart-overlay";
 @Component({
   selector: "rosaline-spotlight",
-  imports: [MoneyPipe],
+  imports: [DsRichTextComponent, MoneyPipe],
   templateUrl: "./original-spotlight.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

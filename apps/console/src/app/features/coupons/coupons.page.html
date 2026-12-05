@@ -21,19 +21,38 @@
     (back)="cancel()"
   >
     <div dsPageActions>
+      @if (!loading() && !loadFailed() && active()) {
+        <ds-button type="button" variant="secondary" class="console-cta-icon console-header-action-icon-mobile" label="Ayuda sobre descuentos"
+          (click)="helpOpen.set(true)"><ds-icon name="circleHelp" [size]="1" /></ds-button>
+      }
       @if (editing() === null && !loading() && !loadFailed() && active() && coupons().length) {
-        <ds-button [disabled]="!!busyId()" (click)="openCreatePicker()"><ds-icon name="plus" [size]="0.9" />Crear descuento</ds-button>
+        <ds-button [disabled]="!!busyId()" (click)="openCreatePicker()">Crear descuento</ds-button>
       }
     </div>
   </ds-page-header>
   <div class="ds-page-frame__body discounts tw:w-full tw:min-w-0">
 
-  @if (errorMessage() && !loadFailed(); as error) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ error }}</span></div> }
-  @if (successMessage(); as success) { <div class="tw:feedback tw:feedback-success" role="status"><ds-icon name="check" /><span>{{ success }}</span></div> }
+  @if (!loadFailed() && errorMessage(); as error) { <ng-container [dsNotify]="error" dsNotifyTone="error" /> }
+  @if (successMessage(); as success) { <ng-container [dsNotify]="success" dsNotifyTone="success" /> }
+
+  @if (helpOpen()) {
+    <dialog dsModal class="tw:modal-frame" aria-labelledby="discount-help-title" (dsModalClose)="helpOpen.set(false)">
+      <section class="ds-dialog-surface ds-dialog-surface--padded tw:grid tw:w-full tw:max-w-lg tw:min-w-0 tw:gap-4">
+        <h2 id="discount-help-title" class="tw:m-0 tw:text-detail tw:font-semibold">Cómo se aplican los descuentos</h2>
+        <ul class="tw:m-0 tw:grid tw:gap-2 tw:ps-5 tw:text-body tw:text-muted">
+          <li><strong class="tw:text-foreground">Con código.</strong> El cliente lo ingresa durante el pago.</li>
+          <li><strong class="tw:text-foreground">Automático.</strong> Se evalúa cuando el pedido no tiene un código.</li>
+          <li>El pedido debe cumplir todas las condiciones del descuento.</li>
+        </ul>
+        <ds-button type="button" variant="secondary" class="tw:justify-self-end" (click)="helpOpen.set(false)">Cerrar</ds-button>
+      </section>
+    </dialog>
+  }
 
   @if (selectingType()) {
-    <dialog dsModal class="discount-picker" aria-labelledby="discount-picker-title" (dsModalClose)="selectingType.set(false)">
-      <header class="discount-picker__header"><div><h2 id="discount-picker-title">Crear descuento</h2><p>Elige cómo quieres aplicar la promoción.</p></div><button type="button" class="icon-button" aria-label="Cerrar" autofocus (click)="selectingType.set(false)"><ds-icon name="x" /></button></header>
+    <dialog dsModal class="ds-dialog-surface ds-dialog-surface--native discount-picker" aria-labelledby="discount-picker-title" (dsModalClose)="selectingType.set(false)">
+      <ds-toast class="console-dialog-toast" />
+      <header class="discount-picker__header"><div><h2 id="discount-picker-title">Crear descuento</h2></div><button type="button" class="icon-button" aria-label="Cerrar" autofocus (click)="selectingType.set(false)"><ds-icon name="x" /></button></header>
       <div class="discount-picker__list">
         @for (option of creationOptions; track option.kind) {
           <ds-choice-card [title]="option.title" [description]="option.description" [icon]="option.icon" (activate)="startCreate(option.kind)" />
@@ -44,27 +63,27 @@
   }
 
   @if (editing() !== null) {
-    <form id="discount-form" class="discount-editor" [formGroup]="form" (ngSubmit)="save()">
+    <form id="discount-form" class="discount-editor tw:mx-auto tw:w-full tw:min-w-0 tw:max-w-form" [formGroup]="form" (ngSubmit)="save()">
       <fieldset class="tw:m-0 tw:min-w-0 tw:border-0 tw:p-0" [disabled]="saving()"><legend class="tw:sr-only">Configuración del descuento</legend><div class="discount-editor__grid">
         <div class="discount-editor__main">
-          <ds-form-section title="Identificación" description="Elige cómo se aplica y cómo lo reconocerá tu equipo.">
+          <ds-form-section title="Identificación">
             <label class="field"><span class="field-heading">Método del descuento</span><ds-select><select formControlName="method">@for (option of methods; track option) { <option [value]="option">{{ methodLabels[option] }}</option> }</select></ds-select></label>
             @if (method() === 'CODE') {
-              <label class="field field--code"><span class="field-heading">Código de descuento</span><input [attr.aria-invalid]="!!fieldError('code')" [attr.aria-describedby]="fieldError('code') ? 'discount-code-error' : null" formControlName="code" maxlength="30" class="tw:console-field code-input" autocomplete="off" spellcheck="false" placeholder="VERANO10" />@if (fieldError('code'); as error) { <small id="discount-code-error" class="tw:text-danger-text!">{{ error }}</small> }<small>Los clientes ingresarán este código durante el pago.</small></label>
-            } @else { <div class="automatic-note"><ds-icon name="check" /><span>Se aplicará automáticamente una promoción elegible cuando el pedido no tenga un código.</span></div> }
-            <label class="field"><span class="field-heading">Nombre interno</span><input [attr.aria-invalid]="!!fieldError('label')" [attr.aria-describedby]="fieldError('label') ? 'discount-label-error' : null" class="tw:console-field" formControlName="label" maxlength="80" placeholder="Ej.: 15 % para nuevos clientes" />@if (fieldError('label'); as error) { <small id="discount-label-error" class="tw:text-danger-text!">{{ error }}</small> }<small>Solo lo ve tu equipo.</small></label>
+              <label class="field field--code"><span class="field-heading">Código de descuento</span><input [attr.aria-invalid]="!!fieldError('code')" [attr.aria-describedby]="fieldError('code') ? 'discount-code-error' : null" formControlName="code" maxlength="30" class="tw:console-field code-input" autocomplete="off" spellcheck="false" placeholder="VERANO10" />@if (fieldError('code'); as error) { <small id="discount-code-error" class="tw:text-danger-text!">{{ error }}</small> }</label>
+            } @else { <div class="automatic-note"><ds-icon name="check" /><span>Se evalúa si el pedido no tiene un código.</span></div> }
+            <label class="field"><span class="field-heading">Nombre interno</span><input [attr.aria-invalid]="!!fieldError('label')" [attr.aria-describedby]="fieldError('label') ? 'discount-label-error' : null" class="tw:console-field" formControlName="label" maxlength="80" placeholder="Ej.: 15 % para nuevos clientes" />@if (fieldError('label'); as error) { <small id="discount-label-error" class="tw:text-danger-text!">{{ error }}</small> }</label>
           </ds-form-section>
 
-          <ds-form-section title="Beneficio" description="Configura el valor que recibirá el cliente.">
+          <ds-form-section title="Beneficio">
             @if (kind() !== 'FREE_SHIPPING') {
               <div class="field-grid">
                 @if (kind() !== 'BUY_X_GET_Y') { <label class="field"><span class="field-heading">Tipo de valor</span><ds-select><select formControlName="kind"><option value="PERCENT">Porcentaje</option><option value="FIXED">Importe fijo</option></select></ds-select></label> }
-                <label class="field"><span class="field-heading">{{ kind() === 'FIXED' ? 'Importe (S/)' : kind() === 'BUY_X_GET_Y' ? 'Beneficio (%)' : 'Porcentaje' }}</span><input [attr.aria-invalid]="!!fieldError('value')" [attr.aria-describedby]="fieldError('value') ? 'discount-value-error' : null" class="tw:console-field" type="number" formControlName="value" [min]="kind() === 'FIXED' ? 0.01 : 1" [max]="kind() === 'BUY_X_GET_Y' ? 100 : kind() === 'PERCENT' ? 90 : null" [step]="kind() === 'FIXED' ? 0.01 : 1" inputmode="decimal" />@if (fieldError('value'); as error) { <small id="discount-value-error" class="tw:text-danger-text!">{{ error }}</small> }</label>
-                @if (kind() === 'PERCENT' || kind() === 'BUY_X_GET_Y') { <label class="field"><span class="field-heading">Tope de descuento (S/) <span class="optional">Opcional</span></span><input [attr.aria-invalid]="!!fieldError('maxDiscount')" [attr.aria-describedby]="fieldError('maxDiscount') ? 'discount-maxDiscount-error' : null" class="tw:console-field" type="number" formControlName="maxDiscount" min="0.01" step="0.01" inputmode="decimal" />@if (fieldError('maxDiscount'); as error) { <small id="discount-maxDiscount-error" class="tw:text-danger-text!">{{ error }}</small> }</label> }
+                <label class="field"><span class="field-heading">{{ kind() === 'FIXED' ? 'Importe (S/)' : kind() === 'BUY_X_GET_Y' ? 'Beneficio (%)' : 'Porcentaje' }}</span><ds-quantity><input [attr.aria-invalid]="!!fieldError('value')" [attr.aria-describedby]="fieldError('value') ? 'discount-value-error' : null" class="tw:console-field" type="number" formControlName="value" [min]="kind() === 'FIXED' ? 0.01 : 1" [max]="kind() === 'BUY_X_GET_Y' ? 100 : kind() === 'PERCENT' ? 90 : null" [step]="kind() === 'FIXED' ? 0.01 : 1" inputmode="decimal" /></ds-quantity>@if (fieldError('value'); as error) { <small id="discount-value-error" class="tw:text-danger-text!">{{ error }}</small> }</label>
+                @if (kind() === 'PERCENT' || kind() === 'BUY_X_GET_Y') { <label class="field"><span class="field-heading">Tope de descuento (S/) <span class="optional">Opcional</span></span><ds-quantity><input [attr.aria-invalid]="!!fieldError('maxDiscount')" [attr.aria-describedby]="fieldError('maxDiscount') ? 'discount-maxDiscount-error' : null" class="tw:console-field" type="number" formControlName="maxDiscount" min="0.01" step="0.01" inputmode="decimal" /></ds-quantity>@if (fieldError('maxDiscount'); as error) { <small id="discount-maxDiscount-error" class="tw:text-danger-text!">{{ error }}</small> }</label> }
               </div>
             } @else { <div class="automatic-note"><ds-icon name="truck" /><span>El pedido no pagará envío cuando cumpla las condiciones que definas.</span></div> }
             @if (kind() === 'BUY_X_GET_Y') {
-              <div class="field-grid field-grid--three"><label class="field"><span class="field-heading">El cliente compra</span><input [attr.aria-invalid]="!!fieldError('buyQuantity')" [attr.aria-describedby]="fieldError('buyQuantity') ? 'discount-buyQuantity-error' : null" class="tw:console-field" type="number" formControlName="buyQuantity" min="1" max="20" inputmode="numeric" />@if (fieldError('buyQuantity'); as error) { <small id="discount-buyQuantity-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">El cliente obtiene</span><input [attr.aria-invalid]="!!fieldError('getQuantity')" [attr.aria-describedby]="fieldError('getQuantity') ? 'discount-getQuantity-error' : null" class="tw:console-field" type="number" formControlName="getQuantity" min="1" max="20" inputmode="numeric" />@if (fieldError('getQuantity'); as error) { <small id="discount-getQuantity-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Límite por pedido <span class="optional">Opcional</span></span><input [attr.aria-invalid]="!!fieldError('maxApplications')" [attr.aria-describedby]="fieldError('maxApplications') ? 'discount-maxApplications-error' : null" class="tw:console-field" type="number" formControlName="maxApplications" min="1" max="50" inputmode="numeric" />@if (fieldError('maxApplications'); as error) { <small id="discount-maxApplications-error" class="tw:text-danger-text!">{{ error }}</small> }</label></div>
+              <div class="field-grid field-grid--three"><label class="field"><span class="field-heading">El cliente compra</span><ds-quantity><input [attr.aria-invalid]="!!fieldError('buyQuantity')" [attr.aria-describedby]="fieldError('buyQuantity') ? 'discount-buyQuantity-error' : null" class="tw:console-field" type="number" formControlName="buyQuantity" min="1" max="20" inputmode="numeric" /></ds-quantity>@if (fieldError('buyQuantity'); as error) { <small id="discount-buyQuantity-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">El cliente obtiene</span><ds-quantity><input [attr.aria-invalid]="!!fieldError('getQuantity')" [attr.aria-describedby]="fieldError('getQuantity') ? 'discount-getQuantity-error' : null" class="tw:console-field" type="number" formControlName="getQuantity" min="1" max="20" inputmode="numeric" /></ds-quantity>@if (fieldError('getQuantity'); as error) { <small id="discount-getQuantity-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Límite por pedido <span class="optional">Opcional</span></span><ds-quantity><input [attr.aria-invalid]="!!fieldError('maxApplications')" [attr.aria-describedby]="fieldError('maxApplications') ? 'discount-maxApplications-error' : null" class="tw:console-field" type="number" formControlName="maxApplications" min="1" max="50" inputmode="numeric" /></ds-quantity>@if (fieldError('maxApplications'); as error) { <small id="discount-maxApplications-error" class="tw:text-danger-text!">{{ error }}</small> }</label></div>
               <p class="help-copy">El beneficio se aplica primero a las unidades elegibles de menor valor.</p>
             }
           </ds-form-section>
@@ -73,26 +92,26 @@
             @if (kind() !== 'FREE_SHIPPING') {
               @if (fieldError('targets'); as error) { <p id="discount-targets-error" class="tw:m-0 tw:text-caption tw:text-danger-text" role="alert">{{ error }}</p> }<label class="field"><span class="field-heading">Se aplica a</span><ds-select><select formControlName="scope"><option value="ALL">Todos los productos</option><option value="CATEGORY">Categorías específicas</option><option value="BRAND">Marcas específicas</option><option value="LINE">Líneas o colecciones</option><option value="PRODUCTS">Productos específicos</option></select></ds-select></label>
               @if (scope() !== 'ALL') {
-                @if (targetOptions().length) { <div class="targets" role="group" aria-label="Productos participantes" [attr.aria-describedby]="fieldError('targets') ? 'discount-targets-error' : null">@for (option of targetOptions(); track option.value) { <ds-checkbox variant="inline"><input type="checkbox" [checked]="selectedTargets().includes(option.value)" (change)="toggleTarget(option.value, $any($event.target).checked)" /><span>{{ option.label }}</span></ds-checkbox> }</div> }
+                @if (targetOptions().length) { <div class="targets" role="group" aria-label="Productos participantes" [attr.aria-describedby]="fieldError('targets') ? 'discount-targets-error' : null">@for (option of targetOptions(); track option.value) { <ds-checkbox appearance="checkbox" variant="inline"><input type="checkbox" [checked]="selectedTargets().includes(option.value)" (change)="toggleTarget(option.value, $any($event.target).checked)" /><span>{{ option.label }}</span></ds-checkbox> }</div> }
                 @else { <p class="help-copy">Aún no tienes opciones para elegir. Completa los datos de tus productos.</p> }
               }
-              <ds-checkbox variant="inline"><input type="checkbox" formControlName="applyToSets" /><span>Incluir productos vendidos como sets</span></ds-checkbox>
-            } @else { <p class="help-copy">Aplica a entregas a domicilio. No se usará si el pedido ya tiene envío gratuito o recoge en tienda.</p> }
+              <ds-checkbox appearance="checkbox" variant="inline"><input type="checkbox" formControlName="applyToSets" /><span>Incluir productos vendidos como sets</span></ds-checkbox>
+            } @else { <p class="help-copy">Solo para entregas a domicilio con costo de envío.</p> }
           </ds-form-section>
 
-          <ds-form-section title="Requisitos de compra" description="Los campos vacíos no añaden restricciones de importe, cantidad ni usos.">
-            <div class="field-grid"><label class="field"><span class="field-heading">Compra mínima (S/) <span class="optional">Opcional</span></span><input [attr.aria-invalid]="!!fieldError('minSubtotal')" [attr.aria-describedby]="fieldError('minSubtotal') ? 'discount-minSubtotal-error' : null" class="tw:console-field" type="number" formControlName="minSubtotal" min="0" step="0.01" inputmode="decimal" />@if (fieldError('minSubtotal'); as error) { <small id="discount-minSubtotal-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Artículos mínimos <span class="optional">Opcional</span></span><input [attr.aria-invalid]="!!fieldError('minItems')" [attr.aria-describedby]="fieldError('minItems') ? 'discount-minItems-error' : null" class="tw:console-field" type="number" formControlName="minItems" min="0" max="100" inputmode="numeric" />@if (fieldError('minItems'); as error) { <small id="discount-minItems-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Usos totales <span class="optional">Opcional</span></span><input [attr.aria-invalid]="!!fieldError('usageLimit')" [attr.aria-describedby]="fieldError('usageLimit') ? 'discount-usageLimit-error' : null" class="tw:console-field" type="number" formControlName="usageLimit" min="1" inputmode="numeric" />@if (fieldError('usageLimit'); as error) { <small id="discount-usageLimit-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Usos por cliente <span class="optional">Opcional</span></span><input [attr.aria-invalid]="!!fieldError('perCustomerLimit')" [attr.aria-describedby]="fieldError('perCustomerLimit') ? 'discount-perCustomerLimit-error' : null" class="tw:console-field" type="number" formControlName="perCustomerLimit" min="1" inputmode="numeric" />@if (fieldError('perCustomerLimit'); as error) { <small id="discount-perCustomerLimit-error" class="tw:text-danger-text!">{{ error }}</small> }</label></div>
-            <ds-checkbox variant="inline"><input type="checkbox" formControlName="firstOrderOnly" /><span>Solo para la primera compra del cliente</span></ds-checkbox>
+          <ds-form-section title="Requisitos de compra">
+            <div class="field-grid"><label class="field"><span class="field-heading">Compra mínima (S/) <span class="optional">Opcional</span></span><ds-quantity><input [attr.aria-invalid]="!!fieldError('minSubtotal')" [attr.aria-describedby]="fieldError('minSubtotal') ? 'discount-minSubtotal-error' : null" class="tw:console-field" type="number" formControlName="minSubtotal" min="0" step="0.01" inputmode="decimal" /></ds-quantity>@if (fieldError('minSubtotal'); as error) { <small id="discount-minSubtotal-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Artículos mínimos <span class="optional">Opcional</span></span><ds-quantity><input [attr.aria-invalid]="!!fieldError('minItems')" [attr.aria-describedby]="fieldError('minItems') ? 'discount-minItems-error' : null" class="tw:console-field" type="number" formControlName="minItems" min="0" max="100" inputmode="numeric" /></ds-quantity>@if (fieldError('minItems'); as error) { <small id="discount-minItems-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Usos totales <span class="optional">Opcional</span></span><ds-quantity><input [attr.aria-invalid]="!!fieldError('usageLimit')" [attr.aria-describedby]="fieldError('usageLimit') ? 'discount-usageLimit-error' : null" class="tw:console-field" type="number" formControlName="usageLimit" min="1" inputmode="numeric" /></ds-quantity>@if (fieldError('usageLimit'); as error) { <small id="discount-usageLimit-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Usos por cliente <span class="optional">Opcional</span></span><ds-quantity><input [attr.aria-invalid]="!!fieldError('perCustomerLimit')" [attr.aria-describedby]="fieldError('perCustomerLimit') ? 'discount-perCustomerLimit-error' : null" class="tw:console-field" type="number" formControlName="perCustomerLimit" min="1" inputmode="numeric" /></ds-quantity>@if (fieldError('perCustomerLimit'); as error) { <small id="discount-perCustomerLimit-error" class="tw:text-danger-text!">{{ error }}</small> }</label></div>
+            <ds-checkbox appearance="checkbox" variant="inline"><input type="checkbox" formControlName="firstOrderOnly" /><span>Solo para la primera compra del cliente</span></ds-checkbox>
           </ds-form-section>
 
-          <ds-form-section title="Vigencia y disponibilidad" description="Programa las fechas o mantén el descuento sin fecha de fin.">
-            <div class="field-grid"><label class="field"><span class="field-heading">Empieza <span class="optional">Ahora si lo dejas vacío</span></span><input [attr.aria-invalid]="!!fieldError('startsAt')" [attr.aria-describedby]="fieldError('startsAt') ? 'discount-startsAt-error' : null" class="tw:console-field" type="datetime-local" formControlName="startsAt" />@if (fieldError('startsAt'); as error) { <small id="discount-startsAt-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Termina <span class="optional">Sin fecha si lo dejas vacío</span></span><input [attr.aria-invalid]="!!fieldError('endsAt')" [attr.aria-describedby]="fieldError('endsAt') ? 'discount-endsAt-error' : null" class="tw:console-field" type="datetime-local" formControlName="endsAt" />@if (fieldError('endsAt'); as error) { <small id="discount-endsAt-error" class="tw:text-danger-text!">{{ error }}</small> }</label></div>
+          <ds-form-section title="Vigencia y disponibilidad">
+            <div class="field-grid"><label class="field"><span class="field-heading">Empieza <span class="optional">Ahora por defecto</span></span><input [attr.aria-invalid]="!!fieldError('startsAt')" [attr.aria-describedby]="fieldError('startsAt') ? 'discount-startsAt-error' : null" class="tw:console-field" type="datetime-local" formControlName="startsAt" />@if (fieldError('startsAt'); as error) { <small id="discount-startsAt-error" class="tw:text-danger-text!">{{ error }}</small> }</label><label class="field"><span class="field-heading">Termina <span class="optional">Sin fecha por defecto</span></span><input [attr.aria-invalid]="!!fieldError('endsAt')" [attr.aria-describedby]="fieldError('endsAt') ? 'discount-endsAt-error' : null" class="tw:console-field" type="datetime-local" formControlName="endsAt" />@if (fieldError('endsAt'); as error) { <small id="discount-endsAt-error" class="tw:text-danger-text!">{{ error }}</small> }</label></div>
             <ds-checkbox variant="inline"><input type="checkbox" formControlName="isActive" /><span>Activar este descuento al guardarlo</span></ds-checkbox>
             <label class="field"><span class="field-heading">Nota interna <span class="optional">Opcional</span></span><textarea [attr.aria-invalid]="!!fieldError('note')" [attr.aria-describedby]="fieldError('note') ? 'discount-note-error' : null" class="tw:console-field" formControlName="note" rows="2" maxlength="300" placeholder="Contexto para tu equipo"></textarea>@if (fieldError('note'); as error) { <small id="discount-note-error" class="tw:text-danger-text!">{{ error }}</small> }</label>
           </ds-form-section>
         </div>
         <aside class="discount-summary" aria-label="Resumen del descuento">
-          <ds-form-section title="Resumen" description="Vista previa de tus cambios">
+          <ds-form-section title="Resumen">
             @let draft = formValues();
             <div class="discount-summary__benefit"><ds-icon [name]="kind() === 'FREE_SHIPPING' ? 'truck' : 'ticketPercent'" /><strong>{{ draftBenefit() }}</strong><span>{{ draft.label.trim() || 'Descuento sin nombre' }}</span></div>
             @if (method() === 'CODE') { <div class="discount-summary__code"><span>Código en el pago</span><strong>{{ draft.code.toUpperCase() || 'Sin definir' }}</strong></div> }
@@ -109,12 +128,26 @@
               <div><dt>Disponibilidad</dt><dd>{{ draft.isActive ? 'Habilitado al guardar' : 'Pausado al guardar' }}</dd></div>
             </dl>
           </ds-form-section>
-          <p class="discount-summary__note"><ds-icon name="info" [size]="1" />El pedido debe cumplir todas las condiciones. Tus cambios se aplican al guardar.</p>
         </aside>
       </div>
     </fieldset></form>
   } @else if (loading()) {
-    <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando descuentos"><div class="tw:console-list-skeleton" aria-hidden="true">@for (row of [1,2,3,4]; track row) { <div></div> }</div></div>
+    <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando descuentos">
+      <div class="tw:console-list-skeleton" aria-hidden="true">
+        @for (row of [1,2,3,4]; track row) {
+          <div class="tw:console-skeleton-row" aria-hidden="true">
+            <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+            </div>
+            <div class="tw:hidden tw:sm:block">
+              <span class="tw:console-skeleton tw:h-2.5 tw:w-16"></span>
+            </div>
+            <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+          </div>
+        }
+      </div>
+    </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar los descuentos" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else if (!active()) {
@@ -122,10 +155,10 @@
   } @else if (!coupons().length) {
     <ds-empty-state
       title="Crea tu primer descuento"
-      body="Ofrece un código de descuento, aplica una promoción automáticamente o cubre el costo de envío de los pedidos que cumplan tus condiciones."
+      body="Elige el beneficio y los productos a los que se aplica."
     >
       <ds-button type="button" [disabled]="!!busyId()" (click)="openCreatePicker()">
-        <ds-icon name="plus" [size]="0.9" />Crear descuento
+        Crear descuento
       </ds-button>
     </ds-empty-state>
   } @else {
@@ -165,7 +198,7 @@
             <div class="discount-row__icon"><ds-icon [name]="coupon.kind === 'FREE_SHIPPING' ? 'truck' : coupon.kind === 'BUY_X_GET_Y' ? 'package' : 'ticketPercent'" /></div>
             <div class="discount-row__main"><div class="discount-row__title"><strong>{{ coupon.label }}</strong><span class="tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted" [class.tw:bg-success/10]="st.ok" [class.tw:text-success-text]="st.ok">{{ st.label }}</span></div><span class="discount-row__meta">{{ summary(coupon) }} · {{ coupon.method === 'CODE' ? 'Código: ' + coupon.code : 'Automático' }}</span>@if (campaignLink(coupon); as link) {<button type="button" class="inline-link" (click)="copyLink(coupon)">{{ copiedCode() === coupon.code ? 'Enlace copiado' : 'Copiar enlace de campaña' }}</button>}</div>
             <dl class="discount-row__stats"><div><dt>Usos</dt><dd>{{ coupon.usedCount }}{{ coupon.usageLimit !== null ? ' / ' + coupon.usageLimit : '' }}</dd></div><div><dt>Otorgado</dt><dd>{{ formatSoles(coupon.discountGivenCents) }}</dd></div></dl>
-            <div class="discount-row__actions"><ds-button [disabled]="!!busyId()" variant="secondary" (click)="startEdit(coupon)">Editar</ds-button><ds-button variant="ghost" [disabled]="!!busyId()" (click)="toggleActive(coupon)">{{ busyId() === coupon.id ? 'Procesando…' : coupon.isActive ? 'Pausar' : 'Activar' }}</ds-button>@if (coupon.usedCount === 0) {<ds-button variant="ghost" [disabled]="!!busyId()" (click)="remove(coupon)" [label]="'Eliminar descuento ' + coupon.label"><ds-icon name="trash" [size]="1" /></ds-button>}</div>
+            <div class="discount-row__actions"><ds-button [disabled]="!!busyId()" variant="secondary" (click)="startEdit(coupon)">Editar</ds-button><ds-button variant="ghost" [disabled]="!!busyId()" (click)="toggleActive(coupon)">{{ busyId() === coupon.id ? 'Procesando…' : coupon.isActive ? 'Pausar' : 'Activar' }}</ds-button>@if (coupon.usedCount === 0) {<ds-button class="console-cta-icon" variant="danger-icon" [disabled]="!!busyId()" (click)="remove(coupon)" [label]="'Eliminar descuento ' + coupon.label"><ds-icon name="trash" [size]="1" /></ds-button>}</div>
           </li>
         }
       </ul>
@@ -173,12 +206,6 @@
         <ds-empty-state title="No hay coincidencias" body="Prueba con otro nombre, código o método." />
       }
     </section>
-  }
-  @if (!loading() && !loadFailed() && active()) {
-    <div class="discount-help"><ds-disclosure title="¿Cómo se aplican los descuentos?">
-      <p>Con un código, el cliente introduce la promoción durante el pago. Los descuentos automáticos se evalúan cuando el pedido no tiene un código.</p>
-      <p>El pedido debe cumplir los productos, requisitos de compra, fechas y límites que hayas definido. Puedes pausar un descuento desde la lista.</p>
-    </ds-disclosure></div>
   }
   </div>
 </ds-page-frame>
