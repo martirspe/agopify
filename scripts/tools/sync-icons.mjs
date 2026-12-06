@@ -34,6 +34,8 @@ const DS_ICONS = {
   upload: 'LucideUpload',
   image: 'LucideImage',
   richAlignLeft: 'LucideAlignLeft',
+  richAlignCenter: 'LucideAlignCenter',
+  richAlignRight: 'LucideAlignRight',
   richLink: 'LucideLink',
   richVideo: 'LucideCirclePlay',
   richTable: 'LucideTable',

@@ -256,6 +256,33 @@ export class StorefrontPublicService {
     return products.map((product) => toCatalogProduct(toStoreProductRecord(product)));
   }
 
+  async collections(access: StoreAccess) {
+    return this.prisma.collection.findMany({
+      where: { tenantId: access.tenantId, isPublished: true },
+      orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }, { id: 'asc' }],
+      select: { handle: true, title: true, description: true, imageUrl: true },
+    });
+  }
+
+  async collection(access: StoreAccess, handle: string) {
+    const visible = storefrontProductWhere(access.tenantId);
+    const collection = await this.prisma.collection.findFirst({
+      where: { tenantId: access.tenantId, handle, isPublished: true },
+      select: {
+        handle: true, title: true, description: true, imageUrl: true,
+        products: {
+          where: { product: visible },
+          orderBy: [{ sortOrder: 'asc' }, { productId: 'asc' }],
+          take: 500,
+          select: { product: { include: PRODUCT_INCLUDE } },
+        },
+      },
+    });
+    if (!collection) throw new NotFoundException('Colección no encontrada.');
+    const { products, ...details } = collection;
+    return { ...details, items: products.map(({ product }) => toCatalogCard(toStoreProductRecord(product))) };
+  }
+
   async catalogProduct(access: StoreAccess, handle: string): Promise<StoreCatalogProduct> {
     const product = await this.prisma.product.findFirst({
       where: { ...storefrontProductWhere(access.tenantId), handle },

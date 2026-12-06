@@ -25,7 +25,6 @@ const setupDefaults: BusinessSetup = {
 };
 const tenants = (overrides?: Partial<BusinessSetup>) => ({
   getSetup: () => of({ ...setupDefaults, ...overrides }),
-  chooseOffer: vi.fn(async (_kind: string) => undefined),
 });
 
 const planUsage = (overrides: Partial<PlanUsage> = {}) => ({
@@ -94,41 +93,12 @@ afterEach(() => {
 });
 
 describe('onboarding readiness and recovery', () => {
-  it('saves the first offer choice and switches to the digital checklist', async () => {
-    const { fixture, page, tenantApi } = await setup();
+  it('shows the chat and setup guide without an offer picker', async () => {
+    const { fixture } = await setup();
     const home = fixture.nativeElement as HTMLElement;
-    expect(home.querySelector('#offer-guide-title')?.textContent).toBe('¿Qué quieres ofrecer primero?');
-    expect(home.querySelector('#home-assistant-input')).toBeNull();
-    expect(home.querySelector('#home-guide-title')).toBeNull();
-
-    const digital = Array.from(home.querySelectorAll<HTMLButtonElement>('.home-offer button'))
-      .find(button => button.textContent?.trim() === 'Producto digital')!;
-    tenantApi.chooseOffer.mockRejectedValueOnce(new Error('unavailable'));
-    digital.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(home.querySelector('[role="alert"]')?.textContent).toContain('No pudimos guardar tu elección');
-    expect(home.querySelector('#home-assistant-input')).toBeNull();
-
-    digital.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(tenantApi.chooseOffer).toHaveBeenCalledWith('DIGITAL');
-    expect(document.activeElement).toBe(home.querySelector('#offer-guide-title'));
-    expect(home.querySelector('#offer-guide-title')?.textContent).toBe('Producto digital');
     expect(home.querySelector('#home-assistant-input')).not.toBeNull();
-    expect(home.querySelector('#offer-next-title')?.textContent).toBe('Agrega tu primer producto digital');
-    expect(page.nextItem()?.queryParams).toEqual({ nuevo: 'digital' });
-    expect(page.items().map(item => item.id)).not.toContain('shipping');
-
-    home.querySelector<HTMLButtonElement>('button[aria-label="Cambiar tipo de oferta"]')!.click();
-    fixture.detectChanges();
-    expect(home.querySelector('.home-offer [role="group"] button[aria-pressed="true"]')?.textContent?.trim()).toBe('Producto digital');
-    home.querySelector<HTMLButtonElement>('.home-offer [role="group"] button')!.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(home.querySelector('#offer-guide-title')?.textContent).toBe('Producto físico');
-    expect(home.querySelector('#offer-next-title')?.textContent).toBe('Agrega tu primer producto físico');
+    expect(home.querySelector('#home-guide-title')).not.toBeNull();
+    expect(home.querySelector('[role="group"][aria-label="Tipo de oferta"]')).toBeNull();
   });
 
   it('offers a schedule without adding shipping tasks for a bookable service', async () => {
@@ -202,7 +172,7 @@ describe('onboarding readiness and recovery', () => {
     expect(page.items().map(item => item.id)).not.toContain('theme');
     expect(page.items().map(item => item.id)).not.toContain('domain');
     expect(page.nextStepId()).toBe('channel');
-    expect(fixture.nativeElement.querySelector('#home-welcome-title').textContent.trim()).toBe('Mi tienda');
+    expect(fixture.nativeElement.querySelector('#home-welcome-title').textContent.trim()).toContain('Hola, Mi tienda');
   });
 
   it('hides the prompts to connect and test when the plan cannot start conversations', async () => {

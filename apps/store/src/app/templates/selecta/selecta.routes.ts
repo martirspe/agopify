@@ -1,3 +1,4 @@
+import { collectionRoutes } from '../../features/collections/collections.page';
 import { Routes } from '@angular/router';
 import { catalogResolver, storeResolver } from '../../app.resolvers';
 import { LEGAL_SLUGS } from '../../features/legal/legal-slugs';

@@ -61,6 +61,10 @@ export const routes: Routes = [
     children: [
       { path: 'tiktok-live', title: 'TikTok LIVE — Agopify', loadComponent: () => import('./features/live/live.page').then((m) => m.LivePage) },
       {
+        path: 'products/collections', title: 'Colecciones — Agopify',
+        loadComponent: () => import('./features/catalog/collections.page').then(m => m.CollectionsPage),
+      },
+      {
         path: 'products', title: 'Productos — Agopify',
         canDeactivate: [(component: import('./features/catalog/products.page').ProductsPage) => component.canLeaveEditor()],
         loadComponent: () =>

@@ -17,6 +17,19 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PRODUCT_STATUSES, ChannelListingDto } from './create-product.dto';
 
 export class CreateCollectionDto {
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  productIds?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  imageUrl?: string | null;
+
   @ApiProperty({ example: 'perfumes-florales' })
   @IsString()
   @MinLength(2)
@@ -49,6 +62,19 @@ export class CreateCollectionDto {
 }
 
 export class UpdateCollectionDto {
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  productIds?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  imageUrl?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

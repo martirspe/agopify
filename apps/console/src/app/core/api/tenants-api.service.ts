@@ -41,11 +41,6 @@ export class TenantsApiService {
     return this.http.get<BusinessSetup>(`${this.base}/setup`);
   }
 
-  async chooseOffer(offerKind: ProductKind): Promise<void> {
-    await firstValueFrom(this.http.patch(`${this.base}/setup`, { offerKind }));
-    this.notifySetupChanged();
-  }
-
   notifySetupChanged(): void {
     this.setupChanged.next();
   }

@@ -82,44 +82,6 @@
   padding: var(--ds-space-3) calc(var(--ds-space-3) + 2 * var(--ds-border-width));
 }
 
-.home-offer {
-  min-width: 0;
-  max-width: 100%;
-  padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-1) var(--ds-space-3);
-  border: var(--ds-border-width) solid var(--ds-color-border);
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-color-surface);
-}
-
-.home-offer--initial {
-  width: min(100%, 40rem);
-  box-sizing: border-box;
-  justify-self: center;
-  padding: var(--ds-space-5);
-  border-radius: var(--ds-console-card-radius);
-}
-
-.home-offer--editing {
-  padding-block-end: var(--ds-space-3);
-}
-
-.home-offer__question {
-  font: var(--ds-console-weight-semibold) var(--ds-console-welcome-size)/1.2 var(--ds-font-display);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .home-offer--initial {
-    animation: home-offer-enter var(--ds-motion-fast) var(--ds-ease-out) both;
-  }
-}
-
-@keyframes home-offer-enter {
-  from {
-    opacity: 0;
-    transform: translateY(var(--ds-space-1));
-  }
-}
-
 .home-workspace,
 .home-pending,
 .home-orders {

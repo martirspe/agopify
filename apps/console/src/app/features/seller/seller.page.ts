@@ -30,7 +30,6 @@ import {
   DsSelectComponent,
   DsMenuComponent,
   DsDisclosureComponent,
-  DsToastComponent,
   DsNotifyDirective,
   DsToastService,
 } from '@agopify/ui';
@@ -57,8 +56,7 @@ import {
 @Component({
   selector: 'app-seller-page',
   standalone: true,
-  providers: [DsToastService],
-  imports: [DsToastComponent, DsNotifyDirective, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent, DsBannerComponent,
+  imports: [DsNotifyDirective, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent, DsBannerComponent,
     DsMenuComponent, DsDisclosureComponent,
     ReactiveFormsModule,
     RouterLink,

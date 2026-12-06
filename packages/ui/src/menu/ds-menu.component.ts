@@ -76,7 +76,6 @@ export class DsMenuComponent {
     panel.showPopover();
     this.open.set(true);
     this.opened.emit();
-    if (this.matchTrigger()) panel.style.width = `${trigger.getBoundingClientRect().width}px`;
     this.positionPanel();
     const targets = this.mode() === 'panel' ? this.controls() : this.actions();
     (last ? targets.at(-1) : targets[0])?.focus({ preventScroll: true });
@@ -90,11 +89,12 @@ export class DsMenuComponent {
     // Positioning is measured; visual decisions remain in semantic CSS tokens.
     const gap = parseFloat(win.getComputedStyle(panel).paddingLeft) || 8;
     const rect = trigger.getBoundingClientRect();
+    panel.style.width = this.matchTrigger() ? `${Math.min(rect.width, win.innerWidth - 2 * gap)}px` : "";
     const bounds = panel.getBoundingClientRect();
     const left = this.align() === 'end' ? rect.right - bounds.width : rect.left;
     panel.style.left = `${Math.max(gap, Math.min(left, win.innerWidth - bounds.width - gap))}px`;
     // Header/surface menus open below; bottom-rail navigation prefers above.
-    const below = this.matchTrigger() ? rect.top : rect.bottom + gap;
+    const below = rect.bottom + gap;
     const above = rect.top - bounds.height - gap;
     const fitsBelow = below + bounds.height <= win.innerHeight - gap;
     const fitsAbove = above >= gap;

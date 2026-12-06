@@ -8,9 +8,6 @@
   @if (!loadFailed() && !createOpen() && !selected() && errorMessage(); as error) {
     <ng-container [dsNotify]="error" dsNotifyTone="error" />
   }
-  @if (!selected() && !detailLoading() && !detailFailed() && !createOpen()) {
-    <ds-toast class="console-toast-host" />
-  }
 
   @if (loading()) {
     <div role="status" aria-busy="true" aria-label="Cargando pedidos" class="tw:console-list-skeleton">
@@ -197,7 +194,7 @@
 
   @if (selected() || detailLoading() || detailFailed()) {
     <dialog dsModal (dsModalClose)="closeDetail()" class="ds-dialog-surface ds-dialog-surface--native drawer tw:m-0 tw:ml-auto tw:max-h-none tw:max-w-full tw:p-0" aria-label="Detalle del pedido">
-      <ds-toast />
+      <ds-toast class="console-dialog-toast" />
       <header class="drawer__head">
         <div>
           <p class="orders__eyebrow">Pedido</p>
@@ -463,7 +460,7 @@
 
   @if (createOpen()) {
     <dialog dsModal (dsModalClose)="closeCreate()" class="tw:console-scope tw:modal-frame" aria-labelledby="order-create-title" aria-describedby="order-create-description">
-      <ds-toast />
+      <ds-toast class="console-dialog-toast" />
       <form class="ds-dialog-surface order-create" [formGroup]="createForm" (ngSubmit)="createOrder()" [attr.aria-busy]="saving()">
         <header class="order-create__header">
           <span class="order-create__icon" aria-hidden="true"><ds-icon name="shoppingBag" [size]="1.125" /></span>

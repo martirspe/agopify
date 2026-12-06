@@ -1,3 +1,4 @@
+import { collectionRoutes } from './features/collections/collections.page';
 import { Routes } from '@angular/router';
 import {
   catalogResolver,
@@ -35,6 +36,7 @@ export const routes: Routes = [
     component: StoreShellLayout,
     resolve: { store: storeResolver },
     children: [
+      ...collectionRoutes,
       {
         path: '',
         pathMatch: 'full',

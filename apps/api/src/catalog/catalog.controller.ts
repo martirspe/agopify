@@ -63,6 +63,11 @@ export class CatalogController {
     return this.catalogService.listCollections(user.tenantId);
   }
 
+  @Get('collections/:collectionId')
+  collection(@CurrentUser() user: AuthUserPayload, @Param('collectionId') id: string) {
+    return this.catalogService.getCollection(user.tenantId, id);
+  }
+
   @Post('collections')
   createCollection(
     @CurrentUser() user: AuthUserPayload,

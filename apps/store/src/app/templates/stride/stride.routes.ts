@@ -1,3 +1,4 @@
+import { collectionRoutes } from '../../features/collections/collections.page';
 import { Routes } from '@angular/router';
 import {
   catalogResolver,
@@ -15,6 +16,7 @@ export const STRIDE_ROUTES: Routes = [
     component: StrideShell,
     resolve: { store: storeResolver },
     children: [
+      ...collectionRoutes,
       {
         path: '',
         pathMatch: 'full',

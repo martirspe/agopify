@@ -1,4 +1,5 @@
-<app-console-workspace [trial]="!!trialLabel()" [collapsed]="railCollapsed()" [assistantInset]="assistantInsetStart()">
+<app-console-workspace [trial]="!!trialLabel()" [collapsed]="railCollapsed()" [assistantInset]="assistantInsetStart()"
+  [style.--ds-console-assistant-width]="assistantDockWidthStyle()">
   <a dsLink [href]="contentHref()" class="tw:sr-only tw:focus:not-sr-only tw:focus:fixed tw:focus:left-4 tw:focus:top-4 tw:focus:z-50">Saltar al contenido</a>
   <app-console-sidebar [navigation]="navigation" [collapsed]="railCollapsed()" [mobileOpen]="mobileNavOpen()" [contextLocked]="!!context()" [trial]="!!trialLabel()" (closed)="closeNavigation()" />
   @if (context(); as c) {
@@ -75,6 +76,7 @@
       </div>
     </main>
 
+    <ds-toast class="console-toast-host console-frame-toast" />
     <nav class="console-mobile-dock" aria-label="Navegación rápida">
       <button type="button" class="console-mobile-dock-item console-mobile-dock-surface"
         aria-label="Buscar páginas y acciones" aria-haspopup="dialog" [attr.aria-expanded]="paletteOpen()" (click)="openPalette()">
@@ -144,6 +146,15 @@
     </dialog>
   } @else if (assistantContext() || (!isMessages() && assistant.open())) {
     <ng-container [ngTemplateOutlet]="assistantWindow" />
+    @if (assistant.dockOpen() && !isMessages()) {
+      <div class="console-assistant-resize tw:fixed tw:z-40 tw:hidden tw:console:block tw:cursor-col-resize tw:touch-none"
+        role="separator" tabindex="0" aria-orientation="vertical" aria-label="Cambiar ancho del panel de Ago"
+        aria-controls="console-assistant-panel" [attr.aria-valuemin]="assistantDockMin"
+        [attr.aria-valuemax]="assistantDockMax" [attr.aria-valuenow]="assistantDockWidth()"
+        (pointerdown)="startAssistantResize($event)" (pointermove)="moveAssistantResize($event)"
+        (keydown)="resizeAssistantWithKeyboard($event)">
+      </div>
+    }
   }
 </app-console-workspace>
 

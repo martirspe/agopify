@@ -31,7 +31,7 @@
 .ac {
   --ac-avatar: 1.75rem;
   --ac-btn: 1.75rem;
-  --ac-icon: var(--ds-console-text-secondary);
+  --ac-icon: var(--ds-color-text-primary);
   --ac-placeholder: var(--ds-color-placeholder, #616161);
   --ac-border: var(--ds-composer-border, #e3e3e3);
 
@@ -71,7 +71,6 @@
   --ac-btn: calc(var(--ds-space-8) - var(--ds-space-1));
   --ac-border: var(--ds-overlay-border);
   --ac-placeholder: color-mix(in srgb, var(--ds-console-text-secondary) 80%, var(--ds-color-surface));
-  --ac-icon: color-mix(in srgb, var(--ds-console-text-secondary) 88%, var(--ds-color-surface));
 
   gap: calc(var(--ds-space-2) + var(--ds-border-width));
   width: 100%;
@@ -102,7 +101,6 @@
   --ac-avatar: var(--ds-space-5);
   --ac-btn: calc(var(--ds-space-8) - var(--ds-space-1));
   --ac-placeholder: color-mix(in srgb, var(--ds-console-text-secondary) 80%, var(--ds-color-surface));
-  --ac-icon: color-mix(in srgb, var(--ds-console-text-secondary) 88%, var(--ds-color-surface));
   transition: none;
 }
 
@@ -509,8 +507,48 @@
 }
 
 .ac--box .ac__plus-menu {
-  inset-inline: auto var(--ds-space-3);
-  max-inline-size: calc(100% - 2 * var(--ds-space-3));
+  inset-inline: auto 0;
+}
+
+:host(.home-chat-composer) {
+  .ac__plus {
+    position: static;
+  }
+
+  .ac__plus-menu {
+    inset-inline-end: var(--ds-space-3);
+    max-inline-size: calc(100% - 2 * var(--ds-space-3));
+    max-block-size: var(--ds-dropdown-max-height);
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-shadow: var(--ds-dropdown-shadow);
+  }
+
+  .ac__bar, .ac__actions {
+    flex-wrap: wrap;
+  }
+
+  .ac__actions {
+    justify-content: flex-end;
+    max-inline-size: 100%;
+  }
+
+  .ac__pill {
+    position: relative;
+    margin-inline-end: var(--ds-space-2);
+  }
+
+  .ac__pill::after {
+    position: absolute;
+    inset-inline-end: calc(-1 * var(--ds-space-1));
+    inset-block-start: 50%;
+    block-size: var(--ds-space-3);
+    inline-size: var(--ds-border-width);
+    background: var(--ds-color-field-border, var(--ds-color-border));
+    transform: translateY(-50%);
+    pointer-events: none;
+    content: '';
+  }
 }
 
 .ac__plus-item {

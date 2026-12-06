@@ -58,7 +58,10 @@ export function renderRichText(value: string): string {
 @Component({
   selector: 'ds-rich-text',
   template: '<div [innerHTML]="html()"></div>',
-  styles: [':host { display: block; overflow-wrap: anywhere; }'],
+  styles: [
+    ':host { display: block; overflow-wrap: anywhere; }',
+    ':host ::ng-deep [bgcolor] { background-color: attr(bgcolor type(<color>), revert); }',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DsRichTextComponent {

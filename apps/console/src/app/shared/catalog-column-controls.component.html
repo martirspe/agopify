@@ -1,0 +1,26 @@
+<section [attr.aria-labelledby]="idPrefix() + '-columns-title'" class="console-catalog-view__section" appCatalogColumnDrag
+  #columnDrag="catalogColumnDrag" (columnMove)="columnMove.emit($event)">
+  <h2 [id]="idPrefix() + '-columns-title'" class="console-catalog-view__heading">Columnas</h2>
+  <p [id]="idPrefix() + '-column-order-help'" class="tw:sr-only">Arrastra la columna o usa las teclas de flecha arriba y abajo en el tirador.</p>
+  @for (column of columns(); track column.id) {
+    <div class="console-catalog-view__column" [attr.data-catalog-column]="column.id" [attr.data-column-label]="column.label"
+      [attr.data-dragging]="columnDrag.source() === column.id ? '' : null"
+      [attr.data-drop-target]="columnDrag.target() === column.id && columnDrag.source() !== column.id ? '' : null">
+      <button type="button" class="console-catalog-view__grip" [attr.aria-label]="'Mover ' + column.label" [attr.aria-describedby]="idPrefix() + '-column-order-help'">
+        <ds-icon name="grip" [size]="0.875" aria-hidden="true" />
+      </button>
+      <ds-button type="button" variant="ghost" [block]="true" [label]="'Mostrar columna ' + column.label" [pressed]="column.shown"
+        class="console-catalog-view__visibility" (click)="columnDrag.canToggle($event) && columnToggle.emit(column.id)">
+        <span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-1 tw:text-start" [class.tw:text-muted]="!column.shown">
+          {{ column.label }}<ds-icon class="tw:shrink-0" [name]="column.shown ? 'eye' : 'eyeOff'" [size]="1" />
+        </span>
+      </ds-button>
+    </div>
+  }
+  @if (columnDrag.preview(); as ghost) {
+    <div class="console-catalog-view__drag-preview" aria-hidden="true"
+      [style.left.px]="ghost.left" [style.top.px]="ghost.top" [style.width.px]="ghost.width">
+      <ds-icon name="grip" [size]="0.875" />{{ ghost.label }}
+    </div>
+  }
+</section>

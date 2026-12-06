@@ -88,9 +88,10 @@
   --ds-action-gap: var(--ds-space-2);
   --ds-action-padding: var(--ds-space-1);
   --ds-action-offset: var(--ds-space-2);
-  /* Contextual save capsule (dirty editors): measured Admin pill geometry. */
-  --ds-save-capsule-bg: #0a0a0a;
-  --ds-save-capsule-text: #eeeeee;
+  /* Shared appearance and top inset for contextual actions and feedback. */
+  --ds-context-capsule-bg: #0a0a0a;
+  --ds-context-capsule-text: #eeeeee;
+  --ds-context-capsule-offset: var(--ds-space-2);
   --ds-save-capsule-save-bg: #fcfcfc;
   --ds-save-capsule-save-text: #121212;
   --ds-save-capsule-height: 2.25rem; /* 36px */
@@ -114,6 +115,15 @@
   --ds-console-mobile-dock-offset: var(--ds-space-3);
   --ds-console-mobile-drawer-width: 22.5rem;
   --ds-menu-width: 18.75rem; /* menú de cuenta popover 300px */
+  --ds-dropdown-width: 14rem;
+  --ds-dropdown-max-height: min(32rem, calc(100dvh - 1rem));
+  --ds-dropdown-radius: var(--ds-radius-lg);
+  --ds-dropdown-shadow: var(--ds-shadow-dropdown);
+  --ds-dropdown-attached-shadow: var(--ds-shadow-overlay);
+  --ds-dropdown-padding: var(--ds-space-1);
+  --ds-dropdown-item-radius: var(--ds-radius-md);
+  --ds-dropdown-item-min-height: 2.25rem;
+  --ds-dropdown-section-gap: var(--ds-space-1);
   --ds-console-home-width: 61rem;
   /* Index views fill the console frame; keep token for optional narrow layouts. */
   --ds-console-page-width: 61.25rem;

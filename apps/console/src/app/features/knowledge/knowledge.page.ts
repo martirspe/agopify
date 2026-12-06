@@ -19,7 +19,6 @@ import {
   DsPageFrameComponent,
   DsPageHeaderComponent,
   DsSelectComponent,
-  DsToastComponent,
   DsToastService,
 } from '@agopify/ui';
 import {
@@ -32,7 +31,6 @@ import {
 @Component({
   selector: 'app-knowledge-page',
   standalone: true,
-  providers: [DsToastService],
   imports: [
     DsNotifyDirective,
     DsBannerComponent,
@@ -43,7 +41,6 @@ import {
     DsPageFrameComponent,
     DsPageHeaderComponent,
     DsSelectComponent,
-    DsToastComponent,
   ],
   templateUrl: './knowledge.page.html',
   styleUrl: './knowledge.page.scss',

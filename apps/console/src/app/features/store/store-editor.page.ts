@@ -28,7 +28,7 @@ import type {
   StoreTemplateTheme,
   StoreThemeOption,
 } from '@agopify/contracts';
-import { DsBannerComponent, DsNotifyDirective, DsSelectComponent, DsToastComponent, DsToastService } from '@agopify/ui';
+import { DsBannerComponent, DsNotifyDirective, DsSelectComponent, DsToastService } from '@agopify/ui';
 import {
   DsChoiceCardComponent,
   DsDisclosureComponent,
@@ -149,12 +149,10 @@ type EditorPlusItem = { id: string; label: string; icon: DsIconName; hint?: stri
 @Component({
   selector: 'app-store-editor-page',
   standalone: true,
-  providers: [DsToastService],
   imports: [
     DsBannerComponent,
     DsNotifyDirective,
     DsSelectComponent,
-    DsToastComponent,
     RouterLink,
     NgTemplateOutlet,
     FormsModule,

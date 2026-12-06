@@ -1,0 +1,33 @@
+<section class="store-container tw:grid tw:gap-6 tw:py-8">
+  @if (detail(); as collection) {
+    <a routerLink="/colecciones">Ver todas las colecciones</a>
+    <header class="tw:grid tw:gap-3">
+      @if (collection.imageUrl) {
+        <img class="tw:max-h-80 tw:w-full tw:object-cover" [src]="collection.imageUrl" alt="" />
+      }
+      <h1>{{ collection.title }}</h1>
+      @if (collection.description) { <p class="tw:whitespace-pre-line">{{ collection.description }}</p> }
+    </header>
+    <div class="tw:grid tw:grid-cols-2 tw:gap-4 tw:md:grid-cols-3 tw:lg:grid-cols-4">
+      @for (product of collection.items; track product.handle) {
+        <store-product-card [product]="product" />
+      } @empty { <p class="tw:col-span-full">Esta colección aún no tiene productos publicados.</p> }
+    </div>
+  } @else if (collections(); as items) {
+    <a routerLink="/tienda">Volver a la tienda</a>
+    <h1>Colecciones</h1>
+    <div class="tw:grid tw:grid-cols-2 tw:gap-4 tw:md:grid-cols-3">
+      @for (collection of items; track collection.handle) {
+        <a [routerLink]="['/colecciones', collection.handle]" class="tw:grid tw:gap-2">
+          @if (collection.imageUrl) {
+            <img class="tw:aspect-square tw:w-full tw:object-cover" [src]="collection.imageUrl" alt="" loading="lazy" />
+          }
+          <h2>{{ collection.title }}</h2>
+        </a>
+      } @empty { <p class="tw:col-span-full">Aún no hay colecciones publicadas.</p> }
+    </div>
+  } @else {
+    <h1>Colección no disponible</h1>
+    <a routerLink="/colecciones">Ver colecciones</a>
+  }
+</section>

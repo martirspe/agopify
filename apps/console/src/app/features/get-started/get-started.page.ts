@@ -1,15 +1,11 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
-  ElementRef,
   inject,
-  Injector,
   OnInit,
   signal,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -19,7 +15,7 @@ import { DsButtonComponent, DsIconComponent, DsLinkComponent, type DsIconName } 
 import { AccountApiService } from '../../core/api/account-api.service';
 import { AgentsApiService } from '../../core/api/agents-api.service';
 import { BillingApiService, type PlanUsage } from '../../core/api/billing-api.service';
-import { CatalogApiService, type ProductDto, type ProductKind } from '../../core/api/catalog-api.service';
+import { CatalogApiService, type ProductDto } from '../../core/api/catalog-api.service';
 import { TenantsApiService, type BusinessSetup } from '../../core/api/tenants-api.service';
 import { IntegrationsApiService } from '../../core/api/integrations-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
@@ -109,8 +105,6 @@ export class GetStartedPage implements OnInit {
   private readonly shippingApi = inject(ShippingApiService);
   private readonly integrationsApi = inject(IntegrationsApiService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
-  private readonly selectedOfferTitle = viewChild<ElementRef<HTMLHeadingElement>>('selectedOfferTitle');
   readonly assistant = inject(ConsoleAssistantLayoutService);
   private readonly homeDictation = new ConsoleDictationSession();
   private readonly usage = signal<PlanUsage | null>(null);
@@ -133,10 +127,6 @@ export class GetStartedPage implements OnInit {
   readonly agentReady = signal(false);
   readonly hasProduct = signal(false);
   readonly businessSetup = signal<BusinessSetup | null>(null);
-  readonly offerChoices = Object.entries(OFFER_PATHS).map(([kind, path]) => ({ kind: kind as ProductKind, ...path }));
-  readonly editingOffer = signal(false);
-  readonly savingOffer = signal(false);
-  readonly offerError = signal('');
   private readonly products = signal<ProductDto[]>([]);
   private readonly ordersForSetup = signal<OrderDto[]>([]);
   readonly recentOrderTasks = computed(() => [
@@ -382,27 +372,6 @@ export class GetStartedPage implements OnInit {
       default: return true;
     }
   });
-
-  toggleOfferPicker(): void {
-    this.offerError.set('');
-    this.editingOffer.update(open => !open);
-  }
-
-  async chooseOffer(kind: ProductKind): Promise<void> {
-    if (this.savingOffer() || !this.businessSetup()?.canManage) return;
-    this.savingOffer.set(true);
-    this.offerError.set('');
-    try {
-      await this.tenants.chooseOffer(kind);
-      this.businessSetup.update(setup => setup && { ...setup, offerKind: kind });
-      this.editingOffer.set(false);
-      afterNextRender(() => this.selectedOfferTitle()?.nativeElement.focus(), { injector: this.injector });
-    } catch {
-      this.offerError.set('No pudimos guardar tu elección. Inténtalo de nuevo.');
-    } finally {
-      this.savingOffer.set(false);
-    }
-  }
 
   askAgoAboutOffer(): void {
     const path = this.offerPath();

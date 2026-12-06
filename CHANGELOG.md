@@ -4,9 +4,66 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Productos reúne búsqueda, filtros y columnas configurables en una tabla con orden por encabezado, selección por página y acceso a los canales publicados.
+
+- Colecciones permite reordenar sus columnas con el mismo control de arrastre y teclado de Productos e Inventario.
+
+- Las muestras del editor de descripción permiten ajustar el color con el selector abierto hasta pulsar «Aplicar color».
+- El selector de embalaje identifica la opción elegida y separa las acciones de agregar y gestionar del listado.
+- La vista HTML de la descripción incorpora números de línea, indicador de la línea activa y resaltado de sintaxis.
+
+- Colecciones permite filtrar por publicación desde el buscador y comparte los controles de filtro con Productos e Inventario.
+
+- El editor de descripción adapta la barra al ancho disponible, unifica los tooltips y añade color de texto y fondo, alineación con estado visible y edición de filas y columnas.
+
+- Colecciones comparte la búsqueda, las filas seleccionables y la alineación de contenido de Productos.
+
+- Al guardar cambios en un producto existente, la consola permanece en su editor.
+
+- Los desplegables y sus listas internas usan la barra de desplazamiento general de la consola.
+
+- Los menús desplegables aprovechan el ancho disponible y diferencian mejor búsqueda, foco, selección y paso del puntero.
+
+- El panel lateral de Ago se puede redimensionar con el puntero o el teclado y ajusta el espacio de trabajo de la consola.
+
+- Consola: los controles de chat y voz usan el color principal de texto para mejorar su contraste.
+
+- Inicio de consola: el menú de Ago se ancla a la caja de chat y la fila de acciones se adapta al ancho disponible.
+
+- Inicio muestra «Pedidos por atender» cuando hay pedidos recientes con acciones pendientes.
+
+- Consola: los botones y enlaces de acción primarios y secundarios comparten el radio de píldora.
+
+- Inicio abre con el chat de Ago. El tipo de producto se elige en el catálogo.
+
+- Consola: los submenús de Pedidos, Productos y Ago alinean sus enlaces con el texto del módulo y resaltan la página activa.
+
+- Consola: las confirmaciones breves de éxito ahora usan un toast compacto en cápsula con check verde.
+
+- Los selectores de clasificación de productos distinguen el paso del puntero de la opción seleccionada.
+
+- Productos, Inventario y Colecciones comparten el componente y los controles del listado de catálogo. Colecciones integra la cabecera, los menús y el guardado del sistema de diseño.
+
+- Los menús de acciones usan un panel redondeado con un solo contorno, resaltan la opción actual y mantienen los selectores junto a su campo.
+
+- Colecciones manuales con gestión desde Productos, portada, orden de productos y páginas públicas en la tienda.
+
+- Los dropdowns anclados eliminan el contorno doble en la unión: mantienen el radio exterior del campo y usan una elevación difusa en lugar de una sombra con marco completo.
+
+- El radio del panel `ds-menu` sigue el disparador de su variante; los selectores anclados igualan ancho, cierran los radios del borde de unión y comparten una sola línea de contorno al abrir.
+
+- El scroll de `ds-menu` reserva espacio para no mover el contenido al aparecer, mantiene la barra inset respecto al borde redondeado y ofrece un pulgar más fino y discreto; el foco se desplaza suavemente y respeta movimiento reducido.
+
+- Al crear un producto, el editor recomienda una categoría existente cuando el título o la descripción coinciden claramente con la taxonomía; puedes aplicarla o descartarla antes de guardar.
+
+- `ds-menu` incorpora una composición reutilizable para dropdowns: secciones, encabezados y descripciones opcionales, separadores, filas de 44 px en móvil y tokens semánticos para ancho, altura, elevación y ritmo.
+
+- Colecciones y etiquetas del editor de productos comparten `ds-chip-input`, con campo de valores, chips removibles y acción circular de agregar según el patrón del sistema de diseño.
+
 - El editor enriquecido limita la altura de descripciones extensas, conserva el desplazamiento dentro del texto y reduce el espacio inicial bajo la cinta de opciones.
 - La descripción breve admite hasta 300 caracteres con un campo más cómodo; los tooltips de la cinta mantienen una posición consistente también en el menú compacto.
 - En pantallas pequeñas, la cinta del editor reúne todas sus acciones en «Más acciones»; en contenedores amplios se muestran todas las herramientas completas y los tooltips compactos permanecen dentro del panel.
+- El botón para retirar piezas usa una caja circular del mismo alto que el campo de unidades. El editor reduce el relleno vertical y resalta la sintaxis en su vista HTML.
 
 - El stock de un grupo con una sola variante se edita con `ds-quantity`; los controles de paginación aparecen solo cuando hay varias páginas y el pie resume el conteo con jerarquía compacta.
 

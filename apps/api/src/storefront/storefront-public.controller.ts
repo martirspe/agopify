@@ -49,6 +49,25 @@ export class StorefrontPublicController {
     return this.storefront.listProducts(access, query);
   }
 
+  @Get(':slug/collections')
+  async collections(
+    @Param('slug') slug: string,
+    @Headers(PREVIEW_HEADER) preview: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return this.storefront.collections(await this.access(slug, preview, reply));
+  }
+
+  @Get(':slug/collections/:handle')
+  async collection(
+    @Param('slug') slug: string,
+    @Param('handle') handle: string,
+    @Headers(PREVIEW_HEADER) preview: string | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return this.storefront.collection(await this.access(slug, preview, reply), handle);
+  }
+
   @Get(':slug/catalog')
   async catalog(
     @Param('slug') slug: string,

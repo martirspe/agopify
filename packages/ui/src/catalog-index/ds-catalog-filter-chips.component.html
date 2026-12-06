@@ -1,0 +1,13 @@
+@for (chip of chips(); track chip.key) {
+  <button type="button" class="console-catalog-filter-chip tw:console-filter-action tw:console-filter-action-applied"
+    [attr.aria-label]="chip.removeLabel || 'Quitar filtro: ' + chip.label" (click)="remove.emit(chip.key); $event.stopPropagation()">
+    <span>{{ chip.label }}</span>
+    <ds-icon name="x" [size]="0.75" />
+  </button>
+}
+@if (panelExpanded() !== undefined) {
+  <button type="button" class="catalog-index-filters__add tw:console-filter-action"
+    aria-label="Agregar filtro" [attr.aria-expanded]="panelExpanded()" (click)="add.emit(); $event.stopPropagation()">
+    <ds-icon name="plus" [size]="0.875" />
+  </button>
+}

@@ -108,6 +108,8 @@ export type ChannelListingDto = {
 export type OptionValueDto = { value: string; color?: string };
 export type OptionDefinitionDto = { id?: string; name: string; position?: number; values: Array<string | OptionValueDto> };
 export type CollectionDto = {
+  imageUrl?: string | null;
+  productIds?: string[];
   id: string;
   handle: string;
   title: string;
@@ -401,6 +403,27 @@ export class CatalogApiService {
     isPublished?: boolean;
   }): Promise<CollectionDto> {
     return firstValueFrom(this.http.post<CollectionDto>(`${this.root}/collections`, payload));
+  }
+
+  collection(id: string): Promise<CollectionDto> {
+    return firstValueFrom(this.http.get<CollectionDto>(this.root + '/collections/' + encodeURIComponent(id)));
+  }
+
+  deleteCollection(id: string) {
+    return firstValueFrom(this.http.delete(this.root + '/collections/' + encodeURIComponent(id)));
+  }
+
+  setCollectionVisibility(id: string, isPublished: boolean) {
+    return firstValueFrom(this.http.patch<CollectionDto>(
+      this.root + '/collections/' + encodeURIComponent(id), { isPublished },
+    ));
+  }
+
+  saveCollection(payload: Pick<CollectionDto, 'handle' | 'title' | 'description' | 'imageUrl' | 'isPublished' | 'productIds'>, id?: string) {
+    const url = this.root + '/collections';
+    return firstValueFrom(id
+      ? this.http.patch<CollectionDto>(url + '/' + encodeURIComponent(id), payload)
+      : this.http.post<CollectionDto>(url, payload));
   }
 
   changeStatus(productId: string, status: ProductStatus): Promise<ProductDto> {

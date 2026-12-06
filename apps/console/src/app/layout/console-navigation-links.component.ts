@@ -4,7 +4,12 @@ import { RouterLink } from '@angular/router';
 import { DsIconComponent, type DsIconName } from '@agopify/ui';
 import { ConsoleRailTooltipDirective } from './console-rail-tooltip.directive';
 
-export type ConsoleNavigationItem = { path: string; label: string; icon: DsIconName; parentPath?: string };
+export type ConsoleNavigationItem = {
+  path: string;
+  label: string;
+  icon: DsIconName;
+  parentPath?: string;
+};
 export type ConsoleNavigationGroup = {
   id: string;
   label: string | null;

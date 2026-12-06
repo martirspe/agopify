@@ -265,16 +265,19 @@ describe('catalog management', () => {
     expect(page.visibleProducts().map(item => item.id)).toEqual(['active']);
     const mobileLinks = view.querySelectorAll('#products-header-more a[role="menuitem"]');
     expect(Array.from(mobileLinks, link => link.textContent?.trim())).toEqual(['Importar catálogo', 'Inventario']);
-    const heading = view.querySelector('.console-catalog-grid[aria-hidden="true"]')!;
-    expect([...heading.querySelectorAll('span')].map(cell => cell.textContent?.trim())).toEqual(['Producto', 'Categoría', 'Estado', 'Inventario', 'Precio']);
+    const headings = view.querySelectorAll('.products-table thead th');
+    expect([...headings].slice(1).map(cell => cell.textContent?.trim()))
+      .toEqual(['Producto', 'Categoría', 'Estado', 'Inventario', 'Tipo de producto', 'Proveedor', 'Precio']);
     expect(view.textContent).not.toMatch(/\d+ resultados? de \d+/);
     view.querySelector<HTMLButtonElement>('button[aria-label="Mover Categoría"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { columnas: 'estado,categoria,inventario,canales' } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { columnas: 'estado,categoria,inventario,canales,tipo,proveedor,creado,actualizado' },
+    }));
     const visibility = view.querySelector<HTMLButtonElement>('button[aria-label="Mostrar columna Canales"]')!;
     expect(visibility.getAttribute('aria-pressed')).toBe('false');
     visibility.click();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { ocultarColumnas: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { ocultarColumnas: null, mostrarColumnas: null } }));
 
     params.next(convertToParamMap({ estado: 'archivado', ocultarArchivados: '1' }));
     expect(page.visibleProducts().map(item => item.id)).toEqual(['archived']);
@@ -315,6 +318,17 @@ describe('catalog management', () => {
     expect(filterCatalog([first, second], { ...state, query: 'talla-38' }).map(p => p.id)).toEqual(['b']);
     expect(filterCatalog([first, second], { ...state, status: 'disponibles', publication: 'visibles' }).map(p => p.id)).toEqual(['a']);
     expect(filterCatalog([first, second], state).map(p => p.id)).toEqual(['b', 'a']);
+  });
+
+  it('combines catalog facets, accepts multiple values per facet and sorts tracked stock', () => {
+    const first = { ...product('a'), vendor: 'Taller Norte', tags: ['Hogar'], stockUnlimited: false, stockQty: 3 };
+    const second = { ...product('b'), vendor: 'Taller Sur', tags: ['Hogar'], stockUnlimited: false, stockQty: 0 };
+    const third = { ...product('c'), vendor: 'Taller Sur', tags: ['Accesorios'], stockUnlimited: false, stockQty: 5 };
+    const untracked = { ...product('d'), vendor: 'Taller Sur', tags: ['Hogar'], stockUnlimited: true };
+    const facetState: CatalogListState = {
+      ...state, sort: 'stock-desc', facets: { proveedor: ['Taller Norte', 'Taller Sur'], etiqueta: ['Hogar'] },
+    };
+    expect(filterCatalog([second, untracked, third, first], facetState).map(item => item.id)).toEqual(['a', 'b', 'd']);
   });
 
   it('exports safe public fields without digital fulfillment URLs or spreadsheet formulas', () => {
@@ -998,6 +1012,40 @@ describe('catalog management', () => {
     expect(page.editorOpen()).toBe(true);
     expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.publish-frame__overlay')).toBeTruthy();
+  });
+
+  it('keeps the editor open after saving and uses the saved version for the next update', async () => {
+    const { page, fixture, api } = await setup();
+    const original = product('p-1');
+    const saved = { ...original, name: 'Nombre actualizado', updatedAt: '2026-10-06' };
+    api.update.mockResolvedValueOnce(saved);
+    await flushFocus();
+    page.products.set([original]);
+    page.openEdit(original);
+
+    page.productForm.controls.name.setValue(saved.name);
+    page.productForm.controls.name.markAsDirty();
+    await page.saveProduct();
+    fixture.detectChanges();
+
+    expect(page.editorOpen()).toBe(true);
+    expect(page.editingId()).toBe(original.id);
+    expect(page.editorPending()).toBe(false);
+    expect(page.products()).toEqual([saved]);
+    expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeNull();
+
+    page.productForm.controls.name.setValue('Otro nombre');
+    page.productForm.controls.name.markAsDirty();
+    page.discardEditorChanges();
+    expect(page.productForm.controls.name.value).toBe(saved.name);
+
+    page.productForm.controls.name.setValue('Segundo cambio');
+    page.productForm.controls.name.markAsDirty();
+    await page.saveProduct();
+    expect(api.update).toHaveBeenLastCalledWith(original.id, expect.objectContaining({
+      name: 'Segundo cambio',
+      expectedUpdatedAt: saved.updatedAt,
+    }));
   });
 
   it('explains invalid required fields and focuses the next missing value, including the generated address', async () => {

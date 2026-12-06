@@ -16,9 +16,11 @@
           <div class="toast-action"><ng-container [ngTemplateOutlet]="toast.action" /></div>
         }
       </div>
-      <button type="button" class="toast-close" (click)="notifications.dismiss(toast.id)" aria-label="Cerrar notificación">
-        <ds-icon name="x" [size]="1" />
-      </button>
+      @if (toast.action || toast.tone === 'error' || toast.tone === 'warning' || toast.detail) {
+        <button type="button" class="toast-close" (click)="notifications.dismiss(toast.id)" aria-label="Cerrar notificación">
+          <ds-icon name="x" [size]="1" />
+        </button>
+      }
     </div>
   }
 </div>

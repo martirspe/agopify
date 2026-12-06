@@ -75,6 +75,16 @@ export class StoreApiService {
     return this.orNull(this.http.get<StorefrontView>(STORE_PROXY_PREFIX));
   }
 
+  collections(): Promise<import('@agopify/contracts').PublicCollection[]> {
+    return firstValueFrom(this.http.get<import('@agopify/contracts').PublicCollection[]>(`${STORE_PROXY_PREFIX}/collections`));
+  }
+
+  collection(handle: string): Promise<import('@agopify/contracts').PublicCollectionDetail | null> {
+    return this.orNull(this.http.get<import('@agopify/contracts').PublicCollectionDetail>(
+      `${STORE_PROXY_PREFIX}/collections/${encodeURIComponent(handle)}`,
+    ));
+  }
+
   products(params: ProductListParams): Promise<PublicProductList> {
     let query = new HttpParams();
     for (const [key, value] of Object.entries(params)) {

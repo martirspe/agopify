@@ -65,9 +65,9 @@
       <a dsLink variant="secondary" routerLink="/products">Ir a productos<ds-icon name="chevronRight" /></a>
     </ds-empty-state>
   } @else {
-    <div class="tw:console-index-open console-catalog-index">
-      <div class="tw:console-index-filter-toolbar console-catalog-filter-toolbar">
-        <div class="tw:console-index-filter-controls">
+    <div dsCatalogIndex>
+      <div dsCatalogIndexToolbar>
+        <div dsCatalogIndexControls>
           <ds-menu class="console-filter-menu" label="Filtrar por stock" menuId="inventory-stock-view">
             <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
               {{ lowOnly() ? 'Stock bajo' : 'Todos' }} <ds-icon name="chevronDown" [size]="0.85" />
@@ -75,19 +75,14 @@
             <button type="button" role="menuitem" [attr.aria-current]="!lowOnly() ? 'true' : null" (click)="setFilter('stock', '')">Todo el inventario</button>
             <button type="button" role="menuitem" [attr.aria-current]="lowOnly() ? 'true' : null" (click)="setFilter('stock', 'bajo')">Stock bajo (3 unidades o menos)</button>
           </ds-menu>
-          <div class="tw:console-search-interaction console-catalog-filter-search">
-            <ds-icon name="search" [size]="1" class="tw:shrink-0 tw:text-muted" aria-hidden="true" />
+          <div dsCatalogIndexSearch>
             @if (lowOnly()) {
-              <div class="console-catalog-filter-chips" aria-label="Filtros aplicados">
-                <button type="button" class="console-catalog-filter-chip tw:console-filter-action tw:console-filter-action-applied" aria-label="Quitar filtro de stock bajo" (click)="setFilter('stock', '')">
-                  <span>Stock bajo</span><ds-icon name="x" [size]="0.75" />
-                </button>
-              </div>
+              <ds-catalog-filter-chips [chips]="stockChips" (remove)="setFilter('stock', '')" />
             }
             <label class="console-catalog-filter-field">
               <span class="tw:sr-only">Buscar en inventario</span>
-              <input type="search" class="tw:console-search-input-feedback" data-focus-chrome="parent" aria-label="Buscar en inventario"
-                placeholder="Buscar y filtrar" maxlength="200" autocomplete="off"
+              <input dsCatalogIndexQuery aria-label="Buscar en inventario"
+                placeholder="Buscar y filtrar"
                 [value]="query()" (input)="setFilter('q', $any($event.target).value)" />
             </label>
           </div>
@@ -113,34 +108,8 @@
                 <input type="checkbox" [checked]="lowOnly()" (change)="setFilter('stock', $any($event.target).checked ? 'bajo' : '')" />
                 <span class="tw:inline-flex tw:items-center tw:gap-2"><ds-icon name="package" [size]="0.95" aria-hidden="true" />Solo stock bajo</span>
               </ds-checkbox>
-              <section aria-labelledby="inventory-columns-title" class="console-catalog-view__section" appCatalogColumnDrag
-                #columnDrag="catalogColumnDrag" (columnMove)="moveColumn($event)">
-                <h2 id="inventory-columns-title" class="console-catalog-view__heading">Columnas</h2>
-                <p id="inventory-column-order-help" class="tw:sr-only">Arrastra el tirador o usa las teclas de flecha arriba y abajo para mover la columna.</p>
-                @for (column of orderedColumns(); track column.id) {
-                  @let shown = columnVisible(column.id);
-                  <div class="console-catalog-view__column" [attr.data-catalog-column]="column.id" [attr.data-column-label]="column.label"
-                    [attr.data-dragging]="columnDrag.source() === column.id ? '' : null"
-                    [attr.data-drop-target]="columnDrag.target() === column.id && columnDrag.source() !== column.id ? '' : null">
-                    <button type="button" class="console-catalog-view__grip"
-                      [attr.aria-label]="'Mover ' + column.label" aria-describedby="inventory-column-order-help">
-                      <ds-icon name="grip" [size]="0.875" aria-hidden="true" />
-                    </button>
-                    <ds-button type="button" variant="ghost" [block]="true" [label]="'Mostrar columna ' + column.label" [pressed]="shown"
-                      class="console-catalog-view__visibility" (click)="columnDrag.canToggle($event) && toggleColumn(column.id)">
-                      <span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-1 tw:text-start" [class.tw:text-muted]="!shown">
-                        {{ column.label }}<ds-icon class="tw:shrink-0" [name]="shown ? 'eye' : 'eyeOff'" [size]="1" />
-                      </span>
-                    </ds-button>
-                  </div>
-                }
-                @if (columnDrag.preview(); as ghost) {
-                  <div class="console-catalog-view__drag-preview" aria-hidden="true"
-                    [style.left.px]="ghost.left" [style.top.px]="ghost.top" [style.width.px]="ghost.width">
-                    <ds-icon name="grip" [size]="0.875" />{{ ghost.label }}
-                  </div>
-                }
-              </section>
+              <app-catalog-column-controls idPrefix="inventory" [columns]="columnControls()"
+                (columnMove)="moveColumn($event)" (columnToggle)="toggleColumn($event)" />
               <div class="console-catalog-view__section console-catalog-view__footer">
                 <label class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-caption">
                   Por página
@@ -163,8 +132,8 @@
           <ds-button type="button" variant="secondary" (click)="clearFilters()">Ver todo el inventario</ds-button>
         </ds-empty-state>
       } @else {
-        <div class="tw:console-index-selectable-entry tw:console-index-heading tw:console-index-heading-compact">
-          <label class="tw:console-index-selector">
+        <div dsCatalogIndexHeading class="tw:console-index-selectable-entry">
+          <label dsCatalogIndexSelector>
             <input type="checkbox" data-index-selection aria-label="Seleccionar registros con stock controlado de esta página"
               [checked]="allPageSelected()" [indeterminate]="!allPageSelected() && selectedRows().length > 0"
               [disabled]="saving() || !canSelectPage()" (change)="selectPage($any($event.target).checked)" />
@@ -190,8 +159,8 @@
           [attr.data-index-all-selected]="allPageSelected() && selectedRows().length === pagedRows().length ? '' : null">
           @for (row of pagedRows(); track track(row)) {
             @let d = draft(row);
-            <li class="tw:console-index-selectable-entry tw:console-index-row-highlight" [attr.data-index-selected]="isSelected(row) ? '' : null">
-              <label class="tw:console-index-selector">
+            <li dsCatalogIndexRow class="tw:console-index-selectable-entry" [attr.data-index-selected]="isSelected(row) ? '' : null">
+              <label dsCatalogIndexSelector>
                 <input type="checkbox" data-index-selection
                   [attr.aria-label]="(row.stockUnlimited ? 'Stock ilimitado, no seleccionable: ' : 'Seleccionar ') + row.name + (row.option ? ' · ' + row.option : '')"
                   [checked]="isSelected(row)" [disabled]="saving() || row.stockUnlimited"
@@ -199,13 +168,9 @@
               </label>
               <div class="console-catalog-entry tw:console-data-row tw:w-full tw:text-start tw:text-foreground">
               <div class="tw:col-span-2 tw:flex tw:min-w-0 tw:items-center tw:gap-3" [class.tw:md:col-span-5]="productSpan() === 5" [class.tw:md:col-span-7]="productSpan() === 7" [class.tw:md:col-span-8]="productSpan() === 8" [class.tw:md:col-span-9]="productSpan() === 9" [class.tw:md:col-span-10]="productSpan() === 10" [class.tw:md:col-span-12]="productSpan() === 12">
-                <span class="console-catalog-thumb tw:grid tw:shrink-0 tw:place-items-center tw:overflow-hidden tw:rounded-sm tw:border tw:border-solid tw:border-border tw:bg-canvas">
-                  @if (row.imageUrl && !failedImages().has(row.imageUrl)) {
-                    <img [src]="row.imageUrl" alt="" loading="lazy" width="32" height="32" class="tw:h-full tw:w-full tw:object-cover" (error)="imageFailed(row.imageUrl)" />
-                  } @else {
-                    <ds-icon name="image" aria-hidden="true" class="tw:text-muted" />
-                  }
-                </span>
+                <span dsCatalogIndexThumbnail
+                  [src]="row.imageUrl && !failedImages().has(row.imageUrl) ? row.imageUrl : null"
+                  (imageError)="imageFailed($event)"></span>
                 <div class="tw:grid tw:min-w-0 tw:gap-0.5">
                   <span class="tw:font-semibold tw:wrap-anywhere">{{ row.name }}</span>
                   <div class="tw:flex tw:flex-wrap tw:gap-x-2 tw:text-caption tw:text-muted tw:wrap-anywhere">
@@ -227,7 +192,7 @@
               <div class="tw:grid tw:min-w-0 tw:content-start tw:gap-1 tw:md:col-span-3">
                 <div class="tw:grid tw:gap-1 tw:text-caption tw:font-medium">
                   <label [for]="'stock-' + track(row)" class="tw:md:sr-only">Disponible</label>
-                  <span class="tw:flex tw:items-center tw:gap-2">
+                  <span class="tw:flex tw:max-w-32 tw:items-center tw:gap-2">
                     <ds-quantity><input [id]="'stock-' + track(row)" type="number" min="0" [max]="maxStockQuantity" step="1" inputmode="numeric" class="tw:console-field tw:tabular-nums" [attr.aria-label]="'Stock de ' + row.name + (row.option ? ' ' + row.option : '')" [attr.aria-invalid]="invalidQty(row) ? 'true' : null" [attr.aria-describedby]="invalidQty(row) ? 'stock-error-' + track(row) : null" [disabled]="saving() || d.unlimited" [value]="d.unlimited ? '' : d.qty" (input)="setQty(row, $any($event.target).value)" /></ds-quantity>
                   </span>
                 </div>

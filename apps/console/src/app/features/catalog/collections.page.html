@@ -1,0 +1,230 @@
+<section class="catalog tw:grid tw:w-full tw:min-w-0">
+  <ds-page-header
+    [title]="editing()?.id ? 'Editar colección' : editing() ? 'Nueva colección' : 'Colecciones'"
+    icon="layers" [showBack]="!!editing()" [backDisabled]="busy()" backLabel="Volver a colecciones"
+    (back)="editing.set(null); error.set('')">
+    <div dsPageActions>
+      @if (!editing()) {
+        <ds-button [disabled]="busy()" (click)="open()">Agregar colección</ds-button>
+      }
+    </div>
+  </ds-page-header>
+  <div class="console-catalog-list-body tw:grid tw:min-w-0 tw:gap-5">
+  @if (error() && (ready() || editing())) { <ng-container [dsNotify]="error()" dsNotifyTone="error" /> }
+  @if (notice()) { <ng-container [dsNotify]="notice()" dsNotifyTone="success" /> }
+  @if (editing(); as row) {
+    <form id="collection-form" #editorForm="ngForm" (ngSubmit)="save()" class="tw:grid tw:gap-4">
+      <fieldset [disabled]="busy()" class="tw:grid tw:gap-4">
+        <ds-form-section title="Información de la colección">
+        <div class="tw:grid tw:gap-3">
+        <label class="tw:grid tw:gap-1">Título <input class="tw:console-field" name="title" [(ngModel)]="row.title" required maxlength="120" /></label>
+        <label class="tw:grid tw:gap-1">URL <input class="tw:console-field" name="handle" [(ngModel)]="row.handle" maxlength="80" placeholder="Generada a partir del título" /></label>
+        <label class="tw:grid tw:gap-1">Descripción <textarea class="tw:console-field" name="description" [(ngModel)]="row.description" maxlength="1000"></textarea></label>
+        <label class="tw:grid tw:gap-1">Imagen <input type="file" accept="image/jpeg,image/png,image/webp" (change)="file.set($any($event.target).files?.[0] ?? null)" /></label>
+        @if (row.imageUrl) {
+          <img class="tw:size-20 tw:object-cover" [src]="row.imageUrl" alt="" />
+          <ds-button type="button" variant="secondary" (click)="row.imageUrl = null">Quitar imagen</ds-button>
+        }
+        <ds-checkbox appearance="checkbox"><input type="checkbox" name="published" [(ngModel)]="row.isPublished" /> Publicar en la tienda</ds-checkbox>
+        </div>
+        </ds-form-section>
+        <ds-form-section title="Productos">
+        <div class="tw:flex tw:flex-wrap tw:items-end tw:gap-2">
+          <label class="tw:grid tw:gap-1">Seleccionar producto
+            <ds-select><select name="candidate" [ngModelOptions]="{ standalone: true }" [ngModel]="candidate()" (ngModelChange)="candidate.set($event)">
+              <option value="">Elige un producto</option>
+              @for (product of products(); track product.id) {
+                @if (!ids().includes(product.id)) { <option [value]="product.id">{{ product.name }}</option> }
+              }
+            </select></ds-select>
+          </label>
+          <ds-button type="button" variant="secondary" [disabled]="!candidate() || ids().length >= 500"
+            (click)="ids.set([...ids(), candidate()]); candidate.set('')">Agregar</ds-button>
+        </div>
+        @if (!ids().length) { <p>Aún no hay productos en esta colección.</p> }
+        <ol class="tw:grid tw:gap-2">
+          @for (id of ids(); track id; let i = $index) {
+            <li class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+              <span class="tw:grow">{{ byId().get(id)?.name ?? 'Producto no disponible' }}</span>
+              <ds-button type="button" variant="ghost" [disabled]="i === 0" (click)="move(i, -1)">Subir</ds-button>
+              <ds-button type="button" variant="ghost" [disabled]="i === ids().length - 1" (click)="move(i, 1)">Bajar</ds-button>
+              <ds-button type="button" variant="secondary" (click)="remove(id)">Quitar</ds-button>
+            </li>
+          }
+        </ol>
+        </ds-form-section>
+      </fieldset>
+      @if (confirmingDelete()) {
+        <div role="alert" class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <span>Se eliminará la colección. Sus productos seguirán en el catálogo.</span>
+          <ds-button type="button" variant="secondary" [disabled]="busy()" (click)="confirmingDelete.set(false)">Conservar colección</ds-button>
+          <ds-button type="button" [disabled]="busy()" (click)="deleteCollection()">Confirmar eliminación</ds-button>
+        </div>
+      }
+      <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+        @if (row.id && !confirmingDelete()) {
+          <ds-button type="button" variant="ghost" [disabled]="busy()" (click)="confirmingDelete.set(true)">Eliminar colección</ds-button>
+        }
+
+      </div>
+      @if (hasChanges(editorForm.dirty) || busy()) {
+      <ds-save-bar formId="collection-form" placement="bottom" [pending]="hasChanges(editorForm.dirty)" [disabled]="editorForm.invalid === true" [busy]="busy()" label="Guardar" pendingText="Cambios sin guardar">
+        <ds-button variant="ghost" [disabled]="busy()" (click)="editing.set(null); error.set('')">Cancelar</ds-button>
+      </ds-save-bar>
+      }
+    </form>
+  } @else if (ready()) {
+    <div dsCatalogIndex>
+      <div dsCatalogIndexToolbar>
+        <div dsCatalogIndexControls>
+          <ds-menu #statusMenu (focusin)="filterPanelOpen.set(false)" class="console-filter-menu" label="Vista por estado" menuId="collections-index-status">
+            <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
+              {{ filterLabel() }} <ds-icon name="chevronDown" [size]="0.85" />
+            </span>
+            @for (option of filters; track option.value) {
+              <button type="button" role="menuitem" [attr.aria-current]="filter() === option.value ? 'true' : null"
+                (click)="setStatus(option.value)">{{ option.label }}</button>
+            }
+          </ds-menu>
+          <div dsCatalogIndexSearch (focusout)="onSearchFocusOut($event)"
+            (keydown.escape)="search.focus(); filterPanelOpen.set(false); $event.preventDefault()">
+            @if (filterChips().length) {
+              <ds-catalog-filter-chips [chips]="filterChips()" [panelExpanded]="filterPanelOpen()"
+                (remove)="search.focus(); setStatus('all')" (add)="search.focus(); filterPanelOpen.set(true)" />
+            }
+            <div class="console-catalog-filter-field">
+              <input #search dsCatalogIndexQuery aria-label="Buscar y filtrar colecciones" placeholder="Buscar y filtrar"
+                aria-controls="collections-filter-panel" aria-haspopup="listbox" [attr.aria-expanded]="filterPanelOpen()"
+                [value]="query()" (focus)="statusMenu.close(false); viewMenu.close(false); filterPanelOpen.set(true)"
+                (click)="filterPanelOpen.set(true)" (input)="filterPanelOpen.set(true); setFilters({ q: search.value || null })" />
+              @if (filterPanelOpen()) {
+                <ds-catalog-filter-panel id="collections-filter-panel" label="Estado de publicación" [options]="filterOptions()"
+                  [clearable]="!!query() || !!filterChips().length" (choose)="search.focus(); setStatus($event)"
+                  (clear)="search.focus(); setFilters({ q: null, estado: null }); filterPanelOpen.set(false)" />
+              }
+            </div>
+          </div>
+          <ds-menu #viewMenu (focusin)="filterPanelOpen.set(false)" class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas"
+            menuId="collections-index-columns" mode="panel" align="end">
+            <span dsMenuTrigger class="console-catalog-filter-trigger"><ds-icon name="columns" [size]="1" /></span>
+            <div class="console-catalog-view">
+              <div class="console-catalog-view__sort">
+                <label for="collections-sort" class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">
+                  <ds-icon name="arrowDownUp" [size]="0.95" aria-hidden="true" />Ordenar por
+                </label>
+                <ds-select class="console-catalog-view__select">
+                  <select id="collections-sort" [value]="descending() ? 'desc' : 'asc'"
+                    (change)="descending.set($any($event.target).value === 'desc')">
+                    <option value="asc">Título (A–Z)</option>
+                    <option value="desc">Título (Z–A)</option>
+                  </select>
+                </ds-select>
+              </div>
+              <app-catalog-column-controls idPrefix="collections" [columns]="columnControls()"
+                (columnMove)="moveColumn($event)" (columnToggle)="toggleColumn($event)" />
+            </div>
+          </ds-menu>
+        </div>
+      </div>
+      @if (visible().length) {
+        @let columns = visibleColumns();
+        <div dsCatalogIndexHeading class="tw:console-index-selectable-entry">
+          <label dsCatalogIndexSelector>
+            <input type="checkbox" data-index-selection aria-label="Seleccionar todas las colecciones visibles"
+              [checked]="allSelected()" [indeterminate]="selected().length > 0 && !allSelected()"
+              [disabled]="busy()" (change)="toggleVisible($any($event.target).checked)" />
+          </label>
+          @if (selected().length) {
+            <div class="tw:console-index-bulk-actions" [attr.aria-busy]="busy()">
+              <span role="status" class="tw:min-w-0 tw:truncate tw:text-caption tw:font-semibold">{{ selected().length }} {{ selected().length === 1 ? 'seleccionada' : 'seleccionadas' }}</span>
+              <ds-button class="tw:hidden tw:md:block" variant="secondary" [disabled]="busy()" (click)="publishSelected(true)">Publicar</ds-button>
+              <ds-button class="tw:hidden tw:md:block" variant="secondary" [disabled]="busy()" (click)="publishSelected(false)">Ocultar</ds-button>
+              <ds-menu variant="icon" label="Acciones de selección" menuId="collections-bulk-actions" align="end">
+                <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+                <button type="button" role="menuitem" class="tw:md:hidden!" [disabled]="busy()" (click)="publishSelected(true)">Publicar</button>
+                <button type="button" role="menuitem" class="tw:md:hidden!" [disabled]="busy()" (click)="publishSelected(false)">Ocultar</button>
+                <button type="button" role="menuitem" [disabled]="busy()" (click)="selected.set([])">Quitar selección</button>
+              </ds-menu>
+            </div>
+          } @else {
+            <div class="console-catalog-grid console-collections-grid tw:hidden tw:gap-4 tw:md:grid" [attr.data-visible-columns]="columns.length">
+              <button type="button" class="tw:text-start"
+                [attr.aria-label]="descending() ? 'Título, orden descendente. Cambiar a ascendente' : 'Título, orden ascendente. Cambiar a descendente'"
+                (click)="descending.set(!descending())">Título {{ descending() ? '↓' : '↑' }}</button>
+              @for (column of columns; track column.id) { <span>{{ column.label }}</span> }
+            </div>
+            <span class="tw:md:hidden" aria-hidden="true">Seleccionar colecciones</span>
+          }
+        </div>
+        <ul dsCatalogIndexList aria-label="Listado de colecciones" [attr.aria-busy]="busy()"
+          [attr.data-index-all-selected]="allSelected() ? '' : null">
+          @for (row of visible(); track row.id) {
+            <li dsCatalogIndexRow class="tw:console-index-selectable-entry"
+              [attr.data-index-selected]="selected().includes(row.id) ? '' : null">
+              <label dsCatalogIndexSelector>
+                <input type="checkbox" data-index-selection [attr.aria-label]="'Seleccionar ' + row.title"
+                  [checked]="selected().includes(row.id)" [disabled]="busy()"
+                  (change)="toggle(row.id, $any($event.target).checked)" />
+              </label>
+              <button dsCatalogIndexEntry class="console-collections-grid" [attr.data-visible-columns]="columns.length" [disabled]="busy()" (click)="open(row.id)">
+                <span class="tw:flex tw:min-w-0 tw:items-center tw:gap-3 tw:max-md:col-span-full">
+                  @if (showImage()) { <span dsCatalogIndexThumbnail class="tw:md:hidden" [src]="row.imageUrl"></span> }
+                  <span class="tw:grid tw:min-w-0 tw:gap-0.5">
+                    <span class="tw:font-semibold tw:wrap-anywhere">{{ row.title }}</span>
+                    @if (showCount() || showStore()) {
+                      <span class="tw:text-caption tw:text-muted tw:md:hidden">
+                        @if (showCount()) { {{ row._count?.products ?? 0 }} productos }
+                        @if (showCount() && showStore()) { · }
+                        @if (showStore()) { {{ row.isPublished ? 'Publicada' : 'Oculta' }} }
+                      </span>
+                    }
+                  </span>
+                </span>
+                @for (column of columns; track column.id) {
+                  @switch (column.id) {
+                    @case ('imagen') {
+                      <span class="tw:hidden tw:md:block"><span dsCatalogIndexThumbnail [src]="row.imageUrl"></span></span>
+                    }
+                    @case ('productos') {
+                      <span class="tw:hidden tw:tabular-nums tw:md:block">{{ row._count?.products ?? 0 }}</span>
+                    }
+                    @case ('tienda') {
+                      <span class="tw:hidden tw:md:block">
+                        <span class="tw:console-status-badge" [attr.data-tone]="row.isPublished ? 'positive' : 'muted'">{{ row.isPublished ? 'Publicada' : 'Oculta' }}</span>
+                      </span>
+                    }
+                  }
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <ds-empty-state [title]="rows().length ? 'No hay coincidencias' : 'Aún no hay colecciones'"
+          [body]="rows().length ? 'Prueba otra búsqueda o cambia el estado de publicación.' : 'Agrupa productos para mostrarlos juntos en tu tienda.'">
+          @if (rows().length) {
+            <ds-button variant="secondary" (click)="setFilters({ q: null, estado: null })">Limpiar filtros</ds-button>
+          } @else {
+            <ds-button (click)="open()">Agregar colección</ds-button>
+          }
+        </ds-empty-state>
+      }
+    </div>
+  } @else if (busy()) {
+    <div class="tw:console-list-panel" role="status" aria-busy="true" aria-label="Cargando colecciones">
+      <div class="tw:console-list-skeleton" aria-hidden="true">
+        @for (row of [1, 2, 3]; track row) {
+          <div class="tw:console-skeleton-row">
+            <span class="tw:console-skeleton tw:size-10"></span>
+            <span class="tw:console-skeleton tw:h-3 tw:w-40"></span>
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <ds-empty-state title="No pudimos cargar esta sección" body="Revisa tu conexión e inténtalo de nuevo.">
+      <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+    </ds-empty-state>
+  }
+  </div>
+</section>

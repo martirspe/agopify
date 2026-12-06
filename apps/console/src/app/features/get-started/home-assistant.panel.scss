@@ -547,7 +547,7 @@
 .assistant-panel__empty-title {
   margin: 0;
   color: var(--ds-console-text);
-  font-size: var(--ds-console-type-page);
+  font-size: var(--ds-console-detail-title-size);
   font-weight: var(--ds-console-weight-semibold);
   letter-spacing: -0.02em;
   line-height: 1.35;
@@ -648,7 +648,7 @@
   z-index: 5; /* + menu above the scrolling thread */
   flex-shrink: 0;
   /* Equal inset on all sides — action row reads flush with the box chrome. */
-  padding: 0.875rem;
+  padding: var(--ds-space-3);
   display: flex;
   justify-content: center;
 }

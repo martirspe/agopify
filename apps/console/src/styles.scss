@@ -1,5 +1,6 @@
 @use './styles/tokens';
 @use './styles/console-catalog-index';
+@use '../../../packages/ui/src/catalog-index/ds-catalog-filters';
 @use './styles/console-dialog';
 @use './styles/console-mobile-navigation';
 @use './styles/console-assistant-panel';
@@ -30,22 +31,20 @@
   max-block-size: min(12rem, 30dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-
-.product-category-picker {
-  --ds-dropdown-radius: var(--ds-radius-md);
-}
-
-.product-category-picker .ds-menu-panel {
-  padding: 0;
-  overflow: hidden;
 }
 
 .console-toast-host {
   --ds-toast-top-offset: var(--ds-page-header-height, 3.25rem);
 }
 
+ds-toast.console-frame-toast .toast-region {
+  position: absolute;
+  inset-block-start: 0;
+  max-block-size: 100%;
+  padding-block-start: var(--ds-context-capsule-offset);
+}
+
+app-root:has(.console-frame-toast) > .console-toast-host,
 body:has(dialog[open] ds-toast.console-dialog-toast) .console-toast-host,
 dialog:not([open]) ds-toast.console-dialog-toast {
   display: none;
@@ -78,7 +77,7 @@ dialog:not([open]) ds-toast.console-dialog-toast {
 }
 
 :root {
-  --ds-button-radius: var(--ds-radius-md);
+  --ds-button-radius: var(--ds-radius-pill);
   --ds-button-padding-inline: var(--ds-space-3);
   --ds-button-font-size: var(--ds-console-type-compact);
   --ds-button-transition-duration: var(--ds-console-motion-feedback);
@@ -108,6 +107,10 @@ dialog:not([open]) ds-toast.console-dialog-toast {
 /* Action variants share the same tokens in links and native buttons. */
 .ds-button {
   box-sizing: border-box;
+}
+
+.ds-button:is(.ds-button--primary, .ds-button--secondary) {
+  border-radius: var(--ds-radius-pill);
 }
 
 .ds-button.ds-button--primary {

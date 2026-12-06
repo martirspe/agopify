@@ -1,4 +1,4 @@
-<div class="rich-toolbar" role="group" aria-label="Herramientas de descripción" (pointerdown)="remember()" (focusin)="remember()">
+<div class="rich-toolbar tw:flex tw:items-center tw:gap-0.5 tw:border-b tw:border-divider tw:bg-canvas" role="group" aria-label="Herramientas de descripción" (pointerover)="showToolbarTooltip($event)" (pointerout)="leaveToolbarTooltip($event)" (pointerdown)="hideToolbarTooltip(); remember()" (focusin)="remember(); showToolbarTooltip($event)" (focusout)="leaveToolbarTooltip($event)" (keydown.escape)="hideToolbarTooltip()" (click)="hideToolbarTooltip()">
   <button type="button" class="rich-tool rich-generate" aria-label="Generar texto"
     [attr.aria-expanded]="assistantOpen()" [disabled]="disabled() || sourceMode()" (click)="generate.emit()"><ds-icon name="sparkles" [size]="0.95" /></button>
   <ds-menu #blockStyle class="rich-block-style" [class.is-open]="blockStyle.open()" variant="icon"
@@ -6,7 +6,6 @@
     <span dsMenuTrigger class="rich-block-trigger">
       <span class="rich-block-label">{{ activeBlock().label }}</span>
       <ds-icon name="chevronDown" [size]="0.8" />
-      <span class="rich-tooltip" aria-hidden="true">Estilo de párrafo</span>
     </span>
     @for (format of blockFormats; track format.tag) {
       <button type="button" role="menuitem" class="ds-menu-panel-action rich-block-option" [attr.data-format]="format.tag"
@@ -19,58 +18,131 @@
   </ds-menu>
   <div class="rich-inline-format"><ng-container *ngTemplateOutlet="formatTools; context: { $implicit: '' }" /></div>
   <div class="rich-inline-alignment"><ng-container *ngTemplateOutlet="alignmentTools; context: { $implicit: '' }" /></div>
-  <div class="rich-inline-extra"><ng-container *ngTemplateOutlet="extraTools; context: { $implicit: '' }" /></div>
+  <div class="rich-inline-insert"><ng-container *ngTemplateOutlet="insertTools; context: { $implicit: '' }" /></div>
   <ds-menu #overflow class="rich-overflow" [class.is-open]="overflow.open()" variant="icon" mode="panel" align="end" label="Más acciones" menuId="rich-description-overflow"
     [disabled]="disabled() || sourceMode()">
     <span dsMenuTrigger class="rich-menu-trigger">
       <ds-icon name="moreHorizontal" [size]="1" />
-      <span class="rich-tooltip" aria-hidden="true">Más acciones</span>
     </span>
-    <div class="rich-overflow-tools">
+    <div class="rich-overflow-tools tw:flex tw:flex-wrap tw:items-center tw:gap-1 tw:p-1">
       <div class="rich-overflow-format"><ng-container *ngTemplateOutlet="formatTools; context: { $implicit: '-overflow' }" /></div>
       <div class="rich-overflow-alignment"><ng-container *ngTemplateOutlet="alignmentTools; context: { $implicit: '-overflow' }" /></div>
-      <ng-container *ngTemplateOutlet="extraTools; context: { $implicit: '-overflow' }" />
+      <div class="rich-overflow-insert"><ng-container *ngTemplateOutlet="insertTools; context: { $implicit: '-overflow' }" /></div>
+      <ng-container *ngTemplateOutlet="listToolsRow" />
     </div>
   </ds-menu>
   <button type="button" class="rich-tool rich-source" [attr.aria-label]="sourceMode() ? 'Edición visual' : 'HTML'"
     [attr.aria-pressed]="sourceMode()" [disabled]="disabled()" (click)="toggleSource()">
-    @if (sourceMode()) { Aa } @else { <ds-icon name="richCode" [size]="0.95" /> }
+    <ds-icon name="richCode" [size]="0.95" />
   </button>
 </div>
+<div #toolbarTooltip class="rich-tooltip" popover="manual" aria-hidden="true"></div>
 <ng-template #formatTools let-suffix>
-  <div class="rich-group" role="group" aria-label="Formato de texto">
-    <button type="button" class="rich-tool" aria-label="Negrita" [disabled]="disabled() || sourceMode()" (click)="command('bold')"><strong>B</strong></button>
-    <button type="button" class="rich-tool" aria-label="Cursiva" [disabled]="disabled() || sourceMode()" (click)="command('italic')"><em>I</em></button>
-    <button type="button" class="rich-tool" aria-label="Subrayado" [disabled]="disabled() || sourceMode()" (click)="command('underline')"><u>U</u></button>
-    <ds-menu #color [class.is-open]="color.open()" variant="icon" label="Color del texto" [menuId]="'rich-description-color' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
-      <span dsMenuTrigger class="rich-menu-trigger"><u>A</u><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Color del texto</span></span>
-      @for (option of colors; track option.value) {
-        <button type="button" class="ds-menu-panel-action" (click)="color.close(false); command('foreColor', option.value)">{{ option.label }}</button>
-      }
+  <div class="rich-group tw:inline-flex tw:items-center tw:gap-0.5" role="group" aria-label="Formato de texto">
+    <button type="button" class="rich-tool" aria-label="Negrita" [attr.aria-pressed]="inlineFormat().bold" [disabled]="disabled() || sourceMode()" (click)="command('bold')"><strong>B</strong></button>
+    <button type="button" class="rich-tool" aria-label="Cursiva" [attr.aria-pressed]="inlineFormat().italic" [disabled]="disabled() || sourceMode()" (click)="command('italic')"><em>I</em></button>
+    <button type="button" class="rich-tool" aria-label="Subrayado" [attr.aria-pressed]="inlineFormat().underline" [disabled]="disabled() || sourceMode()" (click)="command('underline')"><u>U</u></button>
+    <ds-menu #color class="rich-color-menu" variant="icon" label="Color de texto y fondo" [menuId]="'rich-description-color' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
+      <span dsMenuTrigger class="rich-menu-trigger"><u>A</u><ds-icon name="chevronDown" [size]="0.75" /></span>
+      <div class="tw:grid tw:gap-2 tw:p-2">
+        <div class="tw:grid tw:grid-cols-2 tw:gap-1" role="group" aria-label="Aplicar color a">
+          <button type="button" class="ds-menu-panel-action rich-color-tab" [attr.aria-pressed]="colorTarget() === 'foreColor'"
+            (click)="selectColorTarget('foreColor')">Texto</button>
+          <button type="button" class="ds-menu-panel-action rich-color-tab" [attr.aria-pressed]="colorTarget() === 'hiliteColor'"
+            (click)="selectColorTarget('hiliteColor')">Fondo</button>
+        </div>
+        <div class="tw:grid tw:gap-2">
+          <div class="rich-color-plane" aria-hidden="true" [style.--rich-hue]="hue()"
+            (pointerdown)="pickColor($event)" (pointermove)="pickColor($event)">
+            <span [style.left.%]="colorPoint().saturation * 100" [style.top.%]="(1 - colorPoint().brightness) * 100"></span>
+          </div>
+          <input class="rich-hue" type="range" min="0" max="359" aria-label="Tono" [value]="hue()"
+            (input)="setHue($any($event.target).valueAsNumber)" />
+        </div>
+        <div class="tw:flex tw:items-end tw:gap-2">
+          <label class="tw:shrink-0 tw:grid tw:gap-1">
+            Selector
+            <input type="color" class="rich-color-input" [value]="validColor() ? colorValue() : '#101010'"
+              (input)="setColorValue($any($event.target).value)" />
+          </label>
+          <label class="tw:min-w-0 tw:grid tw:flex-1 tw:gap-1 tw:whitespace-nowrap">
+            Código HEX
+            <input class="tw:console-field" [value]="colorValue()" [attr.aria-invalid]="!validColor()" maxlength="7"
+              (input)="setColorValue($any($event.target).value)"
+              (keydown.enter)="$event.preventDefault(); applyHexColor(color)" />
+          </label>
+        </div>
+        @if (!validColor()) { <span role="status">Usa # seguido de seis dígitos hexadecimales.</span> }
+        <ds-button type="button" variant="secondary" [disabled]="!validColor()"
+          (click)="applyHexColor(color)">Aplicar color</ds-button>
+        <div class="tw:flex tw:flex-wrap tw:gap-1 tw:border-t tw:border-divider tw:pt-2" role="group" aria-label="Colores predefinidos">
+          @for (option of colors; track option.value) {
+            <button type="button" class="rich-tool rich-swatch" [attr.aria-label]="option.label"
+              [attr.aria-pressed]="colorValue().toLowerCase() === option.value"
+              (click)="setColorValue(option.value)">
+              <span class="tw:size-4 tw:rounded-sm tw:border tw:border-divider" [style.background-color]="option.value"></span>
+            </button>
+          }
+        </div>
+      </div>
     </ds-menu>
   </div>
 </ng-template>
 <ng-template #alignmentTools let-suffix>
-  <ds-menu #alignment [class.is-open]="alignment.open()" variant="icon" label="Alineación" [menuId]="'rich-description-alignment' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
-    <span dsMenuTrigger class="rich-menu-trigger"><ds-icon name="richAlignLeft" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Alineación</span></span>
-    <button type="button" class="ds-menu-panel-action" (click)="alignment.close(false); command('justifyLeft')">Alinear a la izquierda</button>
-    <button type="button" class="ds-menu-panel-action" (click)="alignment.close(false); command('justifyCenter')">Centrar</button>
-    <button type="button" class="ds-menu-panel-action" (click)="alignment.close(false); command('justifyRight')">Alinear a la derecha</button>
+  <ds-menu #alignment class="rich-alignment-menu" variant="icon" label="Alineación" [menuId]="'rich-description-alignment' + suffix"
+    [disabled]="disabled() || sourceMode()">
+    <span dsMenuTrigger class="rich-menu-trigger"><ds-icon [name]="activeAlignment().icon" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /></span>
+    @for (option of alignments; track option.command) {
+      <button type="button" role="menuitem" class="rich-tool rich-alignment-option" [attr.aria-label]="option.label"
+        [attr.aria-current]="activeAlignment().command === option.command ? 'true' : null"
+        (click)="$event.stopPropagation(); alignment.close(false); command(option.command)">
+        <ds-icon [name]="option.icon" [size]="0.95" />
+      </button>
+    }
   </ds-menu>
 </ng-template>
-<ng-template #extraTools let-suffix>
-  <div class="rich-group" role="group" aria-label="Insertar contenido">
+<ng-template #insertTools let-suffix>
+  <div class="rich-group tw:inline-flex tw:items-center tw:gap-0.5" role="group" aria-label="Insertar contenido">
     <button type="button" class="rich-tool" aria-label="Insertar enlace" [disabled]="disabled() || sourceMode()" (click)="openInsert('link')"><ds-icon name="richLink" [size]="0.95" /></button>
     <button type="button" class="rich-tool" aria-label="Insertar imagen" [disabled]="disabled() || sourceMode()" (click)="openInsert('image')"><ds-icon name="image" [size]="0.95" /></button>
     <button type="button" class="rich-tool" aria-label="Insertar video" [disabled]="disabled() || sourceMode()" (click)="openInsert('video')"><ds-icon name="richVideo" [size]="0.95" /></button>
-    <ds-menu #table [class.is-open]="table.open()" variant="icon" label="Insertar tabla" [menuId]="'rich-description-table' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
-      <span dsMenuTrigger class="rich-menu-trigger"><ds-icon name="richTable" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /><span class="rich-tooltip" aria-hidden="true">Insertar tabla</span></span>
-      <button type="button" class="ds-menu-panel-action" (click)="table.close(false); insertTable(2)">2 columnas</button>
-      <button type="button" class="ds-menu-panel-action" (click)="table.close(false); insertTable(3)">3 columnas</button>
+    <ds-menu #table class="rich-table-menu" variant="icon" label="Insertar tabla" [menuId]="'rich-description-table' + suffix" mode="panel" [disabled]="disabled() || sourceMode()">
+      <span dsMenuTrigger class="rich-menu-trigger"><ds-icon name="richTable" [size]="0.95" /><ds-icon name="chevronDown" [size]="0.75" /></span>
+      @if (choosingTableSize()) {
+      <div class="tw:grid tw:grid-cols-2 tw:gap-2 tw:p-2">
+        <label>Filas
+          <select #rows class="tw:console-field">
+            @for (size of tableSizes; track size) {
+              <option [value]="size" [selected]="size === 2">{{ size }}</option>
+            }
+          </select>
+        </label>
+        <label>Columnas
+          <select #columns class="tw:console-field">
+            @for (size of tableSizes; track size) {
+              <option [value]="size" [selected]="size === 2">{{ size }}</option>
+            }
+          </select>
+        </label>
+        <ds-button type="button" variant="ghost" class="tw:col-span-2" (click)="choosingTableSize.set(false)">Volver</ds-button>
+        <ds-button class="tw:col-span-2" type="button" variant="secondary"
+          (click)="table.close(false); choosingTableSize.set(false); insertTable(rows.selectedIndex + 1, columns.selectedIndex + 1)">Insertar tabla</ds-button>
+      </div>
+      } @else {
+        <button type="button" class="ds-menu-panel-action" (click)="chooseTableSize()">Insertar tabla</button>
+        <div class="ds-menu-separator" role="separator"></div>
+        @for (option of tableActions; track option.action) {
+          @if (option.action === 'removeRow') { <div class="ds-menu-separator" role="separator"></div> }
+          <button type="button" class="ds-menu-panel-action" [disabled]="!canEditTable(option.action)"
+            (click)="table.close(false); editTable(option.action)">{{ option.label }}</button>
+        }
+      }
     </ds-menu>
   </div>
-  <div class="rich-list-row">
-    <div class="rich-group" role="group" aria-label="Listas y sangría">
+</ng-template>
+<ng-template #listToolsRow>
+  <div class="rich-list-row tw:flex tw:items-center tw:gap-0.5">
+    <div class="rich-group tw:inline-flex tw:items-center tw:gap-0.5" role="group" aria-label="Listas y sangría">
       @for (tool of listTools; track tool.command) {
         <button type="button" class="rich-tool" [attr.aria-label]="tool.label" [disabled]="disabled() || sourceMode()" (click)="command(tool.command)"><ds-icon [name]="tool.icon" [size]="0.95" /></button>
       }
@@ -79,12 +151,28 @@
   </div>
 </ng-template>
 @if (sourceMode()) {
-  <textarea class="rich-content rich-content--source" data-focus-chrome="parent" aria-label="Código HTML de la descripción" [value]="sourceDraft()" [disabled]="disabled()"
-    (input)="updateSource($any($event.target).value)"></textarea>
+  <div class="rich-code-editor tw:grid tw:min-w-0">
+    <div class="rich-code-gutter" aria-hidden="true">
+      <div class="rich-code-gutter-lines">
+        @for (line of sourceLines(); track line) {
+          <div [class.rich-code-current]="line === sourceLine()">{{ line }}</div>
+        }
+      </div>
+    </div>
+    <div class="rich-code-input tw:relative tw:min-w-0">
+      <pre class="rich-code-highlight" aria-hidden="true"><code [innerHTML]="highlightedSource()"></code></pre>
+      <textarea #sourceEditor class="rich-content rich-content--source" data-focus-chrome="parent" aria-label="Código HTML de la descripción"
+        [value]="sourceDraft()" [disabled]="disabled()" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"
+        (input)="updateSource(sourceEditor.value); trackSourceLine(sourceEditor); syncSourceScroll(sourceEditor)"
+        (click)="trackSourceLine(sourceEditor)" (keyup)="trackSourceLine(sourceEditor)" (select)="trackSourceLine(sourceEditor)"
+        (scroll)="syncSourceScroll(sourceEditor)"></textarea>
+    </div>
+  </div>
 } @else {
   <div #editor class="rich-content" [attr.contenteditable]="!disabled()" role="textbox" aria-multiline="true"
-    [attr.aria-label]="label()" [attr.aria-invalid]="tooLong()" (input)="commit(editor.innerHTML)"
-    (keyup)="remember()" (pointerup)="remember()" (paste)="paste($event)" (drop)="$event.preventDefault()"></div>
+    [attr.aria-label]="label()" [attr.aria-invalid]="tooLong()" [attr.aria-readonly]="disabled()"
+    (input)="commit(editor.innerHTML); remember()"
+    (focus)="remember()" (keyup)="remember()" (pointerup)="remember()" (paste)="paste($event)" (drop)="$event.preventDefault()"></div>
 }
 @if (tooLong()) { <p class="rich-error" role="alert">Acorta la descripción para poder guardarla.</p> }
 <ng-content select="[dsRichAssistant]" />

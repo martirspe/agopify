@@ -59,9 +59,8 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     .ds-page-frame__overlay > ds-save-bar.ds-save-bar--capsule,
     .ds-page-frame__overlay > ds-action-bar.ds-action-bar--capsule {
       position: absolute;
-      inset-block-start: var(--ds-space-2);
+      inset-block-start: var(--ds-context-capsule-offset);
       inset-inline: 0;
-      top: var(--ds-space-2);
       display: block;
       width: max-content;
       max-width: calc(100% - 2 * var(--ds-space-4));

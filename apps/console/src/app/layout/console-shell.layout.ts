@@ -37,6 +37,7 @@ import {
   DsLinkComponent,
   DsMenuComponent,
   DsModalDirective,
+  DsToastComponent,
 } from '@agopify/ui';
 import { SELLER_SECTIONS } from '../features/seller/seller-config';
 import { initialsOf } from '../features/profile/profile-utils';
@@ -97,6 +98,7 @@ type QuotaWarning = {
     DsIconComponent,
     DsBannerComponent,
     DsModalDirective,
+    DsToastComponent,
     NgTemplateOutlet,
     DsMenuComponent,
     ConsoleRailTooltipDirective,
@@ -183,6 +185,7 @@ export class ConsoleShellLayout {
         { label: 'Pedidos', path: '/orders', icon: 'shoppingBag' },
         { label: 'Envíos', path: '/shipping', icon: 'truck', parentPath: '/orders' },
         { label: 'Productos', path: '/products', icon: 'package' },
+        { label: 'Colecciones', path: '/products/collections', icon: 'layers', parentPath: '/products' },
         { label: 'Inventario', path: '/inventory', icon: 'layers', parentPath: '/products' },
         { label: 'Mensajes', path: '/messages', icon: 'message' },
         { label: 'Reservas', path: '/appointments', icon: 'calendar', managerOnly: true },
@@ -303,6 +306,43 @@ export class ConsoleShellLayout {
   readonly assistantDockOpen = computed(() => this.isMessages()
     ? !!this.assistantContext() && !this.assistantContextSheet()
     : this.assistant.dockOpen());
+  readonly assistantDockMin = 320;
+  readonly assistantDockMax = 560;
+  readonly assistantDockWidth = signal(356);
+  readonly assistantDockWidthStyle = computed(() => 'min(' + this.assistantDockWidth() + 'px, 42vw)');
+  private assistantResizeStart = { x: 0, width: 0 };
+
+  startAssistantResize(event: PointerEvent): void {
+    if (event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return;
+    this.assistantResizeStart = {
+      x: event.clientX,
+      width: Math.min(this.assistantDockWidth(), Math.round(window.innerWidth * 0.42)),
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  moveAssistantResize(event: PointerEvent): void {
+    if (!(event.currentTarget instanceof HTMLElement) || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    this.setAssistantDockWidth(this.assistantResizeStart.width + this.assistantResizeStart.x - event.clientX);
+  }
+
+  resizeAssistantWithKeyboard(event: KeyboardEvent): void {
+    const width = Math.min(this.assistantDockWidth(), Math.round(window.innerWidth * 0.42));
+    const next = {
+      ArrowLeft: width + 16,
+      ArrowRight: width - 16,
+      Home: this.assistantDockMin,
+      End: this.assistantDockMax,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    this.setAssistantDockWidth(next);
+  }
+
+  private setAssistantDockWidth(width: number): void {
+    const max = Math.min(this.assistantDockMax, Math.round(window.innerWidth * 0.42));
+    this.assistantDockWidth.set(Math.min(max, Math.max(this.assistantDockMin, Math.round(width))));
+  }
   readonly isPlans = computed(() => this.currentUrl().split(/[?#]/)[0] === '/plans');
   readonly context = computed(() => contextForUrl(this.currentUrl()));
   /**
@@ -335,6 +375,7 @@ export class ConsoleShellLayout {
     const path = this.currentUrl().split(/[?#]/)[0];
     const sellerSection = SELLER_SECTIONS.find(section => path === `/seller/${section.id}`);
     if (sellerSection) return { group: 'Ago', label: sellerSection.label };
+    if (path === '/products/collections') return { group: 'Productos', label: 'Colecciones' };
     if (path === '/products/import') return { group: 'Productos', label: 'Importar catálogo' };
     for (const group of [...this.navGroups(), ...this.baseNavGroups]) {
       for (const item of group.items) {

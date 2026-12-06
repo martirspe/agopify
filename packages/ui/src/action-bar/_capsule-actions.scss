@@ -1,8 +1,8 @@
 @mixin colors {
   .ds-button--ghost,
   .ds-button--ghost:enabled:hover {
-    background: color-mix(in srgb, var(--ds-save-capsule-text) 12%, transparent);
-    color: var(--ds-save-capsule-text);
+    background: color-mix(in srgb, var(--ds-context-capsule-text) 12%, transparent);
+    color: var(--ds-context-capsule-text);
   }
 
   .ds-button--primary,
@@ -14,7 +14,7 @@
 
   @media (hover: hover) {
     .ds-button--ghost:enabled:hover {
-      background: color-mix(in srgb, var(--ds-save-capsule-text) 22%, transparent);
+      background: color-mix(in srgb, var(--ds-context-capsule-text) 22%, transparent);
     }
 
     .ds-button--primary:enabled:hover {

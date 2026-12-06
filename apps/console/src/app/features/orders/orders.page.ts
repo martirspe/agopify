@@ -44,7 +44,6 @@ const KANBAN_COLUMNS: Array<{ id: OrderStatus; label: string }> = [
 @Component({
   selector: 'app-orders-page',
   standalone: true,
-  providers: [DsToastService],
   imports: [
     DsQuantityComponent, DsNotifyDirective,
     DsToastComponent,

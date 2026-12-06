@@ -15,7 +15,7 @@
   border: 0;
   border-radius: var(--ds-radius-pill);
   background: transparent;
-  color: var(--ac-icon, var(--ds-console-text-secondary));
+  color: var(--ac-icon, var(--ds-color-text-primary));
   cursor: pointer;
 
   &:hover:not(:disabled) {

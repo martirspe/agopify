@@ -21,7 +21,7 @@
         @for (entry of group.entries; track entry.item.path) {
           @let childActive = entry.children.some(active());
           @let expanded = entry.children.length > 0 ? active()(entry.item) || childActive : null;
-          <li>
+          <li [class.tw:console-nav-inline-branch]="expanded !== null && !compact()">
             <ng-container [ngTemplateOutlet]="navigationLink"
               [ngTemplateOutletContext]="{ $implicit: entry.item, current: active()(entry.item) && !childActive, expanded }" />
             @if (expanded) {
@@ -58,10 +58,5 @@
   >
     <ds-icon [name]="item.icon" [size]="1" [strokeWidth]="1.75" aria-hidden="true" />
     <span class="tw:console-nav-label" [attr.aria-hidden]="compact() || null">{{ item.label }}</span>
-    @if (expanded != null && !compact()) {
-      <span class="tw:console-nav-chevron" aria-hidden="true">
-        <ds-icon name="chevronRight" [size]="1" />
-      </span>
-    }
   </a>
 </ng-template>

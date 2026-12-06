@@ -187,11 +187,21 @@
             </button>
           }
           <div class="ac__plus">
+            <button
+              type="button"
+              class="ac__btn"
+              aria-label="Opciones del chat" [attr.aria-controls]="plusOpen() ? inputId() + '-options' : null"
+              [attr.aria-expanded]="plusOpen()"
+              (mousedown)="$event.preventDefault()"
+              (click)="plusToggle.emit($event)"
+            >
+              <ds-icon [name]="plusOpen() ? 'x' : 'plus'" [size]="1" />
+            </button>
             @if (plusOpen()) {
               <div
                 class="ac__plus-menu"
                 [class.ac__plus-menu--up]="plusMenuUp()"
-                role="menu"
+                role="group" [id]="inputId() + '-options'"
                 aria-label="Acciones del asistente"
                 (mousedown)="$event.preventDefault()"
               >
@@ -217,7 +227,7 @@
                       </button>
                     </div>
                   } @else {
-                    <button type="button" class="ac__plus-item" role="menuitem" [disabled]="item.disabled" (click)="onPlus(item)">
+                    <button type="button" class="ac__plus-item" [disabled]="item.disabled" (click)="onPlus(item)">
                       <span class="ac__plus-icon" aria-hidden="true"><ds-icon [name]="item.icon" [size]="1.25" /></span>
                       <span class="ac__plus-label">{{ item.label }}</span>
                       @if (item.hint || item.trailingIcon || item.submenu) {
@@ -240,16 +250,6 @@
                 }
               </div>
             }
-            <button
-              type="button"
-              class="ac__btn"
-              aria-label="Opciones del chat"
-              [attr.aria-expanded]="plusOpen()"
-              (mousedown)="$event.preventDefault()"
-              (click)="plusToggle.emit($event)"
-            >
-              <ds-icon name="plus" [size]="1" />
-            </button>
           </div>
           @if (canSend()) {
             <ds-button type="submit" class="console-cta-icon ac__send" label="Enviar" [disabled]="busy()">

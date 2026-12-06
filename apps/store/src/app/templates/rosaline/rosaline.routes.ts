@@ -1,3 +1,4 @@
+import { collectionRoutes } from '../../features/collections/collections.page';
 import { Routes } from "@angular/router";
 import {
   catalogResolver,
@@ -13,6 +14,7 @@ export const ROSALINE_ROUTES: Routes = [
     component: RosalineShell,
     resolve: { store: storeResolver },
     children: [
+      ...collectionRoutes,
       {
         path: "",
         pathMatch: "full",

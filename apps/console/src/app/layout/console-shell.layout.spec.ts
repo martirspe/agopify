@@ -133,6 +133,21 @@ describe('console navigation', () => {
     expect(root.querySelector('[data-assistant-dock]')).toBeNull();
   });
 
+  it('resizes the dock and workspace together from the keyboard', async () => {
+    const { fixture } = await setup('ACTIVE', true, '/products');
+    fixture.componentInstance.assistant.openPanel('dock');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const separator = root.querySelector('[role="separator"][aria-controls="console-assistant-panel"]')!;
+    separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', cancelable: true }));
+    fixture.detectChanges();
+
+    expect(separator.getAttribute('aria-valuenow')).toBe('320');
+    expect(root.querySelector<HTMLElement>('app-console-workspace')?.style.getPropertyValue('--ds-console-assistant-width')).toContain('320px');
+    expect(root.querySelector('[data-assistant-dock]')).not.toBeNull();
+  });
+
   it('opens inbox help once in the shell dock, outside the inbox frame', async () => {
     const { fixture } = await setup('ACTIVE', true, '/messages');
     const root: HTMLElement = fixture.nativeElement;
@@ -163,18 +178,22 @@ describe('console navigation', () => {
     expect(link('/products')?.getAttribute('aria-expanded')).toBe('true');
     expect(link('/products')?.hasAttribute('aria-current')).toBe(false);
     expect(link('/inventory')?.getAttribute('aria-current')).toBe('page');
+    expect(link('/products')?.parentElement?.classList.contains('tw:console-nav-inline-branch')).toBe(true);
+    expect(link('/products/collections')?.closest('ul')?.getAttribute('aria-label')).toBe('Productos');
     expect(link('/shipping')).toBeNull();
 
     await router.navigateByUrl('/shipping');
     fixture.detectChanges();
     expect(link('/inventory')).toBeNull();
     expect(link('/orders')?.getAttribute('aria-expanded')).toBe('true');
+    expect(link('/orders')?.parentElement?.classList.contains('tw:console-nav-inline-branch')).toBe(true);
     expect(link('/shipping')?.getAttribute('aria-current')).toBe('page');
 
     const icons = Array.from(navigation.querySelectorAll('a > ds-icon'));
     fixture.componentInstance.toggleNavigation();
     fixture.detectChanges();
     const compactIcons = Array.from(navigation.querySelectorAll('a > ds-icon'));
+    expect(link('/orders')?.parentElement?.classList.contains('tw:console-nav-inline-branch')).toBe(false);
     expect(compactIcons).toHaveLength(icons.length);
     compactIcons.forEach((icon, index) => expect(icon).toBe(icons[index]));
     expect(link('/inventory')).toBeNull();
@@ -435,7 +454,7 @@ describe('console navigation', () => {
     const groups = Array.from(nav.children);
     expect(groups).toHaveLength(3);
     for (const [index, label, routes] of [
-      [0, undefined, ['/', '/orders', '/products', '/inventory', '/messages', '/discounts', '/metrics', '/store']],
+      [0, undefined, ['/', '/orders', '/products', '/products/collections', '/inventory', '/messages', '/discounts', '/metrics', '/store']],
       [1, 'Configurar a Ago', ['/seller']],
       [2, 'Conexiones', ['/channels', '/payments', '/integrations']],
     ] as const) {

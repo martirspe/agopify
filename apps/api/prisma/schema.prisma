@@ -908,6 +908,7 @@ model ProductChannelListing {
 
 /// Merchant-owned commercial grouping (not the shared CatalogCategory taxonomy).
 model Collection {
+  imageUrl String?
   id          String   @id @default(cuid())
   tenantId    String
   handle      String

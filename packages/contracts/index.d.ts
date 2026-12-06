@@ -580,3 +580,12 @@ export type SitemapEntry = {
   handle: string;
   updatedAt: string;
 };
+
+export type PublicCollection = {
+  handle: string;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+};
+
+export type PublicCollectionDetail = PublicCollection & { items: PublicProductCard[] };

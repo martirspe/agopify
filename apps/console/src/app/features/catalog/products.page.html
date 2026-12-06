@@ -1,4 +1,3 @@
-<ds-toast class="console-toast-host" />
 <section class="catalog tw:grid tw:w-full tw:min-w-0" [class.catalog--editing]="editorOpen()">
   @if (!editorOpen()) {
     <ds-page-header title="Productos" icon="package">
@@ -83,112 +82,57 @@
         </a>
       </ds-empty-state>
     } @else {
-      <div class="tw:console-index-open console-catalog-index">
-        <div
-          class="catalog-index-filters tw:console-index-filter-toolbar console-catalog-filter-toolbar"
+      <div dsCatalogIndex>
+        <div dsCatalogIndexToolbar class="catalog-index-filters catalog-index-filters--product-views"
           (focusout)="onFilterFocusOut($event)"
-        >
-          <div class="tw:console-index-filter-controls">
+          (document:pointerdown)="onFilterPointerDown($event)">
+          <div dsCatalogIndexControls>
             <ds-menu #statusMenu class="console-filter-menu" label="Vista por estado" menuId="products-index-status" (focusin)="closeFilterPanel()" (click)="closeFilterPanel()">
               <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
-                {{ currentStatusView().label }} <ds-icon name="chevronDown" [size]="0.85" />
+                {{ activeSavedView()?.name ?? currentStatusView().label }} <ds-icon name="chevronDown" [size]="0.85" />
               </span>
               @for (view of statusViews; track view.id) {
-                <button type="button" role="menuitem" [attr.aria-current]="currentStatusView().id === view.id ? 'true' : null"
+                <button type="button" role="menuitem" [attr.aria-current]="!activeSavedView() && currentStatusView().id === view.id ? 'true' : null"
                   (click)="setStatusView(view.id)">
                   {{ view.label }} <span class="tw:text-caption tw:text-muted">{{ statusCounts()[view.id] }}</span>
                 </button>
               }
-            </ds-menu>
-            <div
-              class="tw:console-search-interaction console-catalog-filter-search"
-            >
-              <ds-icon name="search" [size]="1" class="tw:shrink-0 tw:text-muted" aria-hidden="true" />
-              @if (activeListFilters().length) {
-                <div class="console-catalog-filter-chips" aria-label="Filtros aplicados">
-                  @for (filter of activeListFilters(); track filter.key) {
-                    <button
-                      type="button"
-                      class="console-catalog-filter-chip tw:console-filter-action tw:console-filter-action-applied"
-                      [attr.aria-label]="'Quitar filtro: ' + filter.label"
-                      (click)="setListFilter(filter.key, ''); $event.stopPropagation()"
-                    >
-                      <span>{{ filter.label }}</span>
-                      <ds-icon name="x" [size]="0.75" />
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    class="catalog-index-filters__add tw:console-filter-action"
-                    aria-label="Agregar filtro"
-                    [attr.aria-expanded]="filterPanel() === 'dimensions'"
-                    (click)="openFilterPanel('dimensions'); $event.stopPropagation()"
-                  >
-                    <ds-icon name="plus" [size]="0.875" />
-                  </button>
-                </div>
+              @if (savedViews().length) {
+                <div class="ds-menu-separator" role="separator"></div>
+                @for (view of savedViews(); track view.id) {
+                  <button type="button" role="menuitem" [attr.aria-current]="activeSavedView()?.id === view.id ? 'true' : null"
+                    (click)="applySavedView(view)">{{ view.name }}</button>
+                }
               }
-              <div class="console-catalog-filter-field">
+            </ds-menu>
+            <div dsCatalogIndexSearch>
+              @if (activeListFilters().length) {
+                <ds-catalog-filter-chips [chips]="activeListFilters()" [panelExpanded]="filterPanel() === 'dimensions'"
+                  (remove)="setListFilter($event, '')" (add)="query.focus(); openFilterPanel('dimensions')" />
+              }
+              <div class="console-catalog-filter-field" (keydown)="onFilterKeydown($event, query)">
                 <label for="products-filter-query" class="tw:sr-only">Buscar y filtrar</label>
-                <input
-                  type="search"
-                  class="tw:console-search-input-feedback"
+                <input #query
+                  dsCatalogIndexQuery
                   id="products-filter-query" aria-label="Buscar y filtrar"
-                  data-focus-chrome="parent"
                   placeholder="Buscar y filtrar"
-                  maxlength="200"
-                  autocomplete="off"
                   [attr.aria-expanded]="filterPanel() !== 'closed'"
                   aria-controls="catalog-filter-panel"
                   aria-haspopup="listbox"
                   [value]="listState().query"
                   (focus)="statusMenu.close(false); viewMenu.close(false); openFilterPanel('dimensions')"
+                  (click)="filterPanel() === 'closed' && openFilterPanel('dimensions')"
                   (input)="onFilterQueryInput($any($event.target).value)"
-                  (keydown)="onFilterQueryKeydown($event)"
                 />
-              @if (filterPanel() !== 'closed') {
-                <div
-                  id="catalog-filter-panel"
-                  class="catalog-index-filters__panel"
-                  role="listbox"
-                  [attr.aria-label]="filterPanelTitle()"
-                  (mousedown)="$event.preventDefault()"
-                >
-                  @if (filterPanel() === 'dimensions') {
-                    @for (dimension of visibleFilterDimensions(); track dimension.id) {
-                      <button
-                        type="button"
-                        role="option"
-                        class="catalog-index-filters__option"
-                        (click)="openFilterPanel(dimension.id)"
-                      >
-                        {{ dimension.label }}
-                      </button>
-                    } @empty {
-                      <p class="catalog-index-filters__empty">No hay más filtros disponibles</p>
-                    }
-                  } @else {
-                    @for (option of filterPanelOptions(); track option.value) {
-                      <button
-                        type="button"
-                        role="option"
-                        class="catalog-index-filters__option"
-                        [attr.aria-selected]="option.selected"
-                        (click)="applyFilterPanelValue(option.value)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    }
-                  }
-                  @if (hasListFilters()) {
-                    <div class="tw:console-filter-footer">
-                      <button type="button" class="catalog-index-filters__clear tw:console-filter-action" (click)="clearListFilters(); closeFilterPanel()">
-                        Limpiar filtros
-                      </button>
-                    </div>
-                  }
-                </div>
-              }
+                @if (listState().query) {
+                  <button type="button" class="tw:console-icon-button" aria-label="Borrar búsqueda"
+                    (click)="setListFilter('q', ''); query.focus(); openFilterPanel()"><ds-icon name="x" [size]="0.85" /></button>
+                }
+                @if (filterPanel() !== 'closed') {
+                  <ds-catalog-filter-panel id="catalog-filter-panel" [label]="filterPanelTitle()" [options]="filterChoices()"
+                    [multiple]="!!activeFacet()" [clearable]="hasListFilters()"
+                    (choose)="chooseFilterFromPanel($event, query)" (clear)="query.focus(); clearListFilters()" />
+                }
               </div>
             </div>
             <ds-menu #viewMenu class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas" menuId="products-index-sort" mode="panel" align="end" (focusin)="closeFilterPanel()" (click)="closeFilterPanel()">
@@ -197,47 +141,64 @@
               </span>
               <div class="console-catalog-view">
                 <div class="console-catalog-view__sort">
-                  <label for="products-sort" class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">
+                  <span class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">
                     <ds-icon name="arrowDownUp" [size]="0.95" aria-hidden="true" />Ordenar por
-                  </label>
-                  <ds-select class="console-catalog-view__select"><select id="products-sort" [value]="listState().sort" (change)="setListFilter('orden', $any($event.target).value)">
-                    @for (option of sortOptions; track option.id) { <option [value]="option.id">{{ option.label }}</option> }
-                  </select></ds-select>
+                  </span>
+                  <ds-menu mode="panel" variant="button" align="end" label="Ordenar por" menuId="products-sort-choices">
+                    <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">
+                      {{ sortCriterion().label }} <ds-icon name="chevronDown" [size]="0.75" />
+                    </span>
+                    <div class="products-sort-group" role="group" aria-label="Criterio">
+                      @for (criterion of sortCriteria; track criterion.id) {
+                        <button type="button" class="products-sort-choice" [attr.aria-pressed]="sortCriterion().id === criterion.id"
+                          (click)="chooseSortCriterion(criterion.id)">
+                          <ds-icon name="check" [size]="0.8" [attr.data-selected]="sortCriterion().id === criterion.id ? '' : null" />{{ criterion.label }}
+                        </button>
+                      }
+                    </div>
+                    <div class="products-sort-group ds-menu-separator" role="group" aria-label="Dirección">
+                      @for (direction of sortDirections(); track direction; let index = $index) {
+                        <button type="button" class="products-sort-choice"
+                          [attr.aria-pressed]="columnSort(sortCriterion().id) === (index === 0 ? 'ascending' : 'descending')"
+                          (click)="chooseSortDirection(index)">
+                          <ds-icon name="check" [size]="0.8" [attr.data-selected]="columnSort(sortCriterion().id) === (index === 0 ? 'ascending' : 'descending') ? '' : null" />{{ direction }}
+                        </button>
+                      }
+                    </div>
+                  </ds-menu>
                 </div>
-                <ds-checkbox appearance="checkbox" class="console-catalog-view__stock">
+                <ds-checkbox class="console-catalog-view__stock">
                   <input type="checkbox" [checked]="!!listState().hideArchived && listState().status !== 'archivado'" [disabled]="listState().status === 'archivado'"
                     (change)="setListFilter('ocultarArchivados', $any($event.target).checked ? '1' : '')" />
                   <span class="tw:inline-flex tw:items-center tw:gap-2"><ds-icon name="package" [size]="0.95" aria-hidden="true" />Ocultar archivados</span>
                 </ds-checkbox>
-                <section aria-labelledby="products-columns-title" class="console-catalog-view__section" appCatalogColumnDrag
-                  #columnDrag="catalogColumnDrag" (columnMove)="moveListColumn($event)">
-                  <h2 id="products-columns-title" class="console-catalog-view__heading">Columnas</h2>
-                  <p id="products-column-order-help" class="tw:sr-only">Arrastra la columna o usa las teclas de flecha arriba y abajo en el tirador.</p>
-                  @for (column of orderedListColumns(); track column.id) {
-                    @let shown = listColumnVisible(column.id);
-                    <div class="console-catalog-view__column" [attr.data-catalog-column]="column.id" [attr.data-column-label]="column.label"
-                      [attr.data-dragging]="columnDrag.source() === column.id ? '' : null"
-                      [attr.data-drop-target]="columnDrag.target() === column.id && columnDrag.source() !== column.id ? '' : null">
-                      <button type="button" class="console-catalog-view__grip" [attr.aria-label]="'Mover ' + column.label" aria-describedby="products-column-order-help">
-                        <ds-icon name="grip" [size]="0.875" aria-hidden="true" />
-                      </button>
-                      <ds-button type="button" variant="ghost" [block]="true" [label]="'Mostrar columna ' + column.label" [pressed]="shown"
-                        class="console-catalog-view__visibility" (click)="columnDrag.canToggle($event) && toggleListColumn(column.id)">
-                        <span class="tw:flex tw:w-full tw:items-center tw:justify-between tw:gap-1 tw:text-start" [class.tw:text-muted]="!shown">
-                          {{ column.label }}<ds-icon class="tw:shrink-0" [name]="shown ? 'eye' : 'eyeOff'" [size]="1" />
-                        </span>
-                      </ds-button>
-                    </div>
-                  }
-                  @if (columnDrag.preview(); as ghost) {
-                    <div class="console-catalog-view__drag-preview" aria-hidden="true"
-                      [style.left.px]="ghost.left" [style.top.px]="ghost.top" [style.width.px]="ghost.width">
-                      <ds-icon name="grip" [size]="0.875" />{{ ghost.label }}
-                    </div>
-                  }
-                </section>
+                <app-catalog-column-controls idPrefix="products" [columns]="listColumnControls()"
+                  (columnMove)="moveListColumn($event)" (columnToggle)="toggleListColumn($event)" />
               </div>
             </ds-menu>
+            @if (viewChanged()) {
+              <div class="products-view-actions tw:flex tw:items-center tw:gap-1">
+                <button type="button" class="tw:console-icon-button" aria-label="Restablecer vista" (click)="resetCatalogView()">
+                  <ds-icon name="rotateCcw" [size]="1" />
+                </button>
+                <ds-menu #saveViewMenu class="console-filter-menu" align="end" label="Guardar vista" menuId="products-save-view"
+                  (keydown)="onSaveViewMenuKeydown($event, saveViewMenu)">
+                  <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">Guardar <ds-icon name="chevronDown" [size]="0.75" /></span>
+                  @if (activeSavedView()) {
+                    <button type="button" role="menuitem" class="products-save-view__option" (click)="saveCatalogView()">
+                      <ds-icon name="rotateCcw" [size]="0.95" aria-hidden="true" />
+                      <span class="products-save-view__label">Actualizar vista</span>
+                      <span class="products-save-view__shortcut" aria-hidden="true"><kbd>Ctrl</kbd><kbd>S</kbd></span>
+                    </button>
+                  }
+                  <button type="button" role="menuitem" class="products-save-view__option" (click)="namingView.set(true)">
+                    <ds-icon name="plus" [size]="0.95" aria-hidden="true" />
+                    <span class="products-save-view__label">Guardar como nueva vista</span>
+                    <span class="products-save-view__shortcut" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Mayús</kbd><kbd>S</kbd></span>
+                  </button>
+                </ds-menu>
+              </div>
+            }
           </div>
 
         </div>
@@ -245,13 +206,20 @@
       @if (!visibleProducts().length) {
         <ds-empty-state title="No hay coincidencias" body="Prueba otro nombre, SKU o combinación de filtros."><ds-button variant="secondary" (click)="clearListFilters()">Ver todo el catálogo</ds-button></ds-empty-state>
       } @else {
-      <div class="tw:console-index-selectable-entry tw:console-index-heading tw:console-index-heading-compact">
-        <label class="tw:console-index-selector">
+      @let hasPreview = hasListStorePreview();
+      <div class="tw:console-table-scroll products-table-scroll" tabindex="0" role="region" aria-label="Tabla de productos">
+      <table class="tw:console-table products-table">
+        <thead>
+        <tr>
+        <th scope="col" class="products-table__selection">
+        <label dsCatalogIndexSelector class="tw:justify-items-center">
           <input type="checkbox" data-index-selection aria-label="Seleccionar los productos de esta página"
             [checked]="allVisibleSelected()" [indeterminate]="!allVisibleSelected() && selectedProducts().length > 0"
             [disabled]="bulkSaving()" (change)="selectVisibleProducts($any($event.target).checked)" />
         </label>
+        </th>
         @if (selectedProducts().length) {
+          <th scope="colgroup" [attr.colspan]="shownListColumns().length + (hasPreview ? 3 : 2)">
           <div class="tw:console-index-bulk-actions" [attr.aria-busy]="bulkSaving()">
             <span class="tw:min-w-0 tw:truncate tw:text-caption tw:font-semibold tw:text-foreground" role="status">
               @if (bulkSaving()) { Actualizando productos… }
@@ -296,75 +264,102 @@
             </ds-menu>
             <ds-button class="tw:hidden tw:md:block" type="button" variant="ghost" [disabled]="bulkSaving()" (click)="clearSelection()">Quitar selección</ds-button>
           </div>
+          </th>
         } @else {
-          <div class="console-catalog-grid tw:hidden tw:gap-4 tw:md:grid" [attr.data-columns]="shownListColumns().length" aria-hidden="true">
-            <span class="console-catalog-product-heading">Producto</span>
-            @for (column of shownListColumns(); track column.id) { <span>{{ column.label }}</span> }
-            <span class="tw:console-index-number">Precio</span>
-          </div>
-          <span class="tw:md:hidden" aria-hidden="true">Seleccionar esta página</span>
+          <th scope="col" class="products-table__product products-table__product-heading" [attr.aria-sort]="columnSort('producto')">
+            <ng-container [ngTemplateOutlet]="columnSortButton" [ngTemplateOutletContext]="{ $implicit: 'producto', label: 'Producto' }" />
+          </th>
+          @for (column of shownListColumns(); track column.id) {
+            <th scope="col" [attr.aria-sort]="columnSort(column.id)">
+              @if (canSortColumn(column.id)) {
+                <ng-container [ngTemplateOutlet]="columnSortButton" [ngTemplateOutletContext]="{ $implicit: column.id, label: column.label }" />
+              } @else { {{ column.label }} }
+            </th>
+          }
+          <th scope="col" class="tw:console-index-number">Precio</th>
+          @if (hasPreview) {
+            <th scope="col" class="products-table__preview"><span class="tw:sr-only">Vista en tienda</span></th>
+          }
         }
-      </div>
-      <ul class="tw:console-index-row-stack" [attr.data-index-all-selected]="allVisibleSelected() ? '' : null">
+        </tr>
+        </thead>
+        <tbody>
         @for (product of visibleProducts(); track product.id) {
-          <li class="tw:console-index-selectable-entry tw:console-index-row-highlight"
+          <tr
             [attr.data-index-selected]="isProductSelected(product.id) ? '' : null">
-            <label class="tw:console-index-selector">
+            <td class="products-table__selection">
+            <label dsCatalogIndexSelector class="tw:justify-items-center">
               <input type="checkbox" data-index-selection [attr.aria-label]="'Seleccionar ' + product.name"
                 [checked]="isProductSelected(product.id)" [disabled]="bulkSaving()"
                 (change)="selectProduct(product.id, $any($event.target).checked)" />
             </label>
-            <button type="button" data-interactive-surface class="console-catalog-grid console-catalog-entry tw:console-index-row tw:grid tw:w-full tw:cursor-pointer tw:items-center tw:gap-x-4 tw:border-0 tw:bg-transparent tw:text-start tw:text-foreground" [attr.data-columns]="shownListColumns().length" [disabled]="bulkSaving()" (click)="openEdit(product)" [attr.aria-label]="'Editar ' + product.name">
-              <span class="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
-                <span class="console-catalog-thumb tw:grid tw:shrink-0 tw:place-items-center tw:overflow-hidden tw:rounded-sm tw:border tw:border-solid tw:border-border tw:bg-canvas">
-                @if (thumb(product); as url) {
-                  <img [src]="url" alt="" class="tw:h-full tw:w-full tw:object-cover" loading="lazy" />
-                } @else {
-                  <ds-icon name="image" aria-hidden="true" class="tw:text-muted" />
-                }
-                </span>
+            </td>
+            <th scope="row" class="products-table__product">
+              <button type="button" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-md tw:border-0 tw:bg-transparent tw:p-0 tw:text-start tw:text-foreground tw:enabled:cursor-pointer tw:enabled:hover:underline"
+                [disabled]="bulkSaving()" (click)="openEdit(product)" [attr.aria-label]="'Editar ' + product.name">
+                <span dsCatalogIndexThumbnail [src]="thumb(product)"></span>
                 <span class="tw:grid tw:min-w-0 tw:gap-0.5">
                   <span class="tw:font-semibold tw:wrap-anywhere">{{ product.name }}</span>
-                  <span class="tw:wrap-anywhere tw:text-caption tw:text-muted">{{ product.sku || kindLabel(product.kind) }}</span>
-                  @if (listColumnVisible('estado') || listColumnVisible('inventario')) {
-                    <span class="tw:text-caption tw:text-muted tw:md:hidden">
-                      @if (listColumnVisible('estado')) { {{ statusLabel(product) }} }
-                      @if (listColumnVisible('estado') && listColumnVisible('inventario')) { · }
-                      @if (listColumnVisible('inventario')) { {{ stockLabel(product) }} }
-                    </span>
-                  }
                 </span>
-              </span>
-              @for (column of shownListColumns(); track column.id) {
+              </button>
+            </th>
+            @for (column of shownListColumns(); track column.id) {
+              <td>
               @switch (column.id) {
               @case ('estado') {
-              <span class="tw:hidden tw:md:block">
                 <span class="tw:console-status-badge"
                   [attr.data-tone]="productStatus(product) === 'ACTIVE' ? 'positive' : productStatus(product) === 'ARCHIVED' ? 'muted' : null"
                 >{{ statusLabel(product) }}</span>
-              </span>
               }
-              @case ('inventario') { <span class="tw:hidden tw:text-caption tw:text-muted tw:md:block">{{ stockLabel(product) }}</span> }
-              @case ('categoria') { <span class="tw:hidden tw:min-w-0 tw:wrap-anywhere tw:md:block">{{ productCategoryLabel(product) }}</span> }
+              @case ('inventario') { <span class="tw:whitespace-nowrap tw:tabular-nums" [class.products-table__sold-out]="catalogStockForList(product) === 0">{{ stockLabel(product) }}</span> }
+              @case ('categoria') { <span class="products-table__metadata tw:block tw:wrap-anywhere">{{ productCategoryLabel(product) }}</span> }
               @case ('canales') {
-              <span class="tw:hidden tw:md:block">
-                @let flags = channelFlags(product);
-                <span class="catalog-channels" role="img" [attr.aria-label]="channelSummary(product)">
-                  <span class="catalog-channels__item" [class.is-on]="flags.whatsapp" [attr.title]="flags.whatsapp ? 'WhatsApp: publicado' : 'WhatsApp: no publicado'"><ds-icon name="whatsapp" [size]="0.95" /></span>
-                  <span class="catalog-channels__item" [class.is-on]="flags.instagram" [attr.title]="flags.instagram ? 'Instagram: publicado' : 'Instagram: no publicado'"><ds-icon name="instagram" [size]="0.95" /></span>
-                  <span class="catalog-channels__item" [class.is-on]="flags.store" [attr.title]="flags.store ? 'Tienda web: publicado' : 'Tienda web: no publicado'"><ds-icon name="store" [size]="0.95" /></span>
-                </span>
-              </span>
+                @let channels = publishedListChannels(product);
+                @if (channels.length) {
+                  <ds-menu class="console-filter-menu" mode="panel" [label]="'Canales de ' + product.name"
+                    [menuId]="'product-channels-' + product.id">
+                    <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:tabular-nums">
+                      {{ channels.length }} <ds-icon name="chevronDown" [size]="0.75" />
+                    </span>
+                    <ul class="tw:grid tw:list-none tw:gap-2 tw:p-2 tw:text-body" aria-label="Canales publicados">
+                      @for (channel of channels; track channel.id) {
+                        <li class="tw:flex tw:items-center tw:gap-2"><ds-icon name="check" [size]="0.85" />{{ channel.label }}</li>
+                      }
+                    </ul>
+                  </ds-menu>
+                } @else {
+                  <span class="tw:whitespace-nowrap tw:text-muted">Sin publicar</span>
+                }
               }
+              @case ('tipo') { <span class="tw:whitespace-nowrap">{{ kindLabel(product.kind) }}</span> }
+              @case ('proveedor') { <span class="products-table__metadata tw:block tw:wrap-anywhere">{{ product.vendor || '—' }}</span> }
+              @case ('creado') { <span class="tw:whitespace-nowrap">{{ product.createdAt | date:'dd/MM/yyyy' }}</span> }
+              @case ('actualizado') { <span class="tw:whitespace-nowrap">{{ product.updatedAt | date:'dd/MM/yyyy' }}</span> }
               }
-              }
-              <span class="tw:console-index-number tw:min-w-0 tw:font-medium tw:wrap-anywhere tw:md:whitespace-nowrap">{{ formatPrice(product.basePriceCents, product.currency) }}</span>
-            </button>
-          </li>
+              </td>
+            }
+            <td class="tw:console-index-number tw:whitespace-nowrap tw:font-medium">{{ formatPrice(product.basePriceCents, product.currency) }}</td>
+            @if (hasPreview) {
+              <td class="products-table__preview">
+                @if (productStoreLink(product); as url) {
+                  <a class="tw:console-icon-button" [href]="url" target="_blank" rel="noopener"
+                    [attr.aria-label]="'Ver ' + product.name + ' en la tienda (nueva pestaña)'"><ds-icon name="eye" [size]="1" /></a>
+                }
+              </td>
+            }
+          </tr>
         }
-      </ul>
+        </tbody>
+      </table>
+      </div>
+      <ng-template #columnSortButton let-column let-label="label">
+        <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
+          [attr.aria-label]="'Ordenar por ' + label" (click)="toggleColumnSort(column)">
+          {{ label }} <ds-icon [name]="columnSort(column) === 'ascending' ? 'chevronUp' : columnSort(column) === 'descending' ? 'chevronDown' : 'arrowDownUp'" [size]="0.75" />
+        </button>
+      </ng-template>
       @if (totalPages() > 1) {
-      <nav aria-label="Páginas del catálogo" class="tw:console-index-pagination console-catalog-pagination">
+      <nav aria-label="Páginas del catálogo" class="tw:console-index-pagination console-catalog-pagination tw:border-t-0">
         <span role="status">{{ listStart() }}–{{ listEnd() }} de {{ filteredProducts().length }}</span>
         <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
           <label class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">Por página<ds-select><select [value]="listState().pageSize" (change)="setListFilter('porPagina', $any($event.target).value)"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></ds-select></label>
@@ -680,6 +675,19 @@
 
           <section class="tw:mt-2 tw:grid tw:min-w-0 tw:gap-2" aria-labelledby="product-category-heading">
             <h3 id="product-category-heading" class="tw:m-0 tw:text-compact tw:font-label">Categoría</h3>
+            @if (visibleCategorySuggestion(); as suggestion) {
+              <div class="category-suggestion" role="status" aria-live="polite">
+                <div class="category-suggestion__copy">
+                  <strong>Categoría sugerida</strong>
+                  <span>{{ suggestion.category.name }}</span>
+                  <small>{{ suggestion.path }}</small>
+                </div>
+                <div class="category-suggestion__actions">
+                  <ds-button type="button" variant="secondary" (click)="acceptCategorySuggestion()">Usar categoría</ds-button>
+                  <button type="button" class="category-suggestion__dismiss" (click)="dismissCategorySuggestion()">Descartar</button>
+                </div>
+              </div>
+            }
             @if (classificationError()) {
               <p role="alert">No pudimos cargar la clasificación. <button type="button" class="link-btn" (click)="loadCategories()">Reintentar</button></p>
             }
@@ -689,7 +697,7 @@
                 <span class="tw:truncate">{{ selectedCategory()?.name ?? 'Elige una categoría de producto' }}</span>
                 <ds-icon name="chevronDown" class="ds-menu-field-chevron" [size]="0.85" aria-hidden="true" />
               </span>
-              <div class="category-picker-panel">
+              <div class="organization-picker__panel">
                 <div class="category-picker-search">
                   <ds-icon name="search" [size]="1" aria-hidden="true" />
                   <input #categorySearchField type="search" data-focus-chrome="parent"
@@ -698,7 +706,7 @@
                   @if (categorySearch()) {
                     <button type="button" class="picker-clear console-window-control" aria-label="Limpiar búsqueda de categorías"
                       (click)="categorySearch.set(''); categoryResults.scrollTop = 0; categorySearchField.focus()">
-                      <ds-icon name="x" [size]="0.875" aria-hidden="true" />
+                      <ds-icon name="circleX" [size]="0.875" aria-hidden="true" />
                     </button>
                   }
                 </div>
@@ -718,7 +726,7 @@
                           <ds-icon name="chevronRight" [size]="0.85" />
                         </button>
                       } @else {
-                        <button type="button" class="ds-menu-panel-action tw:flex-1" [class.category-picker-current]="category.id === categoryBrowseId() && !categorySearch().trim()"
+                        <button type="button" class="ds-menu-panel-action tw:flex-1"
                           [attr.aria-current]="category.id === categoryId() ? 'true' : null"
                           (click)="categoryMenu.close(); setCategory(category.id)">
                           <span class="category-picker-label">
@@ -736,6 +744,7 @@
                   }
                 </div>
                 @if (categoryId()) {
+                  <div class="ds-menu-separator" role="separator"></div>
                   <button type="button" class="ds-menu-panel-action" (click)="categoryMenu.close(); clearCategory()">
                     <ds-icon name="x" [size]="0.85" /> Borrar categoría
                   </button>
@@ -926,7 +935,7 @@
                         </label>
                         <ds-button class="console-cta-icon catalog-set__remove" variant="danger-icon" type="button"
                           [label]="'Quitar pieza ' + (i + 1)" (click)="removeComponent(i)">
-                          <ds-icon name="trash" [size]="0.75" aria-hidden="true" />
+                          <ds-icon name="trash" [size]="0.875" aria-hidden="true" />
                         </ds-button>
                       </li>
                     }
@@ -952,21 +961,46 @@
                         @if (selectedShippingPackage(); as selected) { {{ selected.name }} · {{ packageDescription(selected) }} }
                         @else { Predeterminado de la tienda@if (defaultShippingPackage(); as fallback) { · {{ fallback.name }} · {{ packageDescription(fallback) }} } }
                       </span>
-                      <ds-icon name="chevronDown" [size]="0.75" aria-hidden="true" />
+                      <ds-icon name="chevronDown" class="ds-menu-field-chevron" [size]="0.85" aria-hidden="true" />
                     </span>
-                    <button type="button" class="ds-menu-panel-action tw:text-link" (click)="shippingPackageMenu.close(); openShippingPackage()"><ds-icon name="plus" [size]="0.875" />Agregar nuevo embalaje</button>
-                    <button type="button" class="ds-menu-panel-action" [attr.aria-pressed]="!productForm.controls.shippingPackageId.value" (click)="productForm.controls.shippingPackageId.setValue(''); productForm.markAsDirty(); shippingPackageMenu.close()"><ds-icon name="package" [size]="0.875" />Predeterminado de la tienda</button>
-                    @if (shippingPackagesFailed()) {
-                      <p role="alert" class="tw:m-0 tw:p-2 tw:text-caption">No pudimos cargar los embalajes.</p>
-                      <button type="button" class="ds-menu-panel-action" (click)="loadShippingPackages()">Reintentar</button>
-                    }
-                    @for (pack of shippingPackages(); track pack.id) {
-                      <button type="button" class="ds-menu-panel-action" [attr.aria-pressed]="productForm.controls.shippingPackageId.value === pack.id" (click)="productForm.controls.shippingPackageId.setValue(pack.id); productForm.markAsDirty(); shippingPackageMenu.close()">
-                        <ds-icon name="package" [size]="0.875" />
-                        <span class="tw:grid tw:min-w-0 tw:gap-1 tw:whitespace-normal"><span>{{ pack.name }}</span><span class="tw:text-caption tw:text-muted">{{ packageDescription(pack) }}</span></span>
+                    @let packageId = productForm.controls.shippingPackageId.value;
+                    <div class="console-picker-results tw:grid tw:gap-0.5 tw:max-h-56 tw:overflow-y-auto" role="group" aria-label="Embalajes disponibles">
+                      <button type="button" class="ds-menu-panel-action" [attr.aria-current]="!packageId ? 'true' : null"
+                        (click)="productForm.controls.shippingPackageId.setValue(''); productForm.markAsDirty(); shippingPackageMenu.close()">
+                        <span class="category-picker-label tw:whitespace-normal">
+                          <span>Predeterminado de la tienda</span>
+                          @if (defaultShippingPackage(); as fallback) {
+                            <span class="category-picker-path">{{ fallback.name }} · {{ packageDescription(fallback) }}</span>
+                          }
+                        </span>
+                        @if (!packageId) { <ds-icon name="check" [size]="0.85" aria-hidden="true" /> }
                       </button>
-                    } @empty { @if (!shippingPackagesFailed()) { <p class="tw:m-0 tw:p-2 tw:text-caption tw:text-muted">No hay embalajes guardados.</p> } }
-                    <div class="tw:mt-1 tw:border-t tw:border-divider tw:pt-1"><button type="button" class="ds-menu-panel-action" (click)="shippingPackageMenu.close(); shippingPackageError.set(''); shippingPackageDialog.set('manage')">Gestionar embalajes</button></div>
+                      @if (shippingPackagesFailed()) {
+                        <p role="alert" class="tw:m-0 tw:p-2 tw:text-caption">No pudimos cargar los embalajes.</p>
+                        <button type="button" class="ds-menu-panel-action" (click)="loadShippingPackages()">Reintentar</button>
+                      }
+                      @for (pack of shippingPackages(); track pack.id) {
+                        <button type="button" class="ds-menu-panel-action" [attr.aria-current]="packageId === pack.id ? 'true' : null"
+                          (click)="productForm.controls.shippingPackageId.setValue(pack.id); productForm.markAsDirty(); shippingPackageMenu.close()">
+                          <span class="category-picker-label tw:whitespace-normal">
+                            <span class="tw:wrap-anywhere">{{ pack.name }}</span>
+                            <span class="category-picker-path">{{ packageDescription(pack) }}</span>
+                          </span>
+                          @if (packageId === pack.id) { <ds-icon name="check" [size]="0.85" aria-hidden="true" /> }
+                        </button>
+                      } @empty {
+                        @if (!shippingPackagesFailed()) {
+                          <p class="tw:m-0 tw:p-2 tw:text-caption tw:text-muted" role="status">No hay embalajes guardados.</p>
+                        }
+                      }
+                    </div>
+                    <div class="ds-menu-separator" role="separator"></div>
+                    <button type="button" class="ds-menu-panel-action" (click)="shippingPackageMenu.close(); openShippingPackage()">
+                      <ds-icon name="plus" [size]="0.875" aria-hidden="true" /> Agregar nuevo embalaje
+                    </button>
+                    <button type="button" class="ds-menu-panel-action" (click)="shippingPackageMenu.close(); shippingPackageError.set(''); shippingPackageDialog.set('manage')">
+                      <ds-icon name="package" [size]="0.875" aria-hidden="true" /> Gestionar embalajes
+                    </button>
                   </ds-menu>
                 </div>
               </div>
@@ -1763,17 +1797,11 @@
   @let canAdd = selected.length < (isCollection ? 12 : 50);
   @let matches = organizationMatches(kind, query());
   @let canCreate = query().trim() && !matches.includes(query().trim());
-  <div class="publish-collection-add" [class.has-values]="selected.length" role="group" [attr.aria-labelledby]="menuId + '-label'">
-    <span [id]="menuId + '-label'" class="tw:text-compact tw:font-label">{{ heading }}</span>
-    <ds-menu #picker class="organization-picker" mode="panel"
-      [variant]="selected.length ? 'icon' : 'field'" [align]="selected.length ? 'end' : 'start'" [matchTrigger]="!selected.length"
-      [menuId]="menuId" [label]="label" (opened)="query.set(''); results.scrollTop = 0">
-      <span dsMenuTrigger class="organization-picker__add" [class.is-labeled]="!selected.length">
-        <ds-icon class="organization-picker__plus" name="plus" [size]="0.875" aria-hidden="true" />
-        @if (!selected.length) { {{ label }} }
-      </span>
+  <ds-chip-input #picker [label]="heading" [addLabel]="label" [itemLabel]="isCollection ? 'colección' : 'etiqueta'"
+    [items]="selected" [menuId]="menuId" (remove)="toggleOrganizationValue(kind, $event)"
+    (opened)="query.set(''); results.scrollTop = 0">
+    <ng-container dsChipInputOptions>
       <div class="organization-picker__panel" (keydown)="navigateOrganizationResults($event, results)">
-        <p class="organization-picker__heading tw:text-caption tw:font-label">{{ heading }}</p>
         <div class="category-picker-search">
           <ds-icon name="search" [size]="1" aria-hidden="true" />
           <input #organizationSearchField type="search" data-focus-chrome="parent" [attr.aria-label]="isCollection ? 'Buscar colecciones' : 'Buscar etiquetas'"
@@ -1807,20 +1835,25 @@
           </button>
         }
       </div>
-    </ds-menu>
-    @if (selected.length) {
-      <div class="organization-picker__values">
-        @for (value of selected; track value) {
-          <button type="button" class="organization-picker__chip" [attr.aria-label]="'Quitar ' + (isCollection ? '' : 'etiqueta ') + value"
-            (click)="toggleOrganizationValue(kind, value); picker.close()">
-            <span class="tw:min-w-0 tw:wrap-anywhere">{{ value }}</span>
-            <ds-icon name="x" [size]="0.75" aria-hidden="true" />
-          </button>
-        }
-      </div>
-    }
-  </div>
+    </ng-container>
+  </ds-chip-input>
 </ng-template>
+@if (namingView()) {
+  <dialog dsModal (dsModalClose)="namingView.set(false)" class="tw:console-scope tw:modal-frame" aria-labelledby="products-view-name-title">
+    <form class="ds-dialog-surface ds-dialog-surface--padded tw:grid tw:w-full tw:max-w-lg tw:gap-4"
+      (submit)="$event.preventDefault(); saveCatalogView(viewName.value)">
+      <h2 id="products-view-name-title">Guardar como nueva vista</h2>
+      <label class="tw:grid tw:gap-2">Nombre de la vista
+        <input #viewName class="tw:console-field" required maxlength="60" autofocus />
+      </label>
+      <div class="ds-dialog-actions">
+        <ds-button variant="secondary" type="button" (click)="namingView.set(false)">Cancelar</ds-button>
+        <ds-button type="submit">Guardar vista</ds-button>
+      </div>
+    </form>
+  </dialog>
+}
+
 @if (mediaLibrarySelection(); as selection) {
   <dialog dsModal (dsModalClose)="mediaLibrarySelection.set(null)" class="tw:console-scope tw:modal-frame"
     aria-labelledby="product-media-library-title">

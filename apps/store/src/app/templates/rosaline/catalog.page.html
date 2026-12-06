@@ -3,6 +3,7 @@
   [class.catalog--selecta]="store()?.template === 'selecta'"
   [class.catalog--stride]="store()?.template === 'stride'"
 >
+  <nav aria-label="Explorar catálogo" class="tw:mb-4"><a routerLink="/colecciones">Colecciones</a></nav>
   <div class="catalog__layout" [attr.aria-busy]="loading()">
     <aside class="catalog__sidebar" aria-label="Filtros de la tienda">
       <div class="catalog__filter-heading">

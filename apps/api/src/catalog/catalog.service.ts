@@ -165,17 +165,35 @@ export class CatalogService {
     });
   }
 
+  async getCollection(tenantId: string, id: string) {
+    const collection = await this.requireCollection(tenantId, id);
+    const products = await this.prisma.collectionProduct.findMany({
+      where: { collectionId: id, product: { tenantId } },
+      orderBy: [{ sortOrder: "asc" }, { productId: "asc" }],
+      select: { productId: true },
+    });
+    return { ...collection, productIds: products.map(link => link.productId) };
+  }
+
+  private validateCollectionImage(tenantId: string, url?: string | null) {
+    if (url != null && !this.media.isOwnUpload(tenantId, url)) {
+      throw new BadRequestException("Selecciona una imagen subida desde tu negocio.");
+    }
+  }
+
   async createCollection(tenantId: string, dto: CreateCollectionDto) {
+    this.validateCollectionImage(tenantId, dto.imageUrl);
     try {
-      return await this.prisma.collection.create({
-        data: {
-          tenantId,
-          handle: slugifyHandle(dto.handle),
-          title: dto.title.trim(),
-          description: dto.description?.trim() || null,
-          sortOrder: dto.sortOrder ?? 0,
-          isPublished: dto.isPublished ?? true,
-        },
+      return await this.prisma.$transaction(async tx => {
+        const collection = await tx.collection.create({
+          data: {
+            tenantId, handle: slugifyHandle(dto.handle), title: dto.title.trim(),
+            description: dto.description?.trim() || null, imageUrl: dto.imageUrl,
+            sortOrder: dto.sortOrder ?? 0, isPublished: dto.isPublished ?? true,
+          },
+        });
+        if (dto.productIds) await this.replaceCollectionMembers(tx, tenantId, collection.id, dto.productIds);
+        return collection;
       });
     } catch (error) {
       throw this.mapConflict(error);
@@ -183,69 +201,70 @@ export class CatalogService {
   }
 
   async updateCollection(tenantId: string, collectionId: string, dto: UpdateCollectionDto) {
+    this.validateCollectionImage(tenantId, dto.imageUrl);
     await this.requireCollection(tenantId, collectionId);
     try {
-      const collection = await this.prisma.collection.update({
-        where: { id: collectionId },
-        data: {
-          handle: dto.handle === undefined ? undefined : slugifyHandle(dto.handle),
-          title: dto.title?.trim(),
-          description:
-            dto.description === undefined ? undefined : dto.description?.trim() || null,
-          sortOrder: dto.sortOrder,
-          isPublished: dto.isPublished,
-        },
+      return await this.prisma.$transaction(async tx => {
+        const collection = await tx.collection.update({
+          where: { id: collectionId, tenantId },
+          data: {
+            handle: dto.handle === undefined ? undefined : slugifyHandle(dto.handle),
+            title: dto.title?.trim(), imageUrl: dto.imageUrl,
+            description: dto.description === undefined ? undefined : dto.description?.trim() || null,
+            sortOrder: dto.sortOrder, isPublished: dto.isPublished,
+          },
+        });
+        if (dto.productIds) {
+          await this.replaceCollectionMembers(tx, tenantId, collectionId, dto.productIds);
+        } else if (dto.title !== undefined) {
+          const links = await tx.collectionProduct.findMany({ where: { collectionId, product: { tenantId } } });
+          for (const link of links) await this.syncProductCategories(tx, tenantId, link.productId);
+        }
+        return collection;
       });
-      await this.refreshCollectionTitles(tenantId, collectionId);
-      return collection;
     } catch (error) {
       throw this.mapConflict(error);
     }
   }
 
+  private async replaceCollectionMembers(tx: Tx, tenantId: string, collectionId: string, productIds: string[]) {
+    const ids = [...new Set(productIds)];
+    const owned = await tx.product.count({ where: { tenantId, id: { in: ids } } });
+    if (owned !== ids.length) throw new BadRequestException('Algún producto no existe en este negocio.');
+    const where = { collectionId, product: { tenantId } };
+    const previous = await tx.collectionProduct.findMany({ where, select: { productId: true } });
+    await tx.collectionProduct.deleteMany({ where });
+    if (ids.length) await tx.collectionProduct.createMany({
+      data: ids.map((productId, sortOrder) => ({ collectionId, productId, sortOrder })),
+    });
+    for (const id of [...new Set([...previous.map(link => link.productId), ...ids])].sort()) {
+      await this.syncProductCategories(tx, tenantId, id);
+    }
+  }
+
   async removeCollection(tenantId: string, collectionId: string) {
     await this.requireCollection(tenantId, collectionId);
-    const links = await this.prisma.collectionProduct.findMany({
-      where: { collectionId },
-      select: { productId: true },
+    await this.prisma.$transaction(async tx => {
+      const links = await tx.collectionProduct.findMany({
+        where: { collectionId, product: { tenantId } },
+        select: { productId: true },
+        orderBy: { productId: 'asc' },
+      });
+      await tx.collection.delete({ where: { id: collectionId, tenantId } });
+      for (const { productId } of links) await this.syncProductCategories(tx, tenantId, productId);
     });
-    await this.prisma.collection.delete({ where: { id: collectionId } });
-    for (const { productId } of links) {
-      await this.syncProductCategories(this.prisma, tenantId, productId);
-    }
     return { deleted: true };
   }
 
   async setCollectionProducts(tenantId: string, collectionId: string, dto: CollectionProductsDto) {
     await this.requireCollection(tenantId, collectionId);
-    const unique = [...new Set(dto.productIds)];
-    const owned = await this.prisma.product.count({
-      where: { tenantId, id: { in: unique } },
-    });
-    if (owned !== unique.length) throw new BadRequestException('Algún producto no existe en este negocio.');
-    const previous = await this.prisma.collectionProduct.findMany({
-      where: { collectionId },
-      select: { productId: true },
-    });
-    await this.prisma.$transaction(async (tx) => {
-      await tx.collectionProduct.deleteMany({ where: { collectionId } });
-      if (unique.length) {
-        await tx.collectionProduct.createMany({
-          data: unique.map((productId, sortOrder) => ({
-            collectionId,
-            productId,
-            sortOrder,
-          })),
-        });
-      }
-    });
-    const touched = new Set([...previous.map((row) => row.productId), ...unique]);
-    for (const productId of touched) {
-      await this.syncProductCategories(this.prisma, tenantId, productId);
-    }
-    return this.prisma.collection.findFirstOrThrow({
-      where: { id: collectionId, tenantId },
-      include: { _count: { select: { products: true } } },
+    return this.prisma.$transaction(async tx => {
+      await tx.collection.update({ where: { id: collectionId, tenantId }, data: { updatedAt: new Date() } });
+      await this.replaceCollectionMembers(tx, tenantId, collectionId, dto.productIds);
+      return tx.collection.findFirstOrThrow({
+        where: { id: collectionId, tenantId },
+        include: { _count: { select: { products: true } } },
+      });
     });
   }
 
@@ -1253,14 +1272,21 @@ export class CatalogService {
         throw new BadRequestException('Alguna colección no existe en este negocio.');
       }
     }
-    await tx.collectionProduct.deleteMany({ where: { productId } });
-    if (unique.length) {
-      await tx.collectionProduct.createMany({
-        data: unique.map((collectionId, sortOrder) => ({
-          collectionId,
-          productId,
-          sortOrder,
-        })),
+    const existing = await tx.collectionProduct.findMany({
+      where: { productId, collection: { tenantId } },
+      select: { collectionId: true },
+    });
+    const existingIds = new Set(existing.map(link => link.collectionId));
+    await tx.collectionProduct.deleteMany({
+      where: { productId, collection: { tenantId }, collectionId: { notIn: unique } },
+    });
+    for (const collectionId of unique.filter(id => !existingIds.has(id)).sort()) {
+      const { _max } = await tx.collectionProduct.aggregate({
+        where: { collectionId },
+        _max: { sortOrder: true },
+      });
+      await tx.collectionProduct.create({
+        data: { collectionId, productId, sortOrder: (_max.sortOrder ?? -1) + 1 },
       });
     }
     await this.syncProductCategories(tx, tenantId, productId);
@@ -1283,16 +1309,6 @@ export class CatalogService {
       where: { id: productId, tenantId },
       data: { categories: links.map((link) => link.collection.title) },
     });
-  }
-
-  private async refreshCollectionTitles(tenantId: string, collectionId: string) {
-    const links = await this.prisma.collectionProduct.findMany({
-      where: { collectionId, collection: { tenantId } },
-      select: { productId: true },
-    });
-    for (const { productId } of links) {
-      await this.syncProductCategories(this.prisma, tenantId, productId);
-    }
   }
 
   private async requireCollection(tenantId: string, collectionId: string) {

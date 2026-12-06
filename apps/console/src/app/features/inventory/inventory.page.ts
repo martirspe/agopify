@@ -1,3 +1,15 @@
+import {
+  DsCatalogFilterChipsComponent,
+  DsCatalogIndexComponent,
+  DsCatalogIndexControlsComponent,
+  DsCatalogIndexHeadingComponent,
+  DsCatalogIndexRowComponent,
+  DsCatalogIndexQueryDirective,
+  DsCatalogIndexSearchComponent,
+  DsCatalogIndexSelectorComponent,
+  DsCatalogIndexThumbnailComponent,
+  DsCatalogIndexToolbarComponent,
+} from '@agopify/ui';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -5,7 +17,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { CatalogApiService, InventoryRow, InventoryUpdate } from '../../core/api/catalog-api.service';
 
-import { CatalogColumnDragDirective } from '../../shared/catalog-column-drag.directive';
+import { CatalogColumnControlsComponent } from '../../shared/catalog-column-controls.component';
 import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
 
 type Draft = { unlimited: boolean; qty: string };
@@ -24,7 +36,7 @@ function validStockQuantity(value: string): boolean {
 @Component({
   selector: 'app-inventory-page',
   standalone: true,
-  imports: [DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnDragDirective],
+  imports: [DsCatalogFilterChipsComponent, DsCatalogIndexComponent, DsCatalogIndexControlsComponent, DsCatalogIndexHeadingComponent, DsCatalogIndexRowComponent, DsCatalogIndexQueryDirective, DsCatalogIndexSearchComponent, DsCatalogIndexSelectorComponent, DsCatalogIndexThumbnailComponent, DsCatalogIndexToolbarComponent, DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnControlsComponent],
   templateUrl: './inventory.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -44,6 +56,7 @@ export class InventoryPage {
   readonly drafts = signal<Record<string, Draft>>({});
   readonly query = computed(() => this.params().get('q') ?? '');
   readonly lowOnly = computed(() => this.params().get('stock') === 'bajo');
+  readonly stockChips = [{ key: 'stock', label: 'Stock bajo', removeLabel: 'Quitar filtro de stock bajo' }];
   readonly hasFilters = computed(() => !!this.query().trim() || this.lowOnly());
   readonly columnOptions = [
     { id: 'sku', label: 'SKU' }, { id: 'disponible', label: 'Disponible' }, { id: 'limite', label: 'Stock ilimitado' },
@@ -56,6 +69,10 @@ export class InventoryPage {
   readonly descending = computed(() => this.params().get('direccion') === 'desc');
   readonly hiddenColumns = computed(() => new Set((this.params().get('ocultar') ?? '').split(',').filter(value => this.columnOptions.some(column => column.id === value))));
   readonly orderedColumns = computed(() => orderCatalogColumns(this.columnOptions, this.params().get('columnas')));
+  readonly columnControls = computed(() => this.orderedColumns().map(column => ({
+    ...column,
+    shown: this.columnVisible(column.id),
+  })));
   readonly visibleColumns = computed(() => this.orderedColumns().filter(column => this.columnVisible(column.id)));
   readonly productSpan = computed(() => 12 - (this.columnVisible('sku') ? 2 : 0) - (this.columnVisible('disponible') ? 3 : 0) - (this.columnVisible('limite') ? 2 : 0));
   private readonly collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });

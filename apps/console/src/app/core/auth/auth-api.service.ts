@@ -38,6 +38,7 @@ export class AuthApiService {
   private refreshInFlight: Promise<AuthTokensResponse> | null = null;
   private turnstileConfig: Promise<string | null> | null = null;
   private accessToken: string | null = null;
+  private tenantId: string | null = null;
   private generation = 0;
   private channel: BroadcastChannel | null = null;
   private signedOutHere = false;
@@ -69,6 +70,10 @@ export class AuthApiService {
 
   getAccessToken(): string | null {
     return this.accessToken;
+  }
+
+  getTenantId(): string | null {
+    return this.tenantId;
   }
 
   getRefreshToken(): string | null {
@@ -254,6 +259,7 @@ export class AuthApiService {
 
   private persist(response: AuthTokensResponse): void {
     this.accessToken = response.accessToken;
+    this.tenantId = response.tenantId;
     this.signedOutHere = false;
     try {
       if (typeof localStorage !== 'undefined') {
@@ -270,6 +276,7 @@ export class AuthApiService {
   private clear(): void {
     this.generation++;
     this.accessToken = null;
+    this.tenantId = null;
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem(ACCESS_KEY);

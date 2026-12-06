@@ -1,3 +1,18 @@
+.console-assistant-resize {
+  inset-block: var(--ds-space-1);
+  inset-inline-end: calc(var(--ds-console-assistant-width) + var(--ds-space-1));
+  inline-size: var(--ds-space-1);
+
+  &:is(:focus-visible, :active) {
+    background: var(--ds-color-focus-ring);
+    outline: none;
+  }
+}
+
+app-console-workspace:has(.console-assistant-resize:active) [data-assistant-dock] {
+  transition: none;
+}
+
 .assistant-panel__surface {
   background: var(--ds-color-surface);
   color: var(--ds-console-text);
