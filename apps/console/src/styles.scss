@@ -383,6 +383,7 @@ button {
 
 [class~='tw:console-scope'] .ds-page-header__actions {
   --ds-header-action-height: var(--ds-console-header-button-height);
+  --ds-header-touch-inset: max(0px, calc((var(--ds-console-touch-button-height) - var(--ds-header-action-height)) / 2));
   --ds-touch-target: var(--ds-header-action-height);
   --ds-control-height: var(--ds-header-action-height);
   height: var(--ds-header-action-height);
@@ -440,7 +441,15 @@ button {
   }
 
   [class~='tw:console-scope'] .ds-page-header__actions {
-    --ds-header-action-height: var(--ds-console-touch-button-height);
+    min-block-size: var(--ds-console-touch-button-height);
+    max-block-size: none;
+  }
+
+  [class~='tw:console-scope'] .ds-page-header__actions :is(.ds-button, .ds-menu-trigger, a:not([role='menuitem']))::after {
+    content: '';
+    position: absolute;
+    inset-block: calc(-1 * var(--ds-header-touch-inset));
+    inset-inline: 0;
   }
 }
 
@@ -461,6 +470,13 @@ button {
     min-width: 0;
     max-width: 100%;
     flex-wrap: wrap;
+    margin-inline-start: auto;
+  }
+
+  [class~='tw:console-scope'] .ds-page-header__actions > [dsPageActions] {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: calc(2 * var(--ds-header-touch-inset));
   }
 
   [class~='tw:console-scope'] .ds-page-header__actions :is(ds-button, ds-menu, a:not([role='menuitem']), .ds-button) {

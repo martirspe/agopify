@@ -4,6 +4,11 @@
   "description": "Deterministic offline golden set for AI Core / sales-engine-v2 (understanding + commerce continuity)",
   "cases": [
     {
+      "id": "colloquial-catalog-sample",
+      "text": "Haber muéstrame opciones",
+      "expected": { "replyIncludes": ["Zapatilla negra Uno"], "hasCheckout": false, "handoff": false }
+    },
+    {
       "id": "shipping-missing-after-confirmation",
       "selected": "one",
       "recommended": ["one"],

@@ -22,6 +22,10 @@ const { initialSalesState, observeBuyer } = require(join(
   root,
   'apps/api/dist/agent-runtime/sales-state.js',
 ));
+const { buildAgentContext } = require(join(
+  root,
+  'apps/api/dist/agent-runtime/conversation-context.js',
+));
 const {
   evaluateSalesTurn,
   aggregateSalesEvaluations,
@@ -297,7 +301,11 @@ async function runMultiTurn(runtime, catalog, fixture, globalForbidden) {
     history = [
       ...history,
       { role: 'buyer', text: turn.text },
-      { role: 'agent', text: result.replyText },
+      ...buildAgentContext([{
+        authorType: 'SALES_AGENT',
+        body: result.replyText,
+        metadata: { tools: result.tools },
+      }]).history,
     ];
   }
   if (!result) throw new Error(`No buyer turns in ${fixture.id}`);

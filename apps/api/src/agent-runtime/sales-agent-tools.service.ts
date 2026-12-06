@@ -281,7 +281,8 @@ const BROWSE_WORDS = new Set([
   'disponibles',
   'modelos',
 ]);
-const BROWSE_WINDOW = 3;
+const BROWSE_PAGE_SIZE = 3;
+const BROWSE_BATCH_SIZE = 50;
 /** A word of the product name weighs more than one found in its description or categories. */
 const NAME_HIT_SCORE = 3;
 /** Same "featured" order as the web store. */
@@ -778,6 +779,7 @@ export class SalesAgentToolsService {
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim()
       .replace(/^(?:hola+|buenas(?: tardes| noches)?|buenos dias|buen dia)\s+/, '')
+      .replace(/^(?:a ver|haber)\s+(?=muestrame\b|ensename\b)/, '')
       .replace(/\bq\b/g, 'que')
       .replace(/\s+por favor$/, '');
     const tokens = queryTokens(normalized).filter(
@@ -792,7 +794,7 @@ export class SalesAgentToolsService {
     if (/^(?:(?:busco|quiero|necesito|recomiendame) (?:algo para regalar|un regalo)(?: que me recomiendas)?|es para regalar|para regalar|es un regalo)$/.test(normalized)) {
       return { kind: 'gift' };
     }
-    if (/^(?:que (?:tienes|tienen|hay) disponibles?|(?:dame|muestrame|ensename|quiero ver) (?:las |otras )?alternativas)$/.test(normalized)) {
+    if (/^(?:que (?:tienes|tienen|hay) disponibles?|(?:(?:dame|muestrame|ensename|quiero ver|ayudame a ver|ver) )?(?:las |otras )?alternativas)$/.test(normalized)) {
       return { kind: normalized.endsWith('alternativas') ? 'more' : 'sample' };
     }
     if (/^(?:(?:quiero ver|muestrame|ensename) )?mas categorias$/.test(normalized)) {
@@ -853,22 +855,26 @@ export class SalesAgentToolsService {
         ? { id: { notIn: options.excludeIds } }
         : {}),
     };
-    const [rows, total, base] = await Promise.all([
-      this.prisma.product.findMany({
+    const base = await this.storeBase(tenantId);
+    const products: CatalogProductView[] = [];
+    let cursor: string | undefined;
+    // Look for one extra sellable product so unavailable rows cannot create a false next page.
+    while (products.length <= BROWSE_PAGE_SIZE) {
+      const rows = await this.prisma.product.findMany({
         where,
         include: PRODUCT_VIEW_INCLUDE,
-        orderBy: FEATURED_ORDER,
-        take: BROWSE_WINDOW,
-      }),
-      this.prisma.product.count({ where }),
-      this.storeBase(tenantId),
-    ]);
-    const products = rows
-      .map((product) => this.toStoreView(product, base))
-      .filter((product) => product.isAvailable);
+        orderBy: [...FEATURED_ORDER, { id: 'asc' }],
+        take: BROWSE_BATCH_SIZE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      products.push(...rows.map((product) => this.toStoreView(product, base))
+        .filter((product) => product.isAvailable));
+      if (rows.length < BROWSE_BATCH_SIZE) break;
+      cursor = rows[rows.length - 1].id;
+    }
     return {
-      products,
-      remaining: Math.max(0, total - rows.length),
+      products: products.slice(0, BROWSE_PAGE_SIZE),
+      remaining: products.length > BROWSE_PAGE_SIZE ? 1 : 0,
     };
   }
 
@@ -1258,6 +1264,7 @@ export class SalesAgentToolsService {
     delivery?: DeliveryQuote;
     channelId?: string | null;
     assertOwned?: () => Promise<void>;
+    verifyExternalProductIds?: string[];
   }): Promise<{
     traces: AgentToolTrace[];
     orderId?: string;
@@ -1269,6 +1276,10 @@ export class SalesAgentToolsService {
     replayed?: boolean;
     externalCatalogUnverified?: boolean;
     externalCatalogPriceUpdated?: boolean;
+    externalCatalogQuantityOffer?: {
+      quantities: number[];
+      verifiedProductIds: string[];
+    };
     /** Link was requested but no provider/credentials (or generation failed). */
     paymentLinkUnavailable?: boolean;
   }> {
@@ -1381,6 +1392,15 @@ export class SalesAgentToolsService {
           },
         });
         const now = Date.now();
+        const required = params.verifyExternalProductIds ?? [];
+        if (
+          required.some(
+            (id) => !sources.some((source) => source.internalId === id),
+          )
+        ) {
+          return { externalCatalogUnverified: true, dryRun: false, traces: [] };
+        }
+        const availableQuantities = this.availablePendingQuantities(lines);
         const maxAgeMinutes =
           this.config.get<number>('SALES_EXTERNAL_CATALOG_MAX_AGE_MINUTES') ??
           1440;
@@ -1389,6 +1409,7 @@ export class SalesAgentToolsService {
             ? now - source.lastSyncedAt.getTime()
             : Infinity;
           return (
+            required.includes(source.internalId ?? '') ||
             source.syncStatus !== 'active' ||
             !['CONNECTED', 'SYNCING'].includes(source.integration.status) ||
             age < 0 ||
@@ -1397,15 +1418,19 @@ export class SalesAgentToolsService {
         });
         const signal = AbortSignal.timeout(3000);
         for (const source of needsVerification) {
-          const selections = lines
-            .filter((line) => line.product.id === source.internalId)
-            .map((line) => ({
+          const lineIndexes = lines.flatMap((line, index) =>
+            line.product.id === source.internalId ? [index] : [],
+          );
+          const selections = lineIndexes.map((index) => {
+            const line = lines[index];
+            return {
               productId: line.product.id,
               variantId: line.variant?.id ?? null,
               quantity: line.quantity,
               unitCents: line.unitCents,
               currency: line.product.currency,
-            }));
+            };
+          });
           const verified =
             selections.length > 0 &&
             !signal.aborted &&
@@ -1427,7 +1452,7 @@ export class SalesAgentToolsService {
               }],
             };
           }
-          if (verified === true) {
+          if (verified === true || (verified && typeof verified === 'object')) {
             // Hydrate again through the conversation channel before trusting the local offer.
             const current = await this.getProducts(
               params.tenantId,
@@ -1447,8 +1472,20 @@ export class SalesAgentToolsService {
                     selections[index].unitCents &&
                   line.product.currency === selections[index].currency,
               )
-            )
+            ) {
+              const currentQuantities =
+                this.availablePendingQuantities(currentLines);
+              lineIndexes.forEach((index, position) => {
+                availableQuantities[index] = Math.min(
+                  availableQuantities[index],
+                  currentQuantities[position],
+                  verified === true
+                    ? selections[position].quantity
+                    : verified.availableQuantities[position],
+                );
+              });
               continue;
+            }
           }
           return {
             externalCatalogUnverified: true,
@@ -1470,6 +1507,35 @@ export class SalesAgentToolsService {
           };
         }
         if (needsVerification.length) await params.assertOwned?.();
+        if (
+          needsVerification.length &&
+          availableQuantities.some(
+            (quantity, index) => quantity < lines[index].quantity,
+          )
+        ) {
+          return {
+            dryRun: false,
+            externalCatalogQuantityOffer: {
+              quantities: availableQuantities,
+              verifiedProductIds: [
+                ...new Set(
+                  needsVerification.flatMap((source) =>
+                    source.internalId ? [source.internalId] : [],
+                  ),
+                ),
+              ],
+            },
+            traces: [
+              {
+                name: 'create_order',
+                status: 'skipped',
+                summary:
+                  'La cantidad disponible cambió. Se requiere confirmación.',
+                data: { code: 'external_catalog_quantity_changed' },
+              },
+            ],
+          };
+        }
       }
       const paymentsReady = params.createPaymentLink
         ? await this.canCreatePaymentLink(params.tenantId)

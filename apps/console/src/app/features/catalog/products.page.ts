@@ -19,6 +19,7 @@ import {
   ElementRef,
   Injector,
   inject,
+  linkedSignal,
   signal,
   viewChildren,
 } from '@angular/core';
@@ -84,7 +85,7 @@ import {
   readOptions,
   keyOf,
 } from './variant-combinations';
-import { CatalogFacet, CatalogListState, catalogCsv, catalogFacetKeys, catalogFacetValues, catalogSortOptions, catalogStock, filterCatalog } from './catalog-list';
+import { CatalogFacet, CatalogListState, catalogCsv, catalogFacetKeys, catalogFacetValues, catalogInventoryOptions, catalogSortOptions, catalogStock, filterCatalog } from './catalog-list';
 import { CatalogColumnControlsComponent } from '../../shared/catalog-column-controls.component';
 import { CatalogColumnDragDirective } from '../../shared/catalog-column-drag.directive';
 import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
@@ -95,6 +96,7 @@ type FaqDraft = { question: string; answer: string };
 
 export type KindFilter = 'todos' | 'productos' | 'servicios' | 'digitales';
 type FilterPanelId = 'closed' | 'dimensions' | 'estado' | 'tipo' | 'inventario' | 'tienda' | CatalogFacet;
+const FILTER_OPTION_SELECTOR = '#catalog-filter-panel [data-filter-option]';
 const COLUMN_SORTS = {
   producto: ['nombre', 'nombre-desc'],
   inventario: ['stock', 'stock-desc'],
@@ -106,7 +108,7 @@ const COLUMN_SORTS = {
 const DEFAULT_HIDDEN_COLUMNS = ['creado', 'actualizado'];
 const RESET_LIST_FILTERS = {
   q: null, tipo: null, estado: null, tienda: null, inventario: null, ocultarArchivados: null, pagina: null,
-  proveedor: null, etiqueta: null, categoria: null, coleccion: null,
+  proveedor: null, etiqueta: null, categoria: null, coleccion: null, marca: null,
 };
 const VIEW_DEFAULTS = { ...RESET_LIST_FILTERS, orden: null, columnas: null, ocultarColumnas: null, mostrarColumnas: null, porPagina: null };
 type ViewParams = Partial<Record<keyof typeof VIEW_DEFAULTS, string | string[] | null>>;
@@ -326,8 +328,8 @@ export class ProductsPage {
         const page = Number(params.get('pagina'));
         return { kind: value && KIND_FILTERS.includes(value) ? value : 'todos', query: (params.get('q') ?? '').slice(0, 200),
           status: oneOf('estado', ['todos', 'activo', 'borrador', 'archivado', 'disponibles', 'pausados'], 'todos'),
-          publication: oneOf('tienda', ['todos', 'visibles', 'ocultos', 'whatsapp', 'instagram'], 'todos'),
-          inventory: oneOf('inventario', ['todos', 'agotados'] as const, 'todos'),
+          publication: oneOf('tienda', ['todos', 'visibles', 'ocultos', 'whatsapp', 'instagram', 'sin-canales'], 'todos'),
+          inventory: oneOf('inventario', ['todos', ...catalogInventoryOptions.map(option => option.value)] as const, 'todos'),
           hideArchived: params.get('ocultarArchivados') === '1',
           facets: Object.fromEntries(catalogFacetKeys.map(key => [key, params.getAll(key)])),
           sort: oneOf('orden', catalogSortOptions.map(option => option.id), 'recientes'),
@@ -411,6 +413,7 @@ export class ProductsPage {
   });
   readonly namingView = signal(false);
   readonly filterPanel = signal<FilterPanelId>('closed');
+  private readonly filterSuggestionQuery = signal('');
   private readonly filterDimensions: Array<{ id: Exclude<FilterPanelId, 'closed' | 'dimensions'>; label: string }> = [
     { id: 'proveedor', label: 'Proveedor' },
     { id: 'etiqueta', label: 'Etiqueta' },
@@ -419,6 +422,7 @@ export class ProductsPage {
     { id: 'tienda', label: 'Canal de ventas' },
     { id: 'tipo', label: 'Tipo de producto' },
     { id: 'coleccion', label: 'Colección' },
+    { id: 'marca', label: 'Marca' },
     { id: 'inventario', label: 'Inventario' },
   ];
   readonly kindCounts = computed((): Record<KindFilter, number> => {
@@ -450,13 +454,15 @@ export class ProductsPage {
         label: `Tipo es ${this.kindOptions.find((option) => option.id === state.kind)?.label ?? 'Tipo'}`,
       });
     }
-    if (state.inventory === 'agotados') filters.push({ key: 'inventario', label: 'Inventario es Agotados' });
+    const inventory = catalogInventoryOptions.find(option => option.value === state.inventory);
+    if (inventory) filters.push({ key: 'inventario', label: `Inventario: ${inventory.label}` });
     if (state.hideArchived && state.status !== 'archivado') filters.push({ key: 'ocultarArchivados', label: 'Sin archivados' });
     if (state.publication !== 'todos') {
       const pubLabel =
         state.publication === 'visibles' ? 'En tienda web'
         : state.publication === 'whatsapp' ? 'En WhatsApp'
         : state.publication === 'instagram' ? 'En Instagram'
+        : state.publication === 'sin-canales' ? 'Sin canales publicados'
         : 'Ocultos en tienda';
       filters.push({ key: 'tienda', label: `Canal es ${pubLabel}` });
     }
@@ -473,23 +479,27 @@ export class ProductsPage {
     const state = this.listState();
     return this.filterDimensions.filter((dimension) => {
       if (dimension.id === 'tipo' && state.kind !== 'todos') return false;
-      if (dimension.id === 'inventario' && state.inventory === 'agotados') return false;
+      if (dimension.id === 'inventario' && state.inventory && state.inventory !== 'todos') return false;
       if (dimension.id === 'tienda' && state.publication !== 'todos') return false;
       return true;
     });
   });
   readonly filterChoices = computed(() => this.filterPanel() === 'dimensions'
-    ? this.visibleFilterDimensions().map(({ id, label }) => ({ value: id, label }))
+    ? this.visibleFilterDimensions()
+      .filter(({ label }) => normalizeCatalogSearch(label).includes(this.filterSuggestionQuery()))
+      .map(({ id, label }) => ({ value: id, label }))
     : this.filterPanelOptions());
+  readonly showFilterPanel = computed(() => this.filterPanel() !== 'closed'
+    && (this.filterPanel() !== 'dimensions' || this.filterChoices().length > 0));
   readonly filterPanelTitle = computed(() => {
     return this.filterDimensions.find(dimension => dimension.id === this.filterPanel())?.label ?? 'Filtros';
   });
   readonly activeFacet = computed(() => catalogFacetKeys.find(facet => facet === this.filterPanel()));
   readonly facetOptions = computed(() => {
     const options = { proveedor: new Map<string, string>(), etiqueta: new Map<string, string>(),
-      categoria: new Map<string, string>(), coleccion: new Map<string, string>() };
+      categoria: new Map<string, string>(), coleccion: new Map<string, string>(), marca: new Map<string, string>() };
     for (const product of this.products()) {
-      for (const facet of ['proveedor', 'etiqueta', 'categoria'] as const) {
+      for (const facet of ['proveedor', 'etiqueta', 'categoria', 'marca'] as const) {
         for (const value of catalogFacetValues(product, facet)) {
           options[facet].set(value, facet === 'categoria' ? this.productCategoryLabel(product) : value);
         }
@@ -518,7 +528,7 @@ export class ProductsPage {
         }));
     }
     if (panel === 'inventario') {
-      return [{ value: 'agotados', label: 'Agotados', selected: state.inventory === 'agotados' }];
+      return catalogInventoryOptions.map(option => ({ ...option, selected: state.inventory === option.value }));
     }
     if (panel === 'tienda') {
       const options: Array<{ value: string; label: string; selected: boolean }> = [];
@@ -531,6 +541,7 @@ export class ProductsPage {
       options.push(
         { value: 'whatsapp', label: 'En WhatsApp', selected: state.publication === 'whatsapp' },
         { value: 'instagram', label: 'En Instagram', selected: state.publication === 'instagram' },
+        { value: 'sin-canales', label: 'Sin canales publicados', selected: state.publication === 'sin-canales' },
       );
       return options;
     }
@@ -541,7 +552,7 @@ export class ProductsPage {
   readonly currentPage = computed(() => Math.min(this.listState().page, this.totalPages()));
   readonly listStart = computed(() => this.filteredProducts().length ? (this.currentPage() - 1) * this.listState().pageSize + 1 : 0);
   readonly listEnd = computed(() => Math.min(this.currentPage() * this.listState().pageSize, this.filteredProducts().length));
-  readonly visibleProducts = computed(() => this.filteredProducts().slice(this.listStart() ? this.listStart() - 1 : 0, this.listEnd()));
+  private readonly pageProducts = computed(() => this.filteredProducts().slice(Math.max(0, this.listStart() - 1), this.listEnd()));
   private readonly selectedProductIds = signal<ReadonlySet<string>>(new Set());
   readonly bulkSaving = signal(false);
   readonly bulkPublicationOpen = signal(false);
@@ -553,7 +564,14 @@ export class ProductsPage {
     PUBLICATION_CHANNELS.filter(channel => channel.id !== 'STORE' || this.storeActive()),
   );
   readonly selectedProducts = computed(() =>
-    this.visibleProducts().filter(product => this.selectedProductIds().has(product.id)),
+    this.pageProducts().filter(product => this.selectedProductIds().has(product.id)),
+  );
+  readonly showOnlySelected = linkedSignal<boolean, boolean>({
+    source: () => this.selectedProducts().length > 0,
+    computation: () => false,
+  });
+  readonly visibleProducts = computed(() =>
+    this.showOnlySelected() ? this.selectedProducts() : this.pageProducts(),
   );
   readonly selectedStatuses = computed(() => new Set(this.selectedProducts().map(product => this.productStatus(product))));
   readonly allVisibleSelected = computed(() =>
@@ -568,7 +586,7 @@ export class ProductsPage {
   readonly editingId = signal<string | null>(null);
   private readonly injector = inject(Injector);
   private readonly editorStoreUrl = signal<string | null>(null);
-  readonly hasListStorePreview = computed(() => this.visibleProducts().some(product => this.productStoreLink(product)));
+  readonly hasListStorePreview = computed(() => this.pageProducts().some(product => this.productStoreLink(product)));
   readonly catalogStockForList = catalogStock;
   readonly editedProduct = computed(() => this.products().find(product => product.id === this.editingId()));
   readonly editedProductUrl = computed(() => {
@@ -2627,6 +2645,7 @@ export class ProductsPage {
   }
 
   openFilterPanel(panel: Exclude<FilterPanelId, 'closed'> = 'dimensions'): void {
+    this.filterSuggestionQuery.set('');
     this.filterPanel.set(panel);
   }
 
@@ -2636,13 +2655,17 @@ export class ProductsPage {
 
   onFilterQueryInput(value: string): void {
     this.setListFilter('q', value);
-    this.closeFilterPanel();
+    this.filterSuggestionQuery.set(normalizeCatalogSearch(value.trim()));
+    this.filterPanel.set('dimensions');
   }
 
   chooseFilter(value: string): void {
     if (this.filterPanel() === 'dimensions') {
       const dimension = this.visibleFilterDimensions().find(item => item.id === value);
-      if (dimension) this.openFilterPanel(dimension.id);
+      if (dimension) {
+        if (this.filterSuggestionQuery()) this.setListFilter('q', '');
+        this.openFilterPanel(dimension.id);
+      }
     } else {
       this.applyFilterPanelValue(value);
     }
@@ -2658,28 +2681,28 @@ export class ProductsPage {
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const target = event.target as HTMLElement;
-    const options = Array.from(this.host.nativeElement.querySelectorAll<HTMLButtonElement>('#catalog-filter-panel [role="option"]'));
+    const options = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>(FILTER_OPTION_SELECTOR));
     const index = options.findIndex(option => option === target);
     if (target !== query && index < 0) return;
     event.preventDefault();
-    if (this.filterPanel() === 'closed') this.openFilterPanel();
+    if (!this.showFilterPanel()) this.openFilterPanel();
     const offset = event.key === 'ArrowDown' ? 1 : -1;
     if (options.length) options[(index < 0 ? (offset === 1 ? 0 : options.length - 1) : (index + offset + options.length) % options.length)].focus();
-    else afterNextRender(() => this.host.nativeElement.querySelector<HTMLButtonElement>('#catalog-filter-panel [role="option"]')?.focus(), { injector: this.injector });
+    else afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(FILTER_OPTION_SELECTOR)?.focus(), { injector: this.injector });
   }
 
   chooseFilterFromPanel(value: string, query: HTMLInputElement): void {
-    const keyboard = this.host.nativeElement.ownerDocument.activeElement?.matches('#catalog-filter-panel [role="option"]');
+    const optionFocused = this.host.nativeElement.ownerDocument.activeElement?.matches(FILTER_OPTION_SELECTOR);
     const choosingDimension = this.filterPanel() === 'dimensions';
     this.chooseFilter(value);
-    if (!keyboard) return;
+    if (!optionFocused) return;
     if (this.filterPanel() === 'closed') {
       query.focus();
       this.closeFilterPanel();
     } else if (choosingDimension) {
       afterNextRender(() => {
         if (this.filterPanel() !== 'closed') {
-          this.host.nativeElement.querySelector<HTMLButtonElement>('#catalog-filter-panel [role="option"]')?.focus();
+          this.host.nativeElement.querySelector<HTMLElement>(FILTER_OPTION_SELECTOR)?.focus();
         }
       }, { injector: this.injector });
     }
@@ -2898,6 +2921,7 @@ export class ProductsPage {
   }
 
   clearSelection(): void {
+    this.showOnlySelected.set(false);
     this.selectedProductIds.set(new Set());
   }
 
@@ -3194,10 +3218,10 @@ export class ProductsPage {
 
   navigateOrganizationResults(event: KeyboardEvent, results: HTMLElement): void {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const options = Array.from(results.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const options = Array.from(results.querySelectorAll<HTMLElement>('button:not(:disabled), input[type="checkbox"]:not(:disabled)'));
     if (!options.length) return;
     event.preventDefault();
-    const index = options.indexOf(event.target as HTMLButtonElement);
+    const index = options.indexOf(event.target as HTMLElement);
     const next = event.key === 'ArrowDown'
       ? (index + 1) % options.length
       : index <= 0 ? options.length - 1 : index - 1;

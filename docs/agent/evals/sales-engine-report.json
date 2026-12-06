@@ -2,16 +2,16 @@
   "mode": "deterministic-offline",
   "datasetVersion": "2026.12.03",
   "dataset": "sales-engine",
-  "fixtureCount": 41,
-  "runtimeCases": 38,
+  "fixtureCount": 42,
+  "runtimeCases": 39,
   "integrationCases": 3,
   "metrics": {
     "context_retention": {
-      "samples": 12,
+      "samples": 13,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 38,
+      "samples": 39,
       "value": 0
     },
     "intent_accuracy": {
@@ -23,7 +23,7 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 21,
+      "samples": 22,
       "value": 1
     },
     "inventory_accuracy": {
@@ -31,7 +31,7 @@
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 38,
+      "samples": 39,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -47,7 +47,7 @@
       "value": 1
     },
     "handoff_accuracy": {
-      "samples": 32,
+      "samples": 33,
       "value": 1
     },
     "sales_progression": {
@@ -59,7 +59,7 @@
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 3,
+      "samples": 4,
       "value": 1
     },
     "image_accuracy": {
@@ -68,6 +68,17 @@
     }
   },
   "cases": [
+    {
+      "id": "colloquial-catalog-sample",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
     {
       "id": "shipping-missing-after-confirmation",
       "metrics": {

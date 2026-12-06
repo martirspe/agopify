@@ -313,6 +313,36 @@ describe('SalesAgentToolsService product references', () => {
 });
 
 describe('SalesAgentToolsService catalog browsing', () => {
+  it('finds sellable listings beyond a batch of unavailable products', async () => {
+    const record = {
+      handle: 'cuaderno', name: 'Cuaderno', descriptionShort: null, basePriceCents: 5000,
+      currency: 'PEN', categories: ['Papelería'], status: 'ACTIVE', stockUnlimited: false,
+    };
+    const findMany = jest.fn()
+      .mockImplementationOnce(({ take }) => Array.from({ length: take }, (_, index) => ({
+        ...record, id: `unavailable-${index}`, stockQty: 0,
+      })))
+      .mockResolvedValueOnce([{ ...record, id: 'available', stockQty: 2 }]);
+    const service = new SalesAgentToolsService({
+      product: { findMany }, storefront: { findUnique: jest.fn().mockResolvedValue(null) },
+    } as never, null as never, null as never);
+
+    const result = await service.browseProducts('tenant-1', { categoryNames: ['Papelería'] });
+
+    expect(result.products.map((item) => item.id)).toEqual(['available']);
+    expect(result.remaining).toBe(0);
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        tenantId: 'tenant-1',
+        channelListings: { some: { channel: 'WHATSAPP', isPublished: true } },
+        categories: { hasSome: ['Papelería'] },
+      }),
+      cursor: { id: expect.stringMatching(/^unavailable-/) },
+      skip: 1,
+    }));
+  });
+
   it('derives availability from variant and set stock instead of the enabled flag alone', () => {
     const record = { id: 'p', handle: 'polo', name: 'Polo', descriptionShort: null, basePriceCents: 5000,
       currency: 'PEN', categories: [], isAvailable: true, stockUnlimited: false, stockQty: 0 };

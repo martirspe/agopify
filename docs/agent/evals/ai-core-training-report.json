@@ -2,7 +2,7 @@
   "mode": "ai-core-training-offline",
   "datasetVersion": "2026.12.03-training",
   "dataset": "ai-core-training",
-  "fixtureCount": 55,
+  "fixtureCount": 57,
   "gapsCovered": [
     "A1",
     "A2",
@@ -27,22 +27,23 @@
     "F2",
     "F4",
     "G1",
-    "G2"
+    "G2",
+    "G4"
   ],
   "verticals": [
     "beauty",
     "footwear",
     "grocery"
   ],
-  "passCount": 55,
+  "passCount": 57,
   "failCount": 0,
   "metrics": {
     "context_retention": {
-      "samples": 41,
+      "samples": 43,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 55,
+      "samples": 57,
       "value": 0
     },
     "intent_accuracy": {
@@ -54,7 +55,7 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 33,
+      "samples": 35,
       "value": 1
     },
     "inventory_accuracy": {
@@ -62,7 +63,7 @@
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 55,
+      "samples": 57,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -78,7 +79,7 @@
       "value": 1
     },
     "handoff_accuracy": {
-      "samples": 44,
+      "samples": 46,
       "value": 1
     },
     "sales_progression": {
@@ -86,11 +87,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 55,
+      "samples": 57,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 34,
+      "samples": 36,
       "value": 1
     },
     "image_accuracy": {
@@ -180,6 +181,40 @@
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "G4-catalog-options-colloquial-grocery",
+      "gap": "G4",
+      "vertical": "grocery",
+      "failed": false,
+      "replyPreview": "Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taza — S/ 45.00 — Para uso diario\n¿Quieres que te cuente más sobre ",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
+    {
+      "id": "G4-gift-recipient-footwear",
+      "gap": "G4",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "Estas son algunas opciones:\n• Zapatilla Runner A — S/ 180.00 — Amortiguación para correr\n• Zapatilla Urbana B — S/ 150.00 — Para uso diario\n¿Quieres que te cuen",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
       }
     },
     {

@@ -647,6 +647,7 @@ describe('AI Sales Engine integration (e2e)', () => {
     'quantity shortage',
     'remote price changed',
     'remote stock changed',
+    'remote quantity with local holds',
     'remote variant removed',
     'remote timeout',
     'source disconnected',
@@ -678,7 +679,13 @@ describe('AI Sales Engine integration (e2e)', () => {
           {
             id: 'a',
             options: [{ name: 'Color', value: 'Azul' }],
-            inventory: [{ isAvailable: true, availableQuantity: 2 }],
+            inventory: [
+              {
+                isAvailable: true,
+                availableQuantity:
+                  change === 'remote quantity with local holds' ? 8 : 2,
+              },
+            ],
           },
           {
             id: 'b',
@@ -708,6 +715,31 @@ describe('AI Sales Engine integration (e2e)', () => {
       const variant = await prisma.productVariant.findFirstOrThrow({
         where: { productId: imported.productId, option1Value: 'Azul' },
       });
+      if (change === 'remote quantity with local holds') {
+        await prisma.$transaction([
+          prisma.productVariant.update({
+            where: { id: variant.id, product: { tenantId: tenantB } },
+            data: { stockQty: { decrement: 2 } },
+          }),
+          prisma.order.create({
+            data: {
+              tenantId: tenantB,
+              channel: 'WEB',
+              stockState: 'held',
+              items: {
+                create: {
+                  productId: imported.productId,
+                  variantId: variant.id,
+                  title: 'Cuaderno',
+                  quantity: 2,
+                  unitCents: 2000,
+                  totalCents: 4000,
+                },
+              },
+            },
+          }),
+        ]);
+      }
       const thread = {
         'sold out': '51900000042',
         unpublished: '51900000043',
@@ -724,6 +756,7 @@ describe('AI Sales Engine integration (e2e)', () => {
         'remote variant removed': '51900000049',
         'remote timeout': '51900000050',
         'remote stock changed': '51900000051',
+        'remote quantity with local holds': '51900000058',
         'source disconnected': '51900000052',
       }[change];
       await inbound(
@@ -745,7 +778,11 @@ describe('AI Sales Engine integration (e2e)', () => {
         {
           productId: imported.productId,
           variantId: variant.id,
-          quantity: change === 'quantity shortage' ? 4 : 1,
+          quantity:
+            change === 'quantity shortage' ||
+            change === 'remote quantity with local holds'
+              ? 4
+              : 1,
           ...(change === 'synchronized price changed'
             ? { quotedUnitCents: variant.priceCents }
             : {}),
@@ -842,6 +879,18 @@ describe('AI Sales Engine integration (e2e)', () => {
             ],
           };
         }
+        if (change === 'remote quantity with local holds') {
+          return {
+            ...source,
+            variants: [
+              {
+                ...source.variants[0],
+                inventory: [{ isAvailable: true, availableQuantity: 5 }],
+              },
+              source.variants[1],
+            ],
+          };
+        }
         if (change === 'remote variant removed') {
           return { ...source, variants: [source.variants[1]] };
         }
@@ -863,6 +912,78 @@ describe('AI Sales Engine integration (e2e)', () => {
           where: { tenantId: tenantB, conversationId: conversation.id },
         }),
       ).toBe(shouldOrder ? 1 : 0);
+      if (change === 'remote quantity with local holds') {
+        const answer = async (text: string) => {
+          await inbound(thread, text, undefined, phoneB);
+          await gateway.process(tenantB, conversation.id);
+        };
+        const orderWhere = {
+          tenantId: tenantB,
+          conversationId: conversation.id,
+        };
+        expect(send).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.stringContaining('3 de 4 disponibles'),
+        );
+        expect(
+          (
+            await prisma.productVariant.findFirstOrThrow({
+              where: { id: variant.id, product: { tenantId: tenantB } },
+            })
+          ).stockQty,
+        ).toBe(6);
+        await answer('Pásame el link');
+        expect(await prisma.order.count({ where: orderWhere })).toBe(0);
+        await answer('Acepto las cantidades');
+        expect(await prisma.order.count({ where: orderWhere })).toBe(0);
+        await prisma.commerceIntegrationResource.updateMany({
+          where: {
+            tenantId: tenantB,
+            integrationId: integration.id,
+            internalId: imported.productId,
+          },
+          data: { lastSyncedAt: new Date() },
+        });
+        const retry = jest
+          .spyOn(app.get(MagentoAdapter), 'fetchProductById')
+          .mockResolvedValue({
+            ...source,
+            variants: [
+              {
+                ...source.variants[0],
+                inventory: [{ isAvailable: true, availableQuantity: 4 }],
+              },
+              source.variants[1],
+            ],
+          });
+        try {
+          await answer('Sí');
+          expect(await prisma.order.count({ where: orderWhere })).toBe(0);
+          expect(send).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.anything(),
+            expect.stringContaining('2 de 3 disponibles'),
+          );
+          await answer('Acepto las cantidades');
+          await answer('Sí');
+          expect(retry).toHaveBeenCalledTimes(2);
+          const order = await prisma.order.findFirstOrThrow({
+            where: orderWhere,
+            include: { items: true },
+          });
+          expect(order.items).toEqual([
+            expect.objectContaining({
+              variantId: variant.id,
+              quantity: 2,
+              unitCents: 2000,
+            }),
+          ]);
+        } finally {
+          retry.mockRestore();
+        }
+        return;
+      }
       if (change === 'remote price changed') {
         expect(send).toHaveBeenLastCalledWith(
           expect.anything(), expect.anything(),

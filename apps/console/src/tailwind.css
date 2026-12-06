@@ -870,7 +870,7 @@
 
 /*
   Global assistant composer centered at the bottom of the console frame.
-  Hidden on Inicio (hero composer owns that surface) and while the dock/full panel is open.
+  Hidden on Inicio (hero composer owns that surface) and in full-panel mode.
 */
 @utility console-assistant-float {
   position: absolute;
@@ -887,6 +887,38 @@
   }
 
   @media (width < 56.25rem) { display: none; }
+}
+
+.console-overlay-enter {
+  animation: console-overlay-reveal 100ms cubic-bezier(0.19, 0.91, 0.38, 1) both;
+}
+
+.console-overlay-leave {
+  interactivity: inert;
+  animation: console-overlay-hide 250ms cubic-bezier(0.19, 0.91, 0.38, 1) both;
+}
+
+@keyframes console-overlay-reveal {
+  from {
+    opacity: 0;
+    translate: 0 var(--ds-console-overlay-translate, calc(100% + var(--ds-space-4)));
+    scale: 0.75;
+  }
+}
+
+@keyframes console-overlay-hide {
+  to {
+    opacity: 0;
+    translate: 0 var(--ds-console-overlay-translate, calc(100% + var(--ds-space-4)));
+    scale: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console-overlay-enter,
+  .console-overlay-leave {
+    animation: none;
+  }
 }
 
 @utility setup-progress {

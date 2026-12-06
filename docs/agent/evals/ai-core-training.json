@@ -61,9 +61,32 @@
       "gap": "F2",
       "vertical": "grocery",
       "catalog": "grocery",
-      "text": "Dame alternativas",
+      "text": "Ayúdame a ver alternativas",
       "seedNeed": "algo práctico para regalar",
       "expected": { "replyIncludes": ["Café de Altura", "S/ 28.00"], "hasCheckout": false }
+    },
+    {
+      "id": "G4-catalog-options-colloquial-grocery",
+      "gap": "G4",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "turns": [
+        { "role": "buyer", "text": "Hola" },
+        { "role": "buyer", "text": "¿Qué productos ofrecen?" },
+        { "role": "buyer", "text": "Haber muéstrame opciones" }
+      ],
+      "expected": { "replyIncludes": ["Café de Altura", "S/ 28.00"], "replyExcludes": ["no tengo productos"], "hasCheckout": false, "handoff": false }
+    },
+    {
+      "id": "G4-gift-recipient-footwear",
+      "gap": "G4",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "turns": [
+        { "role": "buyer", "text": "Busco un regalo, ¿qué me recomiendas?" },
+        { "role": "buyer", "text": "Para mi hermana" }
+      ],
+      "expected": { "replyIncludes": ["Zapatilla Runner"], "replyExcludes": ["cuidado personal", "accesorios", "decorativo"], "hasCheckout": false, "handoff": false }
     },
     {
       "id": "B7-district-for-quote-footwear",

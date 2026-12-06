@@ -166,12 +166,12 @@ describe('catalog management', () => {
     search.value = 'edicion';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    const option = panel.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')!;
+    const option = panel.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement).toBe(option);
     option.click();
     fixture.detectChanges();
-    expect(option.getAttribute('aria-pressed')).toBe('true');
+    expect(option.checked).toBe(true);
     option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
     expect(document.activeElement).toBe(trigger);
@@ -254,6 +254,51 @@ describe('catalog management', () => {
     }
   });
 
+  it('suggests available facets as the user types and keeps ordinary searches working', async () => {
+    const { page, fixture, navigate, params } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    page.products.set([{ ...product('active'), vendor: 'Taller Norte' }]);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const search = root.querySelector<HTMLInputElement>('#products-filter-query')!;
+    const panel = () => root.querySelector('#catalog-filter-panel');
+    const type = (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    };
+
+    type('categoria');
+    expect(search.getAttribute('aria-expanded')).toBe('true');
+    expect([...panel()!.querySelectorAll('[role="option"]')].map(option => option.textContent?.trim()))
+      .toEqual(['Categoría']);
+    panel()!.querySelector<HTMLButtonElement>('[role="option"]')!.click();
+    fixture.detectChanges();
+    expect(panel()?.getAttribute('aria-label')).toBe('Categoría');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, pagina: null } }));
+
+    type('SKU-123');
+    expect(search.getAttribute('aria-expanded')).toBe('false');
+    expect(panel()).toBeNull();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'SKU-123', pagina: null } }));
+
+    type('prove');
+    panel()!.querySelector<HTMLButtonElement>('[role="option"]')!.click();
+    fixture.detectChanges();
+    expect(panel()?.getAttribute('role')).toBe('dialog');
+    const checkbox = panel()!.querySelector<HTMLInputElement>('ds-checkbox input[type="checkbox"]')!;
+    expect(checkbox.checked).toBe(false);
+    const label = checkbox.closest('label')!;
+    expect(label.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false);
+    label.click();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { proveedor: ['Taller Norte'], pagina: null } }));
+    params.next(convertToParamMap({ proveedor: ['Taller Norte'] }));
+    fixture.detectChanges();
+    expect(checkbox.checked).toBe(true);
+    checkbox.click();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { proveedor: null, pagina: null } }));
+  });
+
   it('hides archived products and optional columns from the view options', async () => {
     const { page, params, navigate, fixture } = await setup();
     await vi.waitFor(() => expect(page.loading()).toBe(false));
@@ -281,6 +326,23 @@ describe('catalog management', () => {
 
     params.next(convertToParamMap({ estado: 'archivado', ocultarArchivados: '1' }));
     expect(page.visibleProducts().map(item => item.id)).toEqual(['archived']);
+  });
+
+  it('combines brand, counted stock and absence of channel publications from URL filters', async () => {
+    const { page, params } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    const stocked = { ...product('available'), brand: ' Andina ', stockUnlimited: false, stockQty: 2, isPublishedOnStore: false };
+    page.products.set([
+      stocked,
+      { ...stocked, id: 'empty', stockQty: 0 },
+      { ...stocked, id: 'unlimited', stockUnlimited: true },
+      { ...stocked, id: 'web', isPublishedOnStore: true },
+      { ...stocked, id: 'instagram', channelListings: [{ channel: 'INSTAGRAM', isPublished: true }] },
+      { ...stocked, id: 'other', brand: 'Otra' },
+    ]);
+    params.next(convertToParamMap({ marca: 'Andina', inventario: 'con-stock', tienda: 'sin-canales' }));
+    expect(page.visibleProducts().map(item => item.id)).toEqual(['available']);
+    expect(page.activeListFilters().map(filter => filter.key)).toEqual(['inventario', 'tienda', 'marca']);
   });
 
   it('finds sold-out physical items from their enabled variants without misclassifying services or sets', () => {
@@ -745,6 +807,28 @@ describe('catalog management', () => {
 
     params.next(convertToParamMap({ q: 'second' }));
     expect(page.selectedProducts()).toHaveLength(0);
+  });
+
+  it('shows only the selected rows and restores the page when the selection is cleared', async () => {
+    const { page, fixture, navigate } = await setup();
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    page.products.set([product('first'), product('second')]);
+    page.selectProduct('first', true);
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    const toggle = root.querySelector<HTMLInputElement>('input[aria-label="Mostrar todos los seleccionados"]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(page.visibleProducts().map(item => item.id)).toEqual(['first']);
+    expect(page.selectedProducts().map(item => item.id)).toEqual(['first']);
+    expect(navigate).not.toHaveBeenCalled();
+
+    page.selectProduct('first', false);
+    fixture.detectChanges();
+    expect(page.visibleProducts()).toHaveLength(2);
+    expect(page.showOnlySelected()).toBe(false);
+    expect(root.contains(toggle)).toBe(false);
   });
 
   it('adds selected channels only to active products and retains failed rows', async () => {

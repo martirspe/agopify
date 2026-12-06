@@ -71,15 +71,13 @@
   line-height: 1rem;
 }
 
-.catalog-index-filters__check {
-  display: inline-grid;
-  place-items: center;
-  inline-size: var(--ds-space-4);
-  block-size: var(--ds-space-4);
-  margin-inline-end: var(--ds-space-1);
-  border: var(--ds-border-width) solid var(--ds-overlay-border);
-  border-radius: var(--ds-radius-sm);
-  vertical-align: middle;
+.catalog-index-filters__choice .ds-checkbox-label.ds-checkbox-label--inline {
+  padding-inline: var(--ds-space-2);
+  border-radius: var(--ds-dropdown-radius, var(--ds-radius-lg));
+
+  &:is(:hover, :focus-within) {
+    background: var(--ds-color-surface-hover);
+  }
 }
 
 .catalog-index-filters__clear {

@@ -1,21 +1,18 @@
 <span class="ds-chip-input__label" [id]="menuId() + '-label'">{{ label() }}</span>
-<ds-menu #picker class="ds-chip-input__picker" mode="panel"
-  [variant]="items().length ? 'icon' : 'field'" [align]="items().length ? 'end' : 'start'"
-  [matchTrigger]="!items().length" [menuId]="menuId()" [label]="addLabel()" (opened)="opened.emit()">
-  <span dsMenuTrigger class="ds-chip-input__add">
-    <ds-icon name="plus" [size]="items().length ? 0.75 : 0.625" aria-hidden="true" />
-    @if (!items().length) { <span>{{ addLabel() }}</span> }
-  </span>
-  <ng-content select="[dsChipInputOptions]" />
-</ds-menu>
-@if (items().length) {
-  <div class="ds-chip-input__values" role="group" [attr.aria-labelledby]="menuId() + '-label'">
-    @for (item of items(); track item) {
-      <button type="button" class="ds-chip-input__chip"
-        [attr.aria-label]="'Quitar ' + itemLabel() + ' ' + item" (click)="removeItem(item); close()">
-        <span>{{ item }}</span>
-        <ds-icon name="x" [size]="0.75" aria-hidden="true" />
-      </button>
-    }
-  </div>
-}
+<div class="ds-chip-input__control" role="group" [attr.aria-labelledby]="menuId() + '-label'">
+  @for (item of items(); track item) {
+    <button type="button" class="ds-chip-input__chip"
+      [attr.aria-label]="'Quitar ' + itemLabel() + ' ' + item" (click)="removeItem(item); close()">
+      <span [attr.title]="item">{{ item }}</span>
+      <ds-icon name="x" [size]="0.75" aria-hidden="true" />
+    </button>
+  }
+  <ds-menu #picker class="ds-chip-input__picker" mode="panel" variant="plain" align="start"
+    [menuId]="menuId()" [label]="addLabel()" (opened)="opened.emit()">
+    <span dsMenuTrigger class="ds-chip-input__add">
+      <ds-icon name="plus" [size]="0.625" aria-hidden="true" />
+      <span>{{ addLabel() }}</span>
+    </span>
+    <ng-content select="[dsChipInputOptions]" />
+  </ds-menu>
+</div>

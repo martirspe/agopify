@@ -14,6 +14,8 @@ import type { CommercePlatformId } from './commerce-platform.types';
 import { PlatformRegistryService } from './platform-registry.service';
 import { externalVariantKey } from './product-normalizer';
 import { catalogContentMode } from './catalog-content-policy';
+import { stockAllocationSnapshot } from '../orders/stock';
+import { reservedLine } from '../live/live-reservations';
 
 type CheckoutSelection = {
   productId: string;
@@ -120,13 +122,13 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
     await this.process(job);
   }
 
-  /** Verify the authorized origin and reconcile prices without touching stock or checkpoints. */
+  /** Verify the authorized origin without replacing local stock or advancing the checkpoint. */
   async verifyCheckoutSelection(
     tenantId: string,
     sourceId: string,
     selections: CheckoutSelection[],
     signal: AbortSignal,
-  ): Promise<boolean | 'price_updated'> {
+  ): Promise<boolean | 'price_updated' | { availableQuantities: number[] }> {
     const productId = selections[0]?.productId;
     if (!productId || signal.aborted) return false;
     try {
@@ -182,7 +184,9 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
       const remote = adapter.normalizeProduct(external, context);
       if (remote.status !== 'active' || !remote.isAvailable) return false;
 
-      const [currentSource, local] = await Promise.all([
+      const [currentSource, local, heldItems, liveHolds] =
+        await this.prisma.$transaction(
+          [
         this.prisma.commerceIntegrationResource.findFirst({
           where: {
             id: source.id,
@@ -199,14 +203,86 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
             currency: true,
             updatedAt: true,
             basePriceCents: true,
+                stockQty: true,
+                stockUnlimited: true,
             variants: {
-              select: { id: true, combinationKey: true, priceCents: true },
+                  select: {
+                    id: true,
+                    combinationKey: true,
+                    priceCents: true,
+                    stockQty: true,
+                  },
             },
           },
         }),
-      ]);
+            this.prisma.orderItem.findMany({
+              where: {
+                order: { tenantId, stockState: 'held' },
+                OR: [
+                  { productId },
+                  { allocations: { array_contains: [{ productId }] } },
+                ],
+              },
+              select: {
+                productId: true,
+                variantId: true,
+                quantity: true,
+                allocations: true,
+              },
+            }),
+            this.prisma.liveReservation.findMany({
+              where: {
+                tenantId,
+                status: 'PENDING',
+                orderId: null,
+                OR: [
+                  { offer: { tenantId, productId } },
+                  {
+                    line: {
+                      path: ['allocations'],
+                      array_contains: [{ productId }],
+                    },
+                  },
+                ],
+              },
+              select: { line: true },
+            }),
+          ],
+          { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+        );
       if (!currentSource || !local || signal.aborted) return false;
+      if (
+        source.externalUpdatedAt &&
+        remote.source.externalUpdatedAt &&
+        new Date(remote.source.externalUpdatedAt) < source.externalUpdatedAt
+      )
+        return false;
+      const held = new Map<string | null, number>();
+      for (const line of [
+        ...heldItems,
+        ...liveHolds.map(({ line }) => reservedLine(line)),
+      ]) {
+        const pieces = stockAllocationSnapshot(line.allocations);
+        const variantId =
+          !pieces &&
+          local.variants.some(
+            (variant) =>
+              variant.id === line.variantId && variant.stockQty != null,
+          )
+            ? line.variantId
+            : null;
+        const quantity = pieces
+          ? pieces
+              .filter((piece) => piece.productId === productId)
+              .reduce((sum, piece) => sum + piece.quantity, 0)
+          : line.productId === productId
+            ? line.quantity
+            : 0;
+        held.set(variantId, (held.get(variantId) ?? 0) + quantity);
+      }
       const priceUpdates = new Map<string | null, { from: number; to: number }>();
+      const remaining = new Map<string | null, number>();
+      const availableQuantities: number[] = [];
       const matches = selections.every((selection) => {
         if (
           local.currency !== selection.currency ||
@@ -225,14 +301,28 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
           : remote.variants.length || local.variants.length
             ? undefined
             : remote;
-        const quantity = selections
-          .filter((item) => item.variantId === selection.variantId)
-          .reduce((sum, item) => sum + item.quantity, 0);
         if (!offer?.isAvailable ||
-            (offer.availableQuantity != null && offer.availableQuantity < quantity) ||
             (variant?.priceCents ?? local.basePriceCents) !== selection.unitCents ||
             !Number.isSafeInteger(offer.priceCents) || offer.priceCents < 0 ||
             offer.priceCents > 2_147_483_647) return false;
+        const stockKey = variant?.stockQty != null ? variant.id : null;
+        const localStock =
+          variant?.stockQty ?? (local.stockUnlimited ? null : local.stockQty);
+        const heldQuantity = held.get(stockKey) ?? 0;
+        const reported = offer.availableQuantity;
+        if (reported == null && (localStock != null || heldQuantity > 0))
+          return false;
+        if (
+          reported != null &&
+          (!Number.isSafeInteger(reported) || reported < 0)
+        )
+          return false;
+        const balance =
+          remaining.get(selection.variantId) ??
+          (reported == null ? Infinity : Math.max(0, reported - heldQuantity));
+        const quantity = Math.min(balance, selection.quantity);
+        availableQuantities.push(quantity);
+        remaining.set(selection.variantId, balance - quantity);
         if (offer.priceCents !== selection.unitCents) {
           // Adapters may normalize an omitted amount to zero.
           if (offer.priceCents === 0) return false;
@@ -243,11 +333,14 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
         }
         return true;
       });
-      if (!matches || !priceUpdates.size || signal.aborted)
-        return matches && !signal.aborted;
-      if (source.externalUpdatedAt && remote.source.externalUpdatedAt &&
-          new Date(remote.source.externalUpdatedAt) < source.externalUpdatedAt)
-        return false;
+      if (!matches || signal.aborted) return false;
+      if (
+        availableQuantities.some(
+          (quantity, index) => quantity < selections[index].quantity,
+        )
+      )
+        return { availableQuantities };
+      if (!priceUpdates.size) return true;
       await this.prisma.$transaction(async (tx) => {
         const current = await tx.commerceIntegrationResource.findFirst({
           where: {

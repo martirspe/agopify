@@ -104,7 +104,8 @@
     </nav>
 
     @if (showAssistantFloat()) {
-      <div class="tw:console-assistant-float">
+      <div class="tw:console-assistant-float"
+        animate.enter="console-overlay-enter" animate.leave="console-overlay-leave">
         <app-assistant-composer
           variant="floating"
           inputId="console-assistant-float-input"

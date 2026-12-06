@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DsIconComponent } from '../icon/ds-icon.component';
+import { DsCheckboxComponent } from '../checkbox/ds-checkbox.component';
 
 @Component({
   selector: 'ds-catalog-filter-chips',
@@ -17,13 +18,13 @@ export class DsCatalogFilterChipsComponent {
 
 @Component({
   selector: 'ds-catalog-filter-panel',
+  imports: [DsCheckboxComponent],
   templateUrl: './ds-catalog-filter-panel.component.html',
   host: {
     class: 'catalog-index-filters__panel',
-    role: 'listbox',
+    '[attr.role]': 'multiple() ? "dialog" : "listbox"',
     '[attr.aria-label]': 'label()',
-    '[attr.aria-multiselectable]': 'multiple() ? true : null',
-    '(mousedown)': '$event.preventDefault()',
+    '(mousedown)': 'keepPanelOpen($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -34,4 +35,9 @@ export class DsCatalogFilterPanelComponent {
   readonly multiple = input(false);
   readonly choose = output<string>();
   readonly clear = output<void>();
+
+  keepPanelOpen(event: MouseEvent): void {
+    // Keep focus until the label forwards the click to its native checkbox.
+    if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+  }
 }

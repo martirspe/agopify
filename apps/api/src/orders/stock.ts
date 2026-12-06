@@ -12,7 +12,9 @@ export type StockLine = {
   allocations?: Prisma.JsonValue | Allocation[] | null;
 };
 
-function snapshot(value: StockLine['allocations']): Allocation[] | null {
+export function stockAllocationSnapshot(
+  value: StockLine['allocations'],
+): Allocation[] | null {
   if (!Array.isArray(value)) return null;
   const rows = (value as unknown[]).filter(
     (row): row is Allocation =>
@@ -33,7 +35,9 @@ export async function withAllocations<T extends StockLine>(
   tx: Prisma.TransactionClient,
   lines: T[],
 ): Promise<Array<T & { allocations: Allocation[] | null }>> {
-  const pending = lines.filter((line) => line.productId && !snapshot(line.allocations));
+  const pending = lines.filter(
+    (line) => line.productId && !stockAllocationSnapshot(line.allocations),
+  );
   const recipes = pending.length
     ? await tx.productComponent.findMany({
         where: { setId: { in: pending.map((line) => line.productId as string) } },
@@ -42,7 +46,7 @@ export async function withAllocations<T extends StockLine>(
       })
     : [];
   return lines.map((line) => {
-    const stored = snapshot(line.allocations);
+    const stored = stockAllocationSnapshot(line.allocations);
     if (stored) return { ...line, allocations: stored };
     const pieces = recipes.filter((row) => row.setId === line.productId);
     return {

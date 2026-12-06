@@ -4,6 +4,40 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- El dock de guardado de Productos y la barra flotante de Ago se animan al aparecer y ocultarse, con soporte para la preferencia de movimiento reducido.
+
+- El editor de Productos mantiene compacta la columna lateral en escritorio y unifica el ancho de los desplegables de Colecciones y Etiquetas.
+
+- Los selectores de Colecciones y Etiquetas del editor de Productos muestran los valores y la acción de agregar dentro de un campo compacto, con casillas compartidas en el desplegable.
+
+- La barra masiva de Productos permite mostrar solo las filas seleccionadas sin cambiar la búsqueda ni los filtros.
+
+- La tabla de Productos conserva una cabecera de 31 px al seleccionar filas. El buscador usa fondos más sutiles para hover y menús abiertos.
+
+- Cuando el catálogo externo informa menos unidades, Ago tiene en cuenta las reservas locales, ofrece la cantidad disponible y vuelve a verificarla antes de crear el pedido.
+
+- La cabecera de selección de Productos usa acciones planas y compactas en una sola fila.
+
+- Los selectores dentro de los paneles de catálogo usan controles compactos de 24 px y muestran los valores largos en una sola línea.
+
+- Las acciones de cabecera de la consola conservan su altura visual en móvil. En Productos, «Agregar producto» queda a la derecha de «Más acciones».
+
+- El buscador de Productos usa un cambio suave de fondo al recibir foco. En móvil, conserva una sola fila y agrupa las acciones de vista en un menú compacto.
+- Pulsar el texto de un filtro con casilla marca o desmarca la opción sin cerrar el menú.
+
+- Ago muestra productos disponibles al saber para quién es el regalo y entiende pedidos como «Ayúdame a ver alternativas» o «A ver, muéstrame opciones». El listado sigue buscando si los primeros productos publicados están agotados.
+
+- El buscador de Productos unifica el espacio alrededor de los controles y distingue mejor el hover, el foco y los menús abiertos en ambos temas.
+
+- Los filtros de selección múltiple del buscador usan la casilla compartida de Agopify.
+
+- Productos muestra sugerencias de filtros al escribir y abre los valores de la opción elegida sin recortar el menú.
+- Productos permite filtrar por marca, existencias registradas y ausencia de publicaciones en canales.
+
+- El buscador de Productos destaca el foco y conserva espacio para escribir con nombres de vista largos. Las acciones masivas se adaptan al ancho disponible y siguen visibles al desplazar la tabla.
+
+- El título «Columnas» se alinea a la izquierda en las opciones de vista del catálogo.
+
 - Productos reúne búsqueda, filtros y columnas configurables en una tabla con orden por encabezado, selección por página y acceso a los canales publicados.
 
 - Colecciones permite reordenar sus columnas con el mismo control de arrastre y teclado de Productos e Inventario.

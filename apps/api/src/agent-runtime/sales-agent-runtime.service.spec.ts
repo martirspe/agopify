@@ -307,11 +307,12 @@ describe('sales agent buyer replies', () => {
       return result;
     };
     expect((await send('Busco un regalo, ¿qué me recomiendas?')).replyText).toMatch(/para quién/i);
-    turns.push({ role: 'buyer', text: 'Día especial' }, { role: 'agent', text: '¿Qué tipo de regalo prefieres?' });
-    expect((await send('Algo práctico')).replyText).toContain(name);
-    expect((await send('Dame alternativas')).replyText).toContain(alternative.name);
+    const gift = await send('Para mi hermana');
+    expect(gift.replyText).toContain(name);
+    expect(gift.replyText).not.toMatch(/cuidado personal|decorativo|accesorios/i);
+    expect((await send('Ayúdame a ver alternativas')).replyText).toContain(alternative.name);
     expect(browse).toHaveBeenNthCalledWith(2, 'tenant-1', expect.objectContaining({ excludeIds: [item.id] }));
-    expect((await send('¿Qué tienen disponible?')).replyText).toContain(name);
+    expect((await send('Haber muéstrame opciones')).replyText).toContain(name);
     const detail = await send(choice);
     expect(detail.replyText).toBe(`${name} — ${item.priceLabel}. ${descriptionShort}.`);
     expect(detail.images).toEqual([]);

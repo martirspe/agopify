@@ -87,7 +87,7 @@ Los dos casos HTTP añadidos en `ago-experiences.e2e-spec.ts` inyectan una respu
 
 **Validación de perfiles.** Pasaron el build, el typecheck de aplicación, las 654 pruebas unitarias y toda la suite HTTP de experiencias de Ago con ambas regresiones. Docker registró 149/174 E2E. Los 25 fallos restantes corresponden a las mismas seis suites del corte anterior. El typecheck con pruebas conserva 16 diagnósticos fuera de los archivos del incremento. ESLint sin autofix conserva 99 errores en el servicio y 46 errores y un aviso en la prueba HTTP, comparados con el contenido previo normalizado a LF. `git diff --check` pasa para ambos archivos.
 
-1. Priorizar Ago Core. La siguiente unidad es reconciliar las diferencias de stock remoto respetando las reservas locales antes de ofrecer otra cantidad.
+1. Priorizar Ago Core. El estado de la reconciliación de stock remoto y reservas locales figura en el último incremento de fase 4.
 2. Continuar con perfiles, contexto y memoria según el roadmap. El scoring y los seguimientos dependen de datos y autorización.
 3. Retomar los demás gates rojos del baseline después del trabajo de Ago Core. La aprobación de producción queda abierta.
 
@@ -182,3 +182,25 @@ Si el conector autorizado verifica otro precio para la misma selección y conser
 El incremento escribe solo precios y mantiene el checkpoint de sincronización y los saldos de stock. Si falta inventario en el origen, se retiró la variante o la lectura es inconclusa, el equipo conserva la revisión. El siguiente trabajo debe conciliar inventario remoto con reservas locales.
 
 **Validación.** Pasaron 38/38 E2E en Docker aislado, 98/98 unitarias focalizadas, el build de API y `git diff --check`. La prueba simula que el origen cambia el precio de S/ 20 a S/ 25, confirma el precio actualizado con stock local intacto y comprueba que pedir el enlace deja cero pedidos. El «sí» posterior vuelve a verificar el origen y crea el pedido a S/ 25. El lint focalizado sigue reportando incidencias. La corrida global y las pruebas con comercios externos reales quedan pendientes.
+
+## Fase 4 · Reconciliación de cantidades y reservas locales
+
+**Corte del 6 de diciembre de 2026.** El árbol ya contenía la reconciliación de precio remoto, el ajuste de cantidades con catálogo local y los cambios recientes de descubrimiento de Ago. Esta unidad extiende el chequeo remoto del checkout. Integration Core consulta el vínculo autorizado y lee catálogo y reservas del mismo negocio en una instantánea de PostgreSQL. Al saldo reportado por el origen le descuenta las líneas en estado `held` y las reservas de LIVE todavía pendientes de traslado a un pedido. Usa las asignaciones registradas cuando una reserva corresponde a un conjunto. Ago aplica además el límite del saldo local y distribuye cantidades repetidas en orden de carrito.
+
+Ago conserva la selección hasta que el comprador responde «acepto las cantidades». El «sí» posterior exige otra lectura del origen aunque el checkpoint se haya renovado. Si queda menos stock, presenta la propuesta revisada. Si el conector pierde autorización, desaparece el vínculo o no puede verificar la selección, el equipo continúa la atención. La reconciliación de stock es de lectura. No escribe saldos, no mueve el checkpoint ni introduce una migración o un cambio HTTP. El flujo existente conserva la idempotencia del pedido y el aislamiento de los cobros.
+
+**Operación.** Se reutilizan los conectores, el plazo de verificación, el estado durable de la conversación y la vía de derivación vigentes. No se requieren ADR, variables, claves Redis, trabajos BullMQ, colecciones Qdrant ni eventos nuevos. Los campos opcionales de las líneas pendientes son compatibles con conversaciones previas. Para desplegar, aplicar la versión de API por el proceso habitual y observar los resultados de verificación y derivación en un conector de prueba. Para revertir, volver a la versión previa de API sin revertir datos ni migraciones. Antes de retomar una propuesta externa vigente con la versión anterior, el equipo debe volver a confirmar sus cantidades, ya que esa versión no interpreta el marcador de verificación.
+
+El intervalo entre verificar y crear un pedido sigue sujeto a cambios del origen y a concurrencia entre checkouts. La validación con proveedores reales y la medición en colas de alto volumen siguen abiertas. La siguiente unidad del roadmap centrada en Ago Core es el scoring explicable a partir de señales persistidas y deduplicadas por negocio.
+
+**Evidencia.** El escenario nuevo de `sales-engine.e2e-spec.ts` usa PostgreSQL y el gateway reales con inventario de Magento simulado. Para un carrito de cuatro unidades, el origen informa cinco y hay dos reservadas. Ago ofrece tres y mantiene intacto el saldo local. Tras aceptar, el origen baja a cuatro y Ago ofrece dos incluso si el checkpoint acaba de renovarse. Solo crea el pedido después de aceptar la segunda propuesta y volver a confirmar.
+
+| Comprobación | Resultado |
+|---|---|
+| Build y typecheck de aplicación de API | Aprobados |
+| Entrenamiento de Ago Core y evaluación histórica | 57/57 deterministas. Evaluación histórica con 42 fixtures aprobada |
+| Docker unitarias | 679/679 |
+| Docker E2E global | 188/197. Pasa `sales-engine`, incluida la regresión. Los nueve fallos en invitaciones, envío y subdominios se reprodujeron previamente con el código anterior. `catalog-scale` registró un timeout de hook en la corrida global |
+| Repetición Docker aislada | 43/43 entre `sales-engine` y `catalog-scale`, con 20 s de límite para los hooks |
+| ESLint focalizado, entradas normalizadas a LF | Sigue pendiente. Frente a `HEAD`, runtime 453 → 459 y herramientas 93 → 95 incluyendo cambios locales previos. Verificación externa 53 → 70, stock 11 → 10, contexto 30 → 30 y E2E 154 → 154 |
+| `git diff --check` | Aprobado |

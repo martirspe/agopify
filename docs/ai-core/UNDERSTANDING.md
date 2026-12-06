@@ -6,6 +6,10 @@ Deterministic layer that interprets the buyer turn **before** catalog search or 
 
 Architecture priority #3: **determinism first** for references, yes/no to closing questions, and quantity. The model must not rediscover the catalog when state already holds a selection.
 
+After Ago asks who a gift is for, a recipient reply opens a short list from the channel's sellable catalog. General product requests in an ongoing conversation show products directly. Phrases such as “haber muéstrame opciones” request a sample, and “ayúdame a ver alternativas” continues browsing while excluding products already shown. Browsing checks availability across batches of published products before reporting an empty result.
+
+If an authorized external inventory check finds fewer units available, Ago offers the lower quantity after accounting for local holds. “Acepto las cantidades” adjusts the pending cart, and a separate confirmation triggers a fresh source check before the order. A payment-link request alone cannot accept the reduced quantity.
+
 The public web guide uses the shared `AiModelRouter` with `public_guide_reply` and its own conversation rules in `console-assistant/public-ago-guidance.ts`. The guide uses the latest exchange to interpret a confirmation and the public plan catalog to compare limits. Buyer conversation state, catalog tools and checkout belong to the sales runtime. The public guide's multi-turn regressions run in `console-assistant.service.spec.ts`.
 
 ## Turn pipeline

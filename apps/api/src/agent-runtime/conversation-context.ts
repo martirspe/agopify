@@ -28,6 +28,8 @@ export type PendingLine = {
   replacementVariantIds?: string[];
   replacementProductIds?: string[];
   offeredQuantity?: number;
+  offeredExternalQuantity?: number;
+  verifyExternalStock?: boolean;
 };
 
 export type AgentContext = {

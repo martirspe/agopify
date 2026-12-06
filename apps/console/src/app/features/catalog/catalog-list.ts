@@ -15,8 +15,13 @@ export const catalogSortOptions = [
   { id: 'actualizados-asc', label: 'Actualización, más antiguos' },
 ] as const;
 
-export const catalogFacetKeys = ['proveedor', 'etiqueta', 'categoria', 'coleccion'] as const;
+export const catalogFacetKeys = ['proveedor', 'etiqueta', 'categoria', 'coleccion', 'marca'] as const;
 export type CatalogFacet = typeof catalogFacetKeys[number];
+
+export const catalogInventoryOptions = [
+  { value: 'con-stock', label: 'Con existencias' },
+  { value: 'agotados', label: 'Agotados' },
+] as const;
 
 export function catalogFacetValues(product: ProductDto, facet: CatalogFacet): string[] {
   switch (facet) {
@@ -24,6 +29,7 @@ export function catalogFacetValues(product: ProductDto, facet: CatalogFacet): st
     case 'etiqueta': return product.tags ?? [];
     case 'categoria': return product.categoryId ? [product.categoryId] : product.categories.slice(0, 1);
     case 'coleccion': return product.collectionIds ?? [];
+    case 'marca': return product.brand?.trim() ? [product.brand.trim()] : [];
   }
 }
 
@@ -31,8 +37,8 @@ export type CatalogListState = {
   kind: 'todos' | 'productos' | 'servicios' | 'digitales';
   query: string;
   status: 'todos' | 'activo' | 'borrador' | 'archivado' | 'disponibles' | 'pausados';
-  publication: 'todos' | 'visibles' | 'ocultos' | 'whatsapp' | 'instagram';
-  inventory?: 'todos' | 'agotados';
+  publication: 'todos' | 'visibles' | 'ocultos' | 'whatsapp' | 'instagram' | 'sin-canales';
+  inventory?: 'todos' | typeof catalogInventoryOptions[number]['value'];
   hideArchived?: boolean;
   facets?: Partial<Record<CatalogFacet, string[]>>;
   sort: typeof catalogSortOptions[number]['id'];
@@ -73,7 +79,10 @@ export function filterCatalog(products: ProductDto[], state: CatalogListState): 
     if (state.publication === 'ocultos' && channelPublished(product, 'STORE')) return false;
     if (state.publication === 'whatsapp' && !channelPublished(product, 'WHATSAPP')) return false;
     if (state.publication === 'instagram' && !channelPublished(product, 'INSTAGRAM')) return false;
+    if (state.publication === 'sin-canales'
+      && (channelPublished(product, 'STORE') || channelPublished(product, 'WHATSAPP') || channelPublished(product, 'INSTAGRAM'))) return false;
     if (state.inventory === 'agotados' && catalogStock(product) !== 0) return false;
+    if (state.inventory === 'con-stock' && (catalogStock(product) ?? 0) <= 0) return false;
     if (catalogFacetKeys.some(facet => {
       const selected = state.facets?.[facet];
       return selected?.length && !catalogFacetValues(product, facet).some(value => selected.includes(value));
