@@ -5,12 +5,14 @@
       [title]="assistantTitle()"
       [messages]="assistantMessages()"
       [drafting]="assistantDrafting()"
+      [voiceRequested]="assistantVoiceRequested()"
       (closed)="closeAssistant()"
       (modeChange)="setAssistantMode($event)"
       (newChat)="resetAssistantChat()"
       (restoreConversation)="onRestoreConversation($event)"
       (sent)="onAssistantSent($event)"
       (spoken)="onAssistantSent($event, true)"
+      (voiceFinished)="assistantVoiceRequested.set(false)"
       (plusAction)="onAssistantPlus($event)"
     />
   }
@@ -392,7 +394,7 @@
                 [dockOpen]="assistantOpen()"
                 [attr.aria-hidden]="assistantOpen() ? 'true' : null"
                 (submitted)="onFloatComposerSubmitted($event)"
-                (spoken)="onFloatComposerSubmitted($event, true)"
+                (voiceRequested)="openAssistantVoice()"
                 (plusToggle)="toggleHomePlus($event)"
                 (plusAction)="onHomePlus($event)"
                 (dictationStart)="startHomeDictation()"

@@ -395,7 +395,7 @@
               @if (canSend()) {
                 <ds-button variant="secondary" [disabled]="assistantBusy()" (click)="askAssistant('draft')">Redactar respuesta</ds-button>
               }
-              <app-chat-voice-button [disabled]="assistantBusy()" (keydown.escape)="$event.defaultPrevented && $event.stopPropagation()" (spoken)="askAssistant('question', $event)" />
+              <app-chat-voice-button [disabled]="assistantBusy()" (spoken)="askAssistant('question', $event)" />
             </div>
             @if (assistantBusy()) {
               <p class="assistant-panel__text" role="status">Ago está preparando la respuesta…</p>

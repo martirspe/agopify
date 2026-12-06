@@ -77,6 +77,7 @@ describe('console navigation', () => {
     await fixture.whenStable();
     expect(composer()).toBeNull();
     expect(root.querySelector('.assistant-panel--after-composer')).not.toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('#assistant-panel-input'));
 
     root.querySelector<HTMLButtonElement>('button[aria-label="Cerrar Ago"]')!.click();
     fixture.detectChanges();
@@ -131,11 +132,12 @@ describe('console navigation', () => {
     const ago = root.querySelector<HTMLButtonElement>('button[aria-label="Abrir Ago"]')!;
     ago.click();
     fixture.detectChanges();
-    const close = root.querySelector<HTMLButtonElement>('#console-assistant-panel button[aria-label="Cerrar Ago"]')!;
-    expect(close).not.toBeNull();
-    expect(document.activeElement).toBe(close);
+    await fixture.whenStable();
+    const input = root.querySelector('#assistant-panel-input')!;
+    expect(input).not.toBeNull();
+    expect(document.activeElement).toBe(input);
 
-    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     fixture.detectChanges();
     expect(root.querySelector('#console-assistant-panel')).toBeNull();
     expect(document.activeElement).toBe(ago);
@@ -331,10 +333,27 @@ describe('console navigation', () => {
     assistant.prompt.set('');
     fixture.detectChanges();
     click('Hablar con Ago');
+    const panel: HTMLElement = fixture.nativeElement.querySelector('#console-assistant-panel');
+    expect(panel.querySelector('section[aria-label="Hablar con Ago"]')).not.toBeNull();
+    expect(panel.querySelector('.voice-dialog__avatar.is-listening')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('dialog[aria-label="Hablar con Ago"]')).toBeNull();
+    const header = panel.querySelector('.assistant-panel__header')!;
+    expect(header.querySelector('[aria-label="Configuración de memoria"]')).not.toBeNull();
+    expect(header.querySelector('[aria-label="Cerrar Ago"]')).not.toBeNull();
+    header.querySelector<HTMLButtonElement>('[aria-label="Ampliar al tamaño del área principal"]')!.click();
+    fixture.detectChanges();
+    expect(assistant.fullOpen()).toBe(true);
+    header.querySelector<HTMLButtonElement>('[aria-label="Mostrar como panel"]')!.click();
+    fixture.detectChanges();
+    expect(assistant.dockOpen()).toBe(true);
     say('Ayúdame con mis productos');
     expect(assistantStore.reply).not.toHaveBeenCalled();
     fixture.detectChanges();
-    click('Enviar a Ago');
+    panel.querySelector<HTMLButtonElement>('button[aria-label="Enviar a Ago"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(panel.querySelector('.assistant-panel__header')).toBe(header);
+    expect(document.activeElement).toBe(header.querySelector('#assistant-panel-title'));
     expect(assistantStore.reply).toHaveBeenCalledWith('Ayúdame con mis productos', [], 'products');
     expect(assistant.dockOpen()).toBe(true);
     await vi.waitFor(() => expect(speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'Esta es la respuesta de Ago.', lang: 'es-PE' })));

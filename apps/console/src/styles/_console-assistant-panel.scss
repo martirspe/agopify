@@ -19,6 +19,18 @@ app-console-workspace:has(.console-assistant-resize:active) [data-assistant-dock
   font-family: var(--ds-font-console);
 }
 
+.assistant-panel__surface.assistant-panel--voice {
+  > .assistant-panel__thread {
+    display: none;
+  }
+
+  > .assistant-panel__composer-wrap {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: 0;
+  }
+}
+
 .assistant-panel__header {
   display: flex;
   flex-shrink: 0;

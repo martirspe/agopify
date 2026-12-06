@@ -108,9 +108,9 @@
         }
         @if (variant() === 'compact' || !canSend()) {
           <app-chat-voice-button
+            [launcherOnly]="true"
             [disabled]="disabled() || busy() || readingFile()"
-            [maxLength]="maxlength() ?? 4000"
-            (spoken)="spoken.emit($event)"
+            (requested)="voiceRequested.emit()"
           />
         }
         @if (showDockToggle()) {
@@ -271,9 +271,9 @@
             </button>
           }
           <app-chat-voice-button
+            [launcherOnly]="true"
             [disabled]="disabled() || busy()"
-            [maxLength]="maxlength() ?? 4000"
-            (spoken)="spoken.emit($event)"
+            (requested)="voiceRequested.emit()"
           />
         </div>
       }

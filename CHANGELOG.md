@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- El panel de Ago coloca el cursor en el campo de texto al abrir el chat. Hablar con Ago usa el mismo panel para controlar el micrófono, revisar la transcripción y confirmar el envío.
+
 - Al abrir Ago desde su barra flotante, la barra baja antes de que aparezca el panel lateral y el espacio de trabajo se ajusta con la entrada del panel. Al cerrarlo, la barra reaparece después de que termine la salida del panel.
 
 - El dock de guardado de Productos y la barra flotante de Ago se animan al aparecer y ocultarse. La barra de Ago se retira al abrir el chat lateral y vuelve al cerrarlo. Ambas superficies respetan la preferencia de movimiento reducido.

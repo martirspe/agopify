@@ -89,7 +89,7 @@
               [generateApps]="generateApps()"
               [showRecents]="true"
               (submitted)="onHomeComposerSubmitted($event)"
-              (spoken)="assistant.onVoiceSubmitted($event)"
+              (voiceRequested)="homePlusOpen.set(false); assistant.openVoice()"
               (plusToggle)="toggleHomePlus($event)"
               (plusDismissed)="homePlusOpen.set(false)"
               (plusAction)="onHomePlus($event)"

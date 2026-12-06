@@ -39,6 +39,7 @@ export class ConsoleAssistantLayoutService {
   readonly prompt = signal('');
   readonly plusOpen = signal(false);
   readonly generateApps = signal(false);
+  readonly voiceRequested = signal(false);
 
   readonly dictating = this.dictation.active;
   readonly dictationSupported = this.dictation.supported;
@@ -91,6 +92,7 @@ export class ConsoleAssistantLayoutService {
   close(): void {
     if (this.dictating()) this.cancelDictation();
     this.voicePlayback.stop();
+    this.voiceRequested.set(false);
     this.requestVersion++;
     this.open.set(false);
     this.drafting.set(false);
@@ -118,7 +120,7 @@ export class ConsoleAssistantLayoutService {
     this.messages.set(conversation.messages.map((m) => ({ ...m })));
   }
 
-  openWith(text: string, mode: AssistantPanelMode = 'dock', speakReply = false): void {
+  openWith(text: string, mode: AssistantPanelMode = 'dock'): void {
     const next = text.trim();
     if (!next) return;
     this.requestVersion++;
@@ -126,9 +128,9 @@ export class ConsoleAssistantLayoutService {
     this.mode.set(mode);
     this.title.set(next.slice(0, 72));
     this.messages.set([]);
-    if (!speakReply) this.prompt.set('');
+    this.prompt.set('');
     this.plusOpen.set(false);
-    this.appendUserAndReply(next, speakReply);
+    this.appendUserAndReply(next);
   }
 
   openRecentConversations(): void {
@@ -154,9 +156,15 @@ export class ConsoleAssistantLayoutService {
   }
 
   onVoiceSubmitted(text: string): void {
-    if (this.drafting() || !text.trim()) return;
-    if (this.open()) this.appendUserAndReply(text.trim(), true);
-    else this.openWith(text, 'dock', true);
+    if (!this.open() || this.drafting() || !text.trim()) return;
+    this.appendUserAndReply(text.trim(), true);
+  }
+
+  openVoice(): void {
+    if (this.drafting()) return;
+    this.plusOpen.set(false);
+    if (!this.open()) this.openPanel();
+    this.voiceRequested.set(true);
   }
 
   onPlus(id: string): void {

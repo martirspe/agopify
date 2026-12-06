@@ -1,13 +1,15 @@
-<div
+<div #surface
   class="assistant-panel assistant-panel__surface"
   [class.assistant-panel--dock]="!contextSheet() && mode() === 'dock'"
   [class.assistant-panel--full]="!contextContent() && mode() === 'full'"
   [class.assistant-panel--contextual]="contextContent()"
   [class.assistant-panel--sheet]="contextSheet()"
   [class.assistant-panel--history]="view() === 'history'"
+  [class.assistant-panel--voice]="voiceOpen()"
   [class.assistant-panel--after-composer]="windowMotion() === 'after-composer'"
   [animate.enter]="windowMotion() ? 'assistant-window-enter' : ''"
   [animate.leave]="windowMotion() ? 'assistant-window-leave' : ''"
+  (animationend)="onWindowAnimationEnd($event)"
 >
   @if (contextContent(); as content) {
     <header class="assistant-panel__header">
@@ -113,7 +115,7 @@
     </div>
   } @else {
     <header class="assistant-panel__header">
-      <h2 id="assistant-panel-title" class="tw:sr-only">Ago</h2>
+      <h2 #chatTitle id="assistant-panel-title" class="tw:sr-only" tabindex="-1">Ago</h2>
       <button #recentButton type="button" class="console-window-control assistant-panel__recent-btn" (click)="openHistory()">
         <ds-icon name="history" [size]="0.95" />
         Recientes
@@ -247,6 +249,16 @@
   </div>
 
   <div class="assistant-panel__composer-wrap">
+    <app-chat-voice-button
+      #voice
+      class="assistant-panel__voice"
+      [controlsOnly]="true"
+      [autoStart]="voiceRequested()"
+      [disabled]="drafting()"
+      (finished)="onVoiceFinished()"
+      (spoken)="spoken.emit($event)"
+    />
+    @if (!voice.open()) {
     <app-assistant-composer
       variant="box"
       inputId="assistant-panel-input"
@@ -263,7 +275,7 @@
       [generateApps]="generateApps()"
       [plusMenuUp]="true"
       (submitted)="onComposerSubmitted($event)"
-      (spoken)="spoken.emit($event)"
+      (voiceRequested)="closePlus(); voice.start()"
       (plusToggle)="togglePlus()"
       (plusDismissed)="closePlus()"
       (plusAction)="onComposerPlus($event)"
@@ -273,6 +285,7 @@
       (dictationConfirm)="confirmDictation()"
       (focused)="closePlus()"
     />
+    }
   </div>
   }
 </div>

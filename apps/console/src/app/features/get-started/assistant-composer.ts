@@ -83,7 +83,7 @@ export class AssistantComposer {
   readonly dictationStart = output<void>();
   readonly dictationCancel = output<void>();
   readonly dictationConfirm = output<void>();
-  readonly spoken = output<string>();
+  readonly voiceRequested = output<void>();
   readonly recentsClick = output<void>();
   readonly focused = output<void>();
   readonly blurred = output<void>();
@@ -118,7 +118,7 @@ export class AssistantComposer {
   );
 
   focus(): void {
-    queueMicrotask(() => this.inputRef()?.nativeElement.focus());
+    queueMicrotask(() => this.inputRef()?.nativeElement.focus({ preventScroll: true }));
   }
 
   onSubmit(event?: Event): void {

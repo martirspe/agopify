@@ -22,6 +22,6 @@
   }
 
   &:focus-visible:not(.ac__input--pointer-focus):not([data-pointer-focus]) {
-    background: var(--ds-color-surface-hover);
+    background: var(--chat-input-focus-background, var(--ds-color-surface-hover));
   }
 }

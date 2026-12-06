@@ -715,15 +715,13 @@ export class ConsoleShellLayout {
   openMobileAgo(trigger: HTMLButtonElement): void {
     this.mobileAgoTrigger = trigger;
     this.assistant.openPanel('full');
-    afterNextRender(() => {
-      this.element.nativeElement.querySelector<HTMLButtonElement>('#console-assistant-panel button[aria-label="Cerrar Ago"]')?.focus();
-    }, { injector: this.injector });
   }
 
   closeAgo(): void {
     const trigger = this.mobileAgoTrigger;
     this.mobileAgoTrigger = undefined;
     if (!trigger && this.hasAssistantFloat()) this.assistantClosedOn.set(this.currentUrl());
+    this.assistantPanel()?.stopVoice();
     this.assistant.close();
     if (trigger) afterNextRender(() => trigger.focus({ preventScroll: true }), { injector: this.injector });
   }

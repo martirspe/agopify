@@ -114,15 +114,16 @@ describe('inbox recovery and selection', () => {
     const voice: HTMLButtonElement = fixture.nativeElement.querySelector('button[aria-label="Hablar con Ago"]');
     voice.click();
     fixture.detectChanges();
-    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog[aria-label="Hablar con Ago"]');
-    const confirm = Array.from(dialog.querySelectorAll('button')).find(button => button.textContent?.includes('Enviar a Ago'))!;
+    const voiceControls: HTMLElement = fixture.nativeElement.querySelector('section[aria-label="Hablar con Ago"]');
+    expect(fixture.nativeElement.querySelector('dialog[aria-label="Hablar con Ago"]')).toBeNull();
+    const confirm = Array.from(voiceControls.querySelectorAll('button')).find(button => button.textContent?.includes('Enviar a Ago'))!;
     expect(confirm.disabled).toBe(true);
     recognize!({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'Ayúdame a organizar mis pedidos' } }] });
     fixture.detectChanges();
-    dialog.querySelector<HTMLButtonElement>('[aria-label="Pausar micrófono"]')!.click();
+    voiceControls.querySelector<HTMLButtonElement>('[aria-label="Pausar micrófono"]')!.click();
     fixture.detectChanges();
-    expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Micrófono en pausa');
-    expect(dialog.querySelector('[aria-label="Transcripción"]')?.textContent).toContain('Ayúdame a organizar mis pedidos');
+    expect(voiceControls.querySelector('[role="status"]')?.textContent).toContain('Micrófono en pausa');
+    expect(voiceControls.querySelector('[aria-label="Transcripción"]')?.textContent).toContain('Ayúdame a organizar mis pedidos');
     expect(assistant.inboxReply).not.toHaveBeenCalled();
     confirm.click();
     expect(assistant.inboxReply).toHaveBeenCalledWith(expect.objectContaining({

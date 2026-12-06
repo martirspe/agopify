@@ -257,6 +257,7 @@ export class StoreEditorPage {
   readonly refreshingFrame = signal(false);
   /** Same home-assistant dock panel as `/`. */
   readonly assistantOpen = signal(false);
+  readonly assistantVoiceRequested = signal(false);
   readonly assistantMode = signal<AssistantPanelMode>('dock');
   readonly assistantTitle = signal('Diseño de tu tienda');
   readonly assistantMessages = signal<AssistantPanelMessage[]>([]);
@@ -1395,10 +1396,22 @@ export class StoreEditorPage {
   }
 
   closeAssistant(): void {
+    this.assistantPanel()?.stopVoice();
     this.voicePlayback.stop();
+    this.assistantVoiceRequested.set(false);
     this.assistantOpen.set(false);
     this.assistantDrafting.set(false);
     this.assistantMode.set('dock');
+  }
+
+  openAssistantVoice(): void {
+    if (!this.view()?.aiText || this.aiPageBusy() || this.assistantDrafting()) return;
+    this.homePlusOpen.set(false);
+    if (!this.assistantOpen()) {
+      this.assistantMode.set('dock');
+      this.assistantOpen.set(true);
+    }
+    this.assistantVoiceRequested.set(true);
   }
 
   setAssistantMode(mode: AssistantPanelMode): void {
@@ -1518,15 +1531,15 @@ export class StoreEditorPage {
     this.submitPrompt();
   }
 
-  onFloatComposerSubmitted(text: string, speakReply = false): void {
+  onFloatComposerSubmitted(text: string): void {
     if (!this.view()?.aiText || this.aiPageBusy()) return;
     if (text.trim().length < 3) {
       this.aiPageError.set('Escribe qué quieres cambiar en tu tienda.');
       return;
     }
-    if (!speakReply) this.prompt.set('');
+    this.prompt.set('');
     this.homePlusOpen.set(false);
-    void this.openAssistantWith(text.trim(), 'rewrite', 'auto', speakReply);
+    void this.openAssistantWith(text.trim(), 'rewrite');
   }
 
   submitPrompt(event?: Event): void {
@@ -1543,12 +1556,12 @@ export class StoreEditorPage {
   }
 
   /** Opens the dock and routes an explicit page action or the selected block. */
-  private async openAssistantWith(text: string, mode: StorePageAiMode, scope: 'auto' | 'page' = 'auto', speakReply = false): Promise<void> {
+  private async openAssistantWith(text: string, mode: StorePageAiMode, scope: 'auto' | 'page' = 'auto'): Promise<void> {
     this.assistantOpen.set(true);
     this.assistantMode.set('dock');
     this.assistantTitle.set(text.slice(0, 72) || 'Diseño de tu tienda');
     queueMicrotask(() => this.assistantPanel()?.focusInput());
-    await this.runAssistantPrompt(text, mode, scope, speakReply);
+    await this.runAssistantPrompt(text, mode, scope);
   }
 
   private async runAssistantPrompt(text: string, mode: StorePageAiMode = 'rewrite', scope: 'auto' | 'page' = 'auto', speakReply = false): Promise<void> {

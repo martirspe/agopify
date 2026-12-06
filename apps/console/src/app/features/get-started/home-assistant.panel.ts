@@ -21,6 +21,7 @@ import { RouterLink } from '@angular/router';
 import { DsIconComponent } from '@agopify/ui';
 import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
 import { ASSISTANT_CHAT_MENU_ITEMS, AssistantComposer, type AssistantComposerPlusItem } from './assistant-composer';
+import { ChatVoiceButton } from './chat-voice-button';
 import type {
   AssistantConversation,
   AssistantConversationGroup,
@@ -40,7 +41,7 @@ export type {
 @Component({
   selector: 'app-home-assistant-panel',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, DsIconComponent, AssistantComposer],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, DsIconComponent, AssistantComposer, ChatVoiceButton],
   templateUrl: './home-assistant.panel.html',
   styleUrl: './home-assistant.panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,12 +69,14 @@ export class HomeAssistantPanel {
   readonly contextSheet = input(false);
   readonly drafting = input(false);
   readonly windowMotion = input<'direct' | 'after-composer' | null>(null);
+  readonly voiceRequested = input(false);
 
   readonly closed = output<void>();
   readonly modeChange = output<AssistantPanelMode>();
   readonly newChat = output<void>();
   readonly sent = output<string>();
   readonly spoken = output<string>();
+  readonly voiceFinished = output<void>();
   readonly plusAction = output<string>();
   readonly restoreConversation = output<AssistantConversation>();
 
@@ -94,6 +97,10 @@ export class HomeAssistantPanel {
   readonly dictationError = this.dictation.error;
 
   private readonly composer = viewChild(AssistantComposer);
+  private readonly chatTitle = viewChild<ElementRef<HTMLHeadingElement>>('chatTitle');
+  private readonly surface = viewChild<ElementRef<HTMLElement>>('surface');
+  private readonly voice = viewChild(ChatVoiceButton);
+  protected readonly voiceOpen = computed(() => this.voice()?.open() ?? false);
   private readonly recentButton = viewChild<ElementRef<HTMLButtonElement>>('recentButton');
   private readonly historyBack = viewChild<ElementRef<HTMLButtonElement>>('historyBack');
   private readonly contextClose = viewChild<ElementRef<HTMLButtonElement>>('contextClose');
@@ -106,6 +113,12 @@ export class HomeAssistantPanel {
   readonly conversationGroups = computed(() => groupConversations(this.conversations()));
 
   constructor() {
+    afterNextRender(() => {
+      const surface = this.surface()?.nativeElement;
+      const animation = surface?.ownerDocument.defaultView?.getComputedStyle(surface).animationName;
+      if (animation !== 'assistant-window-reveal') this.focusInputOnOpen();
+    });
+
     effect(() => {
       if (!this.contextContent()) untracked(() => void this.assistantStore.ensureLoaded());
     });
@@ -159,6 +172,7 @@ export class HomeAssistantPanel {
   }
 
   openHistory(): void {
+    this.stopVoice();
     this.memoryOpen.set(false);
     this.plusOpen.set(false);
     this.menuConversationId.set(null);
@@ -272,6 +286,26 @@ export class HomeAssistantPanel {
 
   focusInput(): void {
     this.composer()?.focus();
+  }
+
+  protected onWindowAnimationEnd(event: AnimationEvent): void {
+    if (event.target === event.currentTarget && event.animationName === 'assistant-window-reveal') {
+      this.focusInputOnOpen();
+    }
+  }
+
+  private focusInputOnOpen(): void {
+    const host = this.host.nativeElement;
+    if (!this.voiceRequested() && !host.contains(host.ownerDocument.activeElement)) this.focusInput();
+  }
+
+  stopVoice(): void {
+    if (this.voice()?.open()) this.voice()?.cancel();
+  }
+
+  onVoiceFinished(): void {
+    this.voiceFinished.emit();
+    afterNextRender(() => this.chatTitle()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
   }
 
   startDictation(): void {

@@ -133,7 +133,7 @@
           (dictationStart)="assistant.startDictation()"
           (dictationCancel)="assistant.cancelDictation()"
           (dictationConfirm)="assistant.confirmDictation()"
-          (spoken)="assistant.onVoiceSubmitted($event)"
+          (voiceRequested)="assistant.openVoice()"
           (dockToggle)="assistant.toggleDock()"
         />
       </div>
@@ -169,6 +169,7 @@
       [contextSheet]="assistantContextSheet()"
       [messages]="assistant.messages()"
       [drafting]="assistant.drafting()"
+      [voiceRequested]="assistant.voiceRequested()"
       (closed)="assistantContext() ? assistant.closeContext() : closeAgo()"
       (keydown.escape)="onAgoEscape($event)"
       (modeChange)="assistant.setMode($event)"
@@ -176,6 +177,7 @@
       (restoreConversation)="assistant.restoreConversation($event)"
       (sent)="assistant.onPanelSent($event)"
       (spoken)="assistant.onVoiceSubmitted($event)"
+      (voiceFinished)="assistant.voiceRequested.set(false)"
       (plusAction)="assistant.onPlus($event)"
     />
 </ng-template>
