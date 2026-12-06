@@ -5,6 +5,9 @@
   [class.assistant-panel--contextual]="contextContent()"
   [class.assistant-panel--sheet]="contextSheet()"
   [class.assistant-panel--history]="view() === 'history'"
+  [class.assistant-panel--after-composer]="windowMotion() === 'after-composer'"
+  [animate.enter]="windowMotion() ? 'assistant-window-enter' : ''"
+  [animate.leave]="windowMotion() ? 'assistant-window-leave' : ''"
 >
   @if (contextContent(); as content) {
     <header class="assistant-panel__header">

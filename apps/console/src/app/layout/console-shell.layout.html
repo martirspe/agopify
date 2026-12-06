@@ -105,6 +105,8 @@
 
     @if (showAssistantFloat()) {
       <div class="tw:console-assistant-float"
+        [class.console-assistant-returning]="returningAssistantFloat()"
+        (animationend)="finishAssistantFloatReturn($event)"
         animate.enter="console-overlay-enter" animate.leave="console-overlay-leave">
         <app-assistant-composer
           variant="floating"
@@ -113,7 +115,6 @@
           placeholder="Pregúntale a Ago"
           [value]="assistant.prompt()"
           (valueChange)="assistant.prompt.set($event)"
-          [docked]="assistant.open()"
           [busy]="assistant.drafting()"
           [dictating]="assistant.dictating()"
           [dictationSupported]="assistant.dictationSupported()"
@@ -124,7 +125,6 @@
           [generateApps]="assistant.generateApps()"
           [plusMenuUp]="true"
           [showDockToggle]="true"
-          [dockOpen]="assistant.open()"
           (submitted)="assistant.onComposerSubmitted($event)"
           (plusToggle)="assistant.togglePlus($event)"
           (plusDismissed)="assistant.plusOpen.set(false)"
@@ -163,6 +163,7 @@
     <app-home-assistant-panel
       [attr.id]="assistantContextSheet() ? null : 'console-assistant-panel'"
       [mode]="assistantContext() ? 'dock' : assistant.mode()"
+      [windowMotion]="assistantContext() ? null : hasAssistantFloat() && assistant.dockOpen() ? 'after-composer' : 'direct'"
       [title]="assistantContext() ? 'Ago' : assistant.title()"
       [contextContent]="assistantContext()?.content"
       [contextSheet]="assistantContextSheet()"

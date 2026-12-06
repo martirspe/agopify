@@ -67,6 +67,7 @@ export class HomeAssistantPanel {
   readonly contextContent = input<TemplateRef<unknown>>();
   readonly contextSheet = input(false);
   readonly drafting = input(false);
+  readonly windowMotion = input<'direct' | 'after-composer' | null>(null);
 
   readonly closed = output<void>();
   readonly modeChange = output<AssistantPanelMode>();

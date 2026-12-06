@@ -350,9 +350,12 @@ export class ConsoleShellLayout {
  * (no Expandir control; preference restored on leave).
  */
   readonly railCollapsed = computed(() => !!this.context() || this.navCollapsed());
-  readonly showAssistantFloat = computed(
-    () => !this.isHome() && !this.isMessages() && !this.assistant.fullOpen() && !(this.isPlans() && this.canReactivate()),
+  readonly hasAssistantFloat = computed(
+    () => !this.isHome() && !this.isMessages() && !(this.isPlans() && this.canReactivate()),
   );
+  readonly showAssistantFloat = computed(() => this.hasAssistantFloat() && !this.assistant.open());
+  private readonly assistantClosedOn = signal<string | null>(null);
+  readonly returningAssistantFloat = computed(() => this.assistantClosedOn() === this.currentUrl());
   /**
    * Full-panel left inset: condensed rail, or rail + context sidebar when settings/store is open.
    * Matches Shopify Sidekick fullscreen (sidebar stays visible).
@@ -720,8 +723,15 @@ export class ConsoleShellLayout {
   closeAgo(): void {
     const trigger = this.mobileAgoTrigger;
     this.mobileAgoTrigger = undefined;
+    if (!trigger && this.hasAssistantFloat()) this.assistantClosedOn.set(this.currentUrl());
     this.assistant.close();
     if (trigger) afterNextRender(() => trigger.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  finishAssistantFloatReturn(event: AnimationEvent): void {
+    if (event.target === event.currentTarget && event.animationName === 'console-overlay-reveal') {
+      this.assistantClosedOn.set(null);
+    }
   }
 
   onAgoEscape(event: Event): void {

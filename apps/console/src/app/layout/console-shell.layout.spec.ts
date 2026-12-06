@@ -65,6 +65,27 @@ afterEach(() => {
 });
 
 describe('console navigation', () => {
+  it('removes the floating composer when its dock opens and restores it when the dock closes', async () => {
+    const { fixture } = await setup();
+    const root: HTMLElement = fixture.nativeElement;
+    const composer = () => root.querySelector('#console-assistant-float-input');
+    const open = root.querySelector<HTMLButtonElement>('button[aria-label="Abrir panel del asistente"]')!;
+
+    expect(composer()).not.toBeNull();
+    open.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(composer()).toBeNull();
+    expect(root.querySelector('.assistant-panel--after-composer')).not.toBeNull();
+
+    root.querySelector<HTMLButtonElement>('button[aria-label="Cerrar Ago"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(composer()).not.toBeNull();
+    expect(root.querySelector('.assistant-panel--after-composer')).toBeNull();
+    expect(composer()?.closest('.console-assistant-returning')).not.toBeNull();
+  });
+
   it('opens the existing command palette from the mobile dock', async () => {
     const { fixture } = await setup();
     const root: HTMLElement = fixture.nativeElement;

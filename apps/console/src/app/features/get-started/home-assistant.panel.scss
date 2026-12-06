@@ -20,7 +20,26 @@
   border-radius: var(--ds-console-frame-radius) var(--ds-console-frame-radius) 0 0;
 }
 
+.assistant-window-leave {
+  interactivity: inert;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .assistant-window-enter {
+    animation: assistant-window-reveal var(--ds-console-assistant-panel-duration) cubic-bezier(0.2, 0.8, 0, 1) both;
+  }
+
+  .assistant-window-leave {
+    animation: assistant-window-hide var(--ds-console-assistant-panel-duration) cubic-bezier(0.2, 0.8, 0, 1) both;
+  }
+
+  @media (width >= 56.25rem) {
+    .assistant-window-enter.assistant-panel--after-composer {
+      --assistant-window-entry-visibility: hidden;
+      animation-delay: var(--ds-console-overlay-exit-duration);
+    }
+  }
+
   .assistant-panel--contextual {
     --assistant-enter-x: var(--ds-space-2);
     animation: assistant-panel-enter var(--ds-motion-base) var(--ds-ease-out);
@@ -29,6 +48,26 @@
   .assistant-panel--sheet {
     --assistant-enter-x: 0px;
     --assistant-enter-y: var(--ds-space-3);
+  }
+}
+
+@keyframes assistant-window-reveal {
+  from {
+    visibility: var(--assistant-window-entry-visibility, visible);
+    opacity: 0;
+    scale: 0.975;
+    filter: blur(1px);
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes assistant-window-hide {
+  to {
+    opacity: 0;
+    scale: 0.975;
+    filter: blur(1px);
   }
 }
 

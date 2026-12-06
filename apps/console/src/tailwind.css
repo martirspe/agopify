@@ -870,17 +870,16 @@
 
 /*
   Global assistant composer centered at the bottom of the console frame.
-  Hidden on Inicio (hero composer owns that surface) and in full-panel mode.
+  Hidden on Inicio (hero composer owns that surface) and while Ago is open.
 */
 @utility console-assistant-float {
+  --ds-console-overlay-translate: var(--ds-space-4);
   position: absolute;
   z-index: 25;
-  left: 50%;
+  inset-inline: var(--ds-space-3);
   inset-block-end: var(--ds-console-assistant-float-offset, var(--ds-space-4));
   display: flex;
   justify-content: center;
-  width: calc(100% - 2 * var(--ds-space-3));
-  transform: translateX(-50%);
   pointer-events: none;
   & > * {
     pointer-events: auto;
@@ -889,20 +888,40 @@
   @media (width < 56.25rem) { display: none; }
 }
 
+app-console-workspace {
+  --ds-console-overlay-exit-duration: 250ms;
+  --ds-console-assistant-panel-duration: 250ms;
+}
+
+@media (width >= 56.25rem) and (prefers-reduced-motion: no-preference) {
+  app-console-workspace:has(.assistant-window-enter.assistant-panel--after-composer) [data-assistant-dock] {
+    transition-delay: var(--ds-console-overlay-exit-duration);
+  }
+}
+
 .console-overlay-enter {
   animation: console-overlay-reveal 100ms cubic-bezier(0.19, 0.91, 0.38, 1) both;
 }
 
+.console-assistant-returning.console-overlay-enter {
+  --ds-console-overlay-entry-visibility: hidden;
+  animation-delay: var(--ds-console-assistant-panel-duration);
+}
+
 .console-overlay-leave {
   interactivity: inert;
-  animation: console-overlay-hide 250ms cubic-bezier(0.19, 0.91, 0.38, 1) both;
+  animation: console-overlay-hide var(--ds-console-overlay-exit-duration, 250ms) cubic-bezier(0.19, 0.91, 0.38, 1) both;
 }
 
 @keyframes console-overlay-reveal {
   from {
+    visibility: var(--ds-console-overlay-entry-visibility, visible);
     opacity: 0;
     translate: 0 var(--ds-console-overlay-translate, calc(100% + var(--ds-space-4)));
     scale: 0.75;
+  }
+  to {
+    visibility: visible;
   }
 }
 

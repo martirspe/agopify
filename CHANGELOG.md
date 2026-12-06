@@ -4,7 +4,9 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
-- El dock de guardado de Productos y la barra flotante de Ago se animan al aparecer y ocultarse, con soporte para la preferencia de movimiento reducido.
+- Al abrir Ago desde su barra flotante, la barra baja antes de que aparezca el panel lateral y el espacio de trabajo se ajusta con la entrada del panel. Al cerrarlo, la barra reaparece después de que termine la salida del panel.
+
+- El dock de guardado de Productos y la barra flotante de Ago se animan al aparecer y ocultarse. La barra de Ago se retira al abrir el chat lateral y vuelve al cerrarlo. Ambas superficies respetan la preferencia de movimiento reducido.
 
 - El editor de Productos mantiene compacta la columna lateral en escritorio y unifica el ancho de los desplegables de Colecciones y Etiquetas.
 
