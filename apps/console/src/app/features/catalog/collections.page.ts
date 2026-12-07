@@ -3,11 +3,7 @@ import {
   DsCatalogFilterPanelComponent,
   DsCatalogIndexComponent,
   DsCatalogIndexControlsComponent,
-  DsCatalogIndexEntryDirective,
-  DsCatalogIndexHeadingComponent,
-  DsCatalogIndexListComponent,
   DsCatalogIndexQueryDirective,
-  DsCatalogIndexRowComponent,
   DsCatalogIndexSearchComponent,
   DsCatalogIndexSelectorComponent,
   DsCatalogIndexThumbnailComponent,
@@ -25,7 +21,10 @@ import {
 import { CatalogApiService, type CollectionDto, type ProductDto } from '../../core/api/catalog-api.service';
 import { CatalogColumnControlsComponent } from '../../shared/catalog-column-controls.component';
 import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
+import { downloadCsv } from '../../shared/csv-download';
 import { resizeImage } from '../../core/media/resize-image';
+
+type CollectionColumn = 'imagen' | 'productos' | 'condiciones' | 'canales';
 
 @Component({
   imports: [
@@ -34,11 +33,7 @@ import { resizeImage } from '../../core/media/resize-image';
     DsCatalogFilterPanelComponent,
     DsCatalogIndexComponent,
     DsCatalogIndexControlsComponent,
-    DsCatalogIndexEntryDirective,
-    DsCatalogIndexHeadingComponent,
-    DsCatalogIndexListComponent,
     DsCatalogIndexQueryDirective,
-    DsCatalogIndexRowComponent,
     DsCatalogIndexSearchComponent,
     DsCatalogIndexSelectorComponent,
     DsCatalogIndexThumbnailComponent,
@@ -65,9 +60,9 @@ export class CollectionsPage {
   readonly query = computed(() => this.params().get('q') ?? '');
   readonly filterPanelOpen = signal(false);
   readonly filters = [
-    { value: 'all', label: 'Todas' },
-    { value: 'published', label: 'Publicadas' },
-    { value: 'hidden', label: 'Ocultas' },
+    { value: 'all', label: 'Todas', icon: 'list' as const },
+    { value: 'published', label: 'Publicadas', icon: 'eye' as const },
+    { value: 'hidden', label: 'Ocultas', icon: 'eyeOff' as const },
   ];
   readonly filterLabel = computed(() => this.filters.find(option => option.value === this.filter())?.label);
   readonly filter = computed(() => {
@@ -80,19 +75,23 @@ export class CollectionsPage {
   readonly filterOptions = computed(() => this.filters.map(option => ({
     ...option,
     selected: option.value === this.filter(),
+    count: option.value === 'all'
+      ? this.rows().length
+      : this.rows().filter(row => row.isPublished === (option.value === 'published')).length,
   })));
-  readonly descending = signal(false);
-  readonly showImage = signal(true);
-  readonly showCount = signal(true);
-  readonly showStore = signal(true);
+  readonly descending = computed(() => this.params().get('orden') === 'desc');
   readonly viewColumns = [
-    { id: 'imagen', label: 'Imagen', visible: this.showImage },
-    { id: 'productos', label: 'Productos', visible: this.showCount },
-    { id: 'tienda', label: 'Tienda', visible: this.showStore },
+    { id: 'imagen', label: 'Imagen' },
+    { id: 'productos', label: 'Productos' },
+    { id: 'condiciones', label: 'Condiciones' },
+    { id: 'canales', label: 'Canales de venta' },
   ];
+  readonly hiddenColumns = computed(() => new Set((this.params().get('ocultar') ?? '')
+    .split(',').filter((value): value is CollectionColumn => this.viewColumns.some(column => column.id === value))));
   readonly orderedColumns = computed(() => orderCatalogColumns(this.viewColumns, this.params().get('columnas')));
-  readonly columnControls = computed(() => this.orderedColumns().map(({ id, label, visible }) => ({ id, label, shown: visible() })));
-  readonly visibleColumns = computed(() => this.orderedColumns().filter(column => column.visible()));
+  readonly hasColumnOrder = computed(() => this.orderedColumns().some((column, index) => column.id !== this.viewColumns[index]?.id));
+  readonly columnControls = computed(() => this.orderedColumns().map(({ id, label }) => ({ id, label, shown: this.columnVisible(id) })));
+  readonly visibleColumns = computed(() => this.orderedColumns().filter(column => this.columnVisible(column.id)));
   readonly confirmingDelete = signal(false);
   readonly ids = signal<string[]>([]);
   readonly candidate = signal('');
@@ -125,8 +124,51 @@ export class CollectionsPage {
     });
   }
 
+  columnVisible(id: string): boolean {
+    return !this.hiddenColumns().has(id as CollectionColumn);
+  }
+
   toggleColumn(id: string): void {
-    this.viewColumns.find(column => column.id === id)?.visible.update(shown => !shown);
+    if (!this.viewColumns.some(column => column.id === id)) return;
+    const hidden = new Set(this.hiddenColumns());
+    if (hidden.has(id as CollectionColumn)) hidden.delete(id as CollectionColumn);
+    else hidden.add(id as CollectionColumn);
+    const value = this.viewColumns.filter(column => hidden.has(column.id as CollectionColumn)).map(column => column.id).join(',');
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { ocultar: value || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  toggleSort(): void {
+    this.setDirection(this.descending() ? 'asc' : 'desc');
+  }
+
+  resetView(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { orden: null, ocultar: null, columnas: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  setDirection(value: string): void {
+    if (value !== 'asc' && value !== 'desc') return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { orden: value === 'asc' ? null : value },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  exportCsv(): void {
+    downloadCsv('colecciones-agopify.csv', ['Título', 'URL', 'Descripción', 'Productos', 'Condiciones', 'Canales de venta'],
+      this.visible().map(row => [row.title, row.handle, row.description, row._count?.products ?? 0,
+        'Selección manual', row.isPublished ? 'Tienda online' : 'No publicada']));
   }
 
   setStatus(value: string): void {

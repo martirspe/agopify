@@ -67,14 +67,14 @@ it('reorders the collections heading and cells with the shared column grip', asy
   const root = harness.routeNativeElement!;
   root.querySelector<HTMLButtonElement>('button[aria-controls="collections-index-columns"]')!.click();
   harness.detectChanges();
-  root.querySelector<HTMLButtonElement>('button[aria-label="Mover Tienda"]')!
+  root.querySelector<HTMLButtonElement>('button[aria-label="Mover Canales de venta"]')!
     .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
   await harness.fixture.whenStable();
   harness.detectChanges();
 
-  expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['columnas']).toBe('imagen,tienda,productos');
-  const heading = root.querySelector('[dsCatalogIndexHeading] .console-collections-grid')!;
-  expect(Array.from(heading.querySelectorAll('span'), cell => cell.textContent.trim())).toEqual(['Imagen', 'Tienda', 'Productos']);
-  const entry = root.querySelector('[dsCatalogIndexEntry]')!;
-  expect(Array.from(entry.children).slice(-2).map(cell => cell.textContent.trim())).toEqual(['Publicada', '4']);
+  expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['columnas']).toBe('imagen,productos,canales,condiciones');
+  const heading = Array.from(root.querySelectorAll('table thead th'), cell => cell.textContent.trim()).filter(Boolean);
+  expect(heading).toEqual(['Imagen', 'Título', 'Productos', 'Canales de venta', 'Condiciones']);
+  const entry = root.querySelector('table tbody tr')!;
+  expect(Array.from(entry.children).slice(-3).map(cell => cell.textContent.trim())).toEqual(['4', 'Tienda online', 'Selección manual']);
 });

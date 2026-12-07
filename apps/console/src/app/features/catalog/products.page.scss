@@ -806,24 +806,8 @@ ds-button.catalog-set__remove {
 
 }
 
-.products-index {
-  container: products-index / inline-size;
-}
-
 .products-view-name {
   max-inline-size: min(24cqi, 11rem);
-}
-
-.catalog-index-filters:has(ds-catalog-filter-panel) {
-  z-index: var(--ds-z-sticky);
-}
-
-.catalog-index-filters .console-catalog-filter-field {
-  min-inline-size: 0;
-
-  ds-catalog-filter-panel {
-    inline-size: 20rem;
-  }
 }
 
 .products-table {
@@ -872,13 +856,6 @@ ds-button.catalog-set__remove {
 }
 
 @container products-index (width < 40rem) {
-  .catalog-index-filters .console-catalog-filter-field {
-    ds-catalog-filter-panel {
-      inset-inline-start: calc(-1 * var(--ds-space-6));
-      max-inline-size: 62cqi;
-    }
-  }
-
   .products-selection-bar {
     justify-content: space-between;
   }

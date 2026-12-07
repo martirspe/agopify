@@ -67,15 +67,23 @@ export class OrdersService {
       status?: OrderStatus;
       tab?: 'new' | 'all';
       q?: string;
+      scope?: 'orders' | 'drafts' | 'abandoned';
     },
   ) {
     const where: Prisma.OrderWhereInput = { tenantId };
 
-    if (filters.tab === 'new') {
-      where.status = { in: ['DRAFT', 'PENDING_PAYMENT', 'PAID'] };
+    if (filters.scope === 'drafts') {
+      where.status = 'DRAFT';
+    } else if (filters.scope === 'abandoned') {
+      where.channel = 'WEB';
+      where.status = 'CANCELLED';
+      where.paymentState = 'expired';
+    } else if (filters.tab === 'new') {
+      where.status = { in: filters.scope === 'orders' ? ['PENDING_PAYMENT', 'PAID'] : ['DRAFT', 'PENDING_PAYMENT', 'PAID'] };
     } else if (filters.status) {
       where.status = filters.status;
     }
+    if (filters.scope === 'orders') where.NOT = { status: 'DRAFT' };
 
     if (filters.q) {
       where.OR = [
@@ -142,6 +150,9 @@ export class OrdersService {
 
     const fulfillment = new Map<string, Prisma.InputJsonObject>();
     for (const item of dto.items) {
+      if (item.customItem && (item.productId || item.variantId || (!item.customItem.physical && item.customItem.weightGrams != null))) {
+        throw new BadRequestException('Los datos del artículo personalizado no coinciden con la línea del pedido.');
+      }
       if (item.productId) {
         const product = await this.prisma.product.findFirst({
           where: { id: item.productId, tenantId },
@@ -165,7 +176,13 @@ export class OrdersService {
     const currency = dto.currency ?? tenant.currency;
     const items = dto.items.map((item) => ({
       productId: item.productId,
-      fulfillment: item.productId ? fulfillment.get(item.productId) : undefined,
+      fulfillment: item.customItem ? {
+        customItem: {
+          taxable: item.customItem.taxable,
+          physical: item.customItem.physical,
+          ...(item.customItem.weightGrams != null ? { weightGrams: item.customItem.weightGrams } : {}),
+        },
+      } : item.productId ? fulfillment.get(item.productId) : undefined,
       variantId: item.variantId,
       title: item.title,
       quantity: item.quantity,

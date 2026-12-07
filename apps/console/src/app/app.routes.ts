@@ -124,6 +124,19 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'orders/drafts/new', title: 'Crear pedido — Agopify',
+        data: { orderScope: 'drafts', createDraft: true },
+        loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
+      },
+      {
+        path: 'orders/drafts', title: 'Borradores — Agopify', data: { orderScope: 'drafts' },
+        loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
+      },
+      {
+        path: 'orders/abandoned', title: 'Pedidos abandonados — Agopify', data: { orderScope: 'abandoned' },
+        loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
+      },
+      {
         path: 'orders', title: 'Pedidos — Agopify',
         loadComponent: () =>
           import('./features/orders/orders.page').then((m) => m.OrdersPage),

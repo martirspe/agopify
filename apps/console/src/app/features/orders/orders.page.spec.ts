@@ -2,15 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { OrdersApiService, type OrderDto } from '../../core/api/orders-api.service';
+import { OrdersApiService, type OrderDto, type OrderListScope } from '../../core/api/orders-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
+import { TenantsApiService } from '../../core/api/tenants-api.service';
 import { OrdersPage } from './orders.page';
 import { readOrderList } from './order-list';
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   TestBed.configureTestingModule({
-    providers: [{ provide: AuthApiService, useValue: { isManager: () => true } }],
+    providers: [
+      { provide: AuthApiService, useValue: { isManager: () => true } },
+      { provide: TenantsApiService, useValue: { getMe: async () => ({ currency: 'PEN' }) } },
+    ],
   });
 });
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
@@ -47,12 +51,12 @@ describe('order list UX', () => {
     items: [], payments: [], conversation: null,
   });
 
-  async function setup(initial: Record<string, string> = {}, data: OrderDto[] = []) {
+  async function setup(initial: Record<string, string> = {}, data: OrderDto[] = [], scope?: OrderListScope, createDraft = false) {
     const params = new BehaviorSubject(convertToParamMap(initial));
     const api = { getPaymentProvider: async () => ({ mockMode: true }), listProducts: async () => [], list: vi.fn(async () => data),
       get: vi.fn(async (id: string): Promise<OrderDto> => ({ ...order('PAID'), id, trackingCode: 'TRACK-123' })), create: vi.fn(async () => order('DRAFT')) };
     TestBed.configureTestingModule({ imports: [OrdersPage], providers: [provideRouter([]),
-      { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: convertToParamMap(initial) } } },
+      { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: convertToParamMap(initial), data: { orderScope: scope, createDraft } } } },
       { provide: OrdersApiService, useValue: api },
     ] });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -62,6 +66,116 @@ describe('order list UX', () => {
     return { fixture, page: fixture.componentInstance, api, params, navigate };
   }
 
+  it.each([undefined, 'drafts' as const])('opens the same draft editor from the %s list', async scope => {
+    const { fixture, navigate } = await setup({}, [], scope);
+    const empty = fixture.nativeElement.querySelector('ds-empty-state') as HTMLElement;
+    Array.from(empty.querySelectorAll('button')).find(button => button.textContent?.includes('Crear pedido'))!.click();
+    expect(navigate).toHaveBeenCalledWith(['/orders/drafts/new']);
+  });
+
+  it('searches abandoned checkouts without applying general order filters or offering creation', async () => {
+    const { fixture, api } = await setup({ q: 'prueba', estado: 'PAID', vista: 'kanban' }, [
+      { ...order('CANCELLED'), paymentState: 'expired' },
+    ], 'abandoned');
+    expect(api.list).toHaveBeenCalledWith({ scope: 'abandoned', q: 'prueba' });
+    expect(fixture.nativeElement.querySelector('header ds-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('table').textContent).toContain('Pago vencido');
+  });
+
+  it('reuses matching customer details and applies manual edits only when confirmed', async () => {
+    const known = { ...order('PAID'), customerName: 'Cliente de prueba', customerPhone: '5550100' };
+    const { page, api } = await setup({}, [known, { ...known, id: 'repeated-order' }], 'drafts', true);
+    page.searchContacts('Cliente');
+    await vi.waitFor(() => expect(page.contactResults()).toHaveLength(1));
+    expect(api.list).toHaveBeenCalledWith({ tab: 'all', q: 'Cliente' });
+    page.selectContact(page.contactResults()[0]);
+    page.openContactForm();
+    page.contactForm.controls.name.setValue('Nombre editado');
+    expect(page.contactLabel()).toBe('Cliente de prueba');
+    page.selectContact(page.contactForm.getRawValue());
+    expect(page.contactLabel()).toBe('Nombre editado');
+    expect(page.draftPending()).toBe(true);
+  });
+
+  it('combines selected catalog products and a custom item in the order currency', async () => {
+    const { page, api } = await setup({}, [], 'drafts', true);
+    page.products.set([
+      { id: 'first', name: 'Cuaderno', basePriceCents: 900, currency: 'PEN', isAvailable: true },
+      { id: 'second', name: 'Libro', basePriceCents: 1200, currency: 'PEN', isAvailable: true },
+    ]);
+    page.openProductPicker();
+    page.pickProduct('first', true);
+    page.pickProduct('second', true);
+    page.addPickedProducts();
+    await page.openCustomItem();
+    page.customForm.patchValue({ title: 'Artículo adicional', price: '2,50', quantity: 2, weight: '0,25' });
+    page.addCustomItem();
+    expect(page.createSummary()).toEqual({ totalCents: 2600, currency: 'PEN' });
+    await page.createOrder();
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      currency: 'PEN',
+      items: [
+        { productId: 'first', title: 'Cuaderno', unitCents: 900, quantity: 1 },
+        { productId: 'second', title: 'Libro', unitCents: 1200, quantity: 1 },
+        { title: 'Artículo adicional', unitCents: 250, quantity: 2, customItem: { taxable: true, physical: true, weightGrams: 250 } },
+      ],
+    }));
+  });
+
+  it('keeps selected products when searching or filtering the picker', async () => {
+    const { page } = await setup({}, [], 'drafts', true);
+    page.products.set([
+      { id: 'first', name: 'Cuaderno', sku: 'CUA', categories: ['Papelería'], basePriceCents: 900, currency: 'PEN', isAvailable: true },
+      { id: 'second', name: 'Libro', sku: 'LIB', categories: ['Lectura'], basePriceCents: 1200, currency: 'PEN', isAvailable: true },
+    ]);
+    page.openProductPicker();
+    page.pickProduct('first', true);
+    page.productSearchBy.set('sku');
+    page.productQuery.set('LIB');
+    expect(page.pickerProducts().map(product => product.id)).toEqual(['second']);
+    page.setPickerFilter('categories');
+    page.pickerFilterValue.set('Papelería');
+    expect(page.pickerProducts()).toEqual([]);
+    page.onlyPicked.set(true);
+    expect(page.pickerProducts().map(product => product.id)).toEqual(['first']);
+  });
+
+  it('omits the weight of a nonphysical custom line and keeps its tax choice', async () => {
+    const { page } = await setup({}, [], 'drafts', true);
+    await page.openCustomItem();
+    page.customForm.patchValue({ title: 'Artículo sin envío', price: '10', taxable: false, weight: '1,5' });
+    expect(page.customWeightGrams()).toBe(1500);
+    page.customForm.controls.physical.setValue(false);
+    page.addCustomItem();
+    expect(page.createForm.controls.items.at(0).controls.customItem.value).toEqual({ taxable: false, physical: false });
+  });
+
+  it('shows added products as locked when reopening and preserves the edited unit price', async () => {
+    const { page, fixture, api } = await setup({}, [], 'drafts', true);
+    page.products.set([{ id: 'first', name: 'Cuaderno', basePriceCents: 900, currency: 'PEN', isAvailable: true }]);
+    page.openProductPicker();
+    page.pickProduct('first', true);
+    page.addPickedProducts();
+    page.openProductPicker();
+    fixture.detectChanges();
+    const checkbox = fixture.nativeElement.querySelector('dialog input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.disabled).toBe(true);
+    expect(page.pickerSelectionCount()).toBe(1);
+    expect(page.canAddPicked()).toBe(false);
+    page.pickProduct('first', true);
+    page.addPickedProducts();
+    expect(page.createForm.controls.items.length).toBe(1);
+
+    page.openLinePrice(900);
+    page.linePrice.setValue('7,25');
+    page.applyLinePrice(0);
+    expect(page.createSummary()?.totalCents).toBe(725);
+    await page.createOrder();
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({
+      items: [{ productId: 'first', title: 'Cuaderno', unitCents: 725, quantity: 1 }],
+    }));
+  });
 
   it('offers the order history when there are completed orders but no pending ones', async () => {
     const { page, fixture, api, navigate } = await setup();
@@ -153,7 +267,7 @@ describe('order list UX', () => {
 
   it('restores search, status and board from the URL and keeps cancelled orders visible', async () => {
     const { page, fixture, api } = await setup({ pestana: 'todos', vista: 'kanban', estado: 'CANCELLED', q: 'prueba' }, [order('CANCELLED')]);
-    expect(api.list).toHaveBeenCalledWith({ tab: 'all', status: 'CANCELLED', q: 'prueba' });
+    expect(api.list).toHaveBeenCalledWith({ scope: 'orders', tab: 'all', status: 'CANCELLED', q: 'prueba' });
     expect(page.kanbanBoard()).toMatchObject([{ id: 'CANCELLED', orders: [{ id: 'test-order' }] }]);
     expect(fixture.nativeElement.textContent).toContain('Cliente de prueba');
     expect(page.summary().total).toBe(1);
@@ -167,7 +281,7 @@ describe('order list UX', () => {
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, estado: null }, queryParamsHandling: 'merge' }));
     params.next(convertToParamMap({ pestana: 'todos' }));
     await fixture.whenStable(); fixture.detectChanges();
-    expect(api.list).toHaveBeenLastCalledWith({ tab: 'all', q: undefined, status: undefined });
+    expect(api.list).toHaveBeenLastCalledWith({ scope: 'orders', tab: 'all', q: undefined, status: undefined });
     expect(fixture.nativeElement.textContent).toContain('Aún no hay pedidos');
   });
 
@@ -217,36 +331,37 @@ describe('order list UX', () => {
   });
 
   it('updates the product subtotal and prevents submitting fractional or missing quantities', async () => {
-    const { page, fixture, api } = await setup();
+    const { page, fixture, api } = await setup({}, [], 'drafts', true);
     page.products.set([{ id: 'product', name: 'Producto de prueba', basePriceCents: 1250, currency: 'PEN', isAvailable: true }]);
-    page.errorMessage.set('Mensaje anterior'); page.openCreate(); fixture.detectChanges();
+    page.openProductPicker(); page.pickProduct('product', true); page.addPickedProducts(); fixture.detectChanges();
     expect(page.errorMessage()).toBeNull();
-    page.createForm.controls.quantity.setValue(3);
-    expect(page.createSummary()).toMatchObject({ totalCents: 3750, quantity: 3 });
+    page.createForm.controls.items.at(0).controls.quantity.setValue(3);
+    expect(page.createSummary()).toMatchObject({ totalCents: 3750 });
     for (const quantity of [0, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
-      page.createForm.controls.quantity.setValue(quantity); fixture.detectChanges();
+      page.createForm.controls.items.at(0).controls.quantity.setValue(quantity); fixture.detectChanges();
       (fixture.nativeElement.querySelector('ds-button[type="submit"] button') as HTMLButtonElement).click();
       await fixture.whenStable(); fixture.detectChanges();
       expect(page.createSummary()).toBeNull();
-      expect(fixture.nativeElement.querySelector('#order-quantity-error').textContent).toContain('cantidad entera');
+      expect(fixture.nativeElement.querySelector('#order-quantity-error-0').textContent).toContain('cantidad entera');
       expect(api.create).not.toHaveBeenCalled();
     }
-    page.createForm.controls.quantity.setValue(2); fixture.detectChanges();
+    page.createForm.controls.items.at(0).controls.quantity.setValue(2); fixture.detectChanges();
     expect(page.createForm.valid).toBe(true);
     expect(page.errorMessage()).toBeNull();
-    expect(fixture.nativeElement.querySelector('#order-quantity-error')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#order-quantity-error-0')).toBeNull();
     expect(page.createSummary()?.totalCents).toBe(2500);
   });
 
-  it('submits a valid order from the dialog button instead of cancelling the submit event', async () => {
-    const { page, fixture, api } = await setup();
+  it('submits a valid order from the editor button instead of cancelling the submit event', async () => {
+    const { page, fixture, api, navigate } = await setup({}, [], 'drafts', true);
     page.products.set([{ id: 'product', name: 'Producto de prueba', basePriceCents: 1250, currency: 'PEN', isAvailable: true }]);
-    page.openCreate(); page.createForm.patchValue({ quantity: 2, createPaymentLink: false }); fixture.detectChanges();
+    page.openProductPicker(); page.pickProduct('product', true); page.addPickedProducts();
+    page.createForm.controls.items.at(0).controls.quantity.setValue(2);
+    fixture.detectChanges();
     (fixture.nativeElement.querySelector('ds-button[type="submit"] button') as HTMLButtonElement).click();
     await fixture.whenStable(); fixture.detectChanges();
     expect(api.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ createPaymentLink: false, items: [{ productId: 'product', title: 'Producto de prueba', quantity: 2, unitCents: 1250 }] }));
-    expect(page.createOpen()).toBe(false);
-    expect(page.selected()?.status).toBe('DRAFT');
+    expect(navigate).toHaveBeenCalledWith(['/orders/drafts'], { queryParams: { orderId: 'test-order' }, replaceUrl: true });
   });
 
   it('does not offer a new charge for cancelled or already-paid orders', async () => {

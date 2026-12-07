@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { ProductMediaDto } from './catalog-api.service';
 
 export type OrderStatus =
   | 'DRAFT'
@@ -12,7 +13,15 @@ export type OrderStatus =
   | 'COMPLETED'
   | 'CANCELLED';
 
+export type OrderListScope = 'orders' | 'drafts' | 'abandoned';
+
 export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
+
+export type CustomOrderItem = {
+  taxable: boolean;
+  physical: boolean;
+  weightGrams?: number;
+};
 
 export type OrderItemDto = {
   id: string;
@@ -23,6 +32,7 @@ export type OrderItemDto = {
   unitCents: number;
   totalCents: number;
   product: { kind: 'PRODUCT' | 'SERVICE' } | null;
+  fulfillment?: { customItem?: CustomOrderItem } | null;
 };
 
 export type PaymentDto = {
@@ -85,6 +95,7 @@ export type CreateOrderPayload = {
     title: string;
     quantity: number;
     unitCents: number;
+    customItem?: CustomOrderItem;
   }>;
   createPaymentLink?: boolean;
   sendLinkToChat?: boolean;
@@ -96,17 +107,25 @@ export type ProductOption = {
   basePriceCents: number;
   currency: string;
   isAvailable: boolean;
+  sku?: string | null;
+  stockQty?: number | null;
+  stockUnlimited?: boolean;
+  categories?: string[];
+  tags?: string[];
+  vendor?: string | null;
+  media?: ProductMediaDto[];
 };
 
 @Injectable({ providedIn: 'root' })
 export class OrdersApiService {
   private readonly http = inject(HttpClient);
 
-  list(filters?: { status?: OrderStatus; tab?: 'new' | 'all'; q?: string }) {
+  list(filters?: { status?: OrderStatus; tab?: 'new' | 'all'; q?: string; scope?: OrderListScope }) {
     let params = new HttpParams();
     if (filters?.status) params = params.set('status', filters.status);
     if (filters?.tab) params = params.set('tab', filters.tab);
     if (filters?.q) params = params.set('q', filters.q);
+    if (filters?.scope) params = params.set('scope', filters.scope);
     return firstValueFrom(
       this.http.get<OrderDto[]>(`${environment.apiBaseUrl}/orders`, { params }),
     );

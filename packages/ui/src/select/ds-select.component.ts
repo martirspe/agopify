@@ -1,7 +1,8 @@
 import { afterEveryRender, afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, ViewEncapsulation } from '@angular/core';
 import { DsIconComponent } from '../icon/ds-icon.component';
+import { DS_ICONS } from '../icon/ds-icons';
 
-interface SelectOption { label: string; description: string; disabled: boolean; selected: boolean; group: string }
+interface SelectOption { label: string; description: string; disabled: boolean; selected: boolean; group: string; icon?: keyof typeof DS_ICONS }
 let nextSelectId = 0;
 
 /** Enhances a projected single-select without replacing Angular's native value accessor. */
@@ -48,7 +49,7 @@ export class DsSelectComponent {
       const media = win.matchMedia('(max-width: 47.5rem), (hover: none), (pointer: coarse)');
       const adapt = () => {
         this.close();
-        const enhance = (!media.matches || Boolean(select.querySelector('option[data-description]'))) && typeof select.showPopover === 'function';
+        const enhance = (!media.matches || Boolean(select.querySelector('option[data-description], option[data-icon]'))) && typeof select.showPopover === 'function';
         this.enhanced.set(enhance);
         if (enhance) { select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); }
         else {
@@ -93,6 +94,7 @@ export class DsSelectComponent {
     if (!native) return;
     const options = Array.from(native.options, option => ({
       label: option.text, description: option.dataset['description'] ?? '', selected: option.selected,
+      icon: Object.hasOwn(DS_ICONS, option.dataset['icon'] ?? '') ? option.dataset['icon'] as keyof typeof DS_ICONS : undefined,
       disabled: option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled),
       group: option.parentElement instanceof HTMLOptGroupElement ? option.parentElement.label : '',
     }));

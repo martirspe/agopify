@@ -133,6 +133,39 @@ describe('Storefront tenant isolation (e2e)', () => {
     expect(list.total).toBe(1);
   });
 
+  it('lists only tenant-owned drafts and expired web checkouts in their respective views', async () => {
+    const orders = app.get(OrdersService);
+    const draft = await prisma.order.create({ data: { tenantId: tenantAId, status: 'DRAFT' } });
+    const expiredWeb = { channel: 'WEB', status: 'CANCELLED', paymentState: 'expired' } as const;
+    const abandoned = await prisma.order.create({ data: { tenantId: tenantAId, ...expiredWeb } });
+    await prisma.order.createMany({ data: [
+      { tenantId: tenantBId, status: 'DRAFT' },
+      { tenantId: tenantBId, ...expiredWeb },
+      { tenantId: tenantAId, ...expiredWeb, channel: 'TIKTOK_LIVE' },
+      { tenantId: tenantAId, ...expiredWeb, paymentState: 'manual_expired' },
+      { tenantId: tenantAId, ...expiredWeb, paymentState: null },
+      { tenantId: tenantAId, ...expiredWeb, status: 'PENDING_PAYMENT', paymentState: null },
+    ] });
+
+    const drafts = await orders.list(tenantAId, { scope: 'drafts' });
+    expect(drafts.map(order => order.id)).toEqual([draft.id]);
+    expect((await orders.list(tenantAId, { scope: 'orders' })).every(order => order.status !== 'DRAFT')).toBe(true);
+    const abandonedOrders = await orders.list(tenantAId, { scope: 'abandoned' });
+    expect(abandonedOrders.map(order => order.id)).toEqual([abandoned.id]);
+    await expect(orders.list(tenantAId, { scope: 'abandoned', q: 'sin-coincidencias' })).resolves.toEqual([]);
+  });
+
+  it('preserves custom draft item attributes through a tenant-scoped read', async () => {
+    const orders = app.get(OrdersService);
+    const customItem = { taxable: false, physical: true, weightGrams: 250 };
+    const draft = await orders.create(tenantAId, {
+      items: [{ title: 'Artículo personalizado', quantity: 2, unitCents: 1250, customItem }],
+    });
+    const saved = await orders.getById(tenantAId, draft.id);
+    expect(saved.items).toEqual([expect.objectContaining({ fulfillment: { customItem }, totalCents: 2500 })]);
+    await expect(orders.getById(tenantBId, draft.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('isolates manual payment reporting and settles a verified operation only once', async () => {
     const orders = app.get(OrdersService);
     const accounts = app.get(MerchantAccountsService);

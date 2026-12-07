@@ -19,6 +19,9 @@
         [attr.data-option-index]="index" [attr.aria-selected]="option.selected"
         [class.ds-select-option--detailed]="option.description" [attr.aria-disabled]="option.disabled || null" [class.is-active]="active() === index"
         (pointermove)="!option.disabled && active.set(index)" (mousedown)="$event.preventDefault()" (click)="choose(index, $event)">
+        @if (option.icon; as icon) {
+          <ds-icon [name]="icon" [size]="1" aria-hidden="true" />
+        }
         @if (option.description) {
           <span class="ds-select-option-indicator" aria-hidden="true">@if (option.selected) { <ds-icon name="check" [size]="0.875" /> }</span>
           <span class="ds-select-option-copy">{{ option.label }}<small>{{ option.description }}</small></span>

@@ -2,6 +2,7 @@
   class="ds-checkbox-label"
   [class.ds-checkbox-label--inline]="variant() === 'inline'"
   [class.ds-checkbox-label--box]="appearance() === 'checkbox'"
+  (mousedown)="preserveFocusUntilActivation($event)"
 >
   <span class="ds-checkbox-control">
     <ng-content select="input[type=checkbox]" />

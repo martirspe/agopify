@@ -51,7 +51,7 @@
 .ds-chip-input__add,
 .ds-chip-input__chip {
   display: inline-flex;
-  min-block-size: var(--ds-space-6);
+  min-block-size: var(--ds-space-5);
   max-inline-size: 100%;
   align-items: center;
   gap: var(--ds-space-1);
@@ -73,7 +73,6 @@
 }
 
 .ds-chip-input__add {
-  min-block-size: var(--ds-space-5);
   white-space: nowrap;
 }
 

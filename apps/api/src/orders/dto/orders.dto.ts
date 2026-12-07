@@ -5,14 +5,33 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   MaxLength,
+  Max,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class CustomOrderItemDto {
+  @ApiProperty()
+  @IsBoolean()
+  taxable!: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  physical!: boolean;
+
+  @ApiPropertyOptional({ description: 'Weight in whole grams, for physical items only' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  weightGrams?: number;
+}
 
 export class CreateOrderItemDto {
   @ApiPropertyOptional()
@@ -39,6 +58,13 @@ export class CreateOrderItemDto {
   @IsInt()
   @Min(0)
   unitCents!: number;
+
+  @ApiPropertyOptional({ type: CustomOrderItemDto })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CustomOrderItemDto)
+  customItem?: CustomOrderItemDto;
 }
 
 export class CreateOrderDto {

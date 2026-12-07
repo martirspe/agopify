@@ -24,7 +24,7 @@
     <span dsMenuTrigger class="rich-menu-trigger">
       <ds-icon name="moreHorizontal" [size]="1" />
     </span>
-    <div class="rich-overflow-tools tw:flex tw:flex-wrap tw:items-center tw:gap-1 tw:p-1">
+    <div class="rich-overflow-tools tw:grid tw:min-w-0 tw:items-center tw:gap-1 tw:p-1">
       <div class="rich-overflow-format"><ng-container *ngTemplateOutlet="formatTools; context: { $implicit: '-overflow' }" /></div>
       <div class="rich-overflow-alignment"><ng-container *ngTemplateOutlet="alignmentTools; context: { $implicit: '-overflow' }" /></div>
       <div class="rich-overflow-insert"><ng-container *ngTemplateOutlet="insertTools; context: { $implicit: '-overflow' }" /></div>

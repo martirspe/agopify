@@ -2,11 +2,17 @@
   @if (multiple()) {
     <ds-checkbox appearance="checkbox" variant="inline" class="catalog-index-filters__choice">
       <input type="checkbox" data-filter-option [checked]="!!option.selected" (change)="choose.emit(option.value)" />
+      @if (option.icon; as icon) {
+        <ds-icon [name]="icon" [size]="1" aria-hidden="true" />
+      }
       {{ option.label }}
     </ds-checkbox>
   } @else {
     <button type="button" role="option" class="catalog-index-filters__option" data-filter-option
       [attr.aria-selected]="option.selected" (click)="choose.emit(option.value)">
+      @if (option.icon; as icon) {
+        <ds-icon [name]="icon" [size]="1" aria-hidden="true" />
+      }
       {{ option.label }}
     </button>
   }
@@ -15,6 +21,11 @@
 }
 @if (clearable()) {
   <div class="tw:console-filter-footer">
-    <button type="button" class="catalog-index-filters__clear tw:console-filter-action" (click)="clear.emit()">Limpiar filtros</button>
+    <button type="button" class="catalog-index-filters__clear tw:console-filter-action" (click)="clear.emit()">
+      @if (clearIcon(); as icon) {
+        <ds-icon [name]="icon" [size]="1" aria-hidden="true" />
+      }
+      Limpiar filtros
+    </button>
   </div>
 }

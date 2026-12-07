@@ -5,6 +5,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   standalone: true,
   template: `
     <div class="ds-empty" role="status">
+      <ng-content select="[dsEmptyVisual]" />
       <h2 class="ds-empty__title">{{ title() }}</h2>
       <p class="ds-empty__body">{{ body() }}</p>
       <div class="ds-empty__actions">

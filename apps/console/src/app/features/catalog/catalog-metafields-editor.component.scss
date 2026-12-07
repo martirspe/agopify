@@ -50,8 +50,9 @@
   }
 }
 :host {
-  display: block;
+  display: grid;
   min-width: 0;
+  gap: var(--ds-space-3);
   container-type: inline-size;
 }
 

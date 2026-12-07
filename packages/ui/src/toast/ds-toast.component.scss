@@ -25,19 +25,20 @@
 
 .toast {
   --toast-accent: var(--ds-color-info-text);
+  --toast-tint: var(--ds-color-info-bg);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
   gap: var(--ds-space-2);
   inline-size: max-content;
-  max-inline-size: min(100%, 23rem);
+  max-inline-size: min(100%, 26rem);
   min-block-size: 2.125rem;
-  padding: 0.375rem 0.75rem;
-  border: 0;
-  border-radius: var(--ds-radius-pill);
-  background: var(--ds-context-capsule-bg, #0a0a0a);
-  color: var(--ds-context-capsule-text, #eeeeee);
-  box-shadow: 0 0.125rem 0.375rem rgb(0 0 0 / 22%), 0 0.5rem 1.25rem rgb(0 0 0 / 12%);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-color-surface-elevated);
+  color: var(--ds-color-text-primary);
+  box-shadow: var(--ds-shadow-overlay);
   font: 500 0.8125rem/1.25rem var(--ds-font-ui);
   pointer-events: auto;
 }
@@ -51,27 +52,24 @@
   animation: toast-leave var(--ds-motion-fast) ease-in both;
 }
 
-.toast[data-tone='success'] { --toast-accent: var(--ds-color-success-text); }
-.toast[data-tone='warning'] { --toast-accent: var(--ds-color-warning-text); }
-.toast[data-tone='error'] { --toast-accent: var(--ds-color-danger-text); }
+.toast[data-tone='success'] { --toast-accent: var(--ds-color-success-text); --toast-tint: var(--ds-color-success-bg); }
+.toast[data-tone='warning'] { --toast-accent: var(--ds-color-warning-text); --toast-tint: var(--ds-color-warning-bg); }
+.toast[data-tone='error'] { --toast-accent: var(--ds-color-danger-text); --toast-tint: var(--ds-color-danger-bg); }
 
 .toast-mark {
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
-  background: var(--toast-accent);
-  color: #07130a;
+  inline-size: var(--ds-space-6);
+  block-size: var(--ds-space-6);
+  margin-block-start: var(--ds-space-1);
+  background: var(--toast-tint);
+  color: var(--toast-accent);
 }
-
-.toast[data-tone='success'] .toast-mark {
-  background: #25c653;
-  color: #07130a;
-}
-.toast-mark ds-icon { transform: scale(0.72); }
 
 .toast-copy {
   display: grid;
   gap: var(--ds-space-1);
   min-inline-size: 0;
+  padding-block: calc(var(--ds-space-1) + var(--ds-border-width));
+  overflow-wrap: anywhere;
 }
 
 .toast-copy strong {
@@ -80,7 +78,7 @@
 
 .toast-copy span {
   font-weight: 400;
-  color: rgb(238 238 238 / 76%);
+  color: var(--ds-color-text-secondary);
   white-space: normal;
 }
 

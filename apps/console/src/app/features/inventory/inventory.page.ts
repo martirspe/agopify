@@ -1,9 +1,8 @@
 import {
   DsCatalogFilterChipsComponent,
+  DsCatalogFilterPanelComponent,
   DsCatalogIndexComponent,
   DsCatalogIndexControlsComponent,
-  DsCatalogIndexHeadingComponent,
-  DsCatalogIndexRowComponent,
   DsCatalogIndexQueryDirective,
   DsCatalogIndexSearchComponent,
   DsCatalogIndexSelectorComponent,
@@ -19,6 +18,7 @@ import { CatalogApiService, InventoryRow, InventoryUpdate } from '../../core/api
 
 import { CatalogColumnControlsComponent } from '../../shared/catalog-column-controls.component';
 import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
+import { downloadCsv } from '../../shared/csv-download';
 
 type Draft = { unlimited: boolean; qty: string };
 type InventoryColumn = 'sku' | 'disponible' | 'limite';
@@ -36,7 +36,7 @@ function validStockQuantity(value: string): boolean {
 @Component({
   selector: 'app-inventory-page',
   standalone: true,
-  imports: [DsCatalogFilterChipsComponent, DsCatalogIndexComponent, DsCatalogIndexControlsComponent, DsCatalogIndexHeadingComponent, DsCatalogIndexRowComponent, DsCatalogIndexQueryDirective, DsCatalogIndexSearchComponent, DsCatalogIndexSelectorComponent, DsCatalogIndexThumbnailComponent, DsCatalogIndexToolbarComponent, DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnControlsComponent],
+  imports: [DsCatalogFilterChipsComponent, DsCatalogFilterPanelComponent, DsCatalogIndexComponent, DsCatalogIndexControlsComponent, DsCatalogIndexQueryDirective, DsCatalogIndexSearchComponent, DsCatalogIndexSelectorComponent, DsCatalogIndexThumbnailComponent, DsCatalogIndexToolbarComponent, DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnControlsComponent],
   templateUrl: './inventory.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,10 +58,18 @@ export class InventoryPage {
   readonly lowOnly = computed(() => this.params().get('stock') === 'bajo');
   readonly stockChips = [{ key: 'stock', label: 'Stock bajo', removeLabel: 'Quitar filtro de stock bajo' }];
   readonly hasFilters = computed(() => !!this.query().trim() || this.lowOnly());
+  readonly lowStockCount = computed(() => this.rows().filter(row => !row.stockUnlimited && (row.stockQty ?? 0) <= 3).length);
+  readonly filterPanelOpen = signal(false);
+  readonly stockOptions = computed(() => [
+    { value: '', label: 'Todo el inventario', icon: 'list' as const, count: this.rows().length, selected: !this.lowOnly() },
+    { value: 'bajo', label: 'Stock bajo (3 unidades o menos)', icon: 'alert' as const, count: this.lowStockCount(), selected: this.lowOnly() },
+  ]);
+  readonly exportOpen = signal(false);
+  readonly exportScope = signal<'filtered' | 'page' | 'selected'>('filtered');
   readonly columnOptions = [
     { id: 'sku', label: 'SKU' }, { id: 'disponible', label: 'Disponible' }, { id: 'limite', label: 'Stock ilimitado' },
   ] as const;
-  readonly sortOptions = [{ id: 'producto', label: 'Producto' }, { id: 'sku', label: 'SKU' }, { id: 'disponible', label: 'Disponible' }] as const;
+  readonly sortOptions = [{ id: 'producto', label: 'Producto', icon: 'package' }, { id: 'sku', label: 'SKU', icon: 'fileText' }, { id: 'disponible', label: 'Disponible', icon: 'layers' }] as const;
   readonly sortBy = computed<InventorySort>(() => {
     const value = this.params().get('orden');
     return value === 'sku' || value === 'disponible' ? value : 'producto';
@@ -74,7 +82,6 @@ export class InventoryPage {
     shown: this.columnVisible(column.id),
   })));
   readonly visibleColumns = computed(() => this.orderedColumns().filter(column => this.columnVisible(column.id)));
-  readonly productSpan = computed(() => 12 - (this.columnVisible('sku') ? 2 : 0) - (this.columnVisible('disponible') ? 3 : 0) - (this.columnVisible('limite') ? 2 : 0));
   private readonly collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
   readonly pendingCount = computed(() => this.rows().filter(row => this.isChanged(row)).length);
   readonly hasInvalidQty = computed(() => this.rows().some(row => this.invalidQty(row)));
@@ -248,6 +255,48 @@ export class InventoryPage {
   setDirection(value: string): void {
     if (value !== 'asc' && value !== 'desc') return;
     void this.router.navigate([], { relativeTo: this.route, queryParams: { direccion: value === 'asc' ? null : value, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  toggleColumnSort(column: InventorySort): void {
+    const direction = this.sortBy() !== column ? 'asc' : this.descending() ? 'asc' : 'desc';
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        orden: column === 'producto' ? null : column,
+        direccion: direction === 'asc' ? null : direction,
+        pagina: null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  exportCsv(): void {
+    const scope = this.exportScope();
+    const rows = scope === 'page' ? this.pagedRows() : scope === 'selected' ? this.selectedRows() : this.visible();
+    if (!rows.length) return;
+    downloadCsv('inventario-agopify.csv', ['Producto', 'Opción', 'SKU', 'Stock disponible'],
+      rows.map(row => {
+        const draft = this.draft(row);
+        return [row.name, row.option, row.sku, draft.unlimited ? 'Ilimitado' : draft.qty];
+      }));
+    this.exportOpen.set(false);
+  }
+
+  openExport(): void {
+    this.exportScope.set('filtered');
+    this.exportOpen.set(true);
+  }
+
+  selectStockView(value: string): void {
+    this.setFilter('stock', value);
+    this.filterPanelOpen.set(false);
+  }
+
+  closeStockPanelOnBlur(event: FocusEvent): void {
+    const search = event.currentTarget;
+    if (search instanceof HTMLElement && event.relatedTarget instanceof Node && search.contains(event.relatedTarget)) return;
+    this.filterPanelOpen.set(false);
   }
 
   resetView(): void {

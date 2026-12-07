@@ -183,6 +183,8 @@ export class ConsoleShellLayout {
       items: [
         { label: 'Inicio', path: '/', icon: 'home' },
         { label: 'Pedidos', path: '/orders', icon: 'shoppingBag' },
+        { label: 'Borradores', path: '/orders/drafts', icon: 'fileText', parentPath: '/orders' },
+        { label: 'Pedidos abandonados', path: '/orders/abandoned', icon: 'clock', parentPath: '/orders' },
         { label: 'Envíos', path: '/shipping', icon: 'truck', parentPath: '/orders' },
         { label: 'Productos', path: '/products', icon: 'package' },
         { label: 'Colecciones', path: '/products/collections', icon: 'layers', parentPath: '/products' },
@@ -380,6 +382,8 @@ export class ConsoleShellLayout {
     if (sellerSection) return { group: 'Ago', label: sellerSection.label };
     if (path === '/products/collections') return { group: 'Productos', label: 'Colecciones' };
     if (path === '/products/import') return { group: 'Productos', label: 'Importar catálogo' };
+    if (path === '/orders/drafts' || path === '/orders/drafts/new') return { group: 'Pedidos', label: 'Borradores' };
+    if (path === '/orders/abandoned') return { group: 'Pedidos', label: 'Pedidos abandonados' };
     for (const group of [...this.navGroups(), ...this.baseNavGroups]) {
       for (const item of group.items) {
         if (path === item.path || path.startsWith(`${item.path}/`)) {

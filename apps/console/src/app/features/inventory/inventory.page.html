@@ -14,9 +14,13 @@
   }
   <ds-page-header title="Inventario" icon="layers">
     <div dsPageActions>
-      <a dsLink variant="secondary" routerLink="/products" class="console-header-action-icon-mobile" aria-label="Volver a productos">
-        <ds-icon name="package" [size]="0.9" /><span class="tw:hidden tw:sm:inline">Productos</span>
-      </a>
+      <ds-menu variant="icon" label="Más acciones" menuId="inventory-header-actions" class="console-header-action-icon-mobile">
+        <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+        <button type="button" role="menuitem" [disabled]="loading() || loadFailed() || !visible().length" (click)="openExport()">
+          <ds-icon name="fileText" [size]="1" /> Exportar CSV
+        </button>
+        <a role="menuitem" routerLink="/products"><ds-icon name="package" [size]="1" /> Volver a productos</a>
+      </ds-menu>
     </div>
   </ds-page-header>
   <div class="ds-page-frame__body console-catalog-list-body tw:grid tw:w-full tw:min-w-0 tw:gap-5">
@@ -65,28 +69,43 @@
       <a dsLink variant="secondary" routerLink="/products">Ir a productos<ds-icon name="chevronRight" /></a>
     </ds-empty-state>
   } @else {
-    <div dsCatalogIndex>
-      <div dsCatalogIndexToolbar>
+    <div dsCatalogIndex class="catalog-index-layout">
+      <div dsCatalogIndexToolbar class="catalog-index-filters catalog-index-filters--compact" role="search" aria-label="Buscar y filtrar inventario">
         <div dsCatalogIndexControls>
-          <ds-menu class="console-filter-menu" label="Filtrar por stock" menuId="inventory-stock-view">
+          <ds-menu #stockMenu (focusin)="filterPanelOpen.set(false)" class="console-filter-menu" label="Filtrar por stock" menuId="inventory-stock-view">
             <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
               {{ lowOnly() ? 'Stock bajo' : 'Todos' }} <ds-icon name="chevronDown" [size]="0.85" />
             </span>
-            <button type="button" role="menuitem" [attr.aria-current]="!lowOnly() ? 'true' : null" (click)="setFilter('stock', '')">Todo el inventario</button>
-            <button type="button" role="menuitem" [attr.aria-current]="lowOnly() ? 'true' : null" (click)="setFilter('stock', 'bajo')">Stock bajo (3 unidades o menos)</button>
-          </ds-menu>
-          <div dsCatalogIndexSearch>
-            @if (lowOnly()) {
-              <ds-catalog-filter-chips [chips]="stockChips" (remove)="setFilter('stock', '')" />
+            @for (option of stockOptions(); track option.value) {
+              <button type="button" role="menuitem" [attr.aria-current]="option.selected ? 'true' : null" (click)="selectStockView(option.value)">
+                <ds-icon [name]="option.icon" [size]="1" aria-hidden="true" />
+                <span class="tw:grow">{{ option.label }}</span><span class="tw:text-caption tw:text-muted">{{ option.count }}</span>
+              </button>
             }
-            <label class="console-catalog-filter-field">
-              <span class="tw:sr-only">Buscar en inventario</span>
-              <input dsCatalogIndexQuery aria-label="Buscar en inventario"
-                placeholder="Buscar y filtrar"
-                [value]="query()" (input)="setFilter('q', $any($event.target).value)" />
-            </label>
+          </ds-menu>
+          <div dsCatalogIndexSearch class="products-filter-search" (focusout)="closeStockPanelOnBlur($event)"
+            (keydown.escape)="search.focus(); filterPanelOpen.set(false); $event.preventDefault()">
+            @if (lowOnly()) {
+              <ds-catalog-filter-chips [chips]="stockChips" [panelExpanded]="filterPanelOpen()"
+                (remove)="search.focus(); selectStockView('')" (add)="search.focus(); filterPanelOpen.set(true)" />
+            }
+            <div class="console-catalog-filter-field">
+              <input #search dsCatalogIndexQuery aria-label="Buscar en inventario" placeholder="Buscar y filtrar"
+                aria-controls="inventory-filter-panel" aria-haspopup="listbox" [attr.aria-expanded]="filterPanelOpen()"
+                [value]="query()" (focus)="stockMenu.close(false); viewMenu.close(false); filterPanelOpen.set(true)"
+                (click)="filterPanelOpen.set(true)" (input)="filterPanelOpen.set(true); setFilter('q', search.value)" />
+              @if (query()) {
+                <button type="button" class="products-filter-icon tw:console-icon-button" aria-label="Borrar búsqueda"
+                  (click)="setFilter('q', ''); search.focus(); filterPanelOpen.set(true)"><ds-icon name="x" [size]="0.85" /></button>
+              }
+              @if (filterPanelOpen()) {
+                <ds-catalog-filter-panel id="inventory-filter-panel" label="Stock disponible" [options]="stockOptions()" clearIcon="x"
+                  [clearable]="hasFilters()" (choose)="search.focus(); selectStockView($event)"
+                  (clear)="search.focus(); clearFilters(); filterPanelOpen.set(false)" />
+              }
+            </div>
           </div>
-          <ds-menu class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas" menuId="inventory-view-options" mode="panel" align="end">
+          <ds-menu #viewMenu (focusin)="filterPanelOpen.set(false)" class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas" menuId="inventory-view-options" mode="panel" align="end">
             <span dsMenuTrigger class="console-catalog-filter-trigger"><ds-icon name="columns" [size]="1" /></span>
             <div class="console-catalog-view">
               <div class="console-catalog-view__sort">
@@ -95,7 +114,7 @@
                 </label>
                 <ds-select class="console-catalog-view__select"><select id="inventory-sort"
                   [value]="sortBy()" (change)="setSort($any($event.target).value)">
-                  @for (option of sortOptions; track option.id) { <option [value]="option.id">{{ option.label }}</option> }
+                  @for (option of sortOptions; track option.id) { <option [value]="option.id" [attr.data-icon]="option.icon">{{ option.label }}</option> }
                 </select></ds-select>
                 <ds-button class="console-cta-icon" type="button" variant="ghost"
                   [label]="descending() ? 'Orden descendente. Cambiar a ascendente' : 'Orden ascendente. Cambiar a descendente'"
@@ -104,23 +123,19 @@
                   <ds-icon name="arrowUp" [size]="1" [class.tw:rotate-180]="descending()" />
                 </ds-button>
               </div>
-              <ds-checkbox appearance="checkbox" class="console-catalog-view__stock">
-                <input type="checkbox" [checked]="lowOnly()" (change)="setFilter('stock', $any($event.target).checked ? 'bajo' : '')" />
-                <span class="tw:inline-flex tw:items-center tw:gap-2"><ds-icon name="package" [size]="0.95" aria-hidden="true" />Solo stock bajo</span>
-              </ds-checkbox>
               <app-catalog-column-controls idPrefix="inventory" [columns]="columnControls()"
                 (columnMove)="moveColumn($event)" (columnToggle)="toggleColumn($event)" />
               <div class="console-catalog-view__section console-catalog-view__footer">
                 <label class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-caption">
                   Por página
                   <ds-select class="console-catalog-view__select"><select aria-label="Registros por página" [value]="pageSize()" (change)="setPageSize($any($event.target).value)">
-                    <option value="25">25</option><option value="50">50</option><option value="100">100</option>
+                    <option value="25" data-icon="list">25</option><option value="50" data-icon="list">50</option><option value="100" data-icon="list">100</option>
                   </select></ds-select>
                 </label>
-                <ds-button type="button" variant="ghost" (click)="resetView()">Restablecer</ds-button>
+                <ds-button type="button" variant="ghost" (click)="resetView()"><ds-icon name="rotateCcw" [size]="1" />Restablecer</ds-button>
               </div>
               @if (hasFilters()) {
-                <ds-button type="button" variant="ghost" (click)="clearFilters()">Limpiar filtros</ds-button>
+                <ds-button type="button" variant="ghost" (click)="clearFilters()"><ds-icon name="x" [size]="1" />Limpiar filtros</ds-button>
               }
             </div>
           </ds-menu>
@@ -132,50 +147,79 @@
           <ds-button type="button" variant="secondary" (click)="clearFilters()">Ver todo el inventario</ds-button>
         </ds-empty-state>
       } @else {
-        <div dsCatalogIndexHeading class="tw:console-index-selectable-entry">
-          <label dsCatalogIndexSelector>
-            <input type="checkbox" data-index-selection aria-label="Seleccionar registros con stock controlado de esta página"
-              [checked]="allPageSelected()" [indeterminate]="!allPageSelected() && selectedRows().length > 0"
-              [disabled]="saving() || !canSelectPage()" (change)="selectPage($any($event.target).checked)" />
-          </label>
-          @if (selectedRows().length; as count) {
-            <div class="tw:console-index-bulk-actions">
-              <span class="tw:min-w-0 tw:truncate tw:text-caption tw:font-semibold tw:text-foreground" role="status">{{ count }} {{ count === 1 ? 'seleccionado' : 'seleccionados' }}</span>
-              <ds-button type="button" variant="secondary" label="Fijar stock disponible" [disabled]="saving()" (click)="openBulkStock()">
-                <span class="tw:md:hidden">Fijar stock</span><span class="tw:hidden tw:md:inline">Fijar stock disponible</span>
-              </ds-button>
-            </div>
-          } @else {
-            <div class="tw:hidden tw:grid-cols-12 tw:items-center tw:gap-4 tw:md:grid" aria-hidden="true">
-              <span class="console-catalog-product-heading" [class.tw:md:col-span-5]="productSpan() === 5" [class.tw:md:col-span-7]="productSpan() === 7" [class.tw:md:col-span-8]="productSpan() === 8" [class.tw:md:col-span-9]="productSpan() === 9" [class.tw:md:col-span-10]="productSpan() === 10" [class.tw:md:col-span-12]="productSpan() === 12">Producto</span>
+        <div class="tw:console-table-scroll" role="region" aria-label="Tabla de inventario desplazable" tabindex="0">
+        <table class="tw:console-table products-table tw:min-w-max">
+          <thead>
+          <tr>
+            <th scope="col" class="products-table__selection">
+              <label dsCatalogIndexSelector class="tw:justify-items-center">
+                <input type="checkbox" data-index-selection aria-label="Seleccionar registros con stock controlado de esta página"
+                  [checked]="allPageSelected()" [indeterminate]="!allPageSelected() && selectedRows().length > 0"
+                  [disabled]="saving() || !canSelectPage()" (change)="selectPage($any($event.target).checked)" />
+              </label>
+            </th>
+            @if (selectedRows().length; as count) {
+              <th scope="colgroup" [attr.colspan]="visibleColumns().length + 2">
+                <div class="products-selection-bar tw:console-index-bulk-actions" [attr.aria-busy]="saving()">
+                  <span class="tw:min-w-0 tw:truncate tw:text-caption tw:font-semibold tw:text-foreground" role="status">{{ count }} {{ count === 1 ? 'seleccionado' : 'seleccionados' }}</span>
+                  <ds-button type="button" variant="secondary" label="Fijar stock disponible" [disabled]="saving()" (click)="openBulkStock()">
+                    <span class="tw:md:hidden">Fijar stock</span><span class="tw:hidden tw:md:inline">Fijar stock disponible</span>
+                  </ds-button>
+                </div>
+              </th>
+            } @else {
+              <th scope="col" class="tw:w-12"><span class="tw:sr-only">Imagen</span></th>
+              <th scope="col" [attr.aria-sort]="sortBy() === 'producto' ? (descending() ? 'descending' : 'ascending') : null">
+                <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
+                  aria-label="Ordenar por Producto" (click)="toggleColumnSort('producto')">
+                  Producto <ds-icon [name]="sortBy() === 'producto' ? (descending() ? 'chevronDown' : 'chevronUp') : 'arrowDownUp'" [size]="0.75" />
+                </button>
+              </th>
               @for (column of visibleColumns(); track column.id) {
-                <span [class.tw:col-span-2]="column.id !== 'disponible'" [class.tw:col-span-3]="column.id === 'disponible'">{{ column.label }}</span>
+                @switch (column.id) {
+                  @case ('sku') {
+                    <th scope="col" [attr.aria-sort]="sortBy() === 'sku' ? (descending() ? 'descending' : 'ascending') : null">
+                      <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
+                        aria-label="Ordenar por SKU" (click)="toggleColumnSort('sku')">
+                        SKU <ds-icon [name]="sortBy() === 'sku' ? (descending() ? 'chevronDown' : 'chevronUp') : 'arrowDownUp'" [size]="0.75" />
+                      </button>
+                    </th>
+                  }
+                  @case ('disponible') {
+                    <th scope="col" [attr.aria-sort]="sortBy() === 'disponible' ? (descending() ? 'descending' : 'ascending') : null">
+                      <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
+                        aria-label="Ordenar por Disponible" (click)="toggleColumnSort('disponible')">
+                        Disponible <ds-icon [name]="sortBy() === 'disponible' ? (descending() ? 'chevronDown' : 'chevronUp') : 'arrowDownUp'" [size]="0.75" />
+                      </button>
+                    </th>
+                  }
+                  @case ('limite') { <th scope="col">{{ column.label }}</th> }
+                }
               }
-            </div>
-            <span class="tw:md:hidden" aria-hidden="true">Seleccionar esta página</span>
-          }
-        </div>
-        <ul class="tw:console-index-row-stack" aria-label="Productos y variantes del inventario" [attr.aria-busy]="saving()"
-          [attr.data-index-all-selected]="allPageSelected() && selectedRows().length === pagedRows().length ? '' : null">
+            }
+          </tr>
+          </thead>
+          <tbody aria-label="Productos y variantes del inventario" [attr.aria-busy]="saving()"
+            [attr.data-index-all-selected]="allPageSelected() && selectedRows().length === pagedRows().length ? '' : null">
           @for (row of pagedRows(); track track(row)) {
             @let d = draft(row);
-            <li dsCatalogIndexRow class="tw:console-index-selectable-entry" [attr.data-index-selected]="isSelected(row) ? '' : null">
-              <label dsCatalogIndexSelector>
+            <tr [attr.data-index-selected]="isSelected(row) ? '' : null">
+              <td class="products-table__selection">
+              <label dsCatalogIndexSelector class="tw:justify-items-center">
                 <input type="checkbox" data-index-selection
                   [attr.aria-label]="(row.stockUnlimited ? 'Stock ilimitado, no seleccionable: ' : 'Seleccionar ') + row.name + (row.option ? ' · ' + row.option : '')"
                   [checked]="isSelected(row)" [disabled]="saving() || row.stockUnlimited"
                   (change)="selectRow(row, $any($event.target).checked)" />
               </label>
-              <div class="console-catalog-entry tw:console-data-row tw:w-full tw:text-start tw:text-foreground">
-              <div class="tw:col-span-2 tw:flex tw:min-w-0 tw:items-center tw:gap-3" [class.tw:md:col-span-5]="productSpan() === 5" [class.tw:md:col-span-7]="productSpan() === 7" [class.tw:md:col-span-8]="productSpan() === 8" [class.tw:md:col-span-9]="productSpan() === 9" [class.tw:md:col-span-10]="productSpan() === 10" [class.tw:md:col-span-12]="productSpan() === 12">
-                <span dsCatalogIndexThumbnail
-                  [src]="row.imageUrl && !failedImages().has(row.imageUrl) ? row.imageUrl : null"
-                  (imageError)="imageFailed($event)"></span>
+              </td>
+              <td><span dsCatalogIndexThumbnail [src]="row.imageUrl && !failedImages().has(row.imageUrl) ? row.imageUrl : null"
+                (imageError)="imageFailed($event)"></span></td>
+              <th scope="row" class="tw:min-w-56">
+                <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
                 <div class="tw:grid tw:min-w-0 tw:gap-0.5">
                   <span class="tw:font-semibold tw:wrap-anywhere">{{ row.name }}</span>
                   <div class="tw:flex tw:flex-wrap tw:gap-x-2 tw:text-caption tw:text-muted tw:wrap-anywhere">
                     @if (row.option) { <span>{{ row.option }}</span> }
-                    @if (columnVisible('sku')) { <span class="tw:md:hidden">SKU: {{ row.sku || 'Sin SKU' }}</span> }
                     @if (row.usedInSets) { <span>Usado en {{ row.usedInSets }} {{ row.usedInSets === 1 ? 'set' : 'sets' }}</span> }
                     @if (isChanged(row)) { <span class="tw:font-medium">Cambio sin guardar</span> }
                     @if (columnVisible('disponible') && !d.unlimited && !invalidQty(row)) {
@@ -184,32 +228,36 @@
                     }
                   </div>
                 </div>
-              </div>
+                </div>
+              </th>
               @for (column of visibleColumns(); track column.id) {
               @switch (column.id) {
-              @case ('sku') { <span class="tw:hidden tw:wrap-anywhere tw:text-caption tw:text-muted tw:md:col-span-2 tw:md:block">{{ row.sku || 'Sin SKU' }}</span> }
+              @case ('sku') { <td class="tw:whitespace-nowrap">{{ row.sku || 'Sin SKU' }}</td> }
               @case ('disponible') {
-              <div class="tw:grid tw:min-w-0 tw:content-start tw:gap-1 tw:md:col-span-3">
+              <td class="tw:min-w-40">
                 <div class="tw:grid tw:gap-1 tw:text-caption tw:font-medium">
-                  <label [for]="'stock-' + track(row)" class="tw:md:sr-only">Disponible</label>
+                  <label [for]="'stock-' + track(row)" class="tw:sr-only">Disponible</label>
                   <span class="tw:flex tw:max-w-32 tw:items-center tw:gap-2">
                     <ds-quantity><input [id]="'stock-' + track(row)" type="number" min="0" [max]="maxStockQuantity" step="1" inputmode="numeric" class="tw:console-field tw:tabular-nums" [attr.aria-label]="'Stock de ' + row.name + (row.option ? ' ' + row.option : '')" [attr.aria-invalid]="invalidQty(row) ? 'true' : null" [attr.aria-describedby]="invalidQty(row) ? 'stock-error-' + track(row) : null" [disabled]="saving() || d.unlimited" [value]="d.unlimited ? '' : d.qty" (input)="setQty(row, $any($event.target).value)" /></ds-quantity>
                   </span>
                 </div>
                 @if (invalidQty(row)) { <span [id]="'stock-error-' + track(row)" class="tw:text-caption tw:text-danger-text" role="alert">Ingresa un número entero entre 0 y 100 000.</span> }
-              </div>
+              </td>
               }
               @case ('limite') {
-                <ds-checkbox variant="inline" class="tw:min-w-0 tw:md:col-span-2">
+                <td>
+                <ds-checkbox variant="inline" class="tw:min-w-0">
                   <input type="checkbox" [attr.aria-label]="'Stock ilimitado para ' + row.name + (row.option ? ' ' + row.option : '')" [checked]="d.unlimited" [disabled]="saving()" (change)="setUnlimited(row, $any($event.target).checked)" />Stock ilimitado
                 </ds-checkbox>
+                </td>
               }
               }
               }
-              </div>
-            </li>
+            </tr>
           }
-        </ul>
+          </tbody>
+        </table>
+        </div>
         @if (totalPages() > 1) {
         <nav aria-label="Páginas del inventario" class="tw:console-index-pagination console-catalog-pagination">
           <span role="status">{{ pageStart() }}–{{ pageEnd() }} de {{ visible().length }}</span>
@@ -227,6 +275,34 @@
   }
   </div>
 </ds-page-frame>
+
+@if (exportOpen()) {
+  <dialog dsModal (dsModalClose)="exportOpen.set(false)" class="tw:console-scope tw:modal-frame" aria-labelledby="inventory-export-title">
+    <form class="ds-dialog-surface ds-dialog-surface--padded tw:grid tw:w-full tw:max-w-lg tw:gap-4"
+      (submit)="$event.preventDefault(); exportCsv()">
+      <h2 id="inventory-export-title" class="tw:m-0 tw:text-section tw:font-medium">Exportar inventario</h2>
+      <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-2 tw:border-0 tw:p-0">
+        <legend class="tw:mb-2 tw:font-semibold">Registros del CSV</legend>
+        <label class="tw:flex tw:items-center tw:gap-2">
+          <input type="radio" name="inventory-export-scope" autofocus [checked]="exportScope() === 'filtered'"
+            (change)="exportScope.set('filtered')" /> Resultados de la vista ({{ visible().length }})
+        </label>
+        <label class="tw:flex tw:items-center tw:gap-2">
+          <input type="radio" name="inventory-export-scope" [checked]="exportScope() === 'page'"
+            (change)="exportScope.set('page')" /> Página actual ({{ pagedRows().length }})
+        </label>
+        <label class="tw:flex tw:items-center tw:gap-2">
+          <input type="radio" name="inventory-export-scope" [checked]="exportScope() === 'selected'"
+            [disabled]="!selectedRows().length" (change)="exportScope.set('selected')" /> Selección actual ({{ selectedRows().length }})
+        </label>
+      </fieldset>
+      <div class="ds-dialog-actions">
+        <ds-button type="button" variant="secondary" (click)="exportOpen.set(false)">Cancelar</ds-button>
+        <ds-button type="submit" [disabled]="!visible().length || (exportScope() === 'selected' && !selectedRows().length)">Descargar CSV</ds-button>
+      </div>
+    </form>
+  </dialog>
+}
 
 @if (bulkStockOpen()) {
   <dialog dsModal (dsModalClose)="bulkStockOpen.set(false)" class="tw:console-scope tw:modal-frame" aria-labelledby="inventory-bulk-title">

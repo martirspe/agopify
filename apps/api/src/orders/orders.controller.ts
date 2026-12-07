@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseEnumPipe,
   Patch,
   Post,
   Query,
@@ -19,6 +20,8 @@ import {
 } from './dto/orders.dto';
 import { OrdersService } from './orders.service';
 
+const ORDER_LIST_SCOPE = { orders: 'orders', drafts: 'drafts', abandoned: 'abandoned' } as const;
+
 @ApiTags('orders')
 @ApiBearerAuth()
 @Controller('orders')
@@ -31,8 +34,10 @@ export class OrdersController {
     @Query('status') status?: OrderStatus,
     @Query('tab') tab?: 'new' | 'all',
     @Query('q') q?: string,
+    @Query('scope', new ParseEnumPipe(ORDER_LIST_SCOPE, { optional: true }))
+    scope?: keyof typeof ORDER_LIST_SCOPE,
   ) {
-    return this.ordersService.list(user.tenantId, { status, tab, q });
+    return this.ordersService.list(user.tenantId, { status, tab, q, scope });
   }
 
   @Get(':orderId')

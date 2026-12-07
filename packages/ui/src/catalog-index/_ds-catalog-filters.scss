@@ -87,3 +87,11 @@
   text-align: start;
   cursor: pointer;
 }
+
+:is(.catalog-index-filters__option, .catalog-index-filters__clear):has(> ds-icon) {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+
+  > ds-icon { flex-shrink: 0; }
+}

@@ -34,6 +34,30 @@ async function setup(initial: Record<string, string> = {}, fail = false) {
 }
 
 describe('inventory editing and recovery', () => {
+  it('offers the current page and enables selection export only after selecting rows', async () => {
+    const { fixture, page } = await setup();
+    const view = fixture.nativeElement as HTMLElement;
+    const trigger = view.querySelector<HTMLButtonElement>('button[aria-controls="inventory-header-actions"]')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Más acciones');
+    expect(trigger.textContent?.trim()).toBe('');
+    trigger.click();
+    fixture.detectChanges();
+    view.querySelector<HTMLButtonElement>('#inventory-header-actions button[role="menuitem"]')!.click();
+    fixture.detectChanges();
+    const options = view.querySelectorAll<HTMLInputElement>('dialog input[type="radio"]');
+    expect(options[0].checked).toBe(true);
+    expect(options[1].disabled).toBe(false);
+    expect(options[2].disabled).toBe(true);
+    page.exportOpen.set(false);
+    page.selectRow(rows[0], true);
+    page.openExport();
+    fixture.detectChanges();
+    const selected = view.querySelectorAll<HTMLInputElement>('dialog input[type="radio"]')[2];
+    selected.click();
+    expect(selected.disabled).toBe(false);
+    expect(page.exportScope()).toBe('selected');
+  });
+
   it('previews an absolute quantity and stages only selected stock-controlled rows before saving', async () => {
     const { fixture, page, api } = await setup();
     const view = fixture.nativeElement as HTMLElement;
@@ -100,9 +124,8 @@ describe('inventory editing and recovery', () => {
 
   it('restores column visibility, preserves hidden drafts and makes hidden validation errors reachable', async () => {
     const { page, fixture, params, navigate } = await setup({ ocultar: 'sku,disponible,desconocida' });
-    expect(page.productSpan()).toBe(10);
     expect(fixture.nativeElement.querySelector('[id="stock-shirt:small"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('ul').textContent).not.toContain('CAM-S');
+    expect(fixture.nativeElement.querySelector('tbody').textContent).not.toContain('CAM-S');
     page.setQty(rows[0], ''); page.showInvalidRow();
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, stock: null, orden: null, direccion: null, ocultar: 'sku', pagina: 1 } }));
     params.next(convertToParamMap({ ocultar: 'sku' })); fixture.detectChanges();
@@ -117,19 +140,18 @@ describe('inventory editing and recovery', () => {
   it('moves inventory columns in both the heading and the rows and preserves their visibility', async () => {
     const { fixture, page, params, navigate } = await setup({ columnas: 'disponible,sku,sku,desconocida', ocultar: 'limite' });
     const element = fixture.nativeElement as HTMLElement;
-    const heading = element.querySelector('[class~="tw:console-index-heading"] [aria-hidden="true"]')!;
-    const labels = () => [...heading.querySelectorAll('span')].map(span => span.textContent?.trim());
-    expect(labels()).toEqual(['Producto', 'Disponible', 'SKU']);
-    const shirt = [...element.querySelectorAll('li')].find(row => row.querySelector('[id="stock-shirt:small"]'))!;
+    const labels = () => [...element.querySelectorAll('table thead th')].map(cell => cell.textContent?.trim()).filter(Boolean);
+    expect(labels()).toEqual(['Imagen', 'Producto', 'Disponible', 'SKU']);
+    const shirt = [...element.querySelectorAll('tbody tr')].find(row => row.querySelector('[id="stock-shirt:small"]'))!;
     const stockInput = shirt.querySelector('[id="stock-shirt:small"]')!;
-    const sku = [...shirt.querySelectorAll('span')].find(span => span.classList.contains('tw:md:block') && span.textContent === 'CAM-S')!;
+    const sku = [...shirt.querySelectorAll('td')].find(cell => cell.textContent === 'CAM-S')!;
     expect(stockInput.compareDocumentPosition(sku) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     element.querySelector<HTMLButtonElement>('button[aria-label="Mover Disponible"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { columnas: null }, queryParamsHandling: 'merge' }));
     params.next(convertToParamMap({ ocultar: 'limite' }));
     fixture.detectChanges();
-    expect(labels()).toEqual(['Producto', 'SKU', 'Disponible']);
+    expect(labels()).toEqual(['Imagen', 'Producto', 'SKU', 'Disponible']);
     expect(sku.compareDocumentPosition(stockInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(page.columnVisible('limite')).toBe(false);
     const visibility = element.querySelector<HTMLButtonElement>('button[aria-label="Mostrar columna Stock ilimitado"]')!;
@@ -227,7 +249,7 @@ describe('inventory editing and recovery', () => {
     expect(image.alt).toBe('');
     image.dispatchEvent(new Event('error')); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('img')).toBeNull();
-    expect(fixture.nativeElement.querySelector('li:first-child ds-icon[name="image"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('tbody tr:first-child td:nth-child(2) ds-icon[name="image"]')).not.toBeNull();
   });
   it('restores URL filters and clears them without discarding hidden edits', async () => {
     const { fixture, page, params, navigate } = await setup({ q: 'CAM', stock: 'bajo' });

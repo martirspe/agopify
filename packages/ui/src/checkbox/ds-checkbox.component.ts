@@ -16,4 +16,12 @@ export class DsCheckboxComponent {
   readonly variant = input<'panel' | 'inline'>('panel');
   readonly appearance = input<'switch' | 'checkbox'>('switch');
   readonly description = input('');
+
+  protected preserveFocusUntilActivation(event: MouseEvent): void {
+    const target = event.target as HTMLElement;
+    if (event.button === 0 && !target.closest('input, button, a, select, textarea')) {
+      // Let the label's click focus and toggle the input before a popover handles focus loss.
+      event.preventDefault();
+    }
+  }
 }

@@ -70,7 +70,7 @@
   letter-spacing: normal;
 }
 .ds-button--option:not(:disabled):hover {
-  background-color: color-mix(in srgb, var(--ds-console-border, var(--ds-color-border)) 82%, var(--ds-color-surface));
+  background-color: var(--ds-color-interactive-selected-subtle-hover);
 }
 .ds-button:disabled {
   opacity: var(--ds-button-disabled-opacity, 0.5);
@@ -90,7 +90,7 @@
 :host(.ds-button--secondary:hover),
 .ds-button--ghost:not(:disabled):hover,
 :host(.ds-button--ghost:hover) {
-  background: var(--ds-button-quiet-hover-bg, color-mix(in srgb, var(--ds-color-text-primary) 6%, transparent));
+  background: var(--ds-button-quiet-hover-bg, var(--ds-color-surface-hover));
 }
 .ds-button--danger-icon:not(:disabled):hover {
   background: color-mix(in srgb, var(--ds-color-danger-text) 9%, transparent);

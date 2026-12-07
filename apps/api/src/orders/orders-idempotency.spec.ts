@@ -94,6 +94,32 @@ describe('OrdersService chat idempotency', () => {
     expect(createPaymentLink).not.toHaveBeenCalled();
   });
 
+  it('stores custom item details in the draft without changing the amount', async () => {
+    prisma.order.create.mockResolvedValue({ id: 'draft' });
+    const customItem = { taxable: false, physical: true, weightGrams: 250 };
+    await service.create('tenant-a', { items: [{ title: 'Artículo', quantity: 2, unitCents: 1250, customItem }] });
+    expect(prisma.order.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        tenantId: 'tenant-a',
+        status: 'DRAFT',
+        totalCents: 2500,
+        items: { create: [expect.objectContaining({ fulfillment: { customItem }, totalCents: 2500 })] },
+      }),
+    }));
+    expect(createPaymentLink).not.toHaveBeenCalled();
+  });
+
+  it('rejects custom details on catalog lines and weight on nonphysical items', async () => {
+    const item = { title: 'Artículo', quantity: 1, unitCents: 1250 };
+    await expect(service.create('tenant-a', {
+      items: [{ ...item, productId: 'p1', customItem: { physical: true, taxable: true } }],
+    })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.create('tenant-a', {
+      items: [{ ...item, customItem: { physical: false, taxable: true, weightGrams: 250 } }],
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.order.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a checkoutKey reuse with a different requestHash (tenant-safe)', async () => {
     prisma.order.findUnique.mockResolvedValue({
       id: 'ord-1',

@@ -589,6 +589,12 @@ export class ProductsPage {
   readonly hasListStorePreview = computed(() => this.pageProducts().some(product => this.productStoreLink(product)));
   readonly catalogStockForList = catalogStock;
   readonly editedProduct = computed(() => this.products().find(product => product.id === this.editingId()));
+  readonly adjacentProducts = computed(() => {
+    const products = this.filteredProducts();
+    const index = products.findIndex(product => product.id === this.editingId());
+    if (products.length < 2 || index < 0) return null;
+    return { previous: products[index - 1], next: products[index + 1] };
+  });
   readonly editedProductUrl = computed(() => {
     const product = this.editedProduct();
     return product ? this.productStoreLink(product) : null;
@@ -1338,6 +1344,10 @@ export class ProductsPage {
     this.productForm.controls.stockQty.disable({ emitEvent: false });
     this.draftDirty.set(false);
     this.editorOpen.set(true);
+  }
+
+  openAdjacentProduct(product: ProductDto | undefined): void {
+    if (product && this.canLeaveEditor()) this.openEdit(product);
   }
 
   openEdit(product: ProductDto): void {

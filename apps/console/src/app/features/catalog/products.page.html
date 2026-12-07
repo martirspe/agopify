@@ -82,8 +82,8 @@
         </a>
       </ds-empty-state>
     } @else {
-      <div dsCatalogIndex class="products-index">
-        <div dsCatalogIndexToolbar class="catalog-index-filters catalog-index-filters--product-views"
+      <div dsCatalogIndex class="products-index catalog-index-layout">
+        <div dsCatalogIndexToolbar class="catalog-index-filters catalog-index-filters--compact"
           (focusout)="onFilterFocusOut($event)"
           (document:pointerdown)="onFilterPointerDown($event)">
           <div dsCatalogIndexControls>
@@ -431,18 +431,24 @@
       >
         @if (isEditing()) {
           <div dsPageActions>
-            @if (editedProductUrl(); as url) {
-              <a dsLink variant="secondary" [href]="url" target="_blank" rel="noopener" aria-label="Ver producto en la tienda">
-                <ds-icon name="eye" [size]="0.95" />
-                <span class="tw:hidden tw:sm:inline">Ver en tienda</span>
-              </a>
+            @if (adjacentProducts(); as adjacent) {
+              <div role="group" aria-label="Navegar entre productos" class="ds-page-header__action-group">
+                <ds-button variant="ghost" label="Producto anterior"
+                  [disabled]="!adjacent.previous || saving() || deleting() || uploading()" (click)="openAdjacentProduct(adjacent.previous)">
+                  <ds-icon name="chevronUp" [size]="1" aria-hidden="true" />
+                </ds-button>
+                <ds-button variant="ghost" label="Producto siguiente"
+                  [disabled]="!adjacent.next || saving() || deleting() || uploading()" (click)="openAdjacentProduct(adjacent.next)">
+                  <ds-icon name="chevronDown" [size]="1" aria-hidden="true" />
+                </ds-button>
+              </div>
             }
             <ds-menu #productEditorActions variant="icon" label="Más acciones" menuId="product-editor-more" align="end" class="console-header-action-icon-mobile" [disabled]="saving() || deleting() || uploading()">
               <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
-              <button type="button" role="menuitem" (click)="$event.stopPropagation(); productEditorActions.close(); createAfterEditing()">
-                <ds-icon name="plus" [size]="0.9" aria-hidden="true" /> Agregar producto
-              </button>
               @if (editedProductUrl()) {
+                <button type="button" role="menuitem" (click)="$event.stopPropagation(); productEditorActions.close(); createAfterEditing()">
+                  <ds-icon name="plus" [size]="0.9" aria-hidden="true" /> Agregar producto
+                </button>
                 <button type="button" role="menuitem" (click)="copyEditedProductLink()">
                   <ds-icon name="richLink" [size]="0.9" aria-hidden="true" /> Copiar enlace
                 </button>
@@ -467,6 +473,15 @@
                 <ds-icon name="trash" [size]="0.9" class="tw:text-danger-text!" aria-hidden="true" /> Eliminar producto
               </button>
             </ds-menu>
+            @if (editedProductUrl(); as url) {
+              <a dsLink variant="primary" [href]="url" target="_blank" rel="noopener" aria-label="Ver en tienda (abre otra pestaña)">
+                Ver en tienda
+              </a>
+            } @else {
+              <ds-button variant="primary" label="Agregar producto" [disabled]="saving() || deleting() || uploading()" (click)="createAfterEditing()">
+                Agregar<span class="tw:hidden tw:sm:inline"> producto</span>
+              </ds-button>
+            }
           </div>
         }
       </ds-page-header>
@@ -1406,7 +1421,7 @@
                                         (fieldChange)="updateVariantMetafield(row.index, $event.index, $event.patch)"
                                         (fieldRemove)="removeVariantMetafield(row.index, $event)" />
                                     </section>
-                                    <footer class="tw:col-span-full tw:flex tw:justify-end tw:border-t tw:border-divider tw:pt-2">
+                                    <footer class="tw:col-span-full tw:flex tw:justify-end tw:border-t tw:border-divider tw:pt-4">
                                       <ds-button variant="danger" type="button" (click)="removeVariant(row.index)">
                                         <ds-icon name="trash" [size]="0.875" aria-hidden="true" /> Eliminar variante
                                       </ds-button>

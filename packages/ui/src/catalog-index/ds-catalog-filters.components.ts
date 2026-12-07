@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DsIconComponent } from '../icon/ds-icon.component';
 import { DsCheckboxComponent } from '../checkbox/ds-checkbox.component';
+import type { DsIconName } from '../icon/ds-icon.component';
 
 @Component({
   selector: 'ds-catalog-filter-chips',
@@ -18,7 +19,7 @@ export class DsCatalogFilterChipsComponent {
 
 @Component({
   selector: 'ds-catalog-filter-panel',
-  imports: [DsCheckboxComponent],
+  imports: [DsCheckboxComponent, DsIconComponent],
   templateUrl: './ds-catalog-filter-panel.component.html',
   host: {
     class: 'catalog-index-filters__panel',
@@ -30,7 +31,8 @@ export class DsCatalogFilterChipsComponent {
 })
 export class DsCatalogFilterPanelComponent {
   readonly label = input.required<string>();
-  readonly options = input.required<readonly { value: string; label: string; selected?: boolean }[]>();
+  readonly options = input.required<readonly { value: string; label: string; selected?: boolean; icon?: DsIconName }[]>();
+  readonly clearIcon = input<DsIconName>();
   readonly clearable = input(false);
   readonly multiple = input(false);
   readonly choose = output<string>();

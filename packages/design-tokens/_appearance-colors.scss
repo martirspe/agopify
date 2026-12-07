@@ -3,7 +3,9 @@
   --ds-color-bg: #101116;
   --ds-color-surface: #1a1c24;
   --ds-color-surface-elevated: #232632;
-  --ds-color-surface-hover: #2b2f3b;
+  --ds-color-surface-hover: #333948;
+  --ds-color-interactive-selected-subtle: #3d465a;
+  --ds-color-interactive-selected-subtle-hover: #47526a;
   --ds-color-border: #373c4b;
   --ds-color-divider: #2c303d;
   --ds-color-field-border: #757f96;
@@ -40,8 +42,8 @@
   --ds-console-nav-text: #d7dceb;
   --ds-console-nav-text-active: #f1f3fa;
   --ds-console-nav-muted: #a1abc0;
-  --ds-console-nav-hover: rgb(172 192 246 / 9%);
-  --ds-console-nav-selected: rgb(172 192 246 / 17%);
+  --ds-console-nav-hover: rgb(172 192 246 / 13%);
+  --ds-console-nav-selected: rgb(172 192 246 / 23%);
   --ds-console-nav-border: rgb(172 192 246 / 18%);
   --ds-toggle-track-off: var(--ds-color-field-border);
   --ds-toggle-track-off-hover: #858da1;

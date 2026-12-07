@@ -7,10 +7,10 @@ ds-menu.ds-menu-host,
   --menu-text: var(--ds-console-text, #101010);
   --menu-text-secondary: var(--ds-console-text-secondary, #4a4a4a);
   --menu-border: var(--ds-console-border, #ddd);
-  --menu-hover: color-mix(in srgb, var(--menu-text) 5%, var(--menu-bg));
-  --menu-selected: color-mix(in srgb, var(--menu-text) 9%, var(--menu-bg));
+  --menu-hover: var(--ds-color-surface-hover);
+  --menu-selected: var(--ds-color-interactive-selected-subtle);
   --menu-trigger-text: var(--ds-color-text-primary);
-  --menu-trigger-hover: var(--ds-color-bg);
+  --menu-trigger-hover: var(--ds-color-surface-hover);
   --menu-trigger-radius: var(--ds-radius-md);
   display: block;
   min-width: 0;
@@ -41,8 +41,7 @@ ds-menu.ds-menu-host[data-tone='navigation'][data-compact],
   text-align: left;
   cursor: pointer;
 }
-.ds-menu-trigger:hover,
-.ds-menu-trigger[aria-expanded='true'] {
+.ds-menu-trigger:enabled:is(:hover, [aria-expanded='true']) {
   background: var(--menu-trigger-hover);
 }
 .ds-menu-host[data-tone='navigation']:not([data-compact]) .ds-menu-trigger {
@@ -211,7 +210,7 @@ ds-menu.ds-menu-host[data-tone='navigation'][data-compact],
 
 @media (hover: hover) and (pointer: fine) {
   .ds-menu-panel :is(.ds-menu-panel-action, [role='menuitem']):is([aria-pressed='true'], [aria-current]:not([aria-current='false'])):not(:disabled, [aria-disabled='true']):hover {
-    background: color-mix(in srgb, var(--menu-text) 4%, var(--menu-selected));
+    background: var(--ds-color-interactive-selected-subtle-hover);
   }
 }
 
@@ -227,9 +226,8 @@ ds-menu.ds-menu-host[data-tone='navigation'][data-compact],
   line-height: 1;
   box-sizing: border-box;
 }
-.ds-menu-host[data-variant='button'] .ds-menu-trigger:hover,
-.ds-menu-host[data-variant='button'] .ds-menu-trigger[aria-expanded='true'] {
-  background: var(--ds-color-bg);
+.ds-menu-host[data-variant='button'] .ds-menu-trigger:enabled:is(:hover, [aria-expanded='true']) {
+  background: var(--menu-trigger-hover);
 }
 .ds-menu-trigger:disabled {
   opacity: 0.5;

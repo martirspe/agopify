@@ -183,12 +183,28 @@
 
 .rich-toolbar ds-menu.ds-menu-host.rich-overflow {
   --ds-menu-icon-width: var(--rich-tool-size);
-  --ds-menu-width: calc(5 * var(--rich-tool-size) + 4 * var(--ds-space-2));
+  // Five touch targets, both dropdown indicators, and the menu insets.
+  --ds-menu-width: calc(5 * var(--rich-tool-size) + 2 * var(--ds-space-4) + 4 * var(--ds-space-2));
+}
+
+.rich-overflow-tools {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.rich-overflow-insert,
+.rich-overflow-tools .rich-list-row {
+  grid-column: 1 / -1;
+  border-block-start: var(--ds-border-width) solid var(--ds-color-divider);
+  padding-block-start: var(--ds-space-1);
 }
 
 .rich-overflow-tools .rich-group {
   border: 0;
   padding: 0;
+}
+
+@container rich-editor (width < 30rem) {
+  .rich-overflow-tools .rich-list-row { flex-wrap: wrap; }
 }
 
 .rich-color-input {
@@ -226,6 +242,24 @@
     .rich-inline-insert { display: block; }
     .rich-overflow-alignment,
     .rich-overflow-insert { display: none; }
+  }
+}
+
+@container rich-editor (width >= 30rem) and (width < 46rem) {
+  .rich-overflow-insert {
+    grid-column: 2;
+    border-block-start: 0;
+    padding-block-start: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  @container rich-editor (width >= 23rem) and (width < 34rem) {
+    .rich-overflow-insert {
+      grid-column: 2;
+      border-block-start: 0;
+      padding-block-start: 0;
+    }
   }
 }
 

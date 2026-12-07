@@ -4,6 +4,38 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Las opciones de Colecciones y Etiquetas se pueden marcar o desmarcar pulsando el texto o cualquier punto de la fila.
+
+- Corrige la forma circular de las flechas en la edición de productos y mejora la lectura de las notificaciones con una tarjeta adaptada a cada tema.
+
+- Mejora el contraste de los estados hover en botones, menús, filas y navegación en los temas claro y oscuro.
+
+- El editor destaca «Ver en tienda» para productos publicados en una tienda activa y «Agregar producto» en los demás casos. Las flechas anterior y siguiente comparten un control de cabecera.
+
+- El editor de productos permite ir al anterior o al siguiente según el orden del listado. Colecciones y Etiquetas muestran chips más compactos.
+
+- El editor de productos separa las acciones de metacampos y de eliminación en los detalles de una variante. En móvil, el menú de descripción agrupa formato, inserción y listas en filas.
+
+- Los artículos personalizados de un borrador guardan su condición de impuestos, si son físicos y su peso unitario cuando corresponde.
+
+- Crear pedido mantiene visibles y bloqueados los productos ya añadidos al reabrir el selector. El precio unitario se puede ajustar desde la fila y actualiza el total del borrador.
+
+- El selector de productos en pedidos muestra imágenes, disponibilidad y precio, permite filtrar y revisar la selección, y comparte los controles de catálogo con el formulario de artículos personalizados.
+
+- El lateral de Crear pedido usa los desplegables compartidos para buscar clientes de pedidos anteriores, ingresar un contacto nuevo y consultar la moneda del pedido.
+
+- El editor de pedidos concentra el resumen y los productos en la columna principal, agrupa los datos de contacto y mercado en un lateral y usa el dock compartido para guardar borradores.
+
+- Crear pedido desde Pedidos o Borradores abre el mismo editor con búsqueda, selección múltiple, artículos personalizados y resumen de importes. El resultado se guarda en Borradores y el cobro se gestiona desde el detalle.
+
+- Pedidos incorpora vistas para borradores y checkouts web vencidos, con búsqueda y acceso al detalle. Desde Borradores se pueden guardar pedidos manuales y gestionar el cobro después.
+
+- Colecciones e Inventario comparten la barra de búsqueda compacta de Productos, añaden íconos a las opciones desplegables y reúnen las acciones secundarias bajo el botón circular de tres puntos.
+
+- Inventario integra el filtro de stock en la búsqueda y permite exportar CSV con los resultados, la página o la selección actual. Colecciones permite restablecer el orden y las columnas sin borrar la búsqueda.
+
+- Colecciones e Inventario adoptan tablas semánticas configurables con selección en cabecera y desplazamiento horizontal; ambas vistas permiten exportar CSV. Colecciones muestra selección manual y publicación en tienda, conserva orden y visibilidad de columnas en la URL y ofrece acciones masivas. Inventario mantiene la edición de existencias y permite ordenar los campos disponibles.
+
 - El panel de Ago coloca el cursor en el campo de texto al abrir el chat. Hablar con Ago usa el mismo panel para controlar el micrófono, revisar la transcripción y confirmar el envío.
 
 - Al abrir Ago desde su barra flotante, la barra baja antes de que aparezca el panel lateral y el espacio de trabajo se ajusta con la entrada del panel. Al cerrarlo, la barra reaparece después de que termine la salida del panel.

@@ -456,36 +456,40 @@ import { DsStickyEdgeDirective } from '../sticky-edge/ds-sticky-edge.directive';
       }
     }
 
-    /*
-     * Admin .icon-action-group — light floating pill for icon-only chrome actions
-     * (detail editors). Not the dark save capsule.
-     */
+    /* Groups related icon actions in the page header. */
     .ds-page-header__action-group {
       display: inline-flex;
+      flex-shrink: 0;
       align-items: center;
-      height: 1.75rem;
+      border-radius: var(--ds-radius-pill);
+      background: var(--ds-color-surface);
+      border: var(--ds-border-width) solid var(--ds-color-border);
+    }
+
+    .ds-page-header__action-group > ds-button {
+      --ds-page-header-action-size: var(--ds-header-action-height, calc(var(--ds-space-6) + var(--ds-space-1)));
+      --ds-header-action-width: var(--ds-page-header-action-size);
+      --ds-button-padding-inline: 0;
+    }
+
+    .ds-page-header__action-group > ds-button > .ds-button {
+      box-sizing: border-box;
+      inline-size: var(--ds-page-header-action-size);
+      min-inline-size: var(--ds-page-header-action-size);
+      block-size: var(--ds-page-header-action-size);
+      min-block-size: var(--ds-page-header-action-size);
+      max-block-size: none;
       padding: 0;
       border: 0;
       border-radius: var(--ds-radius-pill);
-      background: var(--ds-color-surface);
-      box-shadow:
-        rgb(0 0 0 / 7%) 0 0 0 1px,
-        rgb(0 0 0 / 3%) 0 2px 20px 0,
-        rgb(0 0 0 / 3%) 0 5px 20px 0,
-        rgb(0 0 0 / 3%) 0 8px 60px 0;
+      box-shadow: none;
     }
 
-    .ds-page-header__action-group .ds-button,
-    .ds-page-header__action-group button {
-      width: 1.75rem;
-      min-width: 1.75rem;
-      height: 1.75rem;
-      min-height: 1.75rem;
-      padding: 0.25rem;
-      border: 0;
-      border-radius: var(--ds-radius-pill);
-      background: transparent;
-      box-shadow: none;
+    @media (pointer: coarse), (hover: none) {
+      .ds-page-header__action-group > ds-button {
+        --ds-page-header-action-size: var(--ds-touch-target);
+        --ds-header-action-height: var(--ds-touch-target);
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
