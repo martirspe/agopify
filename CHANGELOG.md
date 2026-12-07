@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- El inicio de la consola destaca el siguiente paso de configuración, muestra el avance por tareas y reúne los pasos pendientes en una lista adaptada a móvil.
+
 - Las opciones de Colecciones y Etiquetas se pueden marcar o desmarcar pulsando el texto o cualquier punto de la fila.
 
 - Corrige la forma circular de las flechas en la edición de productos y mejora la lectura de las notificaciones con una tarjeta adaptada a cada tema.

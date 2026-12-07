@@ -133,27 +133,27 @@
         <div class="tw:console-list-panel">
           <header class="tw:grid tw:gap-3 tw:p-4 tw:sm:p-5">
             <div class="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
-              <h2 id="home-guide-title" class="tw:m-0 tw:text-section tw:font-medium">Tu configuración</h2>
-              <span class="tw:text-caption tw:font-medium tw:text-muted">
+              <h2 id="home-guide-title" class="tw:m-0 tw:text-section tw:font-semibold">Tu configuración</h2>
+              <span class="home-progress-count tw:text-caption tw:font-medium tw:text-muted" aria-hidden="true">
                 {{ completedCount() }} de {{ items().length }} pasos completados
               </span>
             </div>
-            <progress class="home-progress" role="progressbar" aria-label="Avance de primeros pasos"
-              aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progressPercent()"
-              [value]="progressPercent()" max="100"></progress>
+            <progress class="home-progress" aria-labelledby="home-guide-title"
+              [attr.aria-valuetext]="completedCount() + ' de ' + items().length + ' pasos completados'"
+              [value]="completedCount()" [max]="items().length || 1"></progress>
           </header>
 
           @if (step) {
-            <div class="home-next tw:grid tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:p-4 tw:sm:p-5">
-              <span class="tw:console-eyebrow">Siguiente paso</span>
-              <div class="tw:flex tw:items-start tw:gap-3">
+            <div class="home-next tw:grid tw:gap-4 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:p-4 tw:sm:p-5">
+              <div class="tw:flex tw:min-w-0 tw:items-start tw:gap-3">
                 <span class="home-icon home-icon--next" aria-hidden="true"><ds-icon [name]="step.icon" [size]="1.2" /></span>
                 <div class="tw:min-w-0">
-                  <h3 id="offer-next-title" class="tw:m-0 tw:text-section tw:font-medium">{{ step.title }}</h3>
+                  <span class="tw:console-eyebrow">Siguiente paso</span>
+                  <h3 id="offer-next-title" class="tw:mt-1 tw:mb-0 tw:text-section tw:font-semibold">{{ step.title }}</h3>
                   <p class="tw:mt-1 tw:mb-0 tw:text-body tw:text-muted">{{ step.body }}</p>
                 </div>
               </div>
-              <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+              <div class="home-next__actions tw:flex tw:flex-wrap tw:items-center tw:gap-2">
                 <a dsLink [routerLink]="step.link" [queryParams]="step.queryParams">{{ step.cta }}<ds-icon name="arrowRight" [size]="0.9" /></a>
                 @if (managedOffer) {
                   <ds-button variant="secondary" (click)="askAgoAboutOffer()"><ds-icon name="sparkles" [size]="0.9" />Guíame, Ago</ds-button>
@@ -171,18 +171,18 @@
         }
 
         @if (remainingSteps().length) {
-          <section class="home-pending" aria-labelledby="home-cards-title">
-            <h3 id="home-cards-title" class="tw:m-0 tw:text-section tw:font-medium">Otros pasos pendientes</h3>
-            <ul class="home-pending__list">
+          <section class="tw:console-list-panel" aria-labelledby="home-cards-title">
+            <h3 id="home-cards-title" class="tw:m-0 tw:px-4 tw:py-3 tw:text-body tw:font-semibold tw:sm:px-5">Otros pasos pendientes</h3>
+            <ul class="home-pending__list" role="list">
               @for (task of remainingSteps(); track task.id) {
                 <li>
-                  <a class="home-task home-task--card tw:console-list-panel" [routerLink]="task.link" [queryParams]="task.queryParams">
+                  <a class="home-task home-task--pending tw:sm:px-5" [routerLink]="task.link" [queryParams]="task.queryParams">
                     <span class="home-icon" aria-hidden="true"><ds-icon [name]="task.icon" [size]="1" /></span>
                     <span class="tw:min-w-0">
                       <span class="tw:block tw:text-body tw:font-semibold">{{ task.title }}</span>
                       <span class="tw:mt-1 tw:block tw:text-caption tw:text-muted">{{ task.body }}</span>
                     </span>
-                    <ds-icon name="chevronRight" [size]="0.95" />
+                    <ds-icon name="chevronRight" [size]="0.95" aria-hidden="true" />
                   </a>
                 </li>
               }

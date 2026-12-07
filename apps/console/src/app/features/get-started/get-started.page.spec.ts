@@ -197,7 +197,7 @@ describe('onboarding readiness and recovery', () => {
 
   it('hides unknown progress on a failed request and recovers from the visible retry', async () => {
     const { fixture, page, catalog } = await setup('CONNECTED', true, true, false, undefined, { canManage: false });
-    expect(fixture.nativeElement.querySelector('[role="progressbar"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('progress')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('0%');
     expect(fixture.nativeElement.textContent).not.toContain('Agrega tu primer producto');
     catalog.list.mockResolvedValue([{ isAvailable: true }]);
@@ -207,7 +207,10 @@ describe('onboarding readiness and recovery', () => {
     fixture.detectChanges();
     expect(page.errorMessage()).toBeNull();
     expect(page.readyToSell()).toBe(true);
-    expect(fixture.nativeElement.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('100');
+    const progress = (fixture.nativeElement as HTMLElement).querySelector('progress')!;
+    expect(progress.value).toBe(progress.max);
+    expect(progress.max).toBe(page.items().length);
+    expect(progress.getAttribute('aria-valuetext')).toBe(`${page.items().length} de ${page.items().length} pasos completados`);
   });
 
   it('completes a home assistant request through the shell-owned assistant', async () => {

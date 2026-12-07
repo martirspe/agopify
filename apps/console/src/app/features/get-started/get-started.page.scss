@@ -83,7 +83,6 @@
 }
 
 .home-workspace,
-.home-pending,
 .home-orders {
   display: grid;
   gap: var(--ds-space-4);
@@ -95,8 +94,7 @@
   padding: var(--ds-space-4);
 }
 
-.home-orders__list,
-.home-pending__list {
+.home-orders__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--ds-space-3);
@@ -124,6 +122,17 @@
   background: color-mix(in srgb, var(--ds-color-primary) 8%, var(--ds-color-surface));
 }
 
+@container home (min-width: 44rem) {
+  .home-next {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+.home-progress-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .home-progress {
   display: block;
   width: 100%;
@@ -131,23 +140,29 @@
   appearance: none;
   border: 0;
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-color-bg);
-  color: var(--ds-color-primary);
+  background: var(--ds-color-border);
+  color: var(--ds-color-text-secondary);
 }
 
 .home-progress::-webkit-progress-bar {
   border-radius: inherit;
-  background: var(--ds-color-bg);
+  background: var(--ds-color-border);
 }
 
 .home-progress::-webkit-progress-value {
   border-radius: inherit;
-  background: var(--ds-color-primary);
+  background: currentColor;
 }
 
 .home-progress::-moz-progress-bar {
   border-radius: inherit;
-  background: var(--ds-color-primary);
+  background: currentColor;
+}
+
+@media (forced-colors: active) {
+  .home-progress {
+    appearance: auto;
+  }
 }
 
 .home-icon {
@@ -176,16 +191,20 @@
   text-decoration: none;
 }
 
-.home-task--card {
-  min-width: 0;
-  min-height: 100%;
-  box-sizing: border-box;
-  align-items: start;
-  padding: var(--ds-space-4);
+.home-pending__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.home-task--card > ds-icon {
-  align-self: center;
+.home-task--pending {
+  border-block-start: var(--ds-border-width) solid var(--ds-color-border);
+}
+
+@container home (max-width: 30rem) {
+  .home-next__actions > * {
+    flex: 1 0 auto;
+  }
 }
 
 .home-order {
