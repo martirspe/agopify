@@ -40,6 +40,7 @@ import { OpenAiTranscriptionService } from '../ai-models/openai-transcription.se
 import { readWhatsAppAudio, WHATSAPP_AUDIO_RETRY, WHATSAPP_AUDIO_UNREADABLE } from './whatsapp-audio';
 import { LeadScoringService } from '../agent-runtime/lead-scoring.service';
 import { extractBuyerIntents } from '../agent-runtime/buyer-intents';
+import { salesDebounceMs } from '../agent-runtime/sales-debounce';
 
 @Injectable()
 export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
@@ -147,7 +148,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
     }
   }
   private get debounceMs(): number {
-    return Number(this.config.get('SALES_DEBOUNCE_MS', 2000));
+    return salesDebounceMs(this.config);
   }
 
   async drain(): Promise<void> {

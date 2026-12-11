@@ -106,7 +106,8 @@ Endpoints autenticados, tenant derivado del JWT:
 
 - `POST /api/v1/agent-engine/backfill`: `{"documentType":"product"}` o `faq`; devuelve queued/nextCursor. Repetir con `after: nextCursor` hasta null. Es idempotente y reanudable. Rehacer las páginas reconstruye documentos existentes sin borrar colecciones de otros tenants.
 - `GET /api/v1/agent-engine/conversations/:id`: estado y últimas 20 trazas, sin respuesta completa duplicada en diagnósticos.
-- `GET /api/v1/agent-engine/metrics`: resultados de los últimos siete días, mensajes pendientes y fallos definitivos del índice.
+- `GET /api/v1/agent-engine/metrics`: resultados de los últimos siete días, mensajes pendientes y fallos definitivos del índice. `asOf` es el corte de medición. `eligibleBacklog` cuenta hilos y mensajes cuyo último mensaje pendiente cumplió la ventana de silencio en negocios activos. `oldestWaitMs` mide la mayor espera desde que un hilo cumplió esa ventana, o devuelve `null` si no hay hilos elegibles. La cola de recuperación de turnos tiene su propio recorrido.
+- `agentRuntimeLatency` informa muestras y percentiles discretos p50, p95 y p99 en milisegundos, a partir de `trace.latencyMs` de los turnos creados en los últimos siete días. Utiliza mediciones numéricas no negativas y devuelve percentiles `null` cuando no hay muestras. El intervalo medido corresponde al runtime del agente y excluye la espera del inbox y la entrega al canal.
 
 Las trazas incluyen correlation ID, tenant/conversación/agente, modelo, etapa anterior/posterior, intención, siguiente acción, herramientas/resultado, latencia, fuentes recuperadas, validación y tokens. Los logs no incluyen contenido de chats, teléfonos, nombres ni credenciales. La estimación monetaria de LLM no se añade porque no existe un tarifario de modelos mantenido en este repositorio.
 

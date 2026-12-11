@@ -441,6 +441,56 @@ describe('AI Sales Engine integration (e2e)', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it('reports eligible queue age and sampled runtime latency without mixing tenants', async () => {
+    const tenant = await prisma.tenant.create({ data: { name: 'Ops fixture', slug: `ops-${run}` } });
+    const debounce = config.get<number>('SALES_DEBOUNCE_MS', 0);
+    config.set('SALES_DEBOUNCE_MS', 10_000);
+    try {
+      const channel = await prisma.channel.create({
+        data: { tenantId: tenant.id, type: 'WHATSAPP', displayName: 'Ops fixture' },
+      });
+      const quiet = await prisma.conversation.create({ data: { tenantId: tenant.id, channelId: channel.id } });
+      const burst = await prisma.conversation.create({ data: { tenantId: tenant.id, channelId: channel.id } });
+      const latestQuiet = new Date(Date.now() - 60_000);
+      const recent = new Date();
+      const pendingDates = [new Date(latestQuiet.getTime() - 60_000), latestQuiet, latestQuiet, recent];
+      await prisma.message.createMany({
+        data: [quiet.id, quiet.id, burst.id, burst.id].map((conversationId, index) => ({
+          conversationId, direction: 'INBOUND', authorType: 'BUYER', body: 'fixture',
+          enginePending: true, createdAt: pendingDates[index],
+        })),
+      });
+      const priorWeek = new Date(Date.now() - 8 * 86_400_000);
+      await prisma.salesEngineTurn.createMany({
+        data: [15, 40, 90, '1000', -1, 2000].map((latencyMs, index) => ({
+          tenantId: tenant.id, conversationId: quiet.id, inboundIds: [], status: 'SENT',
+          trace: { latencyMs }, createdAt: index === 5 ? priorWeek : latestQuiet,
+        })),
+      });
+      const ops = app.get(SalesEngineOpsService);
+      const result = await ops.metrics(tenant.id);
+      expect(result.pendingMessages).toBe(4);
+      expect(result.eligibleBacklog).toEqual({
+        conversations: 1, messages: 2,
+        oldestWaitMs: result.asOf.getTime() - latestQuiet.getTime() - 10_000,
+      });
+      expect(result.agentRuntimeLatency).toEqual({ samples: 3, p50Ms: 40, p95Ms: 90, p99Ms: 90 });
+
+      config.set('SALES_DEBOUNCE_MS', 0);
+      expect((await ops.metrics(tenant.id)).eligibleBacklog).toMatchObject({ conversations: 2, messages: 4 });
+      await prisma.tenant.update({ where: { id: tenant.id }, data: { suspendedAt: new Date() } });
+      const suspended = await ops.metrics(tenant.id);
+      expect(suspended.pendingMessages).toBe(4);
+      expect(suspended.eligibleBacklog).toEqual({ conversations: 0, messages: 0, oldestWaitMs: null });
+      await prisma.salesEngineTurn.deleteMany({ where: { tenantId: tenant.id } });
+      expect((await ops.metrics(tenant.id)).agentRuntimeLatency)
+        .toEqual({ samples: 0, p50Ms: null, p95Ms: null, p99Ms: null });
+    } finally {
+      config.set('SALES_DEBOUNCE_MS', debounce);
+      await prisma.tenant.delete({ where: { id: tenant.id } });
+    }
+  });
+
   it.each(['redis', 'postgres'])(
     'drains another tenant while the oldest conversation has a live %s lock',
     async (fence) => {

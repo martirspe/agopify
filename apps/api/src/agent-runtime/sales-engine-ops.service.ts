@@ -1,12 +1,19 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SalesSearchService } from './sales-search.service';
+import { salesDebounceMs } from './sales-debounce';
+
+type RuntimeLatency = { samples: number; p50Ms: number | null; p95Ms: number | null; p99Ms: number | null };
+type EligibleBacklog = { conversations: number; messages: number; oldestLatestPendingAt: Date | null };
 
 @Injectable()
 export class SalesEngineOpsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly search: SalesSearchService,
+    private readonly config: ConfigService,
   ) {}
   backfill(tenantId: string, type: 'product' | 'faq', after?: string) {
     return this.search.backfill(tenantId, type, after);
@@ -33,8 +40,10 @@ export class SalesEngineOpsService {
     return { conversation, turns };
   }
   async metrics(tenantId: string) {
-    const since = new Date(Date.now() - 7 * 86400000);
-    const [outcomes, failedIndexJobs, pendingMessages] = await Promise.all([
+    const asOf = new Date();
+    const since = new Date(asOf.getTime() - 7 * 86_400_000);
+    const debounceMs = salesDebounceMs(this.config);
+    const [outcomes, failedIndexJobs, pendingMessages, [eligible], [agentRuntimeLatency]] = await Promise.all([
       this.prisma.salesEngineTurn.groupBy({
         by: ['status'],
         where: { tenantId, createdAt: { gte: since } },
@@ -46,7 +55,44 @@ export class SalesEngineOpsService {
       this.prisma.message.count({
         where: { enginePending: true, conversation: { tenantId } },
       }),
+      this.prisma.$queryRaw<EligibleBacklog[]>`
+        SELECT count(*)::integer AS conversations,
+               coalesce(sum(pending), 0)::integer AS messages,
+               min(latest_pending_at) AS "oldestLatestPendingAt"
+        FROM (
+          SELECT count(*) AS pending, max(m."createdAt") AS latest_pending_at
+          FROM "Conversation" c
+          JOIN "Tenant" t ON t.id = c."tenantId"
+          JOIN "Message" m ON m."conversationId" = c.id
+          WHERE c."tenantId" = ${tenantId} AND t."suspendedAt" IS NULL AND m."enginePending"
+          GROUP BY c.id
+          ${debounceMs > 0 ? Prisma.sql`HAVING max(m."createdAt") <= ${new Date(asOf.getTime() - debounceMs)}` : Prisma.empty}
+        ) eligible
+      `,
+      this.prisma.$queryRaw<RuntimeLatency[]>`
+        SELECT count(*)::integer AS samples,
+               percentile_disc(0.50) WITHIN GROUP (ORDER BY latency_ms)::float8 AS "p50Ms",
+               percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms)::float8 AS "p95Ms",
+               percentile_disc(0.99) WITHIN GROUP (ORDER BY latency_ms)::float8 AS "p99Ms"
+        FROM (
+          SELECT CASE WHEN jsonb_typeof(trace->'latencyMs') = 'number'
+            THEN (trace->>'latencyMs')::numeric END AS latency_ms
+          FROM "SalesEngineTurn"
+          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+        ) runtime_samples
+        WHERE latency_ms >= 0
+      `,
     ]);
-    return { since, outcomes, failedIndexJobs, pendingMessages };
+    return {
+      since, outcomes, failedIndexJobs, pendingMessages, asOf,
+      eligibleBacklog: {
+        conversations: eligible.conversations,
+        messages: eligible.messages,
+        oldestWaitMs: eligible.oldestLatestPendingAt
+          ? Math.max(0, asOf.getTime() - eligible.oldestLatestPendingAt.getTime() - debounceMs)
+          : null,
+      },
+      agentRuntimeLatency,
+    };
   }
 }

@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- La API operativa de Ago distingue la espera de las conversaciones listas para procesar de la latencia del agente e informa sus percentiles y número de muestras.
+
 - Mensajes permite combinar la etapa y el estado de la oportunidad con el canal, la búsqueda y los filtros de atención y ventas.
 
 - Mensajes incorpora un perfil del cliente con la explicación de la oportunidad, los últimos pedidos y los recordatorios de pago de la conversación.
