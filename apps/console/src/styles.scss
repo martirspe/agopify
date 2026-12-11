@@ -6,6 +6,7 @@
 @use './styles/console-assistant-panel';
 @use './styles/console-reveal';
 @use '../../../packages/design-tokens/appearance';
+@use '../../../packages/design-tokens/console';
 @use '../../../packages/ui/src/checkbox/checkbox-control' as checkbox;
 @use '../../../packages/ui/src/sticky-edge/ds-sticky-edge' as stickyEdge;
 
@@ -55,16 +56,12 @@ dialog:not([open]) ds-toast.console-dialog-toast {
   --ds-console-field-border-hover: color-mix(
     in srgb, var(--ds-console-field-border), var(--ds-color-text-secondary) 28%
   );
-  --ds-console-field-focus-color: var(--ds-console-text-secondary);
+  --ds-console-field-focus-color: var(--ds-console-focus-ring);
   --ds-console-field-focus-halo: 0 0 0 var(--ds-space-1)
     color-mix(in srgb, var(--ds-console-field-focus-color) 14%, transparent);
   --ds-console-field-shadow-focus:
-    var(--ds-console-field-shadow),
+    0 0 0 var(--ds-border-width) var(--ds-console-field-focus-color),
     0 0 0 0.1875rem color-mix(in srgb, var(--ds-console-field-focus-color) 18%, transparent);
-}
-
-:where(input:not([type='hidden']), textarea, select, ds-select .ds-select-trigger) {
-  --ds-color-focus-ring: var(--ds-console-field-focus-color);
 }
 
 :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea, select):not(
@@ -90,9 +87,6 @@ dialog:not([open]) ds-toast.console-dialog-toast {
   --ds-console-header-button-height: calc(var(--ds-space-8) - 2 * var(--ds-border-width));
   --ds-console-header-secondary-shadow: 0 1px 3px color-mix(in srgb, var(--ds-console-nav-bg) 8%, transparent);
   --ds-console-assistant-shadow: 0 calc(var(--ds-space-2) + var(--ds-space-1) / 2) var(--ds-space-6) color-mix(in srgb, var(--ds-console-nav-bg) 8%, transparent);
-  --ds-console-cta-bg: var(--ds-console-nav-bg);
-  --ds-console-cta-text: var(--ds-color-on-ink, #fff);
-  --ds-console-cta-hover: color-mix(in srgb, var(--ds-console-cta-bg) 84%, var(--ds-console-cta-text));
 }
 
 @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
@@ -132,6 +126,10 @@ ds-button.console-cta-icon > .ds-button {
   --ds-button-radius: var(--ds-radius-pill);
   inline-size: var(--ds-touch-target);
   block-size: var(--ds-touch-target);
+}
+
+.ds-button.ds-button--primary:not(:disabled):active {
+  background: var(--ds-console-cta-active);
 }
 
 /* Console setting rows: label + trailing switch. */
@@ -628,7 +626,7 @@ button {
   font-size: var(--ds-console-type-lg);
   font-weight: var(--ds-console-weight-medium);
   line-height: var(--ds-console-leading-section);
-  color: var(--ds-console-text, #101010);
+  color: var(--ds-console-text);
 }
 
 .ds-empty__body {
@@ -636,7 +634,7 @@ button {
   max-width: 25rem;
   font-size: var(--ds-console-type-caption);
   line-height: var(--ds-console-leading-support);
-  color: var(--ds-console-text-secondary, #4a4a4a);
+  color: var(--ds-console-text-secondary);
 }
 
 /* Sidebar tooltips render outside the navigation scroll container. */
@@ -651,7 +649,7 @@ button {
   max-width: min(20rem, calc(100vw - 1rem));
   padding: var(--ds-space-1) var(--ds-space-2);
   border: var(--ds-border-width) solid var(--ds-console-nav-border);
-  border-radius: var(--ds-radius-sm);
+  border-radius: var(--ds-radius-pill);
   background: var(--ds-console-nav-bg);
   color: var(--ds-console-nav-text-active);
   font-family: var(--ds-font-ui, Inter, system-ui, sans-serif);
@@ -670,11 +668,28 @@ button {
   white-space: nowrap;
 }
 
+.console-rail-tooltip--branch {
+  display: none;
+  inset: auto;
+  margin: 0;
+  max-block-size: calc(100dvh - var(--ds-space-4));
+  overflow: auto;
+  padding: var(--ds-space-1);
+  border-radius: var(--ds-dropdown-radius);
+  pointer-events: auto;
+
+  a {
+    border-radius: var(--ds-dropdown-item-radius, var(--ds-radius-md));
+  }
+
+  &:popover-open { display: block; }
+}
+
 .console-rail-tooltip--context {
   inset: 0 auto auto 0;
   max-width: min(17rem, calc(100vw - var(--ds-space-4)));
   padding: var(--ds-space-2) var(--ds-space-3);
-  border-radius: var(--ds-radius-md);
+  border-radius: var(--ds-dropdown-radius);
   background: var(--ds-color-text-primary);
   color: var(--ds-color-surface);
   pointer-events: auto;
@@ -739,14 +754,14 @@ button {
 
 .seo-preview__url {
   margin: 0;
-  color: var(--ds-color-muted);
+  color: var(--ds-color-text-secondary);
   font-size: var(--ds-console-type-caption);
   line-height: 1.3;
 }
 
 .seo-preview__title {
   margin: 0;
-  color: #1a0dab;
+  color: var(--ds-color-info-text);
   font-size: var(--ds-console-type-page);
   font-weight: var(--ds-console-weight-normal);
   line-height: 1.3;
@@ -754,7 +769,7 @@ button {
 
 .seo-preview__desc {
   margin: 0;
-  color: #4d5156;
+  color: var(--ds-color-text-secondary);
   font-size: var(--ds-console-type-compact);
   line-height: 1.45;
 }
@@ -881,7 +896,7 @@ button {
   flex-shrink: 0;
   width: 0.85rem;
   height: 0.85rem;
-  border: 1px solid rgb(0 0 0 / 12%);
+  border: 1px solid var(--ds-color-border);
   border-radius: 999px;
 }
 

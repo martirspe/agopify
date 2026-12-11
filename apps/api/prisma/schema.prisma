@@ -235,6 +235,7 @@ model Tenant {
   collections        Collection[]
   conversations      Conversation[]
   orders             Order[]
+  orderSequence      OrderSequence?
   payments           Payment[]
   playgroundSessions PlaygroundSession[]
   knowledgeFaqs      KnowledgeFaq[]
@@ -1205,14 +1206,20 @@ model PlaygroundMessage {
   @@index([sessionId, createdAt])
 }
 
+model OrderSequence {
+  tenantId   String @id
+  lastNumber BigInt
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
 model Order {
   id             String       @id @default(cuid())
   tenantId       String
   conversationId String?
   status         OrderStatus  @default(DRAFT)
   channel        OrderChannel @default(MANUAL)
-  /// Short human reference (e.g. "W7K2QD") shared with the buyer and over WhatsApp.
-  code           String?
+  /// Sequential reference, starting at 1001 per tenant and assigned by the insert trigger.
+  code           String       @default("")
   currency       String       @default("PEN")
   subtotalCents  Int          @default(0)
   discountCents  Int          @default(0)
@@ -1247,6 +1254,7 @@ model Order {
   /// pending | preview | sent | failed
   emailStatus    String       @default("pending")
   emailClaimedAt DateTime?
+  archivedAt     DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -1254,6 +1262,7 @@ model Order {
   conversation Conversation?     @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   items        OrderItem[]
   payments     Payment[]
+  internalNote OrderInternalNote?
   redemption   CouponRedemption?
   events       PaymentEvent[]
   liveReservation LiveReservation?
@@ -1262,6 +1271,13 @@ model Order {
   @@index([tenantId, status])
   @@index([tenantId, channel])
   @@index([stockState, expiresAt])
+}
+
+model OrderInternalNote {
+  orderId String @id
+  text    String
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
 model PaymentEvent {

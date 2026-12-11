@@ -568,6 +568,48 @@ describe('createOrderWithOptionalLink dry-run modes', () => {
   });
 });
 
+it.each(['playground', 'shadow', 'production'] as const)(
+  'uses configured manual methods without opening a payment link in %s',
+  async (mode) => {
+    const create = jest.fn().mockResolvedValue({
+      id: 'ord-1', code: 'A1', status: 'DRAFT', totalCents: 12000, currency: 'PEN', payments: [],
+    });
+    const manualMethods = jest.fn().mockResolvedValue([
+      { kind: 'yape_qr', qrImage: 'https://example.test/fixture-qr.png' },
+      { kind: 'plin_qr' },
+      { kind: 'bank_transfer', bankAccounts: [{ account: 'fixture-account' }] },
+    ]);
+    const service = new SalesAgentToolsService(
+      {
+        order: { findFirst: jest.fn().mockResolvedValue(null) },
+        commerceIntegrationResource: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never,
+      { create } as never,
+      { get: jest.fn() } as never,
+      { providerStatus: jest.fn().mockResolvedValue({ provider: 'mock' }) } as never,
+      undefined,
+      undefined,
+      { manualMethods } as never,
+    );
+    const result = await service.createOrderWithOptionalLink({
+      tenantId: 'tenant-a', mode, lines: [{ product: product('zentro', 12000), quantity: 1 }],
+      conversationId: 'conv-1', createPaymentLink: true,
+    });
+    expect(manualMethods).toHaveBeenCalledWith('tenant-a');
+    expect(result.manualPaymentLabels).toEqual(['Yape', 'transferencia bancaria']);
+    expect(result.checkoutUrl).toBeUndefined();
+    expect(JSON.stringify(result.traces)).not.toMatch(/fixture-qr|fixture-account/);
+    if (mode === 'production') {
+      expect(result.manualPaymentInstructions).toEqual([expect.objectContaining({ kind: 'yape_qr' }), expect.objectContaining({ kind: 'bank_transfer' })]);
+      expect(create).toHaveBeenCalledWith('tenant-a', expect.objectContaining({ createPaymentLink: false }),
+        undefined, expect.any(Object));
+    } else {
+      expect(result.manualPaymentInstructions).toBeUndefined();
+      expect(create).not.toHaveBeenCalled();
+    }
+  },
+);
+
 describe('createOrderWithOptionalLink without payment provider', () => {
   const ordersService = { create: jest.fn() };
   const payments = {

@@ -1,7 +1,16 @@
 <ds-page-frame>
-  @if ((configureMercadoPago() || view()?.checkoutEnabled) && canManage() && !loading() && !loadFailed() && view() && (form.dirty || operation() === 'connect')) {
-    <ds-save-bar dsPageFrameSave formId="payment-form" [pending]="form.dirty" [busy]="operation() === 'connect'" [disabled]="saving() || !view()?.encryptionConfigured" label="Guardar y verificar" pendingText="Cambios sin guardar">
-      <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discardChanges()">Descartar</ds-button>
+  @let manual = manualSettings();
+  @let mercadoPagoPending = (configureMercadoPago() || view()?.checkoutEnabled) && (form.dirty || operation() === 'connect');
+  @let manualPending = manual && !manual.loading() && !manual.loadFailed() && manual.pending();
+  @if (canManage() && !loading() && !loadFailed() && view() && (mercadoPagoPending || manualPending)) {
+    <ds-save-bar dsPageFrameSave
+      [formId]="mercadoPagoPending ? 'payment-form' : 'manual-payment-form'"
+      [pending]="mercadoPagoPending ? form.dirty : !!manualPending"
+      [busy]="operation() === 'connect' || !!manual?.saving()"
+      [disabled]="saving() || !!manual?.readingQr() || (!!mercadoPagoPending && !view()?.encryptionConfigured)"
+      [label]="mercadoPagoPending ? 'Guardar y verificar' : 'Guardar'">
+      <ds-button type="button" variant="ghost" [disabled]="saving() || !!manual?.saving() || !!manual?.readingQr()"
+        (click)="mercadoPagoPending ? discardChanges() : manual?.discardChanges()">Descartar</ds-button>
     </ds-save-bar>
   }
   <ds-page-header title="Cobros" icon="wallet" />

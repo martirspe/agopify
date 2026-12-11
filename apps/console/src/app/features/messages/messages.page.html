@@ -181,7 +181,7 @@
               <ds-icon [name]="thread.agentEnabled ? 'pause' : 'play'" [size]="1" />
               {{ thread.agentEnabled ? 'Pausar IA' : 'Reactivar IA' }}
             </ds-button>
-            <ds-menu #conversationMenu class="thread-menu" label="Gestionar conversación" menuId="conversation-actions" mode="panel" variant="icon" align="end">
+            <ds-menu #conversationMenu class="thread-menu tw:[--ds-menu-width:13.5rem]" label="Gestionar conversación" menuId="conversation-actions" mode="panel" variant="icon" align="end">
               <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
               <div class="thread-menu__content">
                 <button type="button" class="thread-menu__action" (click)="conversationMenu.close(); openCreateOrder()">
@@ -220,7 +220,7 @@
               <span>{{ paymentStatusLabel(order.paymentStatus) }}</span>
             </div>
             <div class="commerce-panel__actions">
-              <a dsLink variant="secondary" routerLink="/orders" [queryParams]="{ orderId: order.id }">Ver pedido</a>
+              <a dsLink variant="secondary" [routerLink]="['/orders', order.id]">Ver pedido</a>
               @if (order.checkoutUrl) {
                 <a dsLink variant="ghost" [href]="order.checkoutUrl" target="_blank" rel="noopener">
                   Enlace de pago <ds-icon name="externalLink" [size]="0.85" />
@@ -230,7 +230,7 @@
           </aside>
         } @else if (lastOrderId(); as orderId) {
           <div class="thread-feedback">
-            <a dsLink variant="secondary" routerLink="/orders" [queryParams]="{ orderId }">Ver pedido creado</a>
+            <a dsLink variant="secondary" [routerLink]="['/orders', orderId]">Ver pedido creado</a>
           </div>
         }
 
@@ -301,11 +301,22 @@
           <ng-container [dsNotify]="info" dsNotifyTone="success" />
         }
         @if (!canSend()) {
-          <details class="window-notice">
-            <summary>{{ thread.channel.type === 'WHATSAPP' ? 'Ventana de 24 horas cerrada · usar una plantilla' : 'Respuesta no disponible' }}</summary>
-            <p>{{ thread.messagingWindow.reason || 'La ventana de 24 horas está cerrada.' }}</p>
-            @if (thread.channel.type === 'WHATSAPP') {
-              <p>Envía una plantilla aprobada a clientes que aceptaron recibir tus mensajes. Podrás enviar mensajes libres cuando el cliente responda.</p>
+          <div class="window-notice">
+            @let supportsTemplates = thread.channel.type === 'WHATSAPP';
+            <ds-banner tone="warning" [title]="thread.messagingWindow.closesAt ? 'La ventana de 24 horas se cerró' : 'Mensajes directos no disponibles'">
+              @if (supportsTemplates) {
+                Puedes retomar el contacto con una plantilla aprobada. Cuando el cliente responda, podrás escribirle directamente.
+              } @else {
+                Podrás responder cuando el cliente vuelva a escribirte.
+              }
+            </ds-banner>
+            @if (supportsTemplates) {
+              <details class="tw:group tw:mt-2">
+                <summary class="tw:flex tw:min-h-touch tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:rounded-control tw:px-2 tw:text-body tw:font-semibold tw:hover:bg-surface-hover tw:[&::-webkit-details-marker]:hidden">
+                  <ds-icon name="chevronRight" class="tw:shrink-0 tw:group-open:rotate-90" [size]="1" aria-hidden="true" />
+                  Elegir plantilla de WhatsApp
+                </summary>
+              <p>Envía plantillas solo a clientes que aceptaron recibir tus mensajes.</p>
               <div class="template-box" [attr.aria-busy]="loadingTemplates()">
                 @if (loadingTemplates()) {
                   <p role="status">Consultando plantillas aprobadas…</p>
@@ -346,8 +357,9 @@
                   }
                 </div>
               </div>
+              </details>
             }
-          </details>
+          </div>
         } @else {
           <form class="composer" [formGroup]="composer" (ngSubmit)="send()">
             <div class="composer__box">

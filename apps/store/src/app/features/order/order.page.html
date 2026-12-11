@@ -16,7 +16,7 @@
     </div>
   } @else if (order(); as o) {
     <header class="order__head">
-      <p class="order__code">Pedido {{ o.code }}</p>
+      <p class="order__code">Pedido #{{ o.code }}</p>
       @if (paid()) {
         <h1><ds-icon name="check" [size]="1.4" /> ¡Gracias, tu pago fue aprobado!</h1>
         <p>Te enviamos la confirmación a <strong>{{ o.customer.email }}</strong>. Guarda este enlace para revisar tu pedido.</p>

@@ -1,0 +1,142 @@
+// Loaded after the shared appearance stylesheet by the console.
+@mixin dark {
+  --ds-color-bg: #141414;
+  --ds-color-surface-muted: #222222;
+  --ds-color-overlay: rgb(0 0 0 / 68%);
+  --ds-color-surface: #1c1c1c;
+  --ds-console-workspace-bg: var(--ds-color-surface);
+  --ds-color-surface-elevated: #242424;
+  --ds-color-surface-hover: #282828;
+  --ds-color-border: #424242;
+  --ds-color-divider: #383838;
+  --ds-color-field-border: #7c7c7c;
+  --ds-color-text-primary: #f4f4f4;
+  --ds-color-text-secondary: #b5b5b5;
+  --ds-color-disabled: #939393;
+  --ds-color-interactive-selected-subtle: #333333;
+  --ds-color-interactive-selected-subtle-hover: #3e3e3e;
+  --ds-color-focus-ring: #a9c3ff;
+  --ds-color-danger: #ff8993;
+  --ds-color-warning: #ffd18b;
+  --ds-color-success: #80e7ac;
+  --ds-color-info: #8eafff;
+  --ds-color-danger-text: #ffa5aa;
+  --ds-color-warning-text: #ffd18b;
+  --ds-color-success-text: #80e7ac;
+  --ds-color-info-text: #a9c3ff;
+  --ds-color-danger-bg: #39242a;
+  --ds-color-warning-bg: #352c1e;
+  --ds-color-success-bg: #1c322b;
+  --ds-color-info-bg: #212d45;
+  --ds-console-nav-bg: #101010;
+  --ds-console-nav-text: #d4d4d4;
+  --ds-console-nav-text-active: #fafafa;
+  --ds-console-nav-muted: #a3a3a3;
+  --ds-console-nav-hover: rgb(255 255 255 / 8%);
+  --ds-console-nav-selected: rgb(255 255 255 / 14%);
+  --ds-console-nav-border: rgb(255 255 255 / 16%);
+  --ds-console-cta-bg: #f4f4f4;
+  --ds-console-cta-text: #171717;
+}
+
+:root {
+  --ds-color-bg: #f6f6f6;
+  --ds-color-surface-muted: #f7f7f7;
+  --ds-color-overlay: rgb(0 0 0 / 48%);
+  --ds-console-nav-bg: #0a0a0a;
+  --ds-console-nav-text: #dcdcdc;
+  --ds-console-nav-text-active: #fcfcfc;
+  --ds-console-nav-muted: #a3a3a3;
+  --ds-console-nav-hover: rgb(255 255 255 / 6%);
+  --ds-console-nav-selected: rgb(255 255 255 / 11%);
+  --ds-console-nav-border: rgb(255 255 255 / 16%);
+  --ds-console-nav-focus: #a9c3ff;
+  --ds-color-surface: #ffffff;
+  --ds-color-surface-elevated: var(--ds-color-surface);
+  --ds-color-surface-hover: var(--ds-color-surface-muted);
+  --ds-color-border: #d5d5d5;
+  --ds-color-divider: #e2e2e2;
+  --ds-color-field-border: #858585;
+  --ds-color-text-primary: #101010;
+  --ds-color-text-secondary: #4a4a4a;
+  --ds-color-disabled: #767676;
+  --ds-color-interactive-selected-subtle: #f2f2f2;
+  --ds-color-interactive-selected-subtle-hover: #ebebeb;
+  --ds-color-focus-ring: #005bd3;
+  --ds-color-danger: #b4232d;
+  --ds-color-warning: #916000;
+  --ds-color-success: #167044;
+  --ds-color-info: #0055bc;
+  --ds-color-danger-text: #991b28;
+  --ds-color-warning-text: #784d00;
+  --ds-color-success-text: #0c5132;
+  --ds-color-info-text: #004299;
+  --ds-color-danger-bg: #fcedef;
+  --ds-color-warning-bg: #fff4dc;
+  --ds-color-success-bg: #e9f5ed;
+  --ds-color-info-bg: #eaf2ff;
+  --ds-color-on-ink: #fafafa;
+  --ds-color-placeholder: var(--ds-color-text-secondary);
+  --ds-color-popover: var(--ds-color-surface-elevated);
+  --ds-color-canvas: var(--ds-color-bg);
+  --ds-console-bg: var(--ds-color-bg);
+  --ds-console-border: var(--ds-color-border);
+  --ds-console-workspace-bg: var(--ds-color-surface);
+  --ds-console-text: var(--ds-color-text-primary);
+  --ds-console-text-secondary: var(--ds-color-text-secondary);
+  --ds-console-focus-ring: var(--ds-color-focus-ring);
+  --ds-console-danger: var(--ds-color-danger);
+  --ds-console-info: var(--ds-color-info);
+  --ds-console-danger-text: var(--ds-color-danger-text);
+  --ds-console-warning-text: var(--ds-color-warning-text);
+  --ds-console-info-text: var(--ds-color-info-text);
+  --ds-console-success-text: var(--ds-color-success-text);
+  --ds-console-cta-bg: #101010;
+  --ds-console-cta-text: var(--ds-color-on-ink);
+  --ds-console-cta-hover: color-mix(in srgb, var(--ds-console-cta-bg) 84%, var(--ds-console-cta-text));
+  --ds-console-cta-active: color-mix(in srgb, var(--ds-console-cta-bg) 72%, var(--ds-console-cta-text));
+  --ds-color-shadow: #000000;
+  --ds-color-highlight: #ffffff;
+  --ds-composer-menu-shadow: 0 0.5rem 1.5rem -0.5rem color-mix(in srgb, var(--ds-color-shadow) 28%, transparent),
+    0 0.5rem 1rem -0.25rem color-mix(in srgb, var(--ds-color-shadow) 5%, transparent),
+    0 0.1875rem 0.375rem 0 color-mix(in srgb, var(--ds-color-shadow) 5%, transparent),
+    0 0 0 0.0625rem color-mix(in srgb, var(--ds-color-shadow) 6%, transparent);
+  --ds-composer-popover-shadow: 0 0.5rem 1.5rem -0.5rem color-mix(in srgb, var(--ds-color-shadow) 28%, transparent),
+    0 0.5rem 1rem -0.25rem color-mix(in srgb, var(--ds-color-shadow) 5%, transparent),
+    0 0.1875rem 0.375rem 0 color-mix(in srgb, var(--ds-color-shadow) 5%, transparent),
+    0 0.125rem 0.25rem 0 color-mix(in srgb, var(--ds-color-shadow) 5%, transparent),
+    0 0.0625rem 0.125rem 0 color-mix(in srgb, var(--ds-color-shadow) 5%, transparent),
+    0 0 0 0.0625rem color-mix(in srgb, var(--ds-color-shadow) 6%, transparent);
+  --ds-composer-accent-highlight: inset 0 1px 0 color-mix(in srgb, var(--ds-color-highlight) 35%, transparent);
+  --ds-composer-shadow: 0 1px 0 color-mix(in srgb, var(--ds-color-shadow) 4%, transparent),
+    0 1px 2px color-mix(in srgb, var(--ds-color-shadow) 6%, transparent),
+    0 4px 12px color-mix(in srgb, var(--ds-color-shadow) 8%, transparent),
+    0 8px 24px -4px color-mix(in srgb, var(--ds-color-shadow) 10%, transparent);
+  --ds-composer-shadow-hover: 0 1px 0 color-mix(in srgb, var(--ds-color-shadow) 5%, transparent),
+    0 2px 4px color-mix(in srgb, var(--ds-color-shadow) 6%, transparent),
+    0 6px 16px color-mix(in srgb, var(--ds-color-shadow) 10%, transparent),
+    0 12px 28px -6px color-mix(in srgb, var(--ds-color-shadow) 12%, transparent);
+  --ds-action-text: var(--ds-color-on-ink);
+  --ds-color-selected: var(--ds-console-cta-bg);
+  --ds-color-on-selected: var(--ds-console-cta-text);
+  --ds-toggle-track-off: var(--ds-color-field-border);
+  --ds-toggle-track-off-hover: color-mix(in srgb, var(--ds-toggle-track-off) 82%, var(--ds-color-text-primary));
+  --ds-toggle-track-on: var(--ds-color-selected);
+  --ds-toggle-track-on-hover: var(--ds-console-cta-hover);
+  --ds-toggle-thumb-on: var(--ds-color-on-selected);
+  --ds-toggle-track-disabled: var(--ds-color-border);
+  --ds-toggle-thumb-disabled: var(--ds-color-disabled);
+  --ds-composer-border: var(--ds-color-field-border);
+  --ds-composer-focus-border: var(--ds-color-focus-ring);
+  --ds-console-field-shadow-hover: 0 0 0 1px var(--ds-color-field-border);
+}
+
+:root[data-theme='dark'] {
+  @include dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include dark;
+  }
+}

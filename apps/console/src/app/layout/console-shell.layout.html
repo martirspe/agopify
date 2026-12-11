@@ -196,7 +196,7 @@
     [consoleRailTooltipWhen]="!!compact"
     (click)="closeNavigation(); openPalette()"
   ><ds-icon name="search" [size]="1" [strokeWidth]="1.75" />@if (!compact) { <span>Buscar</span><kbd>Ctrl K</kbd> }</button>
-  <app-console-navigation-links [groups]="navGroups()" [compact]="!!compact" [mobile]="!!mobile" [active]="navigationActive" (navigated)="closeNavigation()" />
+  <app-console-navigation-links [groups]="navGroups()" [newOrderCount]="newOrderCount()" [compact]="!!compact" [mobile]="!!mobile" [active]="navigationActive" (navigated)="closeNavigation()" />
   <div class="tw:relative tw:z-1 tw:mt-auto tw:grid tw:min-w-0 tw:grid-cols-1 tw:gap-0 tw:pt-2">
     <ul
       class="tw:m-0 tw:grid tw:list-none tw:gap-0 tw:p-0"

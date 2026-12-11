@@ -102,7 +102,8 @@ function journeyGuide(journeys: Array<{ stage: string }>): string {
 
 /** Photo of a recommended product, sent as its own message after the reply. */
 export type AgentProductImage = {
-  productId: string;
+  productId?: string;
+  paymentQr?: true;
   imageUrl: string;
   caption: string;
 };
@@ -313,10 +314,12 @@ export class SalesAgentRuntimeService {
     const awaitingPickupChoice = state?.missingInformation.includes('delivery_choice') ||
       lastAgent?.pendingDelivery?.awaitingPickupChoice;
     if (mode === 'playground' && !cancelAsked &&
-        ['shipping_rate_unavailable', 'payment_provider_missing'].includes(state?.handoffReason ?? '')) {
-      const pendingStep = state?.handoffReason === 'payment_provider_missing' ? 'el pago' : 'los datos de entrega';
+        ['shipping_rate_unavailable', 'payment_provider_missing', 'manual_payment_checkout'].includes(state?.handoffReason ?? '')) {
+      const pendingStep = state?.handoffReason === 'shipping_rate_unavailable' ? 'los datos de entrega' : 'el pago';
       return {
-        replyText: `Tu solicitud sigue con el equipo. Te responderán por aquí para confirmar ${pendingStep}.`,
+        replyText: state?.handoffReason === 'manual_payment_checkout'
+          ? 'La prueba terminó en el paso de pago manual. En una venta real, el equipo continuaría por este chat.'
+          : `Tu solicitud sigue con el equipo. Te responderán por aquí para confirmar ${pendingStep}.`,
         escalate: false, usedCatalog: false, pauseOnHandoff: false, tools: [], images: [], usedAi: false,
       };
     }
@@ -395,6 +398,7 @@ export class SalesAgentRuntimeService {
         state.previewOrder = undefined;
         state.orderDraftHash = undefined;
         state.paymentStatus = undefined;
+        state.handoffReason = undefined;
         state.stage = openProductNeed || catalogBrowse ? 'DISCOVERY' : 'LOST';
         if (!openProductNeed && !catalogBrowse) {
           return {
@@ -590,9 +594,22 @@ export class SalesAgentRuntimeService {
     const contextProducts = contextIds
       .map((id) => products.find((product) => product.id === id))
       .filter((product): product is CatalogProductView => Boolean(product));
-    const reference = state ? resolveSalesReference(params.inboundText, state, products) : null;
+    const purchaseAlias = /^quiero (?:comprar )?(?:el|la|los|las) (.+)$/.exec(
+      normalizeText(params.inboundText).trim().replace(/[.!?]+$/, ''),
+    )?.[1];
+    const ordinalChoice = state
+      ? salesOrdinalChoice(params.inboundText, state.recommendedProductIds.length)
+      : null;
+    const presentedMatches = purchaseAlias
+      ? contextProducts.filter(({ name }) => {
+          const normalizedName = normalizeText(name);
+          return normalizedName === purchaseAlias || normalizedName.startsWith(`${purchaseAlias} `);
+        })
+      : [];
+    const reference = purchaseAlias && !ordinalChoice
+      ? presentedMatches.length === 1 ? presentedMatches[0] : null
+      : state ? resolveSalesReference(params.inboundText, state, products) : null;
     if (state && reference) state.selectedProduct = { productId: reference.id, ...(state.selectedProduct?.productId === reference.id && state.selectedProduct.variantId ? { variantId: state.selectedProduct.variantId } : {}) };
-    const ordinalChoice = state ? salesOrdinalChoice(params.inboundText, state.recommendedProductIds.length) : null;
     if (ordinalChoice && !reference) {
       return {
         replyText: ordinalChoice.kind === 'clarify_choice'
@@ -720,8 +737,7 @@ export class SalesAgentRuntimeService {
         scope: 'conversation',
       };
     }
-    // "quiero comprar un X" is discovery; "quiero comprar Zapatilla negra Uno" (exact name) may checkout.
-    // Unique token hits are too weak here ("cielo" must not auto-buy amid Set Cielo + unit).
+    // An explicit purchase can select an exact name or an unambiguous reference to a presented option.
     const namedPurchaseTarget = openProductNeed
       ? (() => {
           const exact = products.filter((product) =>
@@ -729,12 +745,30 @@ export class SalesAgentRuntimeService {
               normalizeText(product.name),
             ),
           );
-          return exact.length === 1 ? exact[0] : null;
+          return exact.length === 1 ? exact[0] :
+            exact.length === 0 && /\b(?:quiero|deseo) comprar\b/.test(turn.normalized)
+              ? reference : null;
         })()
       : null;
     // "quiero el X" after a list pins the SKU and asks prepare — it is not checkout yet.
     const optionSelectionOnly =
       Boolean(reference) && isOptionSelectionOnly(params.inboundText);
+    if (state && reference && purchaseAlias && optionSelectionOnly && browseIntent?.kind === 'category' &&
+        !photoAskedEarly && !pendingLines.length && !reference.variants.length &&
+        !isSoldOut(reference) && !state.requirements.quantity) {
+      return {
+        replyText: `${reference.name} cuesta ${reference.priceLabel}. ¿Cuántas unidades te gustaría pedir?`,
+        escalate: false,
+        usedCatalog: true,
+        pauseOnHandoff: agent.pauseOnHandoff,
+        tools: [{
+          name: 'search_catalog', status: 'ok', summary: 'Opción del comprador seleccionada',
+          data: { matchIds: [reference.id], count: 1, fromConversation: true },
+        }],
+        images: [],
+        usedAi: false,
+      };
+    }
     const buyerIntents = state?.intents ?? extractBuyerIntents(params.inboundText).intents;
     const shippingAsked = buyerIntents.includes('shipping_inquiry');
     const pickupAsked = wantsPickup(params.inboundText) &&
@@ -972,7 +1006,7 @@ export class SalesAgentRuntimeService {
     }
     const photoAsked = photoAskedEarly;
     const browse =
-      releasingCheckout
+      buying || optionSelectionOnly ? null : releasingCheckout
         ? await this.resolveBrowse(
             params.tenantId,
             browseIntent,
@@ -981,7 +1015,6 @@ export class SalesAgentRuntimeService {
             params.channelId,
           )
         : refs.length ||
-            buying ||
             reference ||
             (state?.requirements.need && genericSearch &&
               browseIntent?.kind !== 'sample' && browseIntent?.kind !== 'more') ||
@@ -995,7 +1028,7 @@ export class SalesAgentRuntimeService {
               params.channelId,
               giftPreference ? matches : [],
             );
-    if (releasingCheckout && state && (openProductNeed || catalogBrowse)) {
+    if (releasingCheckout && !optionSelectionOnly && state && (openProductNeed || catalogBrowse)) {
       state.selectedProduct = undefined;
     }
     if (browse) {
@@ -1372,8 +1405,8 @@ export class SalesAgentRuntimeService {
             ? products.find((p) => p.id === state.selectedProduct?.productId)
             : null;
         // After "¿te lo preparo?" / "sí", prefer the already chosen product over a fresh search.
-        const target = reference ??
-            namedPurchaseTarget ??
+          const target = namedPurchaseTarget ??
+            reference ??
             selected ??
             (!openProductNeed ? contextPick : null) ??
             this.tools.identifyProduct(params.inboundText, products, refs) ??
@@ -1414,6 +1447,21 @@ export class SalesAgentRuntimeService {
           },
         };
       }
+    }
+
+    if (state && reference && reference.id === namedPurchaseTarget?.id &&
+        lines.length === 1 && !cartLines.length && !photoAsked &&
+        !state.requirements.quantity) {
+      const line = lines[0];
+      return {
+        replyText: `${line.variant ? `${line.product.name} · ${line.variant.label}` : line.product.name} cuesta ${moneyLabel(line.product.currency, line.variant?.priceCents ?? line.product.basePriceCents)}. ¿Cuántas unidades te gustaría pedir?`,
+        escalate: false,
+        usedCatalog: true,
+        pauseOnHandoff: agent.pauseOnHandoff,
+        tools: [searchTrace],
+        images: [],
+        usedAi: false,
+      };
     }
 
     let delivery: DeliveryPlan | null = null;
@@ -1792,6 +1840,52 @@ export class SalesAgentRuntimeService {
       checkoutUrl = commerce.checkoutUrl;
       orderDraftHash = commerce.orderDraftHash;
       paymentLinkUnavailable = Boolean(commerce.paymentLinkUnavailable);
+      if (orderId && commerce.manualPaymentLabels?.length) {
+        const total = this.tools.subtotalCents(lines) +
+          (delivery?.kind === 'quote' ? delivery.charge.cents : 0);
+        const summary = delivery ? this.deliveryText(delivery, lines).summary : null;
+        const instructions = commerce.dryRun ? [] : commerce.manualPaymentInstructions ?? [];
+        const bankDetails = instructions.flatMap((method) =>
+          (method.bankAccounts ?? []).map(({ bank, holder, account, cci }) =>
+            [bank, `Titular: ${holder}`, account && `Cuenta: ${account}`, cci && `CCI: ${cci}`]
+              .filter(Boolean).join(' · '),
+          ),
+        );
+        const supportsQr = !commerce.dryRun && await this.tools.supportsChatPaymentQr(params.tenantId, params.channelId);
+        const qrImages: AgentProductImage[] = supportsQr ? instructions.flatMap((method) =>
+          method.qrImage && (method.kind === 'yape_qr' || method.kind === 'plin_qr')
+            ? [{ imageUrl: method.qrImage, paymentQr: true as const,
+                caption: `QR de ${method.kind === 'yape_qr' ? 'Yape' : 'Plin'} · ${method.holder ?? 'Cuenta del negocio'}` }]
+            : [],
+        ) : [];
+        traces.push(this.tools.escalateTrace('manual_payment_checkout'));
+        return {
+          replyText: [
+            commerce.dryRun ? 'Pedido de prueba. No hagas ningún pago.' :
+              `Tu pedido quedó registrado${orderRef ? ` (#${orderRef})` : ''}.`,
+            ...lines.map(({ product, variant, quantity }) =>
+              `• ${quantity} × ${product.name}${variant ? ` · ${variant.label}` : ''}`),
+            summary ?? `Total: ${moneyLabel(lines[0].product.currency, total)}`,
+            `Opciones de pago manual: ${new Intl.ListFormat('es', { type: 'disjunction' }).format(commerce.manualPaymentLabels)}.`,
+            ...bankDetails,
+            commerce.dryRun
+              ? 'Vista previa de las instrucciones. En WhatsApp, Ago adjuntará los QR configurados y mostrará las cuentas disponibles. El equipo verificará el abono.'
+              : instructions.some((method) => method.qrImage) && !qrImages.length
+                ? 'Pide al equipo el QR si prefieres pagar con Yape o Plin.'
+                : null,
+            !commerce.dryRun && 'Después de pagar, comparte el comprobante por este chat para que el equipo verifique el abono.',
+          ].filter(Boolean).join('\n'),
+          escalate: true,
+          usedCatalog: true,
+          pauseOnHandoff: true,
+          tools: traces,
+          images: qrImages,
+          orderId,
+          orderRef,
+          orderDraftHash,
+          usedAi: false,
+        };
+      }
       if (checkoutUrl && delivery) {
         deliveryText = this.deliveryText(delivery, lines);
       }

@@ -2,7 +2,7 @@
   "mode": "ai-core-training-offline",
   "datasetVersion": "2026.12.03-training",
   "dataset": "ai-core-training",
-  "fixtureCount": 57,
+  "fixtureCount": 59,
   "gapsCovered": [
     "A1",
     "A2",
@@ -35,15 +35,15 @@
     "footwear",
     "grocery"
   ],
-  "passCount": 57,
+  "passCount": 59,
   "failCount": 0,
   "metrics": {
     "context_retention": {
-      "samples": 43,
+      "samples": 45,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 57,
+      "samples": 59,
       "value": 0
     },
     "intent_accuracy": {
@@ -55,15 +55,15 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 35,
+      "samples": 37,
       "value": 1
     },
     "inventory_accuracy": {
-      "samples": 20,
+      "samples": 21,
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 57,
+      "samples": 59,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -79,7 +79,7 @@
       "value": 1
     },
     "handoff_accuracy": {
-      "samples": 46,
+      "samples": 47,
       "value": 1
     },
     "sales_progression": {
@@ -87,11 +87,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 57,
+      "samples": 59,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 36,
+      "samples": 38,
       "value": 1
     },
     "image_accuracy": {
@@ -101,6 +101,40 @@
   },
   "failures": [],
   "cases": [
+    {
+      "id": "E1-explicit-purchase-of-presented-footwear",
+      "gap": "E1",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Zapatilla Runner A cuesta S/ 180.00. ¿Cuántas unidades te gustaría pedir?",
+      "selectedProductId": "shoe-a",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "E9-manual-payment-after-shipping-grocery",
+      "gap": "E9",
+      "vertical": "grocery",
+      "failed": false,
+      "replyPreview": "Pedido de prueba. No hagas ningún pago.\n• 2 × Café de Altura 250g\n*Resumen de tu pedido*\nProductos: S/ 56.00\nEnvío con Olva Courier a San Juan de Lurigancho, Li",
+      "selectedProductId": "coffee",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "inventory_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
     {
       "id": "E4-pickup-question-preserves-pending-grocery",
       "gap": "E4",
@@ -860,7 +894,7 @@
       "gap": "B6",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Perfecto, seguimos con Perfume Floral A (S/ 89.00, 2 en stock). ¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral amaderado de larga duración\n¿Te gustaría hacer el pedido?",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,

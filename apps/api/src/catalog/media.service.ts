@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DeleteObjectsCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
@@ -180,13 +180,26 @@ export class MediaService {
    * only JPEG/PNG images). Imported photos may still be hosted on the merchant's
    * site or CDN. Null when the photo is unavailable or cannot be decoded.
    */
-  async jpegForMessaging(tenantId: string, url: string): Promise<Buffer | null> {
+  messagingImageCacheKey(url: string, paymentQr?: true): string {
+    return paymentQr ? `payment-qr:${createHash('sha256').update(url).digest('hex')}` : url;
+  }
+
+  async jpegForMessaging(tenantId: string, url: string, paymentQr?: true): Promise<Buffer | null> {
     try {
-      const ref = this.tenantMediaRef(tenantId, url);
-      if (!ref && this.s3 && url.startsWith(`${this.s3.cdnBase}/`)) return null;
-      const bytes = ref
-        ? await this.readOwned(tenantId, url)
-        : await downloadProductImage(url, MESSAGING_MAX_SOURCE_BYTES);
+      let bytes: Buffer | null;
+      if (paymentQr) {
+        const data = url.length <= 131072
+          ? /^data:image\/(?:png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(url)
+          : null;
+        if (!data) return null;
+        bytes = Buffer.from(data[1], 'base64');
+      } else {
+        const ref = this.tenantMediaRef(tenantId, url);
+        if (!ref && this.s3 && url.startsWith(`${this.s3.cdnBase}/`)) return null;
+        bytes = ref
+          ? await this.readOwned(tenantId, url)
+          : await downloadProductImage(url, MESSAGING_MAX_SOURCE_BYTES);
+      }
       if (!bytes || !(await isCatalogPhoto(bytes))) return null;
       return await sharp(bytes, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS, animated: false })
         .rotate()

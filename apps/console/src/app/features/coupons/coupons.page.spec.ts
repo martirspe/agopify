@@ -31,21 +31,6 @@ async function setup(fail = false) {
 }
 
 describe('discount editing and recovery', () => {
-  it('keeps general discount help available from the header on demand', async () => {
-    const { fixture } = await setup();
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).not.toContain('Cómo se aplican los descuentos');
-
-    root.querySelector<HTMLButtonElement>('button[aria-label="Ayuda sobre descuentos"]')!.click();
-    fixture.detectChanges();
-    const help = root.querySelector('dialog[aria-labelledby="discount-help-title"]')!;
-    expect(help.textContent).toContain('El cliente lo ingresa durante el pago.');
-
-    help.querySelector<HTMLButtonElement>('button')!.click();
-    fixture.detectChanges();
-    expect(root.querySelector('dialog[aria-labelledby="discount-help-title"]')).toBeNull();
-  });
-
   it('shows field errors and blocks invalid amounts, targets and date ranges', async () => {
     const { page, fixture, api } = await setup();
     page.startCreate(); page.form.patchValue({ code: '!', label: ' ', value: 91, scope: 'CATEGORY', startsAt: '2026-10-10T12:00', endsAt: '2026-10-09T12:00' });

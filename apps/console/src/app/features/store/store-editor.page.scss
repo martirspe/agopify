@@ -14,7 +14,7 @@
     max(var(--ds-space-1), env(safe-area-inset-left));
   overflow: hidden;
   /* Same chrome as console shell behind the main/chat sheets. */
-  background: var(--ds-console-nav-bg, #0a0a0a);
+  background: var(--ds-console-nav-bg);
 }
 
 /* White sheet = console-frame / assistant-panel (radius 1rem, inset 4px). */
@@ -26,8 +26,8 @@
   min-height: 0;
   overflow: hidden;
   border-radius: var(--ds-console-frame-radius, 1rem);
-  background: var(--ds-console-workspace-bg, #fff);
-  color: var(--ds-console-text, #101010);
+  background: var(--ds-console-workspace-bg);
+  color: var(--ds-console-text);
   transition: margin-inline-end var(--ds-motion-fast) var(--ds-ease-out);
 
   &[data-assistant-dock] {
@@ -47,11 +47,11 @@
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: var(--ds-console-text, #101010);
+  color: var(--ds-console-text);
   cursor: pointer;
 
   &:hover {
-    background: color-mix(in srgb, var(--ds-console-text, #101010) 6%, transparent);
+    background: color-mix(in srgb, var(--ds-console-text) 6%, transparent);
   }
 
   &:focus-visible {
@@ -136,7 +136,7 @@
   grid-template-rows: minmax(0, 1fr);
   gap: 0;
   padding: 0.5rem;
-  background: var(--ds-color-divider, #f1f1f1);
+  background: var(--ds-color-divider);
   overscroll-behavior: contain;
 }
 

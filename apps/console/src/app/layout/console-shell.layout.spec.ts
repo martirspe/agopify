@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject } from 'rxjs';
 import { AccountApiService } from '../core/api/account-api.service';
 import { BillingApiService, type PlanStatus } from '../core/api/billing-api.service';
+import { OrdersApiService } from '../core/api/orders-api.service';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { IntegrationsStateService } from '../core/integrations/integrations-state.service';
@@ -36,6 +37,8 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
   const getUsage = vi.fn(async () => ({ planStatus }));
   const planUsageUpdates = new Subject<{ planStatus: PlanStatus }>();
   const setupChanges = new Subject<void>();
+  const orderChanges = new Subject<void>();
+  const countNew = vi.fn(() => of({ count: 0 }));
   const businessSetup = { hasPhysicalProducts: true, hasBookableService: false, hasPendingBooking: false };
   TestBed.configureTestingModule({
     imports: [ConsoleShellLayout],
@@ -46,6 +49,7 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
       { provide: CatalogApiService, useValue: { list: async () => [] } },
       { provide: TenantsApiService, useValue: { setupChanges, getSetup: () => of({ ...businessSetup }) } },
       { provide: BillingApiService, useValue: { getUsage, planUsageUpdates } },
+      { provide: OrdersApiService, useValue: { countNew, orderChanges } },
       { provide: IntegrationsStateService, useValue: { isActive: (key: string) => key === 'store', refresh: async () => undefined } },
       { provide: ConsoleAssistantApiService, useValue: assistantStore },
     ],
@@ -55,7 +59,7 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
   const fixture = TestBed.createComponent(ConsoleShellLayout);
   fixture.detectChanges();
   await fixture.whenStable();
-  return { fixture, router, planUsageUpdates, setupChanges, businessSetup };
+  return { fixture, router, planUsageUpdates, setupChanges, businessSetup, countNew, orderChanges };
 }
 
 afterEach(() => {
@@ -65,6 +69,21 @@ afterEach(() => {
 });
 
 describe('console navigation', () => {
+  it('updates the orders badge and announces the exact total', async () => {
+    const { fixture, countNew, orderChanges } = await setup('ACTIVE', true, '/orders');
+    const root: HTMLElement = fixture.nativeElement;
+    const badge = () => root.querySelector('app-console-navigation-links [class~="tw:console-nav-count"]');
+    expect(badge()).toBeNull();
+    countNew.mockReturnValueOnce(of({ count: 124 }));
+    orderChanges.next();
+    fixture.detectChanges();
+    expect(badge()?.textContent?.trim()).toBe('99+');
+    expect(badge()?.closest('a')?.getAttribute('aria-label')).toBe('Pedidos, 124 pedidos nuevos');
+    orderChanges.next();
+    fixture.detectChanges();
+    expect(badge()).toBeNull();
+  });
+
   it('removes the floating composer when its dock opens and restores it when the dock closes', async () => {
     const { fixture } = await setup();
     const root: HTMLElement = fixture.nativeElement;
@@ -212,16 +231,18 @@ describe('console navigation', () => {
     expect(link('/orders')?.parentElement?.classList.contains('tw:console-nav-inline-branch')).toBe(true);
     expect(link('/shipping')?.getAttribute('aria-current')).toBe('page');
 
-    const icons = Array.from(navigation.querySelectorAll('a > ds-icon'));
+    const icons = Array.from(navigation.querySelectorAll('a:not([class~="tw:console-nav-child"]) > ds-icon'));
     fixture.componentInstance.toggleNavigation();
     fixture.detectChanges();
     const compactIcons = Array.from(navigation.querySelectorAll('a > ds-icon'));
     expect(link('/orders')?.parentElement?.classList.contains('tw:console-nav-inline-branch')).toBe(false);
     expect(compactIcons).toHaveLength(icons.length);
     compactIcons.forEach((icon, index) => expect(icon).toBe(icons[index]));
-    expect(link('/inventory')).toBeNull();
-    expect(link('/orders')?.getAttribute('aria-expanded')).toBe('true');
+    expect(link('/inventory')?.closest('[popover]')).not.toBeNull();
+    expect(link('/orders')?.getAttribute('aria-expanded')).toBe('false');
+    expect(link('/orders')?.hasAttribute('data-branch-active')).toBe(true);
     expect(link('/shipping')?.getAttribute('aria-current')).toBe('page');
+    expect(link('/shipping')?.closest('[popover]')).not.toBeNull();
   });
 
   it('uses live capabilities for specialized links and keeps pending appointments accessible', async () => {
@@ -413,18 +434,10 @@ describe('console navigation', () => {
     expect(nav.querySelector('[data-nav-toggle]')?.parentElement?.querySelector('a[aria-label="Agopify"]')).toBeNull();
     const product = nav.querySelector('a[href="/products"]') as HTMLAnchorElement;
     expect(product.getAttribute('aria-label')).toBe('Productos');
-    product.dispatchEvent(new Event('focus'));
-    expect(document.querySelector('[data-console-rail-tooltip]')?.textContent).toBe('Productos');
-    product.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(document.querySelector('[data-console-rail-tooltip]')).toBeNull();
-    product.dispatchEvent(new Event('blur'));
     expect(product.querySelector('span')?.getAttribute('aria-hidden')).toBe('true');
     const inventory = nav.querySelector('a[href="/inventory"]') as HTMLAnchorElement;
-    expect(inventory.getAttribute('aria-label')).toBe('Inventario');
-    inventory.dispatchEvent(new Event('focus'));
-    expect(document.querySelector('[data-console-rail-tooltip]')?.textContent).toBe('Inventario');
-    inventory.dispatchEvent(new Event('blur'));
-    expect(inventory.closest('[inert]')).toBeNull();
+    expect(inventory.textContent?.trim()).toBe('Inventario');
+    expect(inventory.closest('[popover]')).toBe(product.nextElementSibling);
     (nav.querySelector('[aria-label="Expandir navegación"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -478,9 +491,8 @@ describe('console navigation', () => {
     expect(router.url).toBe('/inventory');
     expect(inventory.getAttribute('aria-current')).toBe('page');
     expect(nav.querySelectorAll('nav button')).toHaveLength(0);
-    expect(nav.querySelectorAll('nav ul ul')).toHaveLength(1);
-    expect(nav.querySelector('a[href="/products/import"]')).toBeNull();
-    expect(nav.querySelector('a[href="/seller/personality"]')).toBeNull();
+    expect(nav.querySelectorAll('[class~="tw:console-nav-branch"]')).toHaveLength(0);
+    expect(inventory.closest('[popover]')).not.toBeNull();
     (nav.querySelector('[data-nav-toggle]') as HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();

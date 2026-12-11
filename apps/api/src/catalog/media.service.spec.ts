@@ -11,6 +11,16 @@ import { DeleteObjectsCommand, PutObjectCommand, S3Client } from '@aws-sdk/clien
 import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import sharp from 'sharp';
+
+it('converts a configured inline payment image without fetching remote media', async () => {
+  const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#ffffff' } }).png().toBuffer();
+  const url = `data:image/png;base64,${png.toString('base64')}`;
+  const media = new MediaService(new ConfigService());
+  const jpeg = await media.jpegForMessaging('tenant-a', url, true);
+  expect(await sharp(jpeg!).metadata()).toMatchObject({ format: 'jpeg', width: 64, height: 64 });
+  expect(media.messagingImageCacheKey(url, true)).toMatch(/^payment-qr:[0-9a-f]{64}$/);
+  await expect(media.jpegForMessaging('tenant-a', 'https://example.test/qr.png', true)).resolves.toBeNull();
+});
 import { MEDIA_CACHE_CONTROL, MEDIA_MAX_EDGE_PX, MediaService } from './media.service';
 
 const CDN = 'https://cdn.example.pe';

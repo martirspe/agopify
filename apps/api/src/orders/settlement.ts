@@ -26,10 +26,6 @@ type SettlementOrder = Pick<
   >[];
 };
 
-export function orderReference(order: Pick<Order, 'id' | 'code'>): string {
-  return order.code ?? order.id.slice(-6).toUpperCase();
-}
-
 /**
  * Applies a confirmed payment once: reserved units become sold (unreserved ones are
  * consumed), the coupon use is confirmed and the conversation is marked as a sale.
@@ -73,7 +69,7 @@ export async function settlePaidOrder(
         conversationId: order.conversationId,
         direction: 'OUTBOUND',
         authorType: 'SYSTEM',
-        body: `Pago confirmado · pedido ${orderReference(order)} · ${(order.totalCents / 100).toFixed(2)} ${order.currency}`,
+        body: `Pago confirmado · pedido #${order.code} · ${(order.totalCents / 100).toFixed(2)} ${order.currency}`,
       },
     });
   }

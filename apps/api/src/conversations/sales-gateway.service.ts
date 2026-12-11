@@ -734,8 +734,8 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         ...(metadata.appSecretEnc ? { appSecretEnc: metadata.appSecretEnc } : {}),
         toPhone: recipient,
         caption: image.caption,
-        cacheKey: image.imageUrl,
-        loadJpeg: () => this.media.jpegForMessaging(tenantId, image.imageUrl),
+        cacheKey: image.paymentQr ? this.media.messagingImageCacheKey(image.imageUrl, true) : image.imageUrl,
+        loadJpeg: () => this.media.jpegForMessaging(tenantId, image.imageUrl, image.paymentQr),
       });
       if (!sent.ok) continue;
       await this.prisma.message.create({
@@ -748,7 +748,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
           metadata: {
             kind: 'image',
             imageUrl: image.imageUrl,
-            productId: image.productId,
+            ...(image.productId && { productId: image.productId }),
           },
         },
       });

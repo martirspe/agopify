@@ -3,12 +3,13 @@ import {
   Controller,
   Get,
   Param,
+  ParseBoolPipe,
   ParseEnumPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { OrderStatus } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
@@ -16,6 +17,8 @@ import {
   CreateOrderDto,
   CreatePaymentLinkDto,
   ReconcileOrderDto,
+  SetOrderArchivedDto,
+  SetOrderInternalNoteDto,
   UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { OrdersService } from './orders.service';
@@ -36,8 +39,33 @@ export class OrdersController {
     @Query('q') q?: string,
     @Query('scope', new ParseEnumPipe(ORDER_LIST_SCOPE, { optional: true }))
     scope?: keyof typeof ORDER_LIST_SCOPE,
+    @Query('hideArchived', new ParseBoolPipe({ optional: true })) hideArchived?: boolean,
   ) {
-    return this.ordersService.list(user.tenantId, { status, tab, q, scope });
+    return this.ordersService.list(user.tenantId, { status, tab, q, scope, hideArchived });
+  }
+
+  @Patch(':orderId/archive')
+  setArchived(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('orderId') orderId: string,
+    @Body() dto: SetOrderArchivedDto,
+  ) {
+    return this.ordersService.setArchived(user.tenantId, orderId, dto.archived);
+  }
+
+  @Patch(':orderId/internal-note')
+  setInternalNote(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('orderId') orderId: string,
+    @Body() dto: SetOrderInternalNoteDto,
+  ) {
+    return this.ordersService.setInternalNote(user.tenantId, orderId, dto.text);
+  }
+
+  @Get('new-count')
+  @ApiOkResponse({ schema: { type: 'object', required: ['count'], properties: { count: { type: 'integer', minimum: 0 } } } })
+  countNew(@CurrentUser() user: AuthUserPayload) {
+    return this.ordersService.countNew(user.tenantId);
   }
 
   @Get(':orderId')
@@ -45,7 +73,7 @@ export class OrdersController {
     @CurrentUser() user: AuthUserPayload,
     @Param('orderId') orderId: string,
   ) {
-    return this.ordersService.getById(user.tenantId, orderId);
+    return this.ordersService.getById(user.tenantId, orderId, true);
   }
 
   @Post()

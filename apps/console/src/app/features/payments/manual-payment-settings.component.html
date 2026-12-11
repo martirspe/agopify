@@ -18,7 +18,7 @@
       <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
     </div>
   } @else {
-    <form class="manual-payments" (ngSubmit)="save()">
+    <form id="manual-payment-form" class="manual-payments" (ngSubmit)="save()">
       @if (!canManage()) {
         <p class="tw:m-0 tw:text-body tw:text-muted">Solo el propietario o un administrador puede configurar los cobros manuales.</p>
       }
@@ -26,7 +26,7 @@
         <fieldset class="manual-method" [disabled]="!canManage() || saving() || readingQr()">
           <legend class="tw:sr-only">{{ method.label }}</legend>
           <ds-checkbox>
-            <input type="checkbox" [name]="method.kind" [(ngModel)]="method.enabled" (ngModelChange)="success.set('')" [attr.aria-describedby]="method.kind + '-description'" />
+            <input type="checkbox" [name]="method.kind" [(ngModel)]="method.enabled" (ngModelChange)="markChanged()" [attr.aria-describedby]="method.kind + '-description'" />
             <span class="tw:font-semibold">{{ method.label }}</span>
           </ds-checkbox>
           <p class="manual-method__description" [id]="method.kind + '-description'">
@@ -56,16 +56,16 @@
                     </div>
                     <div class="bank-account__fields">
                       <label>Banco
-                        <input class="tw:console-field" [name]="'bank-' + index" [(ngModel)]="account.bank" maxlength="80" required />
+                        <input class="tw:console-field" [name]="'bank-' + index" [(ngModel)]="account.bank" (ngModelChange)="markChanged()" maxlength="80" required />
                       </label>
                       <label>Titular
-                        <input class="tw:console-field" [name]="'holder-' + index" [(ngModel)]="account.holder" maxlength="100" required />
+                        <input class="tw:console-field" [name]="'holder-' + index" [(ngModel)]="account.holder" (ngModelChange)="markChanged()" maxlength="100" required />
                       </label>
                       <label>Número de cuenta
-                        <input class="tw:console-field" [name]="'account-' + index" [(ngModel)]="account.account" maxlength="24" inputmode="numeric" pattern="[0-9]{6,24}" />
+                        <input class="tw:console-field" [name]="'account-' + index" [(ngModel)]="account.account" (ngModelChange)="markChanged()" inputmode="numeric" />
                       </label>
                       <label>CCI (20 dígitos)
-                        <input class="tw:console-field" [name]="'cci-' + index" [(ngModel)]="account.cci" maxlength="20" inputmode="numeric" pattern="[0-9]{20}" />
+                        <input class="tw:console-field" [name]="'cci-' + index" [(ngModel)]="account.cci" (ngModelChange)="markChanged()" inputmode="numeric" />
                       </label>
                     </div>
                     <p>Completa al menos el número de cuenta o el CCI.</p>
@@ -75,7 +75,7 @@
             } @else {
               <div class="manual-method__details">
                 <label class="manual-method__field">Titular de la cuenta
-                  <input class="tw:console-field" [name]="method.kind + '-holder'" [(ngModel)]="method.holder" maxlength="100" required />
+                  <input class="tw:console-field" [name]="method.kind + '-holder'" [(ngModel)]="method.holder" (ngModelChange)="markChanged()" maxlength="100" required />
                 </label>
                 <label class="qr-attachment" (dragover)="$event.preventDefault()" (drop)="dropQr(method, $event)">
                   <input type="file" class="tw:sr-only" accept="image/png,image/jpeg" (change)="setQr(method, $event)" [attr.aria-describedby]="method.kind + '-qr-format'" />
@@ -100,11 +100,6 @@
       }
       @if (error(); as message) { <ng-container [dsNotify]="message" dsNotifyTone="error" /> }
       @if (success(); as message) { <ng-container [dsNotify]="message" dsNotifyTone="success" /> }
-      @if (canManage()) {
-        <div class="manual-payments__actions">
-          <ds-button type="submit" variant="secondary" [disabled]="saving() || readingQr()">{{ saving() ? 'Guardando…' : 'Guardar' }}</ds-button>
-        </div>
-      }
     </form>
   }
 </ds-form-section>

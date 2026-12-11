@@ -201,7 +201,7 @@ export class OrderEmailService {
     if (store.contactEmail) {
       await this.send('merchant', `merchant/${order.id}`, {
         to: store.contactEmail,
-        subject: `Nuevo pedido pagado · ${order.code} · ${soles(order.totalCents)}`,
+        subject: `Nuevo pedido pagado · #${order.code} · ${soles(order.totalCents)}`,
         html: email.html,
       }).catch((error: unknown) =>
         this.logger.warn(
@@ -261,7 +261,7 @@ export class OrderEmailService {
       : '';
     const html = this.layout(
       store,
-      `<p>Hola, ${esc(order.customerName)}. Recibimos tu pago.</p><p>Pedido <strong>${esc(order.code)}</strong></p>
+      `<p>Hola, ${esc(order.customerName)}. Recibimos tu pago.</p><p>Pedido <strong>#${esc(order.code)}</strong></p>
 ${order.items.map((i) => `<p>${esc(i.title)} · ${i.quantity} × ${soles(i.unitCents)}</p>`).join('')}
 <p>Subtotal: ${soles(order.subtotalCents)}</p>
 ${order.discountCents > 0 ? `<p>Descuento${order.couponCode ? ` (cupón ${esc(order.couponCode)})` : ''}: −${soles(order.discountCents)}</p>` : ''}
@@ -273,7 +273,7 @@ ${access.length ? `<h2 style="font-size:18px">Tus productos digitales</h2>${acce
       'Pago confirmado', 'Tu pedido está confirmado. Aquí tienes el resumen de tu compra.',
     );
     return {
-      subject: `Compra confirmada · ${store.displayName} · ${order.code}`,
+      subject: `Compra confirmada · ${store.displayName} · #${order.code}`,
       html,
     };
   }
@@ -299,11 +299,11 @@ ${access.length ? `<h2 style="font-size:18px">Tus productos digitales</h2>${acce
         ? `<p>Recógelo en: <strong>${esc(store.pickupAddress)}</strong>. Lleva tu código de pedido.</p>`
         : `<p>${esc(delivery.label)}${order.trackingCode ? ` · Código de seguimiento: <strong>${esc(order.trackingCode)}</strong>` : ''}</p>`;
     return {
-      subject: `${title.replace(/\.$/, '')} · ${store.displayName} · ${order.code}`,
+      subject: `${title.replace(/\.$/, '')} · ${store.displayName} · #${order.code}`,
       html: this.layout(
         store,
-        `<p>Hola, ${esc(order.customerName)}.</p><p>Pedido <strong>${esc(order.code)}</strong></p>${body}`,
-        title.replace(/\.$/, ''), `Actualización del pedido ${order.code}: ${title}`,
+        `<p>Hola, ${esc(order.customerName)}.</p><p>Pedido <strong>#${esc(order.code)}</strong></p>${body}`,
+        title.replace(/\.$/, ''), `Actualización del pedido #${order.code}: ${title}`,
       ),
     };
   }

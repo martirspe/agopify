@@ -451,8 +451,8 @@ small {
 
 .is-done .checklist__mark {
   border-color: var(--ds-color-success);
-  background: var(--ds-color-success);
-  color: #fff;
+  background: var(--ds-color-success-bg);
+  color: var(--ds-color-success-text);
 }
 
 .metric {

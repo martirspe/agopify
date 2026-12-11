@@ -8,6 +8,28 @@
   ],
   "cases": [
     {
+      "id": "E1-explicit-purchase-of-presented-footwear",
+      "gap": "E1",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "recommended": ["shoe-a"],
+      "text": "Quiero comprar la zapatilla",
+      "expected": { "replyIncludes": ["Zapatilla Runner A", "Cuántas unidades"], "replyExcludes": ["Estas son algunas opciones"], "hasCheckout": false }
+    },
+    {
+      "id": "E9-manual-payment-after-shipping-grocery",
+      "gap": "E9",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "manualPaymentLabels": ["Yape", "transferencia bancaria"],
+      "selected": "coffee",
+      "pendingLines": [{ "productId": "coffee", "variantId": null, "quantity": 2 }],
+      "missingInformation": ["destination"],
+      "agentHistory": ["Para calcular el envío, ¿a qué distrito te lo enviamos?"],
+      "text": "SJL",
+      "expected": { "replyIncludes": ["San Juan de Lurigancho", "Yape o transferencia bancaria", "No hagas ningún pago"], "replyExcludes": ["botón de abajo"], "hasCheckout": false, "handoff": true }
+    },
+    {
       "id": "E4-pickup-question-preserves-pending-grocery",
       "gap": "E4",
       "vertical": "grocery",

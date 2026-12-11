@@ -16,6 +16,19 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+export class SetOrderInternalNoteDto {
+  @ApiProperty({ maxLength: 2000, description: 'Internal note. Send an empty string to clear it.' })
+  @IsString()
+  @MaxLength(2000)
+  text!: string;
+}
+
+export class SetOrderArchivedDto {
+  @ApiProperty()
+  @IsBoolean()
+  archived!: boolean;
+}
+
 export class CustomOrderItemDto {
   @ApiProperty()
   @IsBoolean()

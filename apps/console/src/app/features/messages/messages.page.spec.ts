@@ -324,7 +324,8 @@ describe('inbox recovery and selection', () => {
     page.composer.controls.text.setValue('Respuesta de prueba');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.composer textarea')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.window-notice summary').textContent).toContain('usar una plantilla');
+    expect(fixture.nativeElement.querySelector('.window-notice ds-banner').textContent).toContain('plantilla aprobada');
+    expect(fixture.nativeElement.querySelector('.window-notice summary').textContent).toContain('Elegir plantilla de WhatsApp');
     await page.send();
     expect(api.sendMessage).not.toHaveBeenCalled();
   });

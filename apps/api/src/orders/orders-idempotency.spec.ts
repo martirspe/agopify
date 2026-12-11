@@ -2,6 +2,43 @@ import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { OrdersService } from './orders.service';
 
+describe('OrdersService archive', () => {
+  const order = { findMany: jest.fn(), updateMany: jest.fn(), findFirst: jest.fn(), count: jest.fn() };
+  const service = new OrdersService({ order } as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+
+  it('counts new orders for the tenant without applying the listing limit', async () => {
+    order.count.mockResolvedValueOnce(124);
+    await expect(service.countNew('tenant-a')).resolves.toEqual({ count: 124 });
+    expect(order.count).toHaveBeenLastCalledWith({
+      where: { tenantId: 'tenant-a', archivedAt: null, status: { in: ['PENDING_PAYMENT', 'PAID'] } },
+    });
+  });
+
+  it('filters archived orders before applying the tenant listing limit', async () => {
+    await service.list('tenant-a', { scope: 'orders', hideArchived: true });
+    expect(order.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ tenantId: 'tenant-a', archivedAt: null }),
+      take: 100,
+    }));
+  });
+
+  it('scopes archive and restore to the authenticated tenant', async () => {
+    order.findFirst.mockResolvedValueOnce({ id: 'order-a' });
+    await service.setArchived('tenant-a', 'order-a', true);
+    expect(order.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'order-a', tenantId: 'tenant-a', archivedAt: null },
+      data: { archivedAt: expect.any(Date) },
+    });
+    order.findFirst.mockResolvedValueOnce(null);
+    await expect(service.setArchived('tenant-b', 'order-a', false)).rejects.toThrow('Pedido no encontrado.');
+    expect(order.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'order-a', tenantId: 'tenant-b', archivedAt: { not: null } },
+      data: { archivedAt: null },
+    });
+    expect(order.findFirst).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: 'order-a', tenantId: 'tenant-b' } }));
+  });
+});
+
 describe('OrdersService chat idempotency', () => {
   let service: OrdersService;
   let prisma: {

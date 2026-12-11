@@ -204,3 +204,19 @@ El intervalo entre verificar y crear un pedido sigue sujeto a cambios del origen
 | Repetición Docker aislada | 43/43 entre `sales-engine` y `catalog-scale`, con 20 s de límite para los hooks |
 | ESLint focalizado, entradas normalizadas a LF | Sigue pendiente. Frente a `HEAD`, runtime 453 → 459 y herramientas 93 → 95 incluyendo cambios locales previos. Verificación externa 53 → 70, stock 11 → 10, contexto 30 → 30 y E2E 154 → 154 |
 | `git diff --check` | Aprobado |
+
+## Ago Core · Intención de compra y cobro manual en chat
+
+**Corte del 7 de diciembre de 2026.** Una compra explícita que identifica un solo producto presentado tiene prioridad sobre navegar su categoría. Ago pide la cantidad pendiente y calcula el envío con las reglas del negocio. Si falta una tarifa, sigue el flujo existente de coordinación de entrega antes de cobrar.
+
+Para pedidos con un total positivo en PEN y sin Mercado Pago conectado, Ago consulta los medios manuales completos del negocio. Muestra sus nombres y deriva el envío de instrucciones y la verificación del abono al equipo. La simulación informa el paso sin abrir enlaces de cobro ni revelar cuentas o códigos QR. El reporte de abonos por el comprador conserva su recorrido existente en la tienda web.
+
+La regresión HTTP del simulador compra tres tazas, resuelve «SJL», calcula S/ 97.70 y muestra Yape sin crear un pedido real. El entrenamiento determinista añade los casos E1 y E9 para selección y pago manual.
+
+**Validación.** Pasaron el build de API, 101 unitarias focalizadas, 59 casos de entrenamiento y los 43 casos de la evaluación histórica. Docker aprobó 686 unitarias y 191/200 E2E, incluidas las suites de Ago y la regresión HTTP. Los nueve fallos globales corresponden a los casos previos de invitaciones, envío y subdominios.
+
+### Instrucciones de cobro en WhatsApp
+
+**Corte del 10 de diciembre de 2026.** Tras confirmar el total de un pedido elegible, Ago adjunta los QR configurados de Yape o Plin y muestra banco, titular, cuenta y CCI según lo que el negocio haya guardado. En canales sin envío de QR, el equipo coordina ese medio. El comprador puede compartir su comprobante por el chat para que el equipo verifique el abono. El simulador muestra los medios y conserva el aviso de prueba. La selección abreviada «quiero la bolsa» avanza a cantidad si identifica inequívocamente un producto presentado de esa categoría.
+
+La integración con Meta usa la ruta de adjuntos existente. La imagen de cobro se decodifica en memoria y los datos de cuenta permanecen fuera del contexto que recibe el modelo. No hay cambios de esquema o de configuración. Pasaron el build, 118 unitarias focalizadas, 59 casos de entrenamiento y 45 E2E aisladas de ventas y experiencias de Ago. La entrega por Meta con una cuenta real queda pendiente.

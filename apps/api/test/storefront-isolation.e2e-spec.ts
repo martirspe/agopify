@@ -133,6 +133,35 @@ describe('Storefront tenant isolation (e2e)', () => {
     expect(list.total).toBe(1);
   });
 
+  it('allocates order numbers per tenant across channels and rolls back unused numbers', async () => {
+    const suffixes = ['a', 'b'];
+    const [firstTenant, secondTenant] = await Promise.all(suffixes.map(async suffix => {
+      const slug = `order-numbers-${suffix}-${run}`;
+      const tenant = await prisma.tenant.create({ data: { name: slug, slug } });
+      tenantIds.push(tenant.id);
+      return tenant.id;
+    }));
+    const orders = app.get(OrdersService);
+    const [draft, web, chat, other] = await Promise.all([
+      orders.create(firstTenant, {
+        items: [{ title: 'Artículo de prueba', quantity: 1, unitCents: 1000, customItem: { taxable: false, physical: false } }],
+      }),
+      prisma.order.create({ data: { tenantId: firstTenant, channel: 'WEB' } }),
+      prisma.order.create({ data: { tenantId: firstTenant, channel: 'WHATSAPP' } }),
+      prisma.order.create({ data: { tenantId: secondTenant } }),
+    ]);
+    expect([draft.code, web.code, chat.code].sort()).toEqual(['1001', '1002', '1003']);
+    expect(other.code).toBe('1001');
+    expect((await orders.list(firstTenant, { q: '#1001' })).map(order => order.code)).toEqual(['1001']);
+    expect((await orders.list(secondTenant, { q: '1001' })).map(order => order.id)).toEqual([other.id]);
+
+    await expect(prisma.$transaction(async tx => {
+      await tx.order.create({ data: { tenantId: firstTenant } });
+      throw new Error('Rollback test');
+    })).rejects.toThrow('Rollback test');
+    await expect(prisma.order.create({ data: { tenantId: firstTenant } })).resolves.toMatchObject({ code: '1004' });
+  });
+
   it('lists only tenant-owned drafts and expired web checkouts in their respective views', async () => {
     const orders = app.get(OrdersService);
     const draft = await prisma.order.create({ data: { tenantId: tenantAId, status: 'DRAFT' } });
@@ -153,6 +182,28 @@ describe('Storefront tenant isolation (e2e)', () => {
     const abandonedOrders = await orders.list(tenantAId, { scope: 'abandoned' });
     expect(abandonedOrders.map(order => order.id)).toEqual([abandoned.id]);
     await expect(orders.list(tenantAId, { scope: 'abandoned', q: 'sin-coincidencias' })).resolves.toEqual([]);
+
+    const archived = await orders.setArchived(tenantAId, abandoned.id, true);
+    expect(archived).toMatchObject({ status: 'CANCELLED', paymentState: 'expired', archivedAt: expect.any(Date) });
+    await expect(orders.setArchived(tenantBId, abandoned.id, false)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(orders.list(tenantAId, { scope: 'abandoned', hideArchived: true })).resolves.toEqual([]);
+    expect((await orders.list(tenantAId, { scope: 'abandoned' })).map(order => order.id)).toEqual([abandoned.id]);
+
+    await expect(orders.setArchived(tenantAId, abandoned.id, false)).resolves.toMatchObject({ status: 'CANCELLED', archivedAt: null });
+    expect((await orders.list(tenantAId, { scope: 'abandoned', hideArchived: true })).map(order => order.id)).toEqual([abandoned.id]);
+  });
+
+  it('keeps order notes scoped to the merchant and out of order lists', async () => {
+    const orders = app.get(OrdersService);
+    const order = await prisma.order.create({ data: { tenantId: tenantAId, status: 'PAID' } });
+
+    await expect(orders.setInternalNote(tenantAId, order.id, '  Confirmar empaque  ')).resolves.toEqual({ text: 'Confirmar empaque' });
+    await expect(orders.setInternalNote(tenantBId, order.id, 'Otra nota')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(orders.getById(tenantBId, order.id, true)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(orders.getById(tenantAId, order.id, true)).resolves.toMatchObject({ internalNote: { text: 'Confirmar empaque' } });
+    expect(await orders.getById(tenantAId, order.id)).not.toHaveProperty('internalNote');
+    expect((await orders.list(tenantAId, { scope: 'orders' })).find(candidate => candidate.id === order.id)).not.toHaveProperty('internalNote');
+    await expect(orders.setInternalNote(tenantAId, order.id, '')).resolves.toEqual({ text: '' });
   });
 
   it('preserves custom draft item attributes through a tenant-scoped read', async () => {

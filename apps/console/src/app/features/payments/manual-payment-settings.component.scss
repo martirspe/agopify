@@ -2,18 +2,15 @@
   display: grid;
 }
 
-.manual-payments__actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-block-start: var(--ds-space-3);
-}
-
 .manual-method {
   min-inline-size: 0;
   margin: 0;
   padding: var(--ds-space-3) 0;
   border: 0;
-  border-block-end: var(--ds-border-width) solid var(--ds-color-divider);
+}
+
+.manual-method + .manual-method {
+  border-block-start: var(--ds-border-width) solid var(--ds-color-divider);
 }
 
 .manual-method__description {

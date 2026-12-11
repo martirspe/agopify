@@ -8,14 +8,14 @@
   (dsModalClose)="close()"
   (click)="closeOnBackdrop($event)"
 >
-  <div class="ds-dialog-surface playground__panel">
+  <div class="ds-dialog-surface playground__panel tw:font-ui tw:text-body">
     <header class="playground__head">
-      <span class="playground__avatar"><ds-icon name="sparkles" [size]="1.25" /></span>
+      <span class="playground__avatar" aria-hidden="true"><ds-icon name="sparkles" [size]="1.125" /></span>
       <div class="playground__identity">
-        <h2 #dialogTitle id="playground-title" tabindex="-1" autofocus>Probar a {{ agentName() }}</h2>
+        <h2 #dialogTitle id="playground-title" class="tw:m-0 tw:text-detail tw:font-semibold" tabindex="-1" autofocus>Probar a {{ agentName() }}</h2>
       </div>
-      <p class="playground__mode" id="playground-description">
-        <ds-icon name="shieldCheck" [size]="0.875" /> Modo de prueba
+      <p class="playground__mode tw:console-status-badge tw:m-0 tw:gap-1" id="playground-description">
+        <ds-icon name="shieldCheck" [size]="0.875" aria-hidden="true" /> Modo de prueba
       </p>
       <div class="playground__head-actions">
         @if (session() && (messages().length || draft().trim() || pendingText())) {
@@ -53,7 +53,7 @@
         } @else if (!session()) {
           <div class="playground__welcome">
             <span class="playground__welcome-icon"><ds-icon name="message" [size]="1.5" /></span>
-            <h3>No pudimos abrir la prueba</h3>
+            <h3 class="tw:m-0 tw:text-section tw:font-semibold">No pudimos abrir la prueba</h3>
             <p role="alert">{{ error() }}</p>
             <ds-button variant="secondary" (click)="dialogTitle.focus({ preventScroll: true }); loadSession()">
               Volver a intentar
@@ -62,11 +62,11 @@
         } @else {
           @if (!messages().length && !pendingText()) {
             <div class="playground__welcome">
-              <span class="playground__welcome-icon playground__welcome-icon--agent">
-                <ds-icon name="sparkles" [size]="1.5" />
+              <span class="playground__welcome-icon" aria-hidden="true">
+                <ds-icon name="message" [size]="1.25" />
               </span>
-              <h3>Prueba la atención de {{ agentName() }}</h3>
-              <p>Escribe como si fueras un cliente o envía uno de los ejemplos.</p>
+              <h3 class="tw:m-0 tw:text-section tw:font-semibold">Inicia una conversación</h3>
+              <p>Escribe como si fueras un cliente o elige un ejemplo para enviarlo.</p>
             </div>
           }
 
@@ -162,7 +162,7 @@
             </ds-disclosure>
           } @else {
             <section class="playground__examples" aria-labelledby="playground-examples-title">
-              <h3 id="playground-examples-title">Ejemplos para probar</h3>
+              <h3 id="playground-examples-title" class="tw:m-0 tw:mb-3 tw:text-section tw:font-semibold">Ejemplos para probar</h3>
               <ng-container [ngTemplateOutlet]="exampleCards" />
             </section>
           }
@@ -189,7 +189,7 @@
             appChatComposerInput
             id="playground-input"
             rows="1"
-            [placeholder]="pendingText() ? 'Escribe tu siguiente mensaje…' : 'Escribe como comprador…'"
+            [placeholder]="pendingText() ? 'Escribe tu siguiente mensaje…' : 'Escribe un mensaje de prueba…'"
             autocomplete="off"
             [value]="draft()"
             [readOnly]="resetting()"
@@ -206,7 +206,7 @@
             <ds-icon name="arrowUp" [size]="1" /> <span class="playground__send-label">Enviar</span>
           </ds-button>
         </form>
-        <div class="playground__footer-note">
+        <div class="playground__footer-note tw:text-caption tw:text-muted">
           <span>Los mensajes, pedidos y pagos son de prueba.</span>
           <span class="playground__shortcut"><kbd>Enter</kbd> envía · <kbd>Mayús</kbd> + <kbd>Enter</kbd> agrega una línea</span>
         </div>

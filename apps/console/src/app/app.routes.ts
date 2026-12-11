@@ -137,6 +137,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
       },
       {
+        path: 'orders/:orderId', title: 'Detalle del pedido — Agopify',
+        data: { orderDetail: true },
+        loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
+      },
+      {
         path: 'orders', title: 'Pedidos — Agopify',
         loadComponent: () =>
           import('./features/orders/orders.page').then((m) => m.OrdersPage),

@@ -1,3 +1,4 @@
+import { DsToastService } from '@agopify/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -6,7 +7,13 @@ import { OrdersApiService, type OrderDto, type OrderListScope } from '../../core
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { TenantsApiService } from '../../core/api/tenants-api.service';
 import { OrdersPage } from './orders.page';
-import { readOrderList } from './order-list';
+import { orderCsv, readOrderList } from './order-list';
+
+it('escapes CSV cells and keeps customer-provided spreadsheet formulas inert', () => {
+  expect(orderCsv([['Cliente', 'Total'], ['  =2+2', 10], ['Comas, "comillas"', 20]])).toBe(
+    '"Cliente","Total"\r\n"\'  =2+2","10"\r\n"Comas, ""comillas""","20"',
+  );
+});
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
@@ -45,26 +52,94 @@ describe('orders recovery', () => {
 
 describe('order list UX', () => {
   const order = (status: OrderDto['status']): OrderDto => ({
-    id: 'test-order', status, channel: 'WEB', delivery: null, serviceNote: null, trackingCode: null,
+    id: 'test-order', code: '1001', status, channel: 'WEB', delivery: null, serviceNote: null, trackingCode: null,
     currency: 'PEN', totalCents: 1000, customerName: 'Cliente de prueba', customerPhone: null,
     conversationId: null, createdAt: '2026-10-07T12:00:00Z', updatedAt: '2026-10-07T12:00:00Z',
     items: [], payments: [], conversation: null,
   });
 
-  async function setup(initial: Record<string, string> = {}, data: OrderDto[] = [], scope?: OrderListScope, createDraft = false) {
+  async function setup(initial: Record<string, string> = {}, data: OrderDto[] = [], scope?: OrderListScope, createDraft = false, detailPage = false) {
     const params = new BehaviorSubject(convertToParamMap(initial));
+    const orderParams = new BehaviorSubject(convertToParamMap({}));
     const api = { getPaymentProvider: async () => ({ mockMode: true }), listProducts: async () => [], list: vi.fn(async () => data),
-      get: vi.fn(async (id: string): Promise<OrderDto> => ({ ...order('PAID'), id, trackingCode: 'TRACK-123' })), create: vi.fn(async () => order('DRAFT')) };
+      get: vi.fn(async (id: string): Promise<OrderDto> => ({ ...order('PAID'), id, trackingCode: 'TRACK-123' })), create: vi.fn(async () => order('DRAFT')),
+      setInternalNote: vi.fn(async (_id: string, text: string) => ({ text })),
+      updateStatus: vi.fn(async (id: string, status: OrderDto['status']) => ({ ...order(status), id })) };
     TestBed.configureTestingModule({ imports: [OrdersPage], providers: [provideRouter([]),
-      { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: convertToParamMap(initial), data: { orderScope: scope, createDraft } } } },
+      { provide: ActivatedRoute, useValue: { queryParamMap: params, paramMap: orderParams, snapshot: { queryParams: initial, queryParamMap: convertToParamMap(initial), data: { orderScope: scope, createDraft, orderDetail: detailPage } } } },
       { provide: OrdersApiService, useValue: api },
     ] });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(OrdersPage);
     fixture.detectChanges(); await fixture.whenStable();
     await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
-    return { fixture, page: fixture.componentInstance, api, params, navigate };
+    return { fixture, page: fixture.componentInstance, api, params, orderParams, navigate };
   }
+
+  it('opens the shared state filters from search and keeps only the view button beside it', async () => {
+    const { fixture, navigate } = await setup({}, [order('PAID')]);
+    const root = fixture.nativeElement as HTMLElement;
+    const search = root.querySelector<HTMLInputElement>('#orders-list-query')!;
+    search.click();
+    fixture.detectChanges();
+    expect(root.querySelector('#orders-status-filter')).toBeNull();
+    expect(search.getAttribute('aria-expanded')).toBe('true');
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(root.querySelector('ds-catalog-filter-panel')).toBeNull();
+
+    search.click();
+    fixture.detectChanges();
+    Array.from(root.querySelectorAll<HTMLButtonElement>('#orders-status-panel [role="option"]'))
+      .find(option => option.textContent?.trim() === 'Estado del pedido')!.click();
+    fixture.detectChanges();
+    Array.from(root.querySelectorAll<HTMLButtonElement>('#orders-status-panel [role="option"]'))
+      .find(option => option.textContent?.trim() === 'Por preparar')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('ds-catalog-filter-panel')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { pestana: 'todos', estado: 'PAID', q: null } }));
+  });
+
+  it('combines URL filters and displays their removable chips in the search bar', async () => {
+    const first = { ...order('PAID'), id: 'first', paymentState: 'manual_review' };
+    const second = { ...first, id: 'second', channel: 'WHATSAPP' };
+    const third = { ...first, id: 'third', paymentState: null };
+    const { fixture, page, navigate } = await setup({ canal: 'WEB', pago: 'manual_review', entrega: 'none' }, [first, second, third]);
+    expect(page.filteredOrders().map(row => row.id)).toEqual(['first']);
+    const chips = fixture.nativeElement.querySelector('[dsCatalogIndexSearch] ds-catalog-filter-chips') as HTMLElement;
+    expect(chips.textContent).toContain('Tienda web');
+    expect(chips.textContent).toContain('En revisión');
+    chips.querySelector<HTMLButtonElement>('[aria-label="Quitar filtro: Canal · Tienda web"]')!.click();
+    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { canal: null, q: null }, queryParamsHandling: 'merge' }));
+  });
+
+  it('sorts visible orders without losing selection and clears selection on a new query', async () => {
+    const { fixture, page } = await setup({}, [
+      { ...order('PAID'), id: 'first', totalCents: 3000 },
+      { ...order('PAID'), id: 'second', totalCents: 1000 },
+    ]);
+    page.chooseOrder('first', true);
+    fixture.detectChanges();
+    const table = fixture.nativeElement.querySelector('.orders-index-table') as HTMLTableElement;
+    expect(table.tHead?.querySelector('[colspan]')?.textContent).toContain('Exportar selección');
+    expect(table.tHead?.querySelector('input[type=checkbox]')).toBeTruthy();
+    page.sortOrders('total');
+    expect(page.displayOrders().map(row => row.id)).toEqual(['second', 'first']);
+    expect(page.chosenOrders().map(row => row.id)).toEqual(['first']);
+    page.showOnlySelected.set(true);
+    expect(page.visibleOrders().map(row => row.id)).toEqual(['first']);
+    page.chooseOrder('first', false);
+    fixture.detectChanges();
+    expect(table.tHead?.querySelector('[colspan]')).toBeNull();
+    expect(table.tHead?.textContent).toContain('Fecha');
+    expect(page.showOnlySelected()).toBe(false);
+    expect(page.visibleOrders()).toHaveLength(2);
+    page.chooseVisibleOrders(true);
+    expect(page.allOrdersChosen()).toBe(true);
+    await page.load(true);
+    expect(page.chosenOrders()).toHaveLength(0);
+  });
 
   it.each([undefined, 'drafts' as const])('opens the same draft editor from the %s list', async scope => {
     const { fixture, navigate } = await setup({}, [], scope);
@@ -78,8 +153,45 @@ describe('order list UX', () => {
       { ...order('CANCELLED'), paymentState: 'expired' },
     ], 'abandoned');
     expect(api.list).toHaveBeenCalledWith({ scope: 'abandoned', q: 'prueba' });
-    expect(fixture.nativeElement.querySelector('header ds-button')).toBeNull();
+    expect((fixture.nativeElement.querySelector('header') as HTMLElement).textContent).not.toContain('Crear pedido');
     expect(fixture.nativeElement.querySelector('table').textContent).toContain('Pago vencido');
+  });
+
+  it.each(['drafts', 'abandoned'] as const)('shares filtering, ordering, columns and selection in %s', async scope => {
+    const status = scope === 'drafts' ? 'DRAFT' : 'CANCELLED';
+    const first = { ...order(status), id: 'first' };
+    const second = { ...first, id: 'second', channel: 'WHATSAPP' };
+    const { fixture, page, api } = await setup({ canal: 'WEB' }, [first, second], scope);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(api.list).toHaveBeenCalledWith({ scope, q: undefined });
+    expect(page.filteredOrders().map(row => row.id)).toEqual(['first']);
+    expect(root.querySelector('ds-catalog-filter-chips')?.textContent).toContain('Canal: Tienda web');
+    expect(root.querySelector('#orders-sort-options')).toBeTruthy();
+    expect(root.querySelector('app-catalog-column-controls')).toBeTruthy();
+    root.querySelector<HTMLInputElement>('.orders-index-table tbody input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.orders-index-table thead [colspan]')?.textContent).toContain('Exportar selección');
+  });
+
+  it('applies the archive option before fetching orders and keeps it in the URL', async () => {
+    const archived = { ...order('PAID'), id: 'archived', archivedAt: '2026-12-10T12:00:00Z' };
+    const { fixture, page, api, navigate } = await setup({ ocultarArchivados: '1' }, [archived, order('PAID')]);
+    expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ hideArchived: true }));
+    expect(page.filteredOrders().map(entry => entry.id)).toEqual(['test-order']);
+    const toggle = fixture.nativeElement.querySelector('#orders-view-options input[role=switch]') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    toggle.click();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { ocultarArchivados: null, q: null } }));
+  });
+
+  it('shows the recorded item title, price and quantity in the quick preview', async () => {
+    const item = { id: 'line-item', productId: null, variantId: null, title: 'Taza', quantity: 2, unitCents: 1500, totalCents: 3000, product: null };
+    const { fixture } = await setup({}, [{ ...order('PAID'), items: [item] }]);
+    const preview = fixture.nativeElement.querySelector('#order-items-test-order') as HTMLElement;
+    expect(preview.textContent).toContain('Taza');
+    expect(preview.textContent).toContain('por unidad');
+    expect(preview.querySelector('[aria-label="Cantidad: 2"]')?.textContent).toContain('× 2');
+    expect(preview.textContent).toContain('Ver pedido');
   });
 
   it('reuses matching customer details and applies manual edits only when confirmed', async () => {
@@ -125,17 +237,24 @@ describe('order list UX', () => {
   it('keeps selected products when searching or filtering the picker', async () => {
     const { page } = await setup({}, [], 'drafts', true);
     page.products.set([
-      { id: 'first', name: 'Cuaderno', sku: 'CUA', categories: ['Papelería'], basePriceCents: 900, currency: 'PEN', isAvailable: true },
-      { id: 'second', name: 'Libro', sku: 'LIB', categories: ['Lectura'], basePriceCents: 1200, currency: 'PEN', isAvailable: true },
+      { id: 'first', name: 'Cuaderno', sku: 'CUA', categories: ['Papelería'], vendor: 'Local', basePriceCents: 900, currency: 'PEN', isAvailable: true },
+      { id: 'second', name: 'Libro', sku: 'LIB', categories: ['Lectura'], vendor: 'Editorial', basePriceCents: 1200, currency: 'PEN', isAvailable: true,
+        variants: [{ id: 'edition', sku: 'LIB-2', option1Value: 'Tapa dura', priceCents: 1200, stockQty: 3, isAvailable: true }] },
     ]);
     page.openProductPicker();
     page.pickProduct('first', true);
     page.productSearchBy.set('sku');
     page.productQuery.set('LIB');
     expect(page.pickerProducts().map(product => product.id)).toEqual(['second']);
-    page.setPickerFilter('categories');
-    page.pickerFilterValue.set('Papelería');
+    page.togglePickerFilterValue('categories', 'Papelería');
     expect(page.pickerProducts()).toEqual([]);
+    page.togglePickerFilterValue('categories', 'Lectura');
+    page.togglePickerFilterValue('vendor', 'Local');
+    expect(page.pickerProducts()).toEqual([]);
+    page.clearPickerFilters('vendor');
+    page.productSearchBy.set('variantTitle');
+    page.productQuery.set('tapa dura');
+    expect(page.pickerProducts().map(product => product.id)).toEqual(['second']);
     page.onlyPicked.set(true);
     expect(page.pickerProducts().map(product => product.id)).toEqual(['first']);
   });
@@ -191,26 +310,29 @@ describe('order list UX', () => {
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ pestana: 'todos' }) }));
   });
 
-  it('removes either URL filter while preserving the other and the view', async () => {
-    const { fixture, navigate } = await setup({ pestana: 'todos', vista: 'kanban', estado: 'PAID', q: 'prueba' });
-    (fixture.nativeElement.querySelector('[aria-label="Quitar filtro de búsqueda"]') as HTMLButtonElement).click();
+  it('removes either URL filter while preserving the other', async () => {
+    const { fixture, navigate } = await setup({ pestana: 'todos', estado: 'PAID', q: 'prueba' });
+    (fixture.nativeElement.querySelector('[dsCatalogIndexSearch] [aria-label="Borrar búsqueda"]') as HTMLButtonElement).click();
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null }, queryParamsHandling: 'merge' }));
-    (fixture.nativeElement.querySelector('[aria-label="Quitar filtro de estado"]') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('[dsCatalogIndexSearch] ds-catalog-filter-chips [aria-label="Quitar filtro de estado"]') as HTMLButtonElement).click();
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { estado: null, q: 'prueba' }, queryParamsHandling: 'merge' }));
   });
 
-  it('shows payment status in mobile cards and the board without inferring it from order status', async () => {
+  it('shows payment status in the mobile list and desktop table without inferring it from order status', async () => {
     const paid = { ...order('PAID'), payments: [{ id: 'payment', status: 'SUCCEEDED' as const, provider: 'test', amountCents: 1000, currency: 'PEN', checkoutUrl: null, externalId: null, createdAt: '2026-10-07T12:00:00Z' }] };
-    const { fixture, params } = await setup({ pestana: 'todos' }, [paid, { ...order('CANCELLED'), id: 'no-payment' }]);
+    const { fixture } = await setup({ pestana: 'todos' }, [paid, { ...order('CANCELLED'), id: 'no-payment' },
+      { ...order('PENDING_PAYMENT'), id: 'under-review', paymentState: 'manual_review' }]);
     const mobile = fixture.nativeElement.querySelector('[aria-label="Lista de pedidos"]');
+    expect(mobile.textContent).toContain('Por preparar');
     expect(mobile.textContent).toContain('Pago: Pagado');
+    expect(mobile.textContent).toContain('Pendiente de confirmación');
+    expect(mobile.textContent).toContain('Pago: En revisión');
     expect(mobile.textContent).toContain('Pago: Sin registro');
-    params.next(convertToParamMap({ pestana: 'todos', vista: 'kanban' }));
-    await fixture.whenStable(); fixture.detectChanges();
-    const board = fixture.nativeElement.querySelector('[aria-label="Pedidos por estado"]');
-    expect(board.textContent).toContain('Pago: Pagado');
-    expect(board.textContent).toContain('Pago: Sin registro');
-    expect(board.getAttribute('tabindex')).toBe('0');
+    const table = fixture.nativeElement.querySelector('table');
+    expect(table.querySelector('[data-status="PAID"]').textContent).toContain('Por preparar');
+    expect(table.querySelector('[data-status="PENDING_PAYMENT"]').textContent).toContain('Pendiente de confirmación');
+    expect(table.textContent).toContain('Pagado');
+    expect(table.textContent).toContain('En revisión');
   });
 
   it('offers manual settlement and suppresses duplicate payment links during review', async () => {
@@ -221,20 +343,20 @@ describe('order list UX', () => {
   });
 
   it('shows test mode only next to a collectable order', async () => {
-    const { page, fixture } = await setup();
+    const { page, fixture } = await setup({}, [], undefined, false, true);
     const view = fixture.nativeElement as HTMLElement;
     expect(view.textContent).not.toContain('Cobro de prueba');
     page.selected.set(order('PENDING_PAYMENT'));
     fixture.detectChanges();
-    expect(view.querySelector('dialog')?.textContent).toContain('Cobro de prueba');
+    expect(view.querySelector('ds-page-frame')?.textContent).toContain('Cobro de prueba');
     page.mockMode.set(false);
     fixture.detectChanges();
     expect(view.textContent).not.toContain('Cobro de prueba');
   });
 
-  it('shows a single temporary confirmation inside the order dialog and keeps copy failures visible', async () => {
-    const { page, fixture } = await setup();
-    await page.openOrder('test-order');
+  it('shows a single temporary confirmation through the console toast service and keeps copy failures visible', async () => {
+    const { page, fixture } = await setup({}, [], undefined, false, true);
+    await page.loadDetail('test-order');
     fixture.detectChanges();
     const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     Object.defineProperty(navigator, 'clipboard', {
@@ -245,19 +367,18 @@ describe('order list UX', () => {
     try {
       await page.copyLink('https://example.test/payment');
       fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelectorAll('ds-toast')).toHaveLength(1);
-      expect(host.querySelector('dialog ds-toast [role="status"]')?.textContent).toContain('Enlace copiado');
+      const toasts = TestBed.inject(DsToastService);
+      expect(toasts.toasts()).toEqual([expect.objectContaining({ tone: 'success', message: 'Enlace copiado' })]);
       vi.advanceTimersByTime(5000);
       fixture.detectChanges();
-      expect(host.querySelector('dialog ds-toast [role="status"]')?.textContent).not.toContain('Enlace copiado');
+      expect(toasts.toasts()).toHaveLength(0);
 
       await page.copyLink('https://example.test/payment');
       vi.advanceTimersByTime(5000);
       fixture.detectChanges();
       await Promise.resolve();
       fixture.detectChanges();
-      expect(host.querySelector('dialog ds-toast [role="alert"]')?.textContent).toContain('Abre la página de pago');
+      expect(toasts.errorAnnouncement()).toContain('Abre la página de pago');
     } finally {
       if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
       else Reflect.deleteProperty(navigator, 'clipboard');
@@ -265,12 +386,13 @@ describe('order list UX', () => {
     }
   });
 
-  it('restores search, status and board from the URL and keeps cancelled orders visible', async () => {
+  it('retains search and status on legacy board links', async () => {
     const { page, fixture, api } = await setup({ pestana: 'todos', vista: 'kanban', estado: 'CANCELLED', q: 'prueba' }, [order('CANCELLED')]);
     expect(api.list).toHaveBeenCalledWith({ scope: 'orders', tab: 'all', status: 'CANCELLED', q: 'prueba' });
-    expect(page.kanbanBoard()).toMatchObject([{ id: 'CANCELLED', orders: [{ id: 'test-order' }] }]);
+    expect(fixture.nativeElement.querySelector('table')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#orders-view-kind')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Cliente de prueba');
-    expect(page.summary().total).toBe(1);
+    expect(page.filteredOrders()).toHaveLength(1);
   });
 
   it('shows a search-empty recovery instead of prompting creation and clears the URL filters', async () => {
@@ -278,51 +400,127 @@ describe('order list UX', () => {
     expect(fixture.nativeElement.textContent).toContain('No hay coincidencias');
     expect(fixture.nativeElement.querySelector('ds-empty-state').textContent).not.toContain('Crear pedido');
     page.clearFilters();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, estado: null }, queryParamsHandling: 'merge' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, estado: null, canal: null, pago: null, entrega: null, ocultarArchivados: null }, queryParamsHandling: 'merge' }));
     params.next(convertToParamMap({ pestana: 'todos' }));
     await fixture.whenStable(); fixture.detectChanges();
     expect(api.list).toHaveBeenLastCalledWith({ scope: 'orders', tab: 'all', q: undefined, status: undefined });
     expect(fixture.nativeElement.textContent).toContain('Aún no hay pedidos');
   });
 
-  it('debounces search and changes view without losing the current query', async () => {
+  it('debounces search and applies a status without losing the current query', async () => {
     const { page, navigate } = await setup();
     page.onSearch('pri'); page.onSearch('primero');
     expect(navigate).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { q: 'primero' }, replaceUrl: true })));
-    page.onSearch('segundo'); page.setView('kanban');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { vista: 'kanban', q: 'segundo' } }));
+    page.onSearch('segundo'); page.onStatusFilter('PAID');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { pestana: 'todos', estado: 'PAID', q: 'segundo' } }));
   });
 
   it('uses a readable list by default and ignores unsupported URL values', () => {
-    expect(readOrderList(convertToParamMap({ vista: 'unsupported', estado: 'unknown' }))).toEqual({ tab: 'new', view: 'table', query: '', status: 'ALL' });
+    expect(readOrderList(convertToParamMap({ vista: 'unsupported', estado: 'unknown' }))).toEqual({ tab: 'new', query: '', status: 'ALL' });
   });
 
-  it('shows loading immediately, ignores older responses, and does not reopen a closed detail', async () => {
-    const { page, fixture, api } = await setup();
+  it('shows loading immediately, ignores older responses, and discards a pending request when leaving the detail', async () => {
+    const { page, fixture, api } = await setup({}, [], undefined, false, true);
     let resolveFirst!: (value: OrderDto) => void;
     api.get.mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve; }));
-    const first = page.openOrder('first'); fixture.detectChanges();
+    const first = page.loadDetail('first'); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[aria-label="Cargando detalle del pedido"]')).not.toBeNull();
-    await page.openOrder('second');
+    await page.loadDetail('second');
     resolveFirst({ ...order('PAID'), id: 'first' }); await first;
     expect(page.selected()?.id).toBe('second');
     let resolveClosed!: (value: OrderDto) => void;
     api.get.mockImplementationOnce(() => new Promise(resolve => { resolveClosed = resolve; }));
-    const closed = page.openOrder('closed');
-    page.closeDetail();
-    resolveClosed({ ...order('PAID'), id: 'closed' }); await closed; fixture.detectChanges();
+    const closed = page.loadDetail('closed');
+    fixture.destroy();
+    resolveClosed({ ...order('PAID'), id: 'closed' }); await closed;
     expect(page.selected()).toBeNull();
-    expect(page.detailLoading()).toBe(false);
+  });
+
+  it('loads the order from its route and links back to the filtered source list', async () => {
+    const { fixture, page, api, navigate, orderParams } = await setup({ desde: 'drafts', q: 'perfume' }, [], undefined, false, true);
+    orderParams.next(convertToParamMap({ orderId: 'test-order' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.get).toHaveBeenCalledExactlyOnceWith('test-order');
+    expect(api.list).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('#1001');
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    const header = fixture.nativeElement.querySelector('ds-page-header') as HTMLElement;
+    const fulfillment = fixture.nativeElement.querySelector('[aria-labelledby="order-detail-products"]') as HTMLElement;
+    expect(fulfillment.querySelector('button[aria-label="Preparar"]')).toBeTruthy();
+    const menuTrigger = header.querySelector('button[aria-label="Más acciones"]') as HTMLButtonElement;
+    expect(menuTrigger.textContent?.trim()).toBe('');
+    expect(menuTrigger.querySelector('ds-icon[name="moreHorizontal"]')).toBeTruthy();
+    const options = Array.from(header.querySelectorAll('[role="menuitem"]'));
+    expect(options.map(option => option.textContent?.trim())).toEqual([
+      'Copiar número de pedido', 'Ver correo al comprador', 'Archivar pedido',
+    ]);
+    expect(options.every(option => option.querySelector('ds-icon'))).toBe(true);
+    page.closeDetail();
+    expect(navigate).toHaveBeenCalledWith(['/orders/drafts'], { queryParams: { q: 'perfume' } });
+  });
+
+  it('confirms preparation in the items section and can dismiss without updating the order', async () => {
+    const { page, fixture, api } = await setup({}, [], undefined, false, true);
+    await page.loadDetail('test-order');
+    fixture.detectChanges();
+    const prepare = fixture.nativeElement.querySelector('button[aria-label="Preparar"]') as HTMLButtonElement;
+    prepare.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog h2').textContent).toBe('Preparar');
+    expect(api.updateStatus).not.toHaveBeenCalled();
+
+    (fixture.nativeElement.querySelector('dialog button[type="button"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    expect(api.updateStatus).not.toHaveBeenCalled();
+
+    prepare.click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('dialog button[type="submit"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.updateStatus).toHaveBeenCalledExactlyOnceWith('test-order', 'FULFILLING', undefined);
     expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
   });
 
+  it('edits the internal note and preserves it through a status update', async () => {
+    const { page, fixture, api } = await setup({}, [], undefined, false, true);
+    api.get.mockResolvedValueOnce({ ...order('PAID'), internalNote: { text: 'Preparar caja' } });
+    await page.loadDetail('test-order');
+    fixture.detectChanges();
+    const note = fixture.nativeElement.querySelector('[aria-labelledby="order-note-heading"]') as HTMLElement;
+    expect(note.textContent).toContain('Preparar caja');
+    note.querySelector('button')?.click();
+    fixture.detectChanges();
+    const editor = fixture.nativeElement.querySelector('dialog textarea') as HTMLTextAreaElement;
+    expect(editor.value).toBe('Preparar caja');
+    editor.value = 'Caja lista';
+    editor.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('dialog button[type="submit"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.setInternalNote).toHaveBeenCalledExactlyOnceWith('test-order', 'Caja lista');
+    await page.advance(order('PAID'), 'FULFILLING');
+    fixture.detectChanges();
+    expect(note.textContent).toContain('Caja lista');
+  });
+
+  it('redirects legacy order query links to the standalone detail', async () => {
+    const { navigate } = await setup({ orderId: 'test-order', q: 'perfume' }, [], 'drafts');
+    expect(navigate).toHaveBeenCalledWith(['/orders', 'test-order'], { queryParams: { q: 'perfume', desde: 'drafts' }, replaceUrl: true });
+  });
+
   it('retries a failed order detail and hydrates the existing tracking code', async () => {
-    const { page, fixture, api } = await setup();
+    const { page, fixture, api } = await setup({}, [], undefined, false, true);
     api.get.mockRejectedValueOnce(new Error('offline'));
-    await page.openOrder('retry'); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('dialog').textContent).toContain('No pudimos abrir el pedido');
-    (fixture.nativeElement.querySelector('dialog ds-empty-state button') as HTMLButtonElement).click();
+    await page.loadDetail('retry'); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('ds-page-frame').textContent).toContain('No pudimos abrir el pedido');
+    (fixture.nativeElement.querySelector('ds-page-frame ds-empty-state button') as HTMLButtonElement).click();
     await fixture.whenStable(); fixture.detectChanges();
     expect(api.get).toHaveBeenLastCalledWith('retry');
     expect(page.selected()?.id).toBe('retry');
@@ -361,19 +559,19 @@ describe('order list UX', () => {
     (fixture.nativeElement.querySelector('ds-button[type="submit"] button') as HTMLButtonElement).click();
     await fixture.whenStable(); fixture.detectChanges();
     expect(api.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ createPaymentLink: false, items: [{ productId: 'product', title: 'Producto de prueba', quantity: 2, unitCents: 1250 }] }));
-    expect(navigate).toHaveBeenCalledWith(['/orders/drafts'], { queryParams: { orderId: 'test-order' }, replaceUrl: true });
+    expect(navigate).toHaveBeenCalledWith(['/orders', 'test-order'], { queryParams: { desde: 'drafts' }, replaceUrl: true });
   });
 
   it('does not offer a new charge for cancelled or already-paid orders', async () => {
-    const { page, fixture } = await setup();
+    const { page, fixture } = await setup({}, [], undefined, false, true);
     for (const status of ['CANCELLED', 'PAID', 'COMPLETED'] as const) {
       page.selected.set(order(status)); fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('dialog').textContent).not.toContain('Generar enlace de pago');
+      expect(fixture.nativeElement.querySelector('ds-page-frame').textContent).not.toContain('Generar enlace de pago');
       expect(page.canCollect(order(status))).toBe(false);
       await page.createLink(order(status));
       expect(page.saving()).toBe(false);
     }
     page.selected.set(order('PENDING_PAYMENT')); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('dialog').textContent).toContain('Generar enlace de pago');
+    expect(fixture.nativeElement.querySelector('ds-page-frame').textContent).toContain('Generar enlace de pago');
   });
 });

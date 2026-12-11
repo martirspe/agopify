@@ -5,7 +5,7 @@ import { OrderNotificationsService, paymentConfirmationText } from './order-noti
 
 const order = (lastInboundAt: Date | null, conversation = true) => ({
   id: 'order1',
-  code: 'W7K2QD',
+  code: '1001',
   totalCents: 28_800,
   currency: 'PEN',
   status: 'PAID' as const,
@@ -42,7 +42,7 @@ function setup(found: ReturnType<typeof order> | null, send = { ok: true, messag
 describe('OrderNotificationsService', () => {
   it('writes the confirmation with the real total and order reference', () => {
     expect(paymentConfirmationText(order(null))).toBe(
-      '¡Recibimos tu pago de PEN 288.00! Tu pedido W7K2QD quedó confirmado. Gracias por tu compra.',
+      '¡Recibimos tu pago de PEN 288.00! Tu pedido #1001 quedó confirmado. Gracias por tu compra.',
     );
   });
 
@@ -53,7 +53,7 @@ describe('OrderNotificationsService', () => {
         { title: 'Curso', url: null, instructions: null },
       ]),
     ).toBe(
-      '¡Recibimos tu pago de PEN 288.00! Tu pedido W7K2QD quedó confirmado. Gracias por tu compra.\n\n' +
+      '¡Recibimos tu pago de PEN 288.00! Tu pedido #1001 quedó confirmado. Gracias por tu compra.\n\n' +
         'Tu acceso a lo que compraste:\n' +
         '• Guía: https://example.com/guia\nDescarga el PDF.\n' +
         '• Curso: te enviaremos el acceso por aquí.',

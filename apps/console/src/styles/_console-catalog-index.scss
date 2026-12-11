@@ -83,7 +83,7 @@
 }
 
 .console-catalog-filter-toolbar .console-catalog-view__column {
-  border-radius: var(--ds-dropdown-radius, var(--ds-radius-lg));
+  border-radius: var(--ds-dropdown-item-radius, var(--ds-radius-md));
 }
 
 .console-catalog-filter-toolbar .console-catalog-filter-search {
@@ -442,6 +442,9 @@
 }
 
 .console-catalog-view {
+  display: grid;
+  gap: var(--ds-space-1);
+  min-inline-size: 0;
   font-size: var(--ds-console-type-sm);
   padding: var(--ds-space-1);
 }
@@ -488,9 +491,15 @@
     min-inline-size: 0;
   }
 
-  :is(.ds-menu-trigger, .ds-select-trigger, select):is(:hover, [aria-expanded='true']):not(:disabled) {
+  :is(.ds-menu-trigger, .ds-select-trigger, select)[aria-expanded='true']:not(:disabled) {
     border-color: transparent;
-    background: color-mix(in srgb, var(--ds-color-text-primary) 14%, var(--ds-color-surface));
+    background: var(--ds-color-interactive-selected-subtle-hover);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.ds-menu-trigger, .ds-select-trigger, select):hover:not(:disabled, [aria-expanded='true']) {
+      background: var(--ds-color-interactive-selected-subtle);
+    }
   }
 }
 
@@ -518,7 +527,9 @@
   ds-icon { visibility: hidden; }
   &[aria-pressed='true'] { font-weight: var(--ds-console-weight-semibold); }
   &[aria-pressed='true'] ds-icon { visibility: visible; }
-  &:is(:hover, :focus-visible) { background: var(--ds-color-surface-hover); }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover { background: var(--ds-color-surface-hover); }
+  }
   &:focus-visible { outline: 2px solid var(--ds-color-focus-ring); outline-offset: -2px; }
 }
 
@@ -581,7 +592,7 @@
 }
 
 .console-catalog-view__visibility :is(.ds-button, .ds-button > span) {
-  cursor: inherit;
+  cursor: pointer;
 }
 
 .console-catalog-view__drag-preview {
@@ -628,8 +639,12 @@
 }
 
 @media (min-width: 40rem) and (hover: hover) and (pointer: fine) {
-  :is(#inventory-view-options, #products-index-sort, #collections-index-columns) .console-catalog-view :is(ds-button, ds-checkbox, ds-select, .console-catalog-view__grip) {
+  .ds-menu-panel .console-catalog-view :is(ds-button, ds-checkbox, ds-select, .console-catalog-view__grip) {
     --ds-touch-target: calc(var(--ds-space-6) + var(--ds-space-1));
+  }
+
+  .console-catalog-view .ds-menu-panel-action {
+    --ds-dropdown-item-min-height: calc(var(--ds-space-6) + var(--ds-space-1));
   }
 }
 
@@ -644,7 +659,22 @@
   }
 }
 
-[class~='tw:console-scope'] .products-selection-bar {
+:is(.console-catalog-selection-bar, .products-selection-bar) {
+  box-sizing: border-box;
+  min-block-size: var(--products-heading-height, calc(var(--ds-space-8) - var(--ds-border-width)));
+  gap: var(--ds-space-1);
+  padding-inline: var(--ds-space-2);
+  border-start-end-radius: var(--ds-radius-md);
+  border-end-end-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface-hover);
+
+  :is(.console-catalog-selection-scope, .products-selection-scope) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+[class~='tw:console-scope'] :is(.products-selection-bar, .console-catalog-selection-bar) {
   --products-bulk-action-size: var(--ds-space-6);
   --ds-menu-icon-size: var(--products-bulk-action-size);
 
@@ -666,24 +696,24 @@
     padding-inline: var(--ds-space-2);
   }
 
-  > .products-selection-clear > .ds-button {
+  > :is(.products-selection-clear, .console-catalog-selection-clear) > .ds-button {
     background: transparent;
   }
 
-  .products-selection-scope .ds-checkbox-label.ds-checkbox-label--inline {
-    min-block-size: var(--products-heading-height);
+  :is(.products-selection-scope, .console-catalog-selection-scope) .ds-checkbox-label.ds-checkbox-label--inline {
+    min-block-size: var(--products-heading-height, calc(var(--ds-space-8) - var(--ds-border-width)));
     padding-block: 0;
   }
 
-  .products-selection-scope .ds-checkbox-copy {
+  :is(.products-selection-scope, .console-catalog-selection-scope) .ds-checkbox-copy {
     font-size: var(--ds-console-type-caption);
   }
 }
 
-.products-table {
+:is(.console-catalog-table, .products-table) {
   --products-heading-height: calc(var(--ds-space-8) - var(--ds-border-width));
   --ds-index-selection-size: var(--ds-space-8);
-  --product-row-divider: color-mix(in srgb, var(--ds-color-divider) 65%, var(--ds-color-surface));
+  --catalog-row-divider: color-mix(in srgb, var(--ds-color-divider) 65%, var(--ds-color-surface));
 
   border-collapse: separate;
   border-spacing: 0 var(--ds-border-width);
@@ -693,7 +723,7 @@
   }
 
   thead th {
-    background-color: var(--ds-color-surface-hover);
+    background-color: var(--ds-color-surface-muted);
     background-clip: padding-box;
     border-block-end: 0;
     font-weight: var(--ds-console-weight-medium);
@@ -702,11 +732,11 @@
     white-space: nowrap;
   }
 
-  thead .products-table__selection label {
+  thead :is(.console-catalog-table__selection, .products-table__selection) label {
     min-block-size: var(--products-heading-height);
   }
 
-  thead th .products-table__sort {
+  thead th :is(.console-catalog-table__sort, .products-table__sort) {
     block-size: var(--products-heading-height);
     min-block-size: 0;
   }
@@ -729,8 +759,8 @@
 
   tbody :is(th, td) {
     padding-block: var(--ds-space-1);
-    border-block-start-color: var(--product-row-divider-start, var(--product-row-divider));
-    background-color: var(--product-row-background, var(--ds-color-surface));
+    border-block-start-color: var(--catalog-row-divider-start, var(--catalog-row-divider));
+    background-color: var(--catalog-row-background, var(--ds-color-surface));
   }
 
   tbody tr:first-child > :is(th, td) {
@@ -747,48 +777,50 @@
     border-end-end-radius: var(--ds-radius-md);
   }
 
-  tbody tr[data-index-selected],
-  tbody tr:has(:focus-visible) {
-    --product-row-background: var(--ds-color-surface-hover);
+  tbody tr:not([data-index-selected]):has(:focus-visible) {
+    --catalog-row-background: var(--ds-color-surface-hover);
   }
 
-  tbody tr[data-index-selected]:has(:focus-visible) {
-    --product-row-background: var(--ds-color-bg);
+  tbody tr[data-index-selected] {
+    --catalog-row-background: var(--ds-color-interactive-selected-subtle);
   }
 
   tbody tr:is([data-index-selected], :has(:focus-visible)),
   tbody tr:is([data-index-selected], :has(:focus-visible)) + tr {
-    --product-row-divider-start: transparent;
+    --catalog-row-divider-start: transparent;
   }
 
   @media (hover: hover) {
     tbody tr:hover {
-      --product-row-background: var(--ds-color-surface-hover);
+      --catalog-row-background: var(--ds-color-surface-hover);
     }
 
     tbody tr[data-index-selected]:hover {
-      --product-row-background: var(--ds-color-bg);
+      --catalog-row-background: var(--ds-color-surface-hover);
     }
 
     tbody tr:hover,
     tbody tr:hover + tr {
-      --product-row-divider-start: transparent;
+      --catalog-row-divider-start: transparent;
     }
 
-    thead th:not([aria-sort]) .products-table__sort ds-icon {
+    thead th:not([aria-sort]) :is(.console-catalog-table__sort, .products-table__sort) ds-icon {
       visibility: hidden;
     }
 
-    thead th:not([aria-sort]) .products-table__sort:is(:hover, :focus-visible) ds-icon {
+    thead th:not([aria-sort]) :is(.console-catalog-table__sort, .products-table__sort):is(:hover, :focus-visible) ds-icon {
       visibility: visible;
     }
   }
 
-  :is(th, td).products-table__selection {
+  :is(th, td):is(.console-catalog-table__selection, .products-table__selection) {
     inline-size: var(--ds-space-10);
     padding-inline: var(--ds-space-1);
   }
 
+}
+
+.products-table {
   :is(th, td).products-table__product {
     min-inline-size: 12rem;
     padding-inline-start: var(--ds-space-1);

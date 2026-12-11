@@ -42,6 +42,9 @@
   --font-weight-bold: var(--ds-console-weight-bold);
   --color-canvas: var(--ds-color-bg);
   --color-surface: var(--ds-color-surface);
+  --color-surface-muted: var(--ds-color-surface-muted);
+  --color-surface-hover: var(--ds-color-surface-hover);
+  --color-selection: var(--ds-color-interactive-selected-subtle);
   --color-foreground: var(--ds-color-text-primary);
   --color-muted: var(--ds-color-text-secondary);
   --color-border: var(--ds-color-border);
@@ -53,12 +56,16 @@
   --color-on-ink: var(--ds-color-on-ink);
   --color-danger: var(--ds-color-danger);
   --color-danger-text: var(--ds-color-danger-text);
+  --color-danger-bg: var(--ds-color-danger-bg);
   --color-warning: var(--ds-color-warning);
   --color-warning-text: var(--ds-color-warning-text);
+  --color-warning-bg: var(--ds-color-warning-bg);
   --color-success: var(--ds-color-success);
   --color-success-text: var(--ds-color-success-text);
+  --color-success-bg: var(--ds-color-success-bg);
   --color-info: var(--ds-color-info);
   --color-info-text: var(--ds-color-info-text);
+  --color-info-bg: var(--ds-color-info-bg);
   --color-focus: var(--ds-color-focus-ring);
   --color-overlay: var(--ds-color-overlay);
   --color-navigation: var(--ds-console-nav-bg);
@@ -115,30 +122,17 @@
   isolation: isolate;
   --ds-color-primary: var(--ds-console-primary);
   --ds-color-primary-contrast: var(--ds-console-primary-contrast);
-  --ds-color-bg: var(--ds-console-bg);
-  --ds-color-border: var(--ds-console-border);
-  --ds-color-divider: var(--ds-console-border);
-  --ds-color-text-primary: var(--ds-console-text);
-  --ds-color-text-secondary: var(--ds-console-text-secondary);
-  --ds-color-focus-ring: var(--ds-console-focus-ring);
-  --ds-color-danger: var(--ds-console-danger, #d72c0d);
-  --ds-color-danger-text: var(--ds-console-danger-text);
-  --ds-color-warning: #ffb800;
-  --ds-color-warning-text: var(--ds-console-warning-text);
-  --ds-color-info: var(--ds-console-info, #005bd3);
-  --ds-color-info-text: var(--ds-console-info-text);
-  --ds-color-success-text: var(--ds-console-success-text);
   --ds-radius-sm: 0.5rem;
   --ds-radius-md: 0.5rem;
   --ds-radius-lg: 0.75rem;
   --ds-console-card-radius: var(--ds-radius-lg);
   --ds-action-bg: var(--ds-console-action-bg);
-  --ds-action-text: #ffffff;
+  --ds-action-text: var(--ds-color-on-ink);
   --ds-action-padding: var(--ds-console-action-padding);
   --ds-action-offset: 0;
   --ds-action-gap: var(--ds-space-2);
   --ds-gutter: 1rem; /* console content inset ~16px */
-  --ds-shadow-sm: 0 1px 0 rgb(0 0 0 / 5%);
+  --ds-shadow-sm: 0 1px 0 color-mix(in srgb, var(--ds-color-shadow) 5%, transparent);
  /* design token (menú de cuenta / búsqueda). */
 
   @apply tw:font-ui tw:text-body tw:text-foreground tw:bg-canvas;
@@ -324,7 +318,7 @@
   font-weight: var(--ds-console-type-page-weight);
   line-height: var(--ds-console-leading-title);
   letter-spacing: -0.005em;
-  color: var(--ds-console-text, #101010);
+  color: var(--ds-console-text);
   overflow-wrap: anywhere;
 }
 
@@ -344,8 +338,8 @@
   & small { @apply tw:block tw:text-caption tw:text-muted; }
   &:is(button) {
     @apply tw:cursor-pointer;
-    &:hover { @apply tw:border-foreground tw:bg-canvas; }
-    &[aria-pressed='true'] { @apply tw:border-primary tw:bg-primary/10; }
+    &:hover { @apply tw:border-foreground tw:bg-surface-hover; }
+    &[aria-pressed='true'] { @apply tw:border-selected tw:bg-selection; }
   }
 }
 
@@ -409,10 +403,9 @@
   padding: 0.125rem 0 0.5rem;
   overflow-x: hidden;
   overflow-y: auto;
-  /* measured: 1px solid rgba(255,255,255,.09) / #ffffff17 */
-  border-inline-start: 1px solid rgb(255 255 255 / 9%);
-  background: var(--ds-console-nav-bg, #0a0a0a);
-  color: var(--ds-console-nav-text, #d0d0d0);
+  border-inline-start: 1px solid var(--ds-console-nav-border);
+  background: var(--ds-console-nav-bg);
+  color: var(--ds-console-nav-text);
   @media (min-width: 56.25rem) {
     display: flex;
     &.console-context-enter {
@@ -440,7 +433,7 @@
   padding: 0.25rem 0.75rem 0.25rem 0.375rem;
   border: 0;
   border-radius: var(--ds-radius-pill);
-  color: #dcdcdc !important;
+  color: var(--ds-console-nav-text) !important;
   font-size: var(--ds-console-type-compact);
   font-weight: var(--ds-console-weight-medium);
   line-height: 1.25rem;
@@ -448,7 +441,7 @@
   background: transparent;
   cursor: pointer;
   &:focus-visible {
-    outline: 2px solid var(--ds-color-focus-ring, #005bd3);
+    outline: 2px solid var(--ds-console-nav-focus);
     outline-offset: -2px;
   }
   & > ds-icon {
@@ -516,13 +509,13 @@
   margin: var(--ds-space-2) var(--ds-space-3);
   padding: 0.375rem 0.25rem 0.375rem 0.375rem;
   border-radius: 0.75rem; /* radius-300 */
-  background: var(--ds-console-nav-selected, rgb(255 255 255 / 11%));
+  background: var(--ds-console-nav-selected);
   box-shadow: var(--ds-console-nav-selected-shadow);
-  color: #fcfcfc;
+  color: var(--ds-console-nav-text-active);
   text-decoration: none;
   transition: background-color var(--ds-motion-fast) var(--ds-ease-out);
   &:hover {
-    background: color-mix(in srgb, var(--ds-console-nav-selected, rgb(255 255 255 / 11%)) 85%, white);
+    background: color-mix(in srgb, var(--ds-console-nav-selected) 85%, white);
   }
 }
 
@@ -573,7 +566,7 @@
   border: 0;
   border-radius: calc(var(--ds-radius-sm) + 3 * var(--ds-border-width));
   background: transparent;
-  color: #dcdcdc !important;
+  color: var(--ds-console-nav-text) !important;
   font-size: var(--ds-console-type-compact);
   font-weight: var(--ds-console-weight-label);
   line-height: 1.25rem;
@@ -600,7 +593,7 @@
     z-index: 1;
   }
   & > ds-icon {
-    color: rgb(140 140 140 / 90%);
+    color: var(--ds-console-nav-muted);
     flex-shrink: 0;
   }
   & > span {
@@ -612,31 +605,31 @@
   &:hover,
   &:focus-visible {
     z-index: 1;
-    color: #fcfcfc !important;
+    color: var(--ds-console-nav-text-active) !important;
     &::before {
-      background: var(--ds-console-nav-hover, rgb(255 255 255 / 6%));
+      background: var(--ds-console-nav-hover);
     }
     & > ds-icon {
-      color: #d0d0d0; /* nav-icon-hover */
+      color: var(--ds-console-nav-text);
     }
   }
   &:active::before {
-    background: var(--ds-console-nav-selected, rgb(255 255 255 / 11%));
+    background: var(--ds-console-nav-selected);
   }
   &[aria-current='page']:not([class~='tw:console-nav-child']),
   &[aria-expanded='true'] {
     z-index: 1;
-    color: #fcfcfc !important;
+    color: var(--ds-console-nav-text-active) !important;
     &::before {
-      background: var(--ds-console-nav-selected, rgb(255 255 255 / 11%));
+      background: var(--ds-console-nav-selected);
       box-shadow: var(--ds-console-nav-selected-shadow);
     }
     & > ds-icon {
-      color: #fcfcfc;
+      color: var(--ds-console-nav-text-active);
     }
   }
   &[aria-current='page']:hover::before {
-    background: var(--ds-console-nav-selected, rgb(255 255 255 / 11%));
+    background: var(--ds-console-nav-selected);
   }
 }
 
@@ -647,7 +640,7 @@
   margin: 0 0 0.125rem;
   & > p {
     margin: 0.5rem 1rem 0.125rem;
-    color: var(--ds-console-nav-muted, #8a8a8a);
+    color: var(--ds-console-nav-muted);
     font-size: var(--ds-console-type-caption);
     font-weight: var(--ds-console-weight-normal);
     line-height: 1rem;
@@ -714,7 +707,7 @@
   min-width: 0;
   padding: 0.25rem 0.375rem; /* 4px 6px — ._ProfileButton */
   border-radius: 0.5rem;
-  color: var(--ds-console-text, #101010);
+  color: var(--ds-console-text);
 }
 
 @utility console-account-menu__profile-copy {
@@ -734,7 +727,7 @@
 
 @utility console-account-menu__profile-email {
   overflow: hidden;
-  color: var(--ds-console-text-secondary, #4a4a4a);
+  color: var(--ds-console-text-secondary);
   font-size: var(--ds-console-type-caption);
   font-weight: var(--ds-console-weight-normal);
   line-height: 1.125rem;
@@ -753,7 +746,7 @@
   border: 0;
   border-radius: var(--ds-dropdown-radius, var(--ds-radius-lg));
   background: transparent;
-  color: var(--ds-console-text, #101010) !important;
+  color: var(--ds-console-text) !important;
   font-family: var(--ds-font-ui);
   font-size: var(--ds-console-type-compact);
   font-weight: var(--ds-console-weight-normal);
@@ -764,7 +757,7 @@
   & ds-icon {
     display: inline-flex;
     flex-shrink: 0;
-    color: var(--ds-console-text-secondary, #4a4a4a);
+    color: var(--ds-console-text-secondary);
   }
   & > span {
     min-width: 0;
@@ -776,7 +769,7 @@
     background: var(--ds-color-surface-hover);
   }
   &:focus-visible {
-    outline: 2px solid var(--ds-color-focus-ring, #005bd3);
+    outline: 2px solid var(--ds-color-focus-ring);
     outline-offset: -2px;
   }
 }
@@ -1050,7 +1043,7 @@ app-console-workspace {
 
 /*
  consola-next + :
- pad 1 4 1 8; gap 2; r12; inactive text #dcdcdc; fill via surface hover/selected.
+ pad 1 4 1 8; gap 2; r12; inactive text from the navigation palette; fill via surface hover/selected.
 */
 @utility console-rail-link {
   /* isolation + 0.5px ::before inset: hover/selected chips never collide (console rail item chip). */
@@ -1067,7 +1060,7 @@ app-console-workspace {
   border-radius: calc(var(--ds-radius-sm) + 3 * var(--ds-border-width));
   border: 0;
   background: transparent;
- color: #dcdcdc !important; /* Item text */
+ color: var(--ds-console-nav-text) !important; /* Item text */
   font-family: var(--ds-font-ui);
   font-size: var(--ds-console-type-compact);
   font-weight: var(--ds-console-weight-label);
@@ -1121,20 +1114,20 @@ app-console-workspace {
   &:hover,
   &:focus-visible {
     z-index: 1;
-    color: #fcfcfc !important;
+    color: var(--ds-console-nav-text-active) !important;
     &::before {
       background: var(--ds-console-nav-hover);
     }
-    & > ds-icon { color: #fcfcfc; }
+    & > ds-icon { color: var(--ds-console-nav-text-active); }
   }
-  &[aria-current='page'] {
+  &:is([aria-current='page'], [data-branch-active]) {
     z-index: 1;
-    color: #fcfcfc !important;
+    color: var(--ds-console-nav-text-active) !important;
     &::before {
       background: var(--ds-console-nav-selected);
       box-shadow: var(--ds-console-nav-selected-shadow);
     }
-    & > ds-icon { color: #fcfcfc; }
+    & > ds-icon { color: var(--ds-console-nav-text-active); }
   }
 }
 
@@ -1170,15 +1163,15 @@ app-console-workspace {
     inset-block: 0.21875rem; /* 3.5px */
     inset-inline: 0;
     border-radius: calc(var(--ds-radius-sm) + 3 * var(--ds-border-width));
-    background: rgb(255 255 255 / 19%); /* nav color token */
+    background: var(--ds-console-nav-selected);
     box-shadow: var(--ds-console-nav-selected-shadow);
   }
   &:hover::before,
   &:focus-visible::before {
-    background: rgb(255 255 255 / 29%); /* nav color token */
+    background: color-mix(in srgb, var(--ds-console-nav-selected) 85%, var(--ds-console-nav-text-active));
   }
   &:focus-visible::before {
-    outline: 2px solid var(--ds-color-focus-ring, #005bd3);
+    outline: 2px solid var(--ds-console-nav-focus);
     outline-offset: 2px;
   }
   & > ds-icon {
@@ -1236,7 +1229,7 @@ app-console-workspace {
     inset-block-start: 0;
     inset-inline: 1.25rem;
     block-size: 0.0625rem;
-    background: rgb(255 255 255 / 0.18);
+    background: var(--ds-console-nav-border);
   }
 }
 
@@ -1248,7 +1241,7 @@ app-console-workspace {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #fff;
+  color: var(--ds-color-on-ink);
   font-size: var(--ds-console-type-compact);
   font-weight: var(--ds-console-weight-medium); /* --p-font-weight-medium */
   line-height: 1.25rem; /* --p-font-line-height-500 */
@@ -1279,7 +1272,7 @@ app-console-workspace {
   /* Foot glow lives only on `.console-scope::after` — never a second rail layer. */
   /* Keep icon positions anchored while the rail width transitions. */
   &[data-collapsed] {
-    & nav ul,
+    & nav ul:not(.console-rail-tooltip--branch ul),
     & > div > ul {
       justify-items: start;
     }
@@ -1292,7 +1285,7 @@ app-console-workspace {
       width: 2rem; /* 32px */
       min-width: 0;
     }
-    & nav [class~='tw:console-rail-link'],
+    & nav [class~='tw:console-rail-link']:not(.console-rail-tooltip--branch a),
     & > div > ul [class~='tw:console-rail-link'] {
       width: var(--ds-space-8);
       min-width: var(--ds-space-8);
@@ -1324,6 +1317,26 @@ app-console-workspace {
   }
 }
 
+@utility console-rail-end-aligned {
+  margin-inline-end: calc(var(--ds-border-width) - var(--ds-space-1));
+}
+
+@utility console-nav-count {
+  @apply tw:relative tw:z-1 tw:ms-auto tw:inline-grid tw:min-h-5 tw:min-w-5 tw:shrink-0 tw:place-items-center tw:rounded-sm tw:px-1 tw:text-caption tw:font-semibold tw:leading-none tw:tabular-nums;
+  color: var(--ds-console-nav-text-active);
+  background: var(--ds-console-nav-border);
+
+  &:not([data-compact]) {
+    @apply tw:console-rail-end-aligned;
+  }
+
+  &[data-compact] {
+    @apply tw:absolute tw:end-0 tw:top-0 tw:min-h-4 tw:min-w-4 tw:px-0.5 tw:text-avatar;
+    background: var(--ds-console-nav-text-active);
+    color: var(--ds-console-nav-bg);
+  }
+}
+
 @utility console-nav-label {
   @apply tw:min-w-0 tw:overflow-hidden tw:whitespace-nowrap;
   max-width: var(--ds-console-sidebar-width);
@@ -1344,7 +1357,7 @@ app-console-workspace {
   overflow: hidden;
   white-space: nowrap;
   padding: 0 var(--ds-space-3);
-  color: #a6a6a6; /* measured channel Label */
+  color: var(--ds-console-nav-muted);
   font-size: var(--ds-console-type-caption);
   font-weight: var(--ds-console-weight-medium);
   letter-spacing: normal;
@@ -1687,7 +1700,7 @@ nav[data-mobile] [class~='tw:console-rail-link'],
 }
 
 @utility console-index-heading {
-  @apply tw:min-w-0 tw:bg-canvas tw:px-4 tw:py-2 tw:text-caption tw:font-semibold tw:text-muted;
+  @apply tw:min-w-0 tw:bg-surface-muted tw:px-4 tw:py-2 tw:text-caption tw:font-semibold tw:text-muted;
 }
 
 @utility console-index-heading-compact {
@@ -1765,8 +1778,14 @@ nav[data-mobile] [class~='tw:console-rail-link'],
     transition: background-color var(--ds-console-motion-feedback) var(--ds-ease-out);
   }
 
-  & tbody tr:is(:hover, :focus-within) {
+  & tbody tr:has(:focus-visible) {
     background: var(--ds-color-surface-hover);
+  }
+
+  @media (hover: hover) {
+    & tbody tr:hover {
+      background: var(--ds-color-surface-hover);
+    }
   }
 }
 
@@ -1794,7 +1813,7 @@ nav[data-mobile] [class~='tw:console-rail-link'],
   }
   &:hover::before,
   &:focus-visible::before {
-    background: var(--ds-console-nav-selected, rgb(255 255 255 / 29%));
+    background: var(--ds-console-nav-selected);
     box-shadow: var(--ds-console-nav-selected-shadow);
   }
   & > ds-icon {
@@ -1836,7 +1855,7 @@ nav[data-mobile] [class~='tw:console-rail-link'],
   border: 0;
   border-radius: var(--ds-radius-pill);
   background: transparent;
-  color: var(--ds-console-nav-text-active, #f7f7f7);
+  color: var(--ds-console-nav-text-active);
   cursor: pointer;
   transition: background-color var(--ds-motion-fast) var(--ds-ease-out);
   &:hover,
@@ -1853,8 +1872,8 @@ nav[data-mobile] [class~='tw:console-rail-link'],
     width: 1.375rem;
     height: 1.375rem;
     border-radius: 0.35rem;
-    background: var(--ds-color-primary, #ccff00);
-    color: var(--ds-color-ink, #101010);
+    background: var(--ds-color-primary);
+    color: var(--ds-color-ink);
     transition: opacity var(--ds-motion-fast) var(--ds-ease-out);
   }
   & [class~='tw:console-rail-expand__icon'] {
@@ -1863,7 +1882,7 @@ nav[data-mobile] [class~='tw:console-rail-link'],
     display: grid;
     place-items: center;
     opacity: 0;
-    color: var(--ds-console-nav-text-active, #f7f7f7);
+    color: var(--ds-console-nav-text-active);
     transition: opacity var(--ds-motion-fast) var(--ds-ease-out);
   }
   &:hover [class~='tw:console-rail-expand__brand'],
@@ -2101,10 +2120,8 @@ nav[data-mobile] [class~='tw:console-rail-link'],
   }
 }
 
-/* . — measured 648×480, radius 24px, overlay #000000b5. */
 @utility console-search-overlay {
   @apply tw:modal-frame;
-  --ds-color-focus-ring: var(--ds-console-text-secondary);
   color: var(--ds-console-text);
 }
 
@@ -2129,6 +2146,9 @@ nav[data-mobile] [class~='tw:console-rail-link'],
   padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-2) var(--ds-space-4);
   border-block-end: var(--ds-border-width) solid var(--ds-console-border);
   color: var(--ds-console-text-secondary);
+  &:has(input:focus-visible) {
+    box-shadow: inset 0 0 0 2px var(--ds-console-focus-ring);
+  }
 }
 
 @utility console-search-panel__input {

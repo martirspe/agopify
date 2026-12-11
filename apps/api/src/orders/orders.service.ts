@@ -68,9 +68,11 @@ export class OrdersService {
       tab?: 'new' | 'all';
       q?: string;
       scope?: 'orders' | 'drafts' | 'abandoned';
+      hideArchived?: boolean;
     },
   ) {
     const where: Prisma.OrderWhereInput = { tenantId };
+    if (filters.hideArchived) where.archivedAt = null;
 
     if (filters.scope === 'drafts') {
       where.status = 'DRAFT';
@@ -79,14 +81,16 @@ export class OrdersService {
       where.status = 'CANCELLED';
       where.paymentState = 'expired';
     } else if (filters.tab === 'new') {
-      where.status = { in: filters.scope === 'orders' ? ['PENDING_PAYMENT', 'PAID'] : ['DRAFT', 'PENDING_PAYMENT', 'PAID'] };
+      where.status = { in: filters.scope === 'orders' ? this.newOrderStatuses : ['DRAFT', ...this.newOrderStatuses] };
     } else if (filters.status) {
       where.status = filters.status;
     }
     if (filters.scope === 'orders') where.NOT = { status: 'DRAFT' };
 
     if (filters.q) {
+      const orderCode = filters.q.trim().replace(/^#/, '');
       where.OR = [
+        ...(orderCode ? [{ code: { contains: orderCode } }] : []),
         { customerName: { contains: filters.q, mode: 'insensitive' } },
         { customerPhone: { contains: filters.q, mode: 'insensitive' } },
         { id: { contains: filters.q, mode: 'insensitive' } },
@@ -101,10 +105,44 @@ export class OrdersService {
     });
   }
 
-  async getById(tenantId: string, orderId: string) {
+  private readonly newOrderStatuses: OrderStatus[] = ['PENDING_PAYMENT', 'PAID'];
+
+  async countNew(tenantId: string) {
+    const count = await this.prisma.order.count({
+      where: { tenantId, archivedAt: null, status: { in: this.newOrderStatuses } },
+    });
+    return { count };
+  }
+
+  async setArchived(tenantId: string, orderId: string, archived: boolean) {
+    await this.prisma.order.updateMany({
+      where: { id: orderId, tenantId, archivedAt: archived ? null : { not: null } },
+      data: { archivedAt: archived ? new Date() : null },
+    });
+    return this.getById(tenantId, orderId);
+  }
+
+  async setInternalNote(tenantId: string, orderId: string, text: string) {
+    const note = { text: text.trim() };
+    try {
+      const updated = await this.prisma.order.update({
+        where: { id: orderId, tenantId },
+        data: { internalNote: { upsert: { create: note, update: note } } },
+        select: { internalNote: { select: { text: true } } },
+      });
+      return { text: updated.internalNote?.text ?? '' };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundException('Pedido no encontrado.');
+      }
+      throw error;
+    }
+  }
+
+  async getById(tenantId: string, orderId: string, includeInternalNote = false) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId },
-      include: ORDER_INCLUDE,
+      include: includeInternalNote ? { ...ORDER_INCLUDE, internalNote: { select: { text: true } } } : ORDER_INCLUDE,
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
@@ -302,7 +340,7 @@ export class OrdersService {
     const payment = await this.paymentsService.createCommerceCheckout({
       tenantId,
       orderId: order.id,
-      title: `Pedido ${order.id.slice(-6).toUpperCase()} · Agopify`,
+      title: `Pedido #${order.code} · Agopify`,
       amountCents: order.totalCents,
       currency: order.currency,
     });

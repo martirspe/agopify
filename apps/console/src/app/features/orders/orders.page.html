@@ -9,13 +9,13 @@
   <ds-page-header title="Crear pedido" parentTitle="Borradores" icon="fileText" class="tw:mb-0!"
     [showBack]="true" [backDisabled]="saving()" [backLabel]="'Volver a ' + title.toLowerCase()" (back)="requestCloseCreate()" />
 
-  <form id="order-create-form" class="tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-6xl tw:gap-6 tw:px-4 tw:pt-4 tw:pb-8 tw:sm:px-8"
+  <form id="order-create-form" class="order-workspace tw:grid tw:gap-6 tw:pt-4 tw:pb-8"
     [class.tw:max-lg:pt-16]="draftPending() || saving()"
     [formGroup]="createForm" (ngSubmit)="createOrder()" [attr.aria-busy]="saving()">
     @if (errorMessage(); as error) {
       <p role="alert" class="tw:feedback tw:feedback-danger tw:m-0">{{ error }}</p>
     }
-    <fieldset [disabled]="saving()" class="tw:m-0 tw:grid tw:min-w-0 tw:items-start tw:gap-8 tw:border-0 tw:p-0 tw:lg:grid-cols-[minmax(0,1fr)_minmax(14rem,17.5rem)] tw:lg:gap-12">
+    <fieldset [disabled]="saving()" class="order-workspace__columns tw:m-0 tw:border-0 tw:p-0">
       <legend class="tw:sr-only">Datos del pedido</legend>
       <div class="tw:grid tw:min-w-0 tw:gap-8">
         <p class="tw:m-0 tw:text-detail tw:font-semibold" aria-hidden="true">Crear pedido</p>
@@ -40,13 +40,11 @@
               @for (line of createForm.controls.items.controls; track line; let index = $index) {
                 <li [formGroupName]="index" class="tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)_auto_auto] tw:items-center tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:px-3 tw:py-3 tw:last:border-b-0 tw:sm:grid-cols-[minmax(0,1fr)_auto_6rem_auto_auto]">
                   <div class="tw:col-span-2 tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:sm:col-span-1">
-                    <span dsCatalogIndexThumbnail [src]="productImages().get(line.controls.productId.value)"></span>
-                    <div class="tw:min-w-0">
-                      <strong class="tw:wrap-anywhere tw:text-body">{{ line.controls.title.value }}</strong>
-                      @if (line.controls.customItem.value; as customItem) {
-                        <small class="tw:block tw:text-caption tw:text-muted">{{ customItemLabel(customItem) }}</small>
-                      }
-                    </div>
+                    <ng-container [ngTemplateOutlet]="orderItemIdentity" [ngTemplateOutletContext]="{
+                      productId: line.controls.productId.value,
+                      title: line.controls.title.value,
+                      customItem: line.controls.customItem.value
+                    }" />
                   </div>
                   <ds-menu #priceMenu mode="panel" variant="button" align="end"
                     class="tw:col-start-1 tw:row-start-2 tw:justify-self-start tw:sm:col-start-auto tw:sm:row-start-auto"
@@ -192,12 +190,12 @@
 
   @if (pickerOpen()) {
     <dialog dsModal (dsModalClose)="pickerOpen.set(false)" class="tw:console-scope tw:modal-frame" aria-labelledby="order-picker-title">
-      <div class="ds-dialog-surface tw:grid tw:h-[min(40rem,calc(100dvh-2rem))] tw:w-full tw:max-w-[39rem] tw:grid-rows-[auto_auto_minmax(0,1fr)_auto] tw:overflow-hidden">
+      <div class="ds-dialog-surface tw:grid tw:h-[min(39rem,calc(100dvh-2rem))] tw:w-full tw:max-w-[40rem] tw:grid-rows-[auto_auto_minmax(0,1fr)_auto] tw:overflow-hidden">
         <header class="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:px-4 tw:py-3">
           <h2 id="order-picker-title" class="tw:m-0 tw:text-section tw:font-semibold">Seleccionar productos</h2>
           <button type="button" class="console-window-control" aria-label="Cerrar selector" (click)="pickerOpen.set(false)"><ds-icon name="x" [size]="1" /></button>
         </header>
-        <div class="tw:grid tw:gap-2 tw:px-3 tw:pb-3">
+        <div class="tw:grid tw:gap-2 tw:px-4 tw:pb-3">
           <div class="tw:grid tw:min-w-0 tw:gap-2 tw:sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <label class="tw:console-filter-search tw:min-w-0">
               <ds-icon name="search" [size]="1" />
@@ -206,32 +204,60 @@
             </label>
             <ds-select>
               <select aria-label="Buscar por" [value]="productSearchBy()" (change)="productSearchBy.set($any($event.target).value)">
-                <option value="all" data-icon="search">Buscar por Todo</option>
+                <option value="all" data-icon="search">Todos los campos</option>
                 <option value="name" data-icon="package">Nombre del producto</option>
                 <option value="id" data-icon="fileText">ID del producto</option>
                 <option value="sku" data-icon="fileText">SKU</option>
+                <option value="variantId" data-icon="fileText">ID de variante</option>
+                <option value="variantTitle" data-icon="package">Nombre de variante</option>
               </select>
             </ds-select>
           </div>
-          <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2">
-            <ds-menu variant="button" label="Agregar filtro" menuId="order-product-filter">
+          <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1">
+            @for (filter of pickerActiveFilters(); track filter.id) {
+              <button type="button" class="tw:console-filter-chip tw:min-h-7 tw:max-w-full tw:gap-1 tw:rounded-full tw:py-0"
+                [attr.aria-label]="'Quitar filtro de ' + filter.label + ': ' + filter.values.join(', ')"
+                (click)="clearPickerFilters(filter.id); addFilter.close()">
+                <span class="tw:truncate">{{ filter.label }}: {{ filter.values.join(', ') }}</span>
+                <ds-icon name="x" [size]="0.85" />
+              </button>
+            }
+            <ds-menu #addFilter mode="panel" label="Agregar filtro" menuId="order-product-filter"
+              class="tw:[&>.ds-menu-trigger]:console-filter-chip! tw:[&>.ds-menu-trigger]:min-h-7! tw:[&>.ds-menu-trigger]:rounded-full! tw:[&>.ds-menu-trigger]:border-dashed! tw:[&>.ds-menu-trigger]:py-0!"
+              (opened)="showPickerFilter(null)">
               <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">Agregar filtro <ds-icon name="plus" [size]="0.85" /></span>
-              @for (filter of pickerFilters; track filter.id) {
-                <button type="button" role="menuitem" (click)="setPickerFilter(filter.id)"><ds-icon [name]="filter.icon" [size]="1" />{{ filter.label }}</button>
+              @if (pickerFilter(); as activeFilter) {
+                @for (filter of pickerFilters; track filter.id) {
+                  @if (filter.id === activeFilter) {
+                    <button type="button" class="ds-menu-panel-action" aria-label="Volver a los filtros" data-picker-focus
+                      (click)="showPickerFilter(null)"><ds-icon name="arrowLeft" [size]="1" />{{ filter.label }}</button>
+                  }
+                }
+                <div class="tw:grid tw:px-2 tw:py-1" role="group" aria-label="Valores del filtro">
+                  @for (value of pickerFilterValues(); track value) {
+                    <ds-checkbox appearance="checkbox" variant="inline">
+                      <input type="checkbox" [checked]="pickerFilterSelections()[activeFilter]?.includes(value) ?? false"
+                        (change)="togglePickerFilterValue(activeFilter, value)" />
+                      <span class="tw:wrap-anywhere">{{ value }}</span>
+                    </ds-checkbox>
+                  } @empty {
+                    <p class="tw:m-0 tw:py-2 tw:text-caption tw:text-muted">Sin valores disponibles</p>
+                  }
+                </div>
+              } @else {
+                @for (filter of pickerFilters; track filter.id; let first = $first) {
+                  <button type="button" class="ds-menu-panel-action" [attr.data-picker-focus]="first ? '' : null"
+                    (click)="showPickerFilter(filter.id)"><ds-icon [name]="filter.icon" [size]="1" />{{ filter.label }}</button>
+                }
               }
             </ds-menu>
-            @if (pickerFilter()) {
-              <ds-select class="tw:min-w-0 tw:max-w-full">
-                <select aria-label="Valor del filtro" [value]="pickerFilterValue()" (change)="pickerFilterValue.set($any($event.target).value)">
-                  <option value="" data-icon="list">Todos los valores</option>
-                  @for (value of pickerFilterValues(); track value) { <option [value]="value" data-icon="check">{{ value }}</option> }
-                </select>
-              </ds-select>
-              <button type="button" class="tw:console-icon-button" aria-label="Quitar filtro" (click)="setPickerFilter('')"><ds-icon name="x" [size]="1" /></button>
+            @if (pickerActiveFilters().length) {
+              <button type="button" class="tw:console-filter-chip tw:min-h-7 tw:rounded-full tw:border-transparent tw:bg-transparent tw:py-0"
+                (click)="clearPickerFilters(); addFilter.close()">Limpiar filtros</button>
             }
           </div>
         </div>
-        <div class="tw:min-h-0 tw:overflow-auto tw:border-0 tw:border-t tw:border-solid tw:border-divider">
+        <div class="tw:min-h-0 tw:overflow-auto tw:overscroll-contain">
           @if (productsLoading()) {
             <p role="status" class="tw:m-0 tw:p-4 tw:text-body tw:text-muted">Cargando productos…</p>
           } @else if (productsFailed()) {
@@ -240,7 +266,7 @@
               <ds-button type="button" variant="secondary" (click)="loadProducts()">Reintentar</ds-button>
             </div>
           } @else {
-            <table class="tw:console-table products-table">
+            <table class="tw:console-table products-table order-picker-table">
               <thead class="tw:sticky tw:top-0 tw:z-1">
                 <tr><th scope="col">Producto</th><th scope="col" class="tw:console-index-number">Disponible</th><th scope="col" class="tw:console-index-number">Precio</th></tr>
               </thead>
@@ -263,11 +289,20 @@
                         </span>
                       </ds-checkbox>
                     </td>
-                    <td class="tw:console-index-number">{{ product.stockUnlimited ? 'Ilimitado' : product.stockQty ?? '—' }}</td>
+                    <td class="tw:console-index-number">
+                      @if (!product.stockUnlimited && product.stockQty === 0) {
+                        <span class="tw:inline-flex tw:items-center tw:gap-1">
+                          <ds-icon name="alert" [size]="0.9" class="tw:text-warning-text" aria-hidden="true" />
+                          <span aria-label="0 unidades disponibles">0</span>
+                        </span>
+                      } @else {
+                        {{ product.stockUnlimited ? 'Ilimitado' : product.stockQty ?? '—' }}
+                      }
+                    </td>
                     <td class="tw:console-index-number tw:whitespace-nowrap">{{ formatMoney(product.basePriceCents, product.currency) }}</td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="3" class="tw:text-muted">{{ productQuery() || pickerFilterValue() ? 'No hay coincidencias.' : 'No hay más productos disponibles para agregar.' }}</td></tr>
+                  <tr><td colspan="3" class="tw:text-muted">{{ !onlyPicked() && (productQuery() || pickerActiveFilters().length) ? 'No hay coincidencias.' : 'No hay más productos disponibles para agregar.' }}</td></tr>
                 }
               </tbody>
             </table>
@@ -280,8 +315,10 @@
           <ds-button type="button" variant="ghost" class="tw:mr-auto" [pressed]="onlyPicked()" [disabled]="!pickerSelectionCount()" (click)="onlyPicked.set(!onlyPicked())">
             {{ pickerSelectionCount() }}/{{ pickerLimit }} seleccionados
           </ds-button>
-          <ds-button type="button" variant="secondary" (click)="pickerOpen.set(false)">Cancelar</ds-button>
-          <ds-button type="button" [disabled]="productsLoading() || productsFailed() || !canAddPicked()" (click)="addPickedProducts()">Agregar</ds-button>
+          <div class="tw:ml-auto tw:flex tw:items-center tw:gap-2">
+            <ds-button type="button" variant="secondary" (click)="pickerOpen.set(false)">Cancelar</ds-button>
+            <ds-button type="button" [disabled]="productsLoading() || productsFailed() || !canAddPicked()" (click)="addPickedProducts()">Agregar</ds-button>
+          </div>
         </footer>
       </div>
     </dialog>
@@ -365,10 +402,475 @@
     </dialog>
   }
 </ds-page-frame>
+} @else if (detailPage) {
+<ds-page-frame>
+  <ds-page-header
+    [title]="selected() ? '#' + selected()?.code : 'Detalle del pedido'"
+    [parentTitle]="detailListTitle"
+    icon="shoppingBag"
+    [showBack]="true"
+    [backLabel]="'Volver a ' + detailListTitle.toLowerCase()"
+    [backDisabled]="saving()"
+    (back)="closeDetail()"
+  >
+    <div dsPageActions>
+      @if (selected(); as order) {
+        @let actions = nextActions(order);
+        <ds-menu class="tw:shrink-0" variant="icon" align="end" label="Más acciones" menuId="order-detail-actions" [disabled]="saving()">
+          <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" aria-hidden="true" />
+          <button type="button" role="menuitem" (click)="copyOrderReference(order)">
+            <ds-icon name="copy" [size]="1" aria-hidden="true" /> Copiar número de pedido
+          </button>
+          @if (order.channel === 'WEB') {
+            <button type="button" role="menuitem" (click)="openEmailPreview(order)">
+              <ds-icon name="mail" [size]="1" aria-hidden="true" /> Ver correo al comprador
+            </button>
+          }
+          <button type="button" role="menuitem" (click)="setArchived(order)">
+            <ds-icon [name]="order.archivedAt ? 'rotateCcw' : 'package'" [size]="1" aria-hidden="true" />
+            {{ order.archivedAt ? 'Restaurar pedido' : 'Archivar pedido' }}
+          </button>
+          @for (action of actions; track action.status) {
+            @if (action.status === 'CANCELLED') {
+              <button type="button" role="menuitem" data-danger (click)="requestOrderAction(action)">
+                <ds-icon name="circleX" [size]="1" aria-hidden="true" /> Cancelar pedido
+              </button>
+            }
+          }
+        </ds-menu>
+      }
+    </div>
+  </ds-page-header>
+
+  <div class="order-workspace order-detail tw:grid tw:content-start tw:gap-6 tw:pt-5 tw:pb-8" [attr.aria-busy]="detailLoading() || saving()">
+    @if (selected(); as order) {
+      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2">
+        <span class="tw:me-1 tw:text-detail tw:font-semibold tw:tabular-nums" aria-hidden="true">#{{ order.code }}</span>
+        <span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span>
+        <span class="tw:console-filter-chip">{{ orderPaymentLabel(order) }}</span>
+        @if (order.archivedAt) { <span class="tw:console-filter-chip">Archivado</span> }
+        <p class="tw:m-0 tw:basis-full tw:text-body tw:text-muted"><time [attr.datetime]="order.createdAt">{{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</time>
+        <span aria-hidden="true"> · </span>{{ columnValue(order, 'channel') }}</p>
+      </div>
+    }
+    @if (detailLoading()) {
+      <div class="order-detail__columns" role="status" aria-busy="true" aria-label="Cargando detalle del pedido">
+        <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+          <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+          @for (row of [1, 2]; track row) {
+            <div class="tw:console-skeleton-row" aria-hidden="true">
+              <span class="tw:console-skeleton tw:size-10"></span>
+              <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
+                <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+                <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+              </div>
+              <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
+            </div>
+          }
+        </div>
+        <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+          <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
+          <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+          <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
+        </div>
+      </div>
+    } @else if (detailFailed()) {
+      <ds-empty-state class="tw:lg:col-span-2" title="No pudimos abrir el pedido" body="Vuelve a intentarlo para consultar sus datos.">
+        <ds-button type="button" variant="secondary" (click)="loadDetail(detailId())">Reintentar</ds-button>
+      </ds-empty-state>
+    } @else if (selected(); as order) {
+      <ng-container [dsNotify]="errorMessage()" dsNotifyTone="error" />
+      @let actions = nextActions(order);
+      @let fulfillmentActions = actions.filter(isFulfillmentAction);
+      <div class="order-detail__columns">
+        <div class="tw:grid tw:min-w-0 tw:content-start tw:gap-4">
+          <section class="tw:console-card tw:grid tw:gap-3" aria-labelledby="order-detail-products">
+            <header class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+              <h2 id="order-detail-products" class="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-section tw:font-medium">
+                <ds-icon class="tw:text-muted" name="package" [size]="1" aria-hidden="true" />
+                {{ isServicesOnly(order) ? 'Servicios del pedido' : 'Artículos y preparación' }}
+              </h2>
+            @if (fulfillmentActions.length) {
+              <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
+                @if (fulfillmentActions.length > 1) {
+                  <ds-menu variant="icon" align="end" label="Más acciones de preparación" menuId="order-fulfillment-actions" [disabled]="saving()">
+                    <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" aria-hidden="true" />
+                    @for (action of fulfillmentActions.slice(1); track action.status) {
+                      <button type="button" role="menuitem" (click)="requestOrderAction(action)">
+                        <ds-icon [name]="action.status === 'SHIPPED' ? 'truck' : 'check'" [size]="1" aria-hidden="true" /> {{ action.label }}
+                      </button>
+                    }
+                  </ds-menu>
+                }
+                <ds-button type="button" [label]="fulfillmentActions[0].label" [disabled]="saving()" (click)="requestOrderAction(fulfillmentActions[0])">{{ fulfillmentActions[0].label }}</ds-button>
+              </div>
+            }
+            </header>
+            <ul class="tw:m-0 tw:list-none tw:border-t tw:border-divider tw:p-0">
+              @if (order.delivery; as delivery) {
+                <li class="tw:flex tw:items-center tw:gap-2 tw:border-b tw:border-divider tw:py-3 tw:text-body tw:text-muted">
+                  <ds-icon name="truck" [size]="1" aria-hidden="true" /> {{ delivery.label }}
+                </li>
+              }
+              @for (item of order.items; track item.id) {
+                <li class="tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:gap-x-3 tw:gap-y-1 tw:border-b tw:border-divider tw:py-3 tw:last:border-b-0 tw:last:pb-0 tw:sm:grid-cols-[minmax(0,1fr)_auto_7rem]">
+                  <div class="tw:col-span-2 tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:sm:col-span-1">
+                    <ng-container [ngTemplateOutlet]="orderItemIdentity" [ngTemplateOutletContext]="{
+                      productId: item.productId, title: item.title, customItem: item.fulfillment?.customItem
+                    }" />
+                  </div>
+                  <span class="tw:text-body tw:text-muted tw:tabular-nums tw:sm:text-end">{{ formatMoney(item.unitCents, order.currency) }} × {{ item.quantity }}</span>
+                  <strong class="tw:text-end tw:text-body tw:font-medium tw:tabular-nums">{{ formatMoney(item.totalCents, order.currency) }}</strong>
+                </li>
+              } @empty {
+                <li class="tw:p-3 tw:text-body tw:text-muted">Este pedido no tiene artículos.</li>
+              }
+            </ul>
+            @if (order.delivery && (order.trackingCode || (needsTracking(order) && order.status === 'SHIPPED'))) {
+              <section class="tw:console-card">
+                <h3 class="tw:m-0 tw:mb-2 tw:text-body tw:font-semibold">Entrega</h3>
+                <p class="delivery">
+                  @if (order.trackingCode) {
+                    <span>Código de seguimiento: <strong>{{ order.trackingCode }}</strong></span>
+                  }
+                </p>
+                @if (needsTracking(order) && order.status === 'SHIPPED') {
+                  <label class="inline-field">
+                    <span>{{ order.status === 'SHIPPED' ? 'Corregir código de seguimiento' : 'Código de seguimiento' }}</span>
+                    <span class="inline-field__row">
+                      <input
+                        maxlength="80"
+                        autocomplete="off"
+                        placeholder="Ej. 12345678"
+                        [value]="trackingDraft()"
+                        (input)="trackingDraft.set($any($event.target).value)"
+                      />
+                      @if (order.status === 'SHIPPED') {
+                        <ds-button type="button" variant="secondary" [disabled]="saving() || !trackingDraft().trim()" (click)="saveTracking(order)">
+                          Guardar
+                        </ds-button>
+                      }
+                    </span>
+                    <small>Obligatorio para marcar el envío. El comprador lo recibe por correo.</small>
+                  </label>
+                }
+              </section>
+            }
+
+          </section>
+
+          <section class="tw:console-card tw:grid tw:gap-3" aria-labelledby="order-detail-payment">
+            <h2 id="order-detail-payment" class="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-section tw:font-medium">
+              <ds-icon class="tw:text-muted" name="creditCard" [size]="1" aria-hidden="true" />
+              Resumen de pago
+            </h2>
+            <div class="tw:grid tw:gap-3 tw:border-t tw:border-divider tw:pt-3">
+              <dl class="tw:m-0 tw:grid tw:grid-cols-[1fr_auto] tw:gap-x-3 tw:gap-y-2 tw:text-body tw:tabular-nums">
+                @let subtotal = orderSubtotal(order);
+                @let paid = orderPaidTotal(order);
+                <dt>Subtotal de artículos</dt>
+                <dd class="tw:m-0 tw:text-end">{{ formatMoney(subtotal, order.currency) }}</dd>
+                @if (order.discountCents; as discount) {
+                  <dt>Descuento</dt>
+                  <dd class="tw:m-0 tw:text-end">{{ formatMoney(-discount, order.currency) }}</dd>
+                }
+                @if (order.shippingCents; as shipping) {
+                  <dt>Envío</dt>
+                  <dd class="tw:m-0 tw:text-end">{{ formatMoney(shipping, order.currency) }}</dd>
+                }
+                @let balance = order.totalCents - subtotal + (order.discountCents ?? 0) - (order.shippingCents ?? 0);
+                @if (balance) {
+                  <dt>Ajustes al subtotal</dt>
+                  <dd class="tw:m-0 tw:text-end">{{ formatMoney(balance, order.currency) }}</dd>
+                }
+                <div class="tw:col-span-full tw:mt-1 tw:grid tw:grid-cols-subgrid tw:items-center tw:border-t tw:border-divider tw:pt-2">
+                  <dt class="tw:font-semibold">Total del pedido</dt>
+                  <dd class="tw:m-0 tw:text-end tw:text-detail tw:font-semibold">{{ formatMoney(order.totalCents, order.currency) }}</dd>
+                </div>
+                @if (paid !== null) {
+                  <dt class="tw:mt-2 tw:border-t tw:border-divider tw:pt-2">Pagado</dt>
+                  <dd class="tw:m-0 tw:mt-2 tw:border-t tw:border-divider tw:pt-2 tw:text-end">{{ formatMoney(paid, order.currency) }}</dd>
+                }
+              </dl>
+              @if (latestPayment(order) || !canCollect(order) || mockMode()) {
+                <div class="tw:grid tw:gap-2 tw:rounded-card tw:bg-canvas tw:p-3 tw:text-body">
+                  @if (mockMode() && canCollect(order)) {
+                    <p class="hint">Cobro de prueba. No se moverá dinero real.</p>
+                  }
+                  @if (latestPayment(order); as payment) {
+                    <div class="tw:grid tw:gap-3">
+                      <div class="tw:grid tw:justify-items-start tw:gap-1 tw:text-body tw:wrap-anywhere tw:[&_p]:m-0 tw:[&_p]:text-muted">
+                        @if (manualPaymentLabel(payment.provider); as method) {
+                          <span class="tw:console-status-badge" [attr.data-tone]="payment.status === 'SUCCEEDED' ? 'positive' : 'muted'">{{ method }} · {{ order.paymentState === 'manual_review' ? 'En revisión' : paymentLabel(payment.status) }}</span>
+                          <p>Número de operación: {{ payment.externalId }}</p>
+                          @if (payment.rawPayload?.bank) {
+                            <p>{{ payment.rawPayload?.bank }} · Cuenta terminada en {{ payment.rawPayload?.lastDigits }}</p>
+                          }
+                          @if (order.paymentState === 'manual_review') {
+                            <p>Verifica que el importe y el número de operación coincidan con el abono en la cuenta del comercio.</p>
+                            @if (order.expiresAt) { <p>Reserva vigente hasta {{ order.expiresAt | date: 'dd/MM HH:mm' }}</p> }
+                          }
+                        } @else {
+                          <span class="tw:console-status-badge" [attr.data-tone]="payment.status === 'SUCCEEDED' ? 'positive' : 'muted'">{{ paymentLabel(payment.status) }}</span>
+                          @if (payment.externalId) { <p>Referencia: {{ payment.externalId }}</p> }
+                        }
+                      </div>
+                      @if (payment.checkoutUrl && canCollect(order) && payment.status === 'PENDING') {
+                        <div class="tw:flex tw:flex-wrap tw:gap-2">
+                          <ds-button
+                            type="button"
+                            variant="secondary"
+                            (click)="copyLink(payment.checkoutUrl)"
+                          >
+                            Copiar enlace de pago
+                          </ds-button>
+                          <a
+                            dsLink
+                            variant="secondary"
+                            [href]="payment.checkoutUrl"
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            Abrir página de pago
+                          </a>
+                        </div>
+                      }
+                      @if (mockMode() && payment.status === 'PENDING' && canCollect(order)) {
+                        <ds-button
+                          type="button"
+                          [disabled]="saving()"
+                          (click)="simulatePay(order)"
+                        >
+                          Simular pago recibido
+                        </ds-button>
+                      }
+                    </div>
+                  } @else if (!canCollect(order)) {
+                    <p class="hint">{{ order.status === 'CANCELLED' ? 'Pedido cancelado. No se puede generar un enlace de pago.' : 'Este pedido no tiene un cobro pendiente.' }}</p>
+                  }
+                </div>
+              }
+            </div>
+            @if (actions[0] && actions[0].status === 'PAID') {
+              <ds-button class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="requestOrderAction(actions[0])">Confirmar abono</ds-button>
+            } @else if (!latestPayment(order) && canCollect(order)) {
+              <ds-button class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="createLink(order)">Generar enlace de pago</ds-button>
+            }
+          </section>
+
+          @if (order.channel === 'WEB' && paymentProviderReady() && !mockMode() && (order.status === 'PENDING_PAYMENT' || order.status === 'CANCELLED') && !order.paymentState?.startsWith('manual_')) {
+            <section class="tw:console-card">
+              <h2 class="tw:m-0 tw:mb-3 tw:text-section tw:font-semibold">Conciliar con Mercado Pago</h2>
+              <p class="hint">
+                Si el comprador pagó y el pedido no se actualizó, ingresa la referencia que empieza con
+                ORD (la ves en tu cuenta de Mercado Pago). Sin referencia se revisa el último intento.
+              </p>
+              <span class="inline-field__row">
+                <input
+                  maxlength="64"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="ORD…"
+                  aria-label="Referencia de Mercado Pago"
+                  [value]="reconcileDraft()"
+                  (input)="reconcileDraft.set($any($event.target).value)"
+                />
+                <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="reconcile(order)">
+                  Conciliar
+                </ds-button>
+              </span>
+            </section>
+          }
+
+          @if (!actions.length && order.paymentState === 'manual_review') {
+            <p class="tw:m-0 tw:text-body tw:text-muted">Un administrador debe verificar este pago.</p>
+          }
+
+        </div>
+        <aside class="tw:console-card tw:grid tw:content-start tw:divide-y tw:divide-divider tw:[&>section:last-child]:pb-0" aria-label="Cliente y datos del pedido">
+          <section class="tw:pb-3">
+            <h2 class="tw:m-0 tw:mb-2 tw:flex tw:items-center tw:gap-2 tw:text-section tw:font-semibold"><ds-icon class="tw:text-muted" name="user" [size]="1" aria-hidden="true" /> Cliente</h2>
+            <p class="tw:m-0 tw:mb-2 tw:wrap-anywhere tw:text-body tw:font-semibold">{{ order.customerName || 'Sin nombre registrado' }}</p>
+            <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-body tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:wrap-anywhere">
+              <div>
+                <dt>Teléfono</dt>
+                <dd>{{ order.customerPhone || 'Sin teléfono registrado' }}</dd>
+              </div>
+              @if (order.conversationId) {
+                <div>
+                  <dt>Conversación</dt>
+                  <dd>
+                    <a class="tw:console-nav-link" [routerLink]="['/messages']" [queryParams]="{ conversation: order.conversationId }">Ver en Mensajes</a>
+                  </dd>
+                </div>
+              }
+            </dl>
+          </section>
+
+          <section class="tw:grid tw:gap-2 tw:py-3" aria-labelledby="order-note-heading">
+            <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+              <h2 id="order-note-heading" class="tw:m-0 tw:text-section tw:font-semibold">Nota interna</h2>
+              <button type="button" class="tw:console-icon-button" [attr.aria-label]="internalNote() ? 'Editar nota' : 'Agregar nota'" [disabled]="saving()" (click)="openOrderNote()">
+                <ds-icon [name]="internalNote() ? 'pencil' : 'plus'" [size]="1" />
+              </button>
+            </div>
+            <p class="tw:m-0 tw:whitespace-pre-wrap tw:break-words tw:text-body" [class.tw:text-muted]="!internalNote()">{{ internalNote() || 'Sin nota interna.' }}</p>
+          </section>
+
+          @if (!isServicesOnly(order)) {
+            <section class="tw:py-3">
+              <h2 class="tw:m-0 tw:mb-3 tw:text-section tw:font-semibold">Destino de entrega</h2>
+              @if (order.delivery; as delivery) {
+                <p class="delivery">
+                  <strong>{{ delivery.label }}</strong>
+                  @if (deliveryPlace(order); as place) { <span>{{ place }}</span> }
+                  @if (delivery.reference) { <span>Referencia: {{ delivery.reference }}</span> }
+                </p>
+              } @else {
+                <p class="tw:m-0 tw:text-body tw:text-muted">Sin destino registrado.</p>
+              }
+            </section>
+          }
+
+          @if (order.serviceNote || isServicesOnly(order)) {
+            <section class="tw:py-3">
+              <h2 class="tw:m-0 tw:mb-3 tw:text-section tw:font-semibold">Servicio</h2>
+              <p class="delivery">
+                <span>Fecha preferida: <strong>{{ order.serviceNote || 'Sin indicar' }}</strong></span>
+                <span>Coordina con el cliente el día y la hora; la preferencia no es una cita confirmada.</span>
+              </p>
+            </section>
+          }
+
+        </aside>
+        <section class="tw:console-card tw:grid tw:gap-3" aria-labelledby="order-activity-heading">
+          <h2 id="order-activity-heading" class="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-section tw:font-semibold">
+            <ds-icon class="tw:text-muted" name="clock" [size]="1" aria-hidden="true" />
+            Historial del pedido
+          </h2>
+          @let events = orderActivity(order);
+          <ol class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:border-t tw:border-divider tw:p-0">
+            @for (event of events; track event.id; let index = $index) {
+              <li class="tw:grid tw:min-w-0 tw:gap-1 tw:py-2 tw:last:pb-0">
+                @if (index === 0 || (event.date | date: 'yyyy-MM-dd') !== (events[index - 1].date | date: 'yyyy-MM-dd')) {
+                  <p class="tw:m-0 tw:text-caption tw:font-semibold tw:text-muted">{{ event.date | date: 'dd/MM/yyyy' }}</p>
+                }
+                @if (event.payment; as payment) {
+                  <details class="tw:group tw:min-w-0">
+                    <summary class="tw:flex tw:min-h-11 tw:cursor-pointer tw:list-none tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:rounded-sm tw:px-2 tw:py-1 tw:text-body tw:hover:bg-surface-hover tw:[&::-webkit-details-marker]:hidden">
+                      <ds-icon class="tw:shrink-0 tw:text-muted tw:group-open:rotate-90" name="chevronRight" [size]="0.85" aria-hidden="true" />
+                      <span class="tw:min-w-0 tw:flex-1 tw:wrap-anywhere tw:font-medium">{{ event.label }}</span>
+                      <time class="tw:text-caption tw:text-muted tw:tabular-nums" [attr.datetime]="event.date">{{ event.date | date: 'HH:mm' }}</time>
+                    </summary>
+                    <dl class="tw:m-0 tw:mt-1 tw:grid tw:grid-cols-[auto_minmax(0,1fr)] tw:items-center tw:gap-x-3 tw:gap-y-2 tw:rounded-card tw:bg-canvas tw:p-3 tw:text-body">
+                      <dt class="tw:text-muted">Estado actual</dt>
+                      <dd class="tw:m-0">
+                        <span class="tw:console-status-badge" [attr.data-tone]="payment.status === 'SUCCEEDED' ? 'positive' : 'muted'">{{ paymentLabel(payment.status) }}</span>
+                      </dd>
+                      @if (payment.externalId) {
+                        <dt class="tw:text-muted">Referencia</dt>
+                        <dd class="tw:m-0 tw:wrap-anywhere">{{ payment.externalId }}</dd>
+                      }
+                    </dl>
+                  </details>
+                } @else {
+                  <div class="tw:flex tw:min-h-11 tw:items-center tw:gap-2 tw:px-2 tw:py-1">
+                    <ds-icon class="tw:shrink-0 tw:text-muted" [name]="event.id === 'archived' ? 'package' : 'check'" [size]="0.85" aria-hidden="true" />
+                    <span class="tw:min-w-0 tw:flex-1 tw:wrap-anywhere tw:text-body">{{ event.label }}</span>
+                    <time class="tw:text-caption tw:text-muted tw:tabular-nums" [attr.datetime]="event.date">{{ event.date | date: 'HH:mm' }}</time>
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+        </section>
+      </div>
+    }
+  </div>
+  @if (noteDraft() !== null) {
+    @if (selected(); as order) {
+      <dialog dsModal (dsModalClose)="closeOrderNote()" class="tw:modal-frame" aria-labelledby="order-note-dialog-heading">
+        <form class="ds-dialog-surface ds-dialog-surface--padded modal__panel" (submit)="$event.preventDefault(); saveOrderNote(order)">
+          <header>
+            <h2 id="order-note-dialog-heading">{{ internalNote() ? 'Editar nota interna' : 'Agregar nota interna' }}</h2>
+            <p>La nota es visible para el equipo del negocio.</p>
+          </header>
+          <label>
+            Nota
+            <textarea class="tw:console-field tw:resize-y" maxlength="2000" rows="4" autofocus [value]="noteDraft() ?? ''"
+              (input)="noteDraft.set($any($event.target).value)" [disabled]="saving()"></textarea>
+          </label>
+          @if (noteError()) {
+            <p class="tw:m-0 tw:text-body" role="alert">No pudimos guardar la nota. Vuelve a intentarlo.</p>
+          }
+          <footer class="ds-dialog-actions">
+            <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="closeOrderNote()">Volver</ds-button>
+            <ds-button type="submit" [disabled]="saving() || noteDraft()?.trim() === internalNote()">Guardar nota</ds-button>
+          </footer>
+        </form>
+      </dialog>
+    }
+  }
+  @if (pendingOrderAction(); as action) {
+    @if (selected(); as order) {
+      <dialog dsModal (dsModalClose)="closeOrderAction()" class="tw:modal-frame" aria-labelledby="order-action-heading">
+        <form class="ds-dialog-surface ds-dialog-surface--padded modal__panel" (submit)="$event.preventDefault(); confirmOrderAction(order, action.status)">
+          <header>
+            <h2 id="order-action-heading">{{ action.label }}</h2>
+            @switch (action.status) {
+              @case ('CANCELLED') { <p>Se cancelará el pedido y dejará de estar disponible para el cobro.</p> }
+              @case ('PAID') { <p>Confirma que el abono de {{ formatMoney(order.totalCents, order.currency) }} figura en la cuenta del negocio.</p> }
+              @default { <p>El cambio se aplicará a todos los artículos del pedido.</p> }
+            }
+          </header>
+          @if (action.status === 'SHIPPED' && needsTracking(order)) {
+            <label class="inline-field">
+              <span>Código de seguimiento</span>
+              <input maxlength="80" autocomplete="off" required [value]="trackingDraft()"
+                (input)="trackingDraft.set($any($event.target).value)" />
+            </label>
+          }
+          @if (errorMessage(); as error) {
+            <p class="tw:m-0 tw:text-body" role="alert">{{ error }}</p>
+          }
+          <footer class="ds-dialog-actions">
+            <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="closeOrderAction()">Volver</ds-button>
+            <ds-button type="submit" [disabled]="saving() || (action.status === 'SHIPPED' && needsTracking(order) && !trackingDraft().trim())">{{ action.label }}</ds-button>
+          </footer>
+        </form>
+      </dialog>
+    }
+  }
+  @if (emailPreview(); as preview) {
+    <dialog dsModal (dsModalClose)="closeEmailPreview()" class="tw:modal-frame" aria-label="Vista previa del correo">
+      <div class="ds-dialog-surface ds-dialog-surface--padded modal__panel modal__panel--wide">
+        <header>
+          <h2>{{ preview.subject }}</h2>
+          <p>Así recibe el comprador el correo de este pedido.</p>
+        </header>
+        <iframe class="email-frame" title="Correo al comprador" sandbox="" [srcdoc]="preview.safeHtml"></iframe>
+        <footer>
+          <ds-button type="button" variant="secondary" (click)="closeEmailPreview()">Cerrar</ds-button>
+        </footer>
+      </div>
+    </dialog>
+  }
+
+</ds-page-frame>
 } @else {
 <section class="orders tw:grid tw:w-full tw:min-w-0 tw:gap-4">
   <ds-page-header [title]="title" [icon]="scope === 'drafts' ? 'fileText' : scope === 'abandoned' ? 'clock' : 'shoppingBag'" class="tw:mb-0!">
     <div dsPageActions>
+      @if (!loadFailed() && displayOrders().length) {
+        <ds-button class="tw:hidden! tw:sm:inline-flex!" type="button" variant="secondary"
+          [disabled]="refreshing() || loading()" (click)="openExport()">Exportar</ds-button>
+        <ds-menu variant="icon" label="Más acciones" menuId="orders-more" class="console-header-action-icon-mobile tw:sm:hidden!">
+          <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+          <button type="button" role="menuitem" [disabled]="refreshing() || loading()" (click)="openExport()">
+            <ds-icon name="fileText" [size]="1" /> Exportar
+          </button>
+        </ds-menu>
+      }
       @if (scope !== 'abandoned' && (loading() || loadFailed() || refreshing() || filteredOrders().length || hasFilters())) {
         <ds-button type="button" [disabled]="loading() || loadFailed()" (click)="openCreate()">
           Crear pedido
@@ -431,159 +933,239 @@
     </ds-empty-state>
     }
   } @else {
-  <div class="tw:console-index-table">
-  <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:px-3 tw:py-2">
-    @if (!scope) {
-      <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1" role="group" aria-label="Vista de pedidos">
-      <button type="button" class="tw:console-filter-action tw:rounded-full"
-        [class.tw:console-filter-action-applied]="tab() === 'new'" [attr.aria-pressed]="tab() === 'new'" (click)="setTab('new')">
-        Pendientes
-      </button>
-      <button type="button" class="tw:console-filter-action tw:rounded-full"
-        [class.tw:console-filter-action-applied]="tab() === 'all'" [attr.aria-pressed]="tab() === 'all'" (click)="setTab('all')">
-        Todos
-      </button>
-      </div>
-    }
-    @if (!refreshing() && summary().total) {
-      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-caption tw:text-muted" role="status">
-        <span>{{ summary().total }} {{ scope === 'drafts' ? (summary().total === 1 ? 'borrador' : 'borradores') : (summary().total === 1 ? 'pedido' : 'pedidos') }}</span>
-        @if (summary().awaitingPayment) { <span class="tw:text-warning-text">{{ summary().awaitingPayment }} por cobrar</span> }
-        @if (summary().awaitingFulfillment) { <span class="tw:text-success-text">{{ summary().awaitingFulfillment }} por preparar</span> }
-      </div>
-    }
-  </div>
-
-  <div class="tw:console-index-toolbar tw:border-0" role="search" [attr.aria-label]="'Buscar en ' + title.toLowerCase()">
-    <div class="console-catalog-filter-toolbar tw:rounded-full tw:border tw:border-solid tw:border-border tw:p-1">
-      <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-1">
-        <div class="tw:console-search-interaction console-catalog-filter-search tw:flex-1">
-          <ds-icon name="search" [size]="1" class="tw:shrink-0 tw:text-muted" aria-hidden="true" />
-          <label class="console-catalog-filter-field tw:min-w-0!">
-            <span class="tw:sr-only">{{ scope === 'drafts' ? 'Buscar borradores' : 'Buscar pedidos' }}</span>
-            <input type="search" placeholder="Buscar y filtrar"
-              data-focus-chrome="parent" maxlength="200" [value]="query()" (input)="onSearch($any($event.target).value)" />
-          </label>
+  <div dsCatalogIndex class="catalog-index-layout">
+    <div dsCatalogIndexToolbar class="catalog-index-filters catalog-index-filters--compact" role="search" aria-label="Buscar pedidos">
+      <div dsCatalogIndexControls>
+        <ds-menu class="console-filter-menu" label="Vista de pedidos" menuId="orders-views">
+          <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
+            {{ !scope && tab() === 'new' ? 'Pendientes' : 'Todos' }} <ds-icon name="chevronDown" [size]="0.85" />
+          </span>
+          @if (!scope) {
+            @for (entry of listTabs; track entry.id) {
+              <button type="button" role="menuitem" [attr.aria-current]="tab() === entry.id ? 'true' : null"
+                (click)="setTab(entry.id)">{{ entry.label }}</button>
+            }
+            <div class="ds-menu-separator" role="separator"></div>
+          }
+          @for (entry of orderRoutes; track entry.path) {
+            <a role="menuitem" [routerLink]="entry.path" routerLinkActive="is-current"
+              ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">{{ entry.label }}</a>
+          }
+        </ds-menu>
+        <div dsCatalogIndexSearch class="products-filter-search">
+          @if (filterChips().length) {
+            <ds-catalog-filter-chips [chips]="filterChips()" [panelExpanded]="!!filterPanel()"
+              (remove)="removeListFilter($event)" (add)="search.focus(); filterPanel.set('dimensions')" />
+          }
+          <div #filterField class="console-catalog-filter-field" (keydown)="onFilterKeydown($event, search, filterField)"
+            (focusout)="onFilterFocusOut($event, filterField)"
+            (document:pointerdown)="!filterField.contains($any($event.target)) && filterPanel.set(null)">
+            <label class="tw:sr-only" for="orders-list-query">Buscar y filtrar</label>
+            <input #search dsCatalogIndexQuery id="orders-list-query" placeholder="Buscar y filtrar"
+              aria-haspopup="listbox"
+              [attr.aria-expanded]="!!filterPanel()"
+              [attr.aria-controls]="!!filterPanel() ? 'orders-status-panel' : null"
+              [value]="query()" (focus)="filterPanel.set('dimensions')" (click)="filterPanel.set('dimensions')"
+              (input)="filterPanel.set(null); onSearch($any($event.target).value)" />
+            @if (query()) {
+              <button type="button" class="products-filter-icon tw:console-icon-button" aria-label="Borrar búsqueda"
+                (click)="removeSearch(); search.focus()"><ds-icon name="x" [size]="0.85" /></button>
+            }
+            @if (!!filterPanel()) {
+              <ds-catalog-filter-panel id="orders-status-panel" [label]="filterPanelLabel()" [options]="filterOptions()" [clearable]="hasFilters()"
+                (choose)="chooseListFilter($event, search, filterField)"
+                (clear)="search.focus(); filterPanel.set(null); clearFilters()" />
+            }
+          </div>
         </div>
-        @if (!scope) {
-        <ds-menu class="console-filter-menu console-filter-menu--icon" mode="panel" align="end"
-          label="Filtros y opciones de vista" menuId="orders-view-options">
-          <ds-icon dsMenuTrigger name="slidersHorizontal" [size]="1" />
-          <div class="tw:grid tw:min-w-0 tw:gap-2 tw:p-2">
-            <label for="orders-status" class="tw:text-caption tw:font-medium">Estado del pedido</label>
-            <ds-select>
-              <select id="orders-status" [value]="statusFilter()" (change)="onStatusFilter($any($event.target).value)">
-                <option value="ALL" data-icon="list">Todos los estados</option>
-                @for (column of columns; track column.id) {
-                  <option [value]="column.id" [attr.data-icon]="column.icon">{{ column.label }}</option>
-                }
-                <option value="CANCELLED" data-icon="x">Cancelado</option>
-              </select>
-            </ds-select>
-            <div class="tw:grid tw:gap-1" role="group" aria-label="Tipo de vista">
-              <button type="button" class="ds-menu-panel-action" [attr.aria-pressed]="view() === 'table'" (click)="setView('table')"><ds-icon name="list" />Lista</button>
-              <button type="button" class="ds-menu-panel-action" [attr.aria-pressed]="view() === 'kanban'" (click)="setView('kanban')"><ds-icon name="kanban" />Tablero</button>
+        <ds-menu class="console-filter-menu console-filter-menu--icon" mode="panel" align="end" [focusOnPointerOpen]="false"
+          label="Opciones de visualización" menuId="orders-view-options">
+          <ds-icon dsMenuTrigger name="columns" [size]="1" />
+          <div class="console-catalog-view">
+            <div class="console-catalog-view__sort">
+              <span class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">
+                <ds-icon name="arrowDownUp" [size]="0.95" aria-hidden="true" /> Ordenar por
+              </span>
+              <ds-menu mode="panel" variant="button" align="end" label="Ordenar por" [focusOnPointerOpen]="false"
+                menuId="orders-sort-options" class="console-catalog-view__select">
+                <span dsMenuTrigger class="tw:flex tw:min-w-0 tw:items-center tw:gap-1">
+                  <span class="tw:min-w-0 tw:truncate" [attr.title]="sortLabel()">{{ sortLabel() }}</span>
+                  <ds-icon class="tw:shrink-0" name="chevronDown" [size]="0.75" />
+                </span>
+                <div class="products-sort-group" role="group" aria-label="Criterio">
+                  @for (column of sortColumns; track column.id) {
+                    <button type="button" class="products-sort-choice" [attr.aria-pressed]="sort().id === column.id"
+                      (click)="setSortColumn(column.id)">
+                      <ds-icon name="check" [size]="0.8" aria-hidden="true" /> {{ column.label }}
+                    </button>
+                  }
+                </div>
+                <div class="products-sort-group ds-menu-separator" role="group" aria-label="Dirección">
+                  @for (direction of sortDirections(); track direction.id) {
+                    <button type="button" class="products-sort-choice" [attr.aria-pressed]="sort().direction === direction.id"
+                      (click)="setSortDirection(direction.id)">
+                      <ds-icon name="check" [size]="0.8" aria-hidden="true" /> {{ direction.label }}
+                    </button>
+                  }
+                </div>
+              </ds-menu>
+            </div>
+            <ds-checkbox variant="inline" class="console-catalog-view__stock">
+              <input type="checkbox" role="switch" [checked]="hideArchived()" (change)="setHideArchived($any($event.target).checked)" />
+              <span class="tw:inline-flex tw:items-center tw:gap-2"><ds-icon name="package" [size]="0.95" aria-hidden="true" /> Ocultar archivados</span>
+            </ds-checkbox>
+            <div class="tw:hidden tw:gap-1 tw:md:grid">
+              <app-catalog-column-controls idPrefix="orders" [columns]="listColumns()"
+                (columnMove)="moveColumn($event)" (columnToggle)="toggleColumn($event)" />
+              <div class="console-catalog-view__footer">
+                <button type="button" class="ds-menu-panel-action" [disabled]="!viewSettingsChanged()" (click)="resetColumns()">
+                  <ds-icon name="rotateCcw" [size]="0.95" /> Restablecer vista
+                </button>
+              </div>
             </div>
           </div>
         </ds-menu>
-        }
       </div>
     </div>
-  </div>
 
-  @if (hasFilters()) {
-    <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:px-4 tw:py-3" aria-label="Filtros de pedidos aplicados">
-      <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:gap-2">
-        @if (query()) { <button type="button" class="tw:console-filter-chip tw:min-h-touch tw:wrap-anywhere tw:cursor-pointer" (click)="removeSearch()" aria-label="Quitar filtro de búsqueda">Búsqueda: {{ query() }}<ds-icon name="x" /></button> }
-        @if (statusFilter() !== 'ALL') { <button type="button" class="tw:console-filter-chip tw:min-h-touch tw:cursor-pointer" (click)="removeStatusFilter()" aria-label="Quitar filtro de estado">{{ statusFilterLabel() }}<ds-icon name="x" /></button> }
-      </div>
-      <ds-button variant="secondary" type="button" (click)="clearFilters()">Limpiar filtros</ds-button>
-    </div>
-  }
-
-  @if (!refreshing() && summary().total >= 100) {
-    <p class="tw:m-0 tw:px-4 tw:py-2 tw:text-caption tw:text-muted">Se muestran los 100 pedidos más recientes. Usa la búsqueda para acotar la lista.</p>
+  @if (!refreshing() && orders().length >= 100) {
+    <p class="tw:m-0 tw:px-4 tw:py-2 tw:text-caption tw:text-muted">Los filtros de canal, pago y entrega se aplican a los 100 resultados más recientes. Usa la búsqueda para acotar la lista.</p>
   }
   @if (refreshing()) {
     <div role="status" class="tw:p-4 tw:text-body tw:text-muted">Actualizando pedidos…</div>
   } @else if (filteredOrders().length === 0) {
       <ds-empty-state title="No hay coincidencias" body="No encontramos pedidos con esta búsqueda y estado. Limpia los filtros para volver a la lista."><ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button></ds-empty-state>
-  } @else if (view() === 'kanban') {
-    <div class="kanban tw:m-4" tabindex="0" role="region" aria-label="Pedidos por estado">
-      @for (column of kanbanBoard(); track column.id) {
-        <section class="kanban__column">
-          <header>
-            <h2>{{ column.label }}</h2>
-            <span>{{ column.orders.length }}</span>
-          </header>
-          <div class="kanban__cards">
-            @for (order of column.orders; track order.id) {
-              <button
-                type="button"
-                class="order-card" data-interactive-surface
-                (click)="openOrder(order.id)"
-              >
-                <div class="order-card__top">
-                  <strong>{{
-                    order.customerName || order.customerPhone || 'Cliente'
-                  }}</strong>
-                  <span>{{ formatMoney(order.totalCents, order.currency) }}</span>
-                </div>
-                <p class="tw:wrap-anywhere">{{ order.items[0]?.title || 'Sin productos' }}</p>
-                <span class="tw:console-filter-chip" [class.tw:text-success-text]="latestPayment(order)?.status === 'SUCCEEDED'" [class.tw:text-warning-text]="latestPayment(order)?.status === 'PENDING'" [class.tw:text-danger-text]="latestPayment(order)?.status === 'FAILED' || latestPayment(order)?.status === 'CANCELLED'">Pago: {{ latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro' }}</span>
-                <footer>
-                  <span>#{{ order.id.slice(-6).toUpperCase() }}</span>
-                  <time [attr.datetime]="order.createdAt">{{ order.createdAt | date: 'dd/MM HH:mm' }}</time>
-                </footer>
-              </button>
-            } @empty {
-              <p class="tw:m-0 tw:p-3 tw:text-caption tw:text-muted">Sin pedidos en este estado</p>
-            }
-          </div>
-        </section>
-      }
-    </div>
   } @else {
+    @if (chosenOrders().length) {
+      <div class="tw:md:hidden">
+        <ng-container *ngTemplateOutlet="selectionActions; context: { $implicit: 'mobile' }" />
+      </div>
+    }
     <div class="tw:console-table-scroll tw:hidden tw:md:block" role="region" aria-label="Pedidos, tabla desplazable" tabindex="0">
-      <table class="tw:console-table products-table">
+      <table class="tw:console-table console-catalog-table orders-index-table" [style.--order-column-count]="visibleColumns().length + 1">
+        <colgroup>
+          <col class="orders-selection-column" />
+          <col />
+          @for (column of visibleColumns(); track column.id) {
+            <col [class.orders-index-table__wide]="column.id === 'status' || column.id === 'customer'" />
+          }
+        </colgroup>
         <thead>
           <tr>
-            <th scope="col">Pedido</th>
-            <th scope="col">Cliente</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Pago</th>
-            <th scope="col" class="tw:console-index-number">Total</th>
-            <th scope="col">{{ scope === 'abandoned' ? 'Vencimiento' : 'Creado' }}</th>
+              <th scope="col" class="console-catalog-table__selection">
+                <label dsCatalogIndexSelector class="tw:justify-items-center">
+                  <input type="checkbox" aria-label="Seleccionar los pedidos de esta página"
+                    [checked]="allOrdersChosen()" [indeterminate]="!allOrdersChosen() && chosenOrders().length > 0"
+                    (change)="chooseVisibleOrders($any($event.target).checked)" />
+                </label>
+              </th>
+
+            @if (chosenOrders().length) {
+              <th scope="colgroup" class="orders-selection-heading" [attr.colspan]="visibleColumns().length + 1">
+                <ng-container *ngTemplateOutlet="selectionActions; context: { $implicit: 'desktop' }" />
+              </th>
+            } @else {
+              <th scope="col" [attr.aria-sort]="sort().id === 'order' ? sort().direction : null">
+                <ng-container *ngTemplateOutlet="sortHeading; context: { $implicit: 'order', label: 'Pedido' }" />
+              </th>
+              @for (column of visibleColumns(); track column.id) {
+                <th scope="col" [class.tw:console-index-number]="column.id === 'total'"
+                    [attr.aria-sort]="sort().id === column.id ? sort().direction : null">
+                  <ng-container *ngTemplateOutlet="sortHeading; context: { $implicit: column.id, label: column.label }" />
+                </th>
+              }
+            }
           </tr>
         </thead>
         <tbody>
-          @for (order of filteredOrders(); track order.id) {
-            <tr class="tw:cursor-pointer" (click)="openOrder(order.id)">
-              <td><button type="button" class="tw:console-nav-link tw:cursor-pointer tw:border-0 tw:bg-transparent tw:text-foreground" (click)="$event.stopPropagation(); openOrder(order.id)" [attr.aria-label]="'Ver pedido ' + order.id.slice(-6).toUpperCase()">#{{ order.id.slice(-6).toUpperCase() }}</button></td>
-              <td>
-                {{ order.customerName || order.customerPhone || '—' }}
-              </td>
-              <td>
-                <span class="status" [attr.data-status]="order.status">
-                  {{ statusLabel(order.status, order) }}
-                </span>
-              </td>
-              <td><span class="tw:console-filter-chip" [class.tw:text-success-text]="latestPayment(order)?.status === 'SUCCEEDED'" [class.tw:text-warning-text]="latestPayment(order)?.status === 'PENDING'" [class.tw:text-danger-text]="latestPayment(order)?.status === 'FAILED' || latestPayment(order)?.status === 'CANCELLED'">{{ latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro de pago' }}</span></td>
-              <td class="tw:console-index-number tw:font-semibold tw:whitespace-nowrap">{{ formatMoney(order.totalCents, order.currency) }}</td>
-              <td>{{ (listDate(order) | date: 'dd/MM/yyyy HH:mm') ?? '—' }}</td>
+          @for (order of visibleOrders(); track order.id) {
+            <tr class="tw:cursor-pointer" (click)="navigateToOrder(order.id)" [attr.data-index-selected]="chosenIds().has(order.id) ? '' : null">
+                <td class="console-catalog-table__selection" (click)="$event.stopPropagation()">
+                  <label dsCatalogIndexSelector class="tw:justify-items-center">
+                    <input type="checkbox" [attr.aria-label]="'Seleccionar pedido ' + columnValue(order, 'order')" [checked]="chosenIds().has(order.id)"
+                      (change)="chooseOrder(order.id, $any($event.target).checked)" />
+                  </label>
+                </td>
+
+              <td><a class="tw:console-nav-link tw:text-foreground" [routerLink]="['/orders', order.id]" [queryParams]="detailRouteQuery()"
+                (click)="$event.stopPropagation()" [attr.aria-label]="'Ver pedido ' + columnValue(order, 'order')">#{{ columnValue(order, 'order') }}</a></td>
+              @for (column of visibleColumns(); track column.id) {
+                <td [class.tw:console-index-number]="column.id === 'total'">
+                  @switch (column.id) {
+                    @case ('date') {
+                      <time [attr.datetime]="listDate(order)" [attr.title]="listDate(order) | date: 'dd/MM/yyyy HH:mm'">
+                        {{ (listDate(order) | date: 'dd/MM HH:mm') ?? '—' }}
+                      </time>
+                    }
+                    @case ('total') { <span class="tw:font-semibold tw:tabular-nums">{{ formatMoney(order.totalCents, order.currency) }}</span> }
+                    @case ('status') { <span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span> }
+                    @case ('payment') {
+                      <span class="tw:console-filter-chip"
+                        [class.tw:text-warning-text]="order.paymentState === 'manual_review' || latestPayment(order)?.status === 'PENDING'"
+                        [class.tw:text-success-text]="latestPayment(order)?.status === 'SUCCEEDED'"
+                        [class.tw:text-danger-text]="latestPayment(order)?.status === 'FAILED' || latestPayment(order)?.status === 'CANCELLED'">{{ listPaymentLabel(order) }}</span>
+                    }
+                    @case ('items') {
+                      @if (order.items.length) {
+                        <ds-menu #itemsMenu mode="panel" class="tw:[--ds-menu-width:20rem]" [menuId]="'order-items-' + order.id"
+                          [label]="'Ver artículos del pedido ' + columnValue(order, 'order')"
+                          (opened)="loadPreviewImages(order)" (click)="$event.stopPropagation()">
+                          <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-1">
+                            {{ columnValue(order, 'items') }} {{ columnValue(order, 'items') === 1 ? 'artículo' : 'artículos' }}
+                            <ds-icon name="chevronDown" [size]="0.75" />
+                          </span>
+                          <div class="tw:grid tw:min-w-0 tw:gap-2 tw:p-2 tw:whitespace-normal">
+                            <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+                              <span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span>
+                              <span class="tw:text-caption tw:text-muted">#{{ columnValue(order, 'order') }}</span>
+                            </div>
+                            <section class="tw:console-list-panel tw:min-w-0" aria-label="Artículos del pedido">
+                              <h3 class="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:border-0 tw:border-b tw:border-solid tw:border-divider tw:bg-canvas tw:px-3 tw:py-2 tw:text-caption tw:font-medium">
+                                <ds-icon [name]="order.delivery ? 'truck' : 'package'" [size]="0.95" />
+                                {{ order.delivery?.label || 'Artículos' }}
+                              </h3>
+                              <ul class="tw:m-0 tw:max-h-64 tw:list-none tw:divide-y tw:divide-solid tw:divide-divider tw:overflow-y-auto tw:p-0">
+                                @for (item of order.items; track item.id) {
+                                  <li class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:px-3 tw:py-2">
+                                    <span dsCatalogIndexThumbnail [src]="item.productId ? productImages().get(item.productId) : null"></span>
+                                    <span class="tw:min-w-0 tw:flex-1 tw:wrap-anywhere">
+                                      <strong class="tw:block tw:text-body tw:font-medium">{{ item.title }}</strong>
+                                      <span class="tw:text-caption tw:text-muted">{{ formatMoney(item.unitCents, order.currency) }} por unidad</span>
+                                    </span>
+                                    <span class="tw:shrink-0 tw:text-caption tw:tabular-nums" [attr.aria-label]="'Cantidad: ' + item.quantity">× {{ item.quantity }}</span>
+                                  </li>
+                                }
+                              </ul>
+                            </section>
+                            <div class="tw:flex tw:justify-end">
+                              <ds-button type="button" variant="ghost" (click)="itemsMenu.close(); navigateToOrder(order.id)">Ver pedido</ds-button>
+                            </div>
+                          </div>
+                        </ds-menu>
+                      } @else { — }
+                    }
+                    @default { {{ columnValue(order, column.id) }} }
+                  }
+                </td>
+              }
             </tr>
           }
         </tbody>
       </table>
     </div>
     <ul class="tw:m-0 tw:grid tw:list-none tw:p-0 tw:md:hidden" aria-label="Lista de pedidos">
-      @for (order of filteredOrders(); track order.id) {
-        <li class="tw:border-0 tw:border-t tw:border-solid tw:border-divider">
-          <button type="button" class="tw:console-index-row tw:grid tw:w-full tw:cursor-pointer tw:gap-2 tw:border-0 tw:bg-transparent tw:text-left tw:text-body tw:text-foreground" (click)="openOrder(order.id)" [attr.aria-label]="'Ver pedido ' + order.id.slice(-6).toUpperCase()">
-            <span class="tw:flex tw:items-start tw:justify-between tw:gap-3"><strong>#{{ order.id.slice(-6).toUpperCase() }}</strong><strong class="tw:min-w-0 tw:text-end tw:wrap-anywhere tw:tabular-nums">{{ formatMoney(order.totalCents, order.currency) }}</strong></span>
+      @for (order of visibleOrders(); track order.id) {
+        <li class="tw:flex tw:items-start tw:border-0 tw:border-t tw:border-solid tw:border-divider" [class.tw:bg-selection]="chosenIds().has(order.id)">
+            <label dsCatalogIndexSelector class="tw:m-2 tw:shrink-0">
+              <input type="checkbox" [attr.aria-label]="'Seleccionar pedido ' + columnValue(order, 'order')" [checked]="chosenIds().has(order.id)"
+                (change)="chooseOrder(order.id, $any($event.target).checked)" />
+            </label>
+
+          <button type="button" class="tw:console-index-row tw:grid tw:min-w-0 tw:flex-1 tw:cursor-pointer tw:gap-2 tw:border-0 tw:bg-transparent tw:text-left tw:text-body tw:text-foreground" (click)="navigateToOrder(order.id)" [attr.aria-label]="'Ver pedido ' + order.code">
+            <span class="tw:flex tw:items-start tw:justify-between tw:gap-3"><strong>#{{ order.code }}</strong><strong class="tw:min-w-0 tw:text-end tw:wrap-anywhere tw:tabular-nums">{{ formatMoney(order.totalCents, order.currency) }}</strong></span>
             <span class="tw:wrap-anywhere">{{ order.customerName || order.customerPhone || 'Cliente sin nombre' }}</span>
             <span class="tw:wrap-anywhere tw:text-caption tw:text-muted">{{ order.items[0]?.title || 'Sin productos' }}{{ order.items.length > 1 ? ' · +' + (order.items.length - 1) : '' }}</span>
-            <span class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2"><span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span><span class="tw:console-filter-chip" [class.tw:text-success-text]="latestPayment(order)?.status === 'SUCCEEDED'" [class.tw:text-warning-text]="latestPayment(order)?.status === 'PENDING'" [class.tw:text-danger-text]="latestPayment(order)?.status === 'FAILED' || latestPayment(order)?.status === 'CANCELLED'">Pago: {{ latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro' }}</span><time [attr.datetime]="listDate(order)" class="tw:text-caption tw:text-muted">{{ listDate(order) | date: 'dd/MM HH:mm' }}</time></span>
+            <span class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2"><span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span><span class="tw:console-filter-chip" [class.tw:text-success-text]="latestPayment(order)?.status === 'SUCCEEDED'" [class.tw:text-warning-text]="order.paymentState === 'manual_review' || latestPayment(order)?.status === 'PENDING'" [class.tw:text-danger-text]="latestPayment(order)?.status === 'FAILED' || latestPayment(order)?.status === 'CANCELLED'">Pago: {{ listPaymentLabel(order) }}</span><time [attr.datetime]="listDate(order)" class="tw:text-caption tw:text-muted">{{ listDate(order) | date: 'dd/MM HH:mm' }}</time></span>
           </button>
         </li>
       }
@@ -592,277 +1174,70 @@
   </div>
   }
 
-  @if (selected() || detailLoading() || detailFailed()) {
-    <dialog dsModal (dsModalClose)="closeDetail()" class="ds-dialog-surface ds-dialog-surface--native drawer tw:m-0 tw:ml-auto tw:max-h-none tw:max-w-full tw:p-0" aria-label="Detalle del pedido">
-      <ds-toast class="console-dialog-toast" />
-      <header class="drawer__head">
-        <div>
-          <p class="orders__eyebrow">Pedido</p>
-          <h2 class="tw:text-detail tw:font-semibold">#{{ (selected()?.id || detailId()).slice(-6).toUpperCase() }}</h2>
-        </div>
-        <button type="button" class="icon-btn" [disabled]="saving()" (click)="closeDetail()">
-          Volver a pedidos
-        </button>
+  <ng-template #selectionActions let-surface>
+    <div class="console-catalog-selection-bar tw:console-index-bulk-actions" role="group" aria-label="Acciones masivas de pedidos">
+      <span class="tw:min-w-0 tw:truncate tw:text-caption tw:font-medium tw:tabular-nums tw:text-foreground" role="status">{{ chosenOrders().length }} {{ chosenOrders().length === 1 ? 'seleccionado' : 'seleccionados' }}</span>
+      <ds-button class="tw:hidden tw:sm:block" type="button" variant="ghost" (click)="openExport(true)">Exportar selección</ds-button>
+      <ds-menu variant="icon" label="Acciones de la selección" [menuId]="'orders-selection-actions-' + surface">
+        <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+        <button type="button" role="menuitem" class="tw:sm:hidden!" (click)="openExport(true)"><ds-icon name="fileText" [size]="0.875" /> Exportar selección</button>
+        <button type="button" role="menuitem" (click)="chooseVisibleOrders(false)"><ds-icon name="x" [size]="0.875" /> Quitar selección</button>
+      </ds-menu>
+      <ds-button class="console-catalog-selection-clear tw:ml-auto tw:hidden tw:sm:block" type="button" variant="ghost"
+        (click)="chooseVisibleOrders(false)">Quitar selección</ds-button>
+      <ds-checkbox variant="inline" class="console-catalog-selection-scope tw:ml-auto tw:sm:ml-0">
+        <input type="checkbox" role="switch" aria-label="Mostrar solo los seleccionados" [checked]="showOnlySelected()"
+          (change)="showOnlySelected.set($any($event.target).checked)" />
+        <span class="tw:hidden tw:lg:inline">Mostrar todos los seleccionados</span>
+        <span class="tw:lg:hidden">Solo selección</span>
+      </ds-checkbox>
+    </div>
+  </ng-template>
+  <ng-template #sortHeading let-id let-label="label">
+    <button type="button" class="console-catalog-table__sort tw:inline-flex tw:max-w-full tw:cursor-pointer tw:items-center tw:gap-1 tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
+      [attr.aria-label]="'Ordenar por ' + label" [attr.title]="label" (click)="sortOrders(id)">
+      <span class="tw:min-w-0 tw:truncate">{{ label }}</span>
+      <ds-icon class="tw:shrink-0" [name]="sort().id !== id ? 'arrowDownUp' : sort().direction === 'ascending' ? 'chevronUp' : 'chevronDown'"
+        [size]="0.75" aria-hidden="true" />
+    </button>
+  </ng-template>
+
+  @if (exportOpen()) {
+    <dialog dsModal (dsModalClose)="exportOpen.set(false)" class="ds-dialog-surface ds-dialog-surface--native tw:w-full tw:max-w-md" aria-labelledby="orders-export-title">
+      <header class="tw:flex tw:items-center tw:justify-between tw:gap-3">
+        <h2 id="orders-export-title" class="tw:m-0 tw:text-section">Exportar pedidos</h2>
+        <button type="button" class="tw:console-icon-button" aria-label="Cerrar exportación" (click)="exportOpen.set(false)"><ds-icon name="x" /></button>
       </header>
-
-      <div class="drawer__body tw:lg:grid-cols-2" [attr.aria-busy]="detailLoading()">
-        @if (detailLoading()) {
-          <div class="tw:grid tw:gap-4 tw:lg:col-span-2" role="status" aria-busy="true" aria-label="Cargando detalle del pedido">
-            <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
-              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
-              @for (row of [1, 2]; track row) {
-                <div class="tw:console-skeleton-row" aria-hidden="true">
-                  <span class="tw:console-skeleton tw:size-10"></span>
-                  <div class="tw:grid tw:min-w-0 tw:flex-1 tw:gap-2">
-                    <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
-                    <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
-                  </div>
-                  <span class="tw:console-skeleton tw:h-5 tw:w-14 tw:rounded-full"></span>
-                </div>
-              }
-            </div>
-            <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
-              <span class="tw:console-skeleton tw:h-3 tw:w-2/3 tw:max-w-40"></span>
-              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
-              <span class="tw:console-skeleton tw:h-2 tw:w-1/2 tw:max-w-28"></span>
-            </div>
-          </div>
-        } @else if (detailFailed()) {
-          <ds-empty-state class="tw:lg:col-span-2" title="No pudimos abrir el pedido" body="Vuelve a intentarlo para consultar sus datos.">
-            <ds-button type="button" variant="secondary" (click)="openOrder(detailId())">Reintentar</ds-button>
-          </ds-empty-state>
-        } @else if (selected(); as order) {
-        <ng-container [dsNotify]="errorMessage()" dsNotifyTone="error" />
-        <div class="tw:console-card tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-4 tw:lg:col-span-2">
-          <div class="tw:grid tw:gap-2"><span class="status" [attr.data-status]="order.status">{{ statusLabel(order.status, order) }}</span><time [attr.datetime]="order.createdAt" class="tw:text-caption tw:text-muted">Creado el {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</time></div>
-          <div class="tw:grid tw:gap-1"><span class="tw:text-caption tw:text-muted">Pago</span><strong>{{ order.paymentState === 'manual_review' ? 'En revisión' : latestPayment(order) ? paymentLabel(latestPayment(order)!.status) : 'Sin registro' }}</strong></div>
-          <div class="tw:grid tw:gap-1 tw:text-right"><span class="tw:text-caption tw:text-muted">Total del pedido</span><strong class="tw:text-detail tw:tabular-nums">{{ formatMoney(order.totalCents, order.currency) }}</strong></div>
-        </div>
-
-        <section class="tw:console-card"><h3>Cliente</h3><dl class="meta">
-          <div>
-            <dt>Cliente</dt>
-            <dd>{{ order.customerName || 'Sin nombre registrado' }}</dd>
-          </div>
-          <div>
-            <dt>Teléfono</dt>
-            <dd>{{ order.customerPhone || 'Sin teléfono registrado' }}</dd>
-          </div>
-          <div>
-            <dt>Conversación</dt>
-            <dd>
-              @if (order.conversationId) {
-                <a [routerLink]="['/messages']" [queryParams]="{ conversation: order.conversationId }">Ver en Mensajes</a>
-              } @else {
-                Pedido sin conversación vinculada
-              }
-            </dd>
-          </div>
-        </dl></section>
-
-        @if (order.serviceNote || isServicesOnly(order)) {
-          <section class="tw:console-card">
-            <h3>Servicio</h3>
-            <p class="delivery">
-              <span>Fecha preferida: <strong>{{ order.serviceNote || 'Sin indicar' }}</strong></span>
-              <span>Coordina con el cliente el día y la hora; la preferencia no es una cita confirmada.</span>
-            </p>
-          </section>
-        }
-
-        @if (order.delivery; as delivery) {
-          <section class="tw:console-card">
-            <h3>Entrega</h3>
-            <p class="delivery">
-              <strong>{{ delivery.label }}</strong>
-              @if (deliveryPlace(order)) {
-                <span>{{ deliveryPlace(order) }}</span>
-              }
-              @if (delivery.reference) {
-                <span>Referencia: {{ delivery.reference }}</span>
-              }
-              @if (order.trackingCode) {
-                <span>Código de seguimiento: <strong>{{ order.trackingCode }}</strong></span>
-              }
-            </p>
-            @if (needsTracking(order) && (order.status === 'PAID' || order.status === 'FULFILLING' || order.status === 'SHIPPED')) {
-              <label class="inline-field">
-                <span>{{ order.status === 'SHIPPED' ? 'Corregir código de seguimiento' : 'Código de seguimiento' }}</span>
-                <span class="inline-field__row">
-                  <input
-                    maxlength="80"
-                    autocomplete="off"
-                    placeholder="Ej. 12345678"
-                    [value]="trackingDraft()"
-                    (input)="trackingDraft.set($any($event.target).value)"
-                  />
-                  @if (order.status === 'SHIPPED') {
-                    <ds-button type="button" variant="secondary" [disabled]="saving() || !trackingDraft().trim()" (click)="saveTracking(order)">
-                      Guardar
-                    </ds-button>
-                  }
-                </span>
-                <small>Obligatorio para marcar el envío. El comprador lo recibe por correo.</small>
-              </label>
-            }
-          </section>
-        }
-
-        <section class="tw:console-card tw:lg:col-span-2">
-          <h3>Productos del pedido</h3>
-          <ul class="items">
-            @for (item of order.items; track item.id) {
-              <li>
-                <span class="tw:min-w-0 tw:wrap-anywhere">
-                  <strong>{{ item.title }}</strong>
-                  <small class="tw:block tw:pt-1 tw:text-caption tw:text-muted">{{ item.quantity }} × {{ formatMoney(item.unitCents, order.currency) }}</small>
-                  @if (item.fulfillment?.customItem; as customItem) {
-                    <small class="tw:block tw:text-caption tw:text-muted">{{ customItemLabel(customItem) }}</small>
-                  }
-                </span>
-                <strong class="tw:shrink-0">{{ formatMoney(item.totalCents, order.currency) }}</strong>
-              </li>
-            }
-          </ul>
-        </section>
-
-        <section class="tw:console-card">
-          <h3>Pago</h3>
-          @if (mockMode() && canCollect(order)) {
-            <p class="hint">Cobro de prueba. No se moverá dinero real.</p>
-          }
-          @if (latestPayment(order); as payment) {
-            <div class="payment-box" [attr.data-status]="payment.status">
-              <div>
-                @if (manualPaymentLabel(payment.provider); as method) {
-                  <strong>{{ method }} · {{ order.paymentState === 'manual_review' ? 'En revisión' : paymentLabel(payment.status) }}</strong>
-                  <p>Número de operación: {{ payment.externalId }}</p>
-                  @if (payment.rawPayload?.bank) {
-                    <p>{{ payment.rawPayload?.bank }} · Cuenta terminada en {{ payment.rawPayload?.lastDigits }}</p>
-                  }
-                  @if (order.paymentState === 'manual_review') {
-                    <p>Verifica que el importe y el número de operación coincidan con el abono en la cuenta del comercio.</p>
-                    @if (order.expiresAt) { <p>Reserva vigente hasta {{ order.expiresAt | date: 'dd/MM HH:mm' }}</p> }
-                  }
-                } @else {
-                  <strong>{{ paymentLabel(payment.status) }}</strong>
-                  <p>{{ payment.provider }} · {{ payment.externalId || 'sin id externo' }}</p>
-                }
-              </div>
-              @if (payment.checkoutUrl && canCollect(order) && payment.status === 'PENDING') {
-                <div class="payment-box__actions">
-                  <ds-button
-                    type="button"
-                    variant="secondary"
-                    (click)="copyLink(payment.checkoutUrl)"
-                  >
-                    Copiar enlace de pago
-                  </ds-button>
-                  <a
-                    class="link-btn"
-                    [href]="payment.checkoutUrl"
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    Abrir página de pago
-                  </a>
-                </div>
-              }
-              @if (mockMode() && payment.status === 'PENDING' && canCollect(order)) {
-                <ds-button
-                  type="button"
-                  [disabled]="saving()"
-                  (click)="simulatePay(order)"
-                >
-                  Simular pago recibido
-                </ds-button>
-              }
-            </div>
-          } @else if (canCollect(order)) {
-            <ds-button
-              type="button"
-              [disabled]="saving()"
-              (click)="createLink(order)"
-            >
-              Generar enlace de pago
-            </ds-button>
-          } @else {
-            <p class="hint">{{ order.status === 'CANCELLED' ? 'Pedido cancelado. No se puede generar un enlace de pago.' : 'Este pedido no tiene un cobro pendiente.' }}</p>
-          }
-        </section>
-
-        @if (order.channel === 'WEB' && !mockMode() && (order.status === 'PENDING_PAYMENT' || order.status === 'CANCELLED') && !order.paymentState?.startsWith('manual_')) {
-          <section class="tw:console-card">
-            <h3>Conciliar con Mercado Pago</h3>
-            <p class="hint">
-              Si el comprador pagó y el pedido no se actualizó, ingresa la referencia que empieza con
-              ORD (la ves en tu cuenta de Mercado Pago). Sin referencia se revisa el último intento.
-            </p>
-            <span class="inline-field__row">
-              <input
-                maxlength="64"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="ORD…"
-                aria-label="Referencia de Mercado Pago"
-                [value]="reconcileDraft()"
-                (input)="reconcileDraft.set($any($event.target).value)"
-              />
-              <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="reconcile(order)">
-                Conciliar
-              </ds-button>
-            </span>
-          </section>
-        }
-
-        @if (order.channel === 'WEB') {
-          <section>
-            <ds-button type="button" variant="ghost" (click)="openEmailPreview(order)">
-              <ds-icon name="mail" [size]="1" /> Ver correo al comprador
-            </ds-button>
-          </section>
-        }
-
-        }
-      </div>
-      @if (selected(); as order) {
-        <footer class="drawer__footer">
-          @if (nextActions(order).length) {
-            <p class="tw:m-0 tw:text-caption tw:text-muted">Gestionar pedido</p>
-            <div class="actions">
-              @for (action of nextActions(order); track action.status; let first = $first) {
-                <ds-button
-                  type="button"
-                  [variant]="action.status === 'CANCELLED' ? 'ghost' : first ? 'primary' : 'secondary'"
-                  [disabled]="saving()"
-                  (click)="advance(order, action.status)"
-                >
-                  {{ action.label }}
-                </ds-button>
-              }
-            </div>
-          } @else {
-            <p class="tw:m-0 tw:text-body tw:text-muted">{{ order.paymentState === 'manual_review' ? 'Un administrador debe verificar este pago.' : order.status === 'CANCELLED' ? 'Este pedido está cancelado.' : 'Este pedido está completado.' }}</p>
-          }
-        </footer>
-      }
-    </dialog>
-  }
-
-  @if (emailPreview(); as preview) {
-    <dialog dsModal (dsModalClose)="closeEmailPreview()" class="tw:modal-frame" aria-label="Vista previa del correo">
-      <div class="ds-dialog-surface ds-dialog-surface--padded modal__panel modal__panel--wide">
-        <header>
-          <h2>{{ preview.subject }}</h2>
-          <p>Así recibe el comprador el correo de este pedido.</p>
-        </header>
-        <iframe class="email-frame" title="Correo al comprador" sandbox="" [srcdoc]="preview.safeHtml"></iframe>
-        <footer>
-          <ds-button type="button" variant="secondary" (click)="closeEmailPreview()">Cerrar</ds-button>
-        </footer>
-      </div>
+      <fieldset class="tw:my-4 tw:grid tw:gap-3 tw:border-0 tw:p-0">
+        <legend class="tw:mb-2 tw:text-body tw:font-medium">Pedidos para el archivo CSV</legend>
+        <label class="tw:flex tw:items-center tw:gap-2 tw:text-body">
+          <input type="radio" name="orders-export-scope" [checked]="!exportSelection()" (change)="exportSelection.set(false)" />
+          Vista actual ({{ displayOrders().length }})
+        </label>
+        <label class="tw:flex tw:items-center tw:gap-2 tw:text-body">
+          <input type="radio" name="orders-export-scope" [checked]="exportSelection()" [disabled]="!chosenOrders().length" (change)="exportSelection.set(true)" />
+          Selección ({{ chosenOrders().length }})
+        </label>
+      </fieldset>
+      <footer class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+        <ds-button type="button" variant="secondary" (click)="exportOpen.set(false)">Cancelar</ds-button>
+        <ds-button type="button" [disabled]="refreshing() || loadFailed() || !(exportSelection() ? chosenOrders().length : displayOrders().length)" (click)="exportOrders()">Descargar CSV</ds-button>
+      </footer>
     </dialog>
   }
 
 </section>
 }
+
+<ng-template #orderItemIdentity let-productId="productId" let-title="title" let-customItem="customItem" let-quantity="quantity" let-unitPrice="unitPrice">
+  <span dsCatalogIndexThumbnail [src]="productId ? productImages().get(productId) : null"></span>
+  <div class="tw:min-w-0">
+    <strong class="tw:wrap-anywhere tw:text-body">{{ title }}</strong>
+    @if (quantity !== undefined) {
+      <small class="tw:block tw:text-caption tw:text-muted tw:tabular-nums">{{ quantity }} × {{ unitPrice }}</small>
+    }
+    @if (customItem) {
+      <small class="tw:block tw:text-caption tw:text-muted">{{ customItemLabel(customItem) }}</small>
+    }
+  </div>
+</ng-template>

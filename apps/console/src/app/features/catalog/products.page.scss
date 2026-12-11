@@ -828,23 +828,12 @@ ds-button.catalog-set__remove {
 .products-selection-bar {
   position: sticky;
   inset-inline-start: var(--products-selection-column);
-  box-sizing: border-box;
   inline-size: calc(100cqi - var(--products-selection-column));
-  min-block-size: var(--products-heading-height);
-  gap: var(--ds-space-1);
-  padding-inline: 0 var(--ds-space-2);
-  border-start-end-radius: var(--ds-radius-md);
-  border-end-end-radius: var(--ds-radius-md);
-  background: var(--ds-color-surface-hover);
+  padding-inline-start: 0;
 }
 
 .products-selection-clear {
   margin-inline-start: auto;
-}
-
-.products-selection-scope {
-  flex: 0 0 auto;
-  white-space: nowrap;
 }
 
 .products-selection-scope-short {

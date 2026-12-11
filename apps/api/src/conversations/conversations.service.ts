@@ -535,8 +535,8 @@ export class ConversationsService {
           ...(metadata.appSecretEnc ? { appSecretEnc: metadata.appSecretEnc } : {}),
           toPhone: params.threadId,
           caption: image.caption,
-          cacheKey: image.imageUrl,
-          loadJpeg: () => this.media.jpegForMessaging(tenantId, image.imageUrl),
+          cacheKey: image.paymentQr ? this.media.messagingImageCacheKey(image.imageUrl, true) : image.imageUrl,
+          loadJpeg: () => this.media.jpegForMessaging(tenantId, image.imageUrl, image.paymentQr),
         });
         if (!send.ok) {
           this.logger.warn(`Agent WhatsApp image failed: ${send.error}`);
@@ -554,7 +554,7 @@ export class ConversationsService {
           metadata: {
             kind: 'image',
             imageUrl: image.imageUrl,
-            productId: image.productId,
+            ...(image.productId && { productId: image.productId }),
           } as Prisma.InputJsonValue,
         },
       });

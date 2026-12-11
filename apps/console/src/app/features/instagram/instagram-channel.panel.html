@@ -23,7 +23,7 @@
     <ds-form-section title="Instagram Direct" description="Mensajes directos de tu cuenta profesional." icon="instagram">
       <div class="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-4">
         <div class="tw:grid tw:min-w-0 tw:gap-2">
-          <span class="tw:w-fit tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted" [class.tw:bg-success/10]="connected()" [class.tw:text-success-text]="connected()">{{ connected() ? 'Conectada' : s.channel ? 'Requiere revisión' : 'Sin conectar' }}</span>
+          <span class="tw:w-fit tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted" [class.tw:bg-success-bg]="connected()" [class.tw:text-success-text]="connected()">{{ connected() ? 'Conectada' : s.channel ? 'Requiere revisión' : 'Sin conectar' }}</span>
           <strong class="tw:wrap-anywhere">{{ s.channel?.displayName || 'Cuenta profesional de Instagram' }}</strong>
           <p class="tw:m-0 tw:text-body tw:text-muted">{{ connected() && receiving() ? 'Cuenta conectada y recepción habilitada en la plataforma.' : connected() ? 'Cuenta conectada. Falta habilitar la recepción de mensajes.' : 'Completa los datos para conectar o verificar tu cuenta.' }}</p>
         </div>

@@ -3,7 +3,7 @@ import { ConsoleSidebarComponent } from './console-sidebar.component';
 import { ConsoleBrandRowComponent } from './console-brand-row.component';
 import { ConsoleWorkspaceComponent } from './console-workspace.component';
 import { ConsoleNavigationLinksComponent } from './console-navigation-links.component';
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,7 +21,8 @@ import {
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, distinctUntilChanged, filter, map, merge, startWith, switchMap } from 'rxjs';
+import { EMPTY, catchError, distinctUntilChanged, filter, fromEvent, map, merge, startWith, switchMap, timer } from 'rxjs';
+import { OrdersApiService } from '../core/api/orders-api.service';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { AccountApiService } from '../core/api/account-api.service';
 import { BillingApiService, IntegrationKey, PlanUsage } from '../core/api/billing-api.service';
@@ -116,6 +117,17 @@ export class ConsoleShellLayout {
   private readonly billing = inject(BillingApiService);
   private readonly integrations = inject(IntegrationsStateService);
   private readonly router = inject(Router);
+  private readonly orders = inject(OrdersApiService);
+  private readonly document = inject(DOCUMENT);
+  readonly newOrderCount = toSignal(merge(
+    this.orders.orderChanges,
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
+    merge(timer(60_000, 60_000), fromEvent(this.document, 'visibilitychange'))
+      .pipe(filter(() => this.document.visibilityState === 'visible')),
+  ).pipe(
+    startWith(null),
+    switchMap(() => this.orders.countNew().pipe(map(result => result.count), catchError(() => EMPTY))),
+  ), { initialValue: 0 });
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly catalog = inject(CatalogApiService);

@@ -6,6 +6,7 @@ import { OpenAiChatProvider } from '../src/ai-models/openai-chat.provider';
 import { AppModule } from '../src/app.module';
 import { AuthService } from '../src/auth/auth.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { ShippingService } from '../src/shipping/shipping.service';
 
 const assistant = '/api/v1/console-assistant';
 
@@ -46,6 +47,50 @@ describe('Ago HTTP experiences (isolated database)', () => {
   });
 
   afterEach(() => generate.mockClear());
+
+  it('uses this business’s manual methods in the sandbox after quantity and shipping', async () => {
+    const { tenantId, headers } = await register();
+    await prisma.product.create({
+      data: {
+        tenantId,
+        name: 'Taza de cerámica',
+        handle: 'taza-de-ceramica',
+        basePriceCents: 2990,
+        categories: ['Taza'],
+        status: 'ACTIVE',
+        stockQty: 10,
+        channelListings: { create: { channel: 'WHATSAPP', isPublished: true } },
+      },
+    });
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { manualPaymentMethods: [{ kind: 'yape_qr', qrImage: 'https://example.test/fixture-qr' }] },
+    });
+    await app.get(ShippingService).update(tenantId, {
+      deliveryEnabled: true,
+      shippingOriginUbigeo: '150122',
+      carrierRates: { shalom: [800, 1300, 1500, 2000, 2600] },
+    });
+    const session = await app.inject({ method: 'GET', url: '/api/v1/agents/playground/session', headers });
+    expect(session.statusCode).toBe(200);
+    const url = `/api/v1/agents/playground/sessions/${session.json<{ id: string }>().id}/messages`;
+    const send = async (text: string) => {
+      const response = await app.inject({ method: 'POST', url, headers, payload: { text } });
+      expect(response.statusCode).toBe(201);
+      return response.json<{ lastAgentReply: { replyText: string; checkoutUrl?: string; dryRun: boolean } }>().lastAgentReply;
+    };
+    await send('Hola');
+    expect((await send('Qué venden')).replyText).toContain('Taza de cerámica');
+    expect((await send('Quiero la taza')).replyText).toContain('¿Cuántas unidades');
+    expect((await send('3')).replyText).toContain('distrito');
+    const result = await send('SJL');
+    expect(result.replyText).toContain('S/ 97.70');
+    expect(result.replyText).toContain('Opciones de pago manual: Yape');
+    expect(result.replyText).not.toContain('fixture-qr');
+    expect(result.checkoutUrl).toBeUndefined();
+    expect(result.dryRun).toBe(true);
+    expect(await prisma.order.count({ where: { tenantId } })).toBe(0);
+  });
 
   it.each([
     ['public/reply', '¿Cómo funciona Ago?', 'WhatsApp e Instagram'],

@@ -103,10 +103,10 @@
                       </div>
                       <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:text-caption tw:text-muted tw:@xl:justify-end tw:@4xl:justify-start">
                         <span class="tw:rounded-sm tw:px-2 tw:py-1 tw:font-medium"
-                          [class.tw:bg-info/10]="slot.status === 'available'" [class.tw:text-info-text]="slot.status === 'available'"
-                          [class.tw:bg-success/10]="slot.status === 'booked'" [class.tw:text-success-text]="slot.status === 'booked'"
-                          [class.tw:bg-warning/10]="slot.status === 'rescheduled'" [class.tw:text-warning-text]="slot.status === 'rescheduled'"
-                          [class.tw:bg-danger/10]="slot.status === 'cancelled'" [class.tw:text-danger-text]="slot.status === 'cancelled'">
+                          [class.tw:bg-info-bg]="slot.status === 'available'" [class.tw:text-info-text]="slot.status === 'available'"
+                          [class.tw:bg-success-bg]="slot.status === 'booked'" [class.tw:text-success-text]="slot.status === 'booked'"
+                          [class.tw:bg-warning-bg]="slot.status === 'rescheduled'" [class.tw:text-warning-text]="slot.status === 'rescheduled'"
+                          [class.tw:bg-danger-bg]="slot.status === 'cancelled'" [class.tw:text-danger-text]="slot.status === 'cancelled'">
                           {{ statusLabels[slot.status] }}
                         </span>
                         @if (slot.bookingCode) { <span>Código {{ slot.bookingCode.toUpperCase() }}</span> }

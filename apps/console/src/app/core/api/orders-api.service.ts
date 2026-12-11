@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { ProductMediaDto } from './catalog-api.service';
+import type { ProductDto, ProductMediaDto } from './catalog-api.service';
 
 export type OrderStatus =
   | 'DRAFT'
@@ -60,6 +60,11 @@ export type OrderDelivery = {
 
 export type OrderDto = {
   id: string;
+  code: string;
+  internalNote?: { text: string } | null;
+  shippingCents?: number;
+  discountCents?: number;
+  archivedAt?: string | null;
   status: OrderStatus;
   channel: string;
   paymentState?: string | null;
@@ -111,6 +116,9 @@ export type ProductOption = {
   stockQty?: number | null;
   stockUnlimited?: boolean;
   categories?: string[];
+  collections?: ProductDto['collections'];
+  kind?: ProductDto['kind'];
+  variants?: ProductDto['variants'];
   tags?: string[];
   vendor?: string | null;
   media?: ProductMediaDto[];
@@ -119,15 +127,35 @@ export type ProductOption = {
 @Injectable({ providedIn: 'root' })
 export class OrdersApiService {
   private readonly http = inject(HttpClient);
+  private readonly ordersChanged = new Subject<void>();
+  readonly orderChanges = this.ordersChanged.asObservable();
 
-  list(filters?: { status?: OrderStatus; tab?: 'new' | 'all'; q?: string; scope?: OrderListScope }) {
+  countNew() {
+    return this.http.get<{ count: number }>(`${environment.apiBaseUrl}/orders/new-count`);
+  }
+
+  list(filters?: { status?: OrderStatus; tab?: 'new' | 'all'; q?: string; scope?: OrderListScope; hideArchived?: boolean }) {
     let params = new HttpParams();
     if (filters?.status) params = params.set('status', filters.status);
     if (filters?.tab) params = params.set('tab', filters.tab);
     if (filters?.q) params = params.set('q', filters.q);
     if (filters?.scope) params = params.set('scope', filters.scope);
+    if (filters?.hideArchived) params = params.set('hideArchived', 'true');
     return firstValueFrom(
       this.http.get<OrderDto[]>(`${environment.apiBaseUrl}/orders`, { params }),
+    );
+  }
+
+  setInternalNote(orderId: string, text: string) {
+    return firstValueFrom(
+      this.http.patch<{ text: string }>(`${environment.apiBaseUrl}/orders/${orderId}/internal-note`, { text }),
+    );
+  }
+
+  setArchived(orderId: string, archived: boolean) {
+    return firstValueFrom(
+      this.http.patch<OrderDto>(`${environment.apiBaseUrl}/orders/${orderId}/archive`, { archived })
+        .pipe(tap(() => this.ordersChanged.next())),
     );
   }
 
@@ -139,7 +167,8 @@ export class OrdersApiService {
 
   create(payload: CreateOrderPayload) {
     return firstValueFrom(
-      this.http.post<OrderDto>(`${environment.apiBaseUrl}/orders`, payload),
+      this.http.post<OrderDto>(`${environment.apiBaseUrl}/orders`, payload)
+        .pipe(tap(() => this.ordersChanged.next())),
     );
   }
 
@@ -148,7 +177,7 @@ export class OrdersApiService {
       this.http.post<OrderDto>(
         `${environment.apiBaseUrl}/orders/${orderId}/payment-link`,
         { sendLinkToChat },
-      ),
+      ).pipe(tap(() => this.ordersChanged.next())),
     );
   }
 
@@ -157,7 +186,7 @@ export class OrdersApiService {
       this.http.patch<OrderDto>(
         `${environment.apiBaseUrl}/orders/${orderId}/status`,
         trackingCode ? { status, trackingCode } : { status },
-      ),
+      ).pipe(tap(() => this.ordersChanged.next())),
     );
   }
 
@@ -167,7 +196,7 @@ export class OrdersApiService {
       this.http.post<{ reference: string; providerStatus: string; detail: string | null }>(
         `${environment.apiBaseUrl}/orders/${orderId}/reconcile`,
         providerOrderId ? { providerOrderId } : {},
-      ),
+      ).pipe(tap(() => this.ordersChanged.next())),
     );
   }
 
@@ -194,7 +223,7 @@ export class OrdersApiService {
       this.http.post(
         `${environment.apiBaseUrl}/payments/${paymentId}/simulate`,
         {},
-      ),
+      ).pipe(tap(() => this.ordersChanged.next())),
     );
   }
 

@@ -15,6 +15,7 @@ const DS_ICONS = {
   message: 'LucideMessageCircle',
   arrowRight: 'LucideArrowRight',
   radio: 'LucideRadio',
+  network: 'LucideNetwork',
   mic: 'LucideMic',
   micOff: 'LucideMicOff',
   phoneOff: 'LucidePhoneOff',

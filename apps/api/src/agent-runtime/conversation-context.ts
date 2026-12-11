@@ -140,7 +140,14 @@ export function buildAgentContext(messages: StoredMessage[], limit = HISTORY_LIM
     if (meta.kind === 'image') {
       continue;
     }
-    const text = message.body.slice(0, TURN_MAX_CHARS);
+    const tools = Array.isArray(meta.tools) ? meta.tools : [];
+    const manualInstructions = tools.some((tool) => {
+      const trace = asRecord(tool);
+      return trace.name === 'escalate' && asRecord(trace.data).reason === 'manual_payment_checkout';
+    });
+    const text = manualInstructions && message.authorType === 'SALES_AGENT'
+      ? 'Se mostraron los medios de pago manual del pedido. El abono sigue pendiente de verificación.'
+      : message.body.slice(0, TURN_MAX_CHARS);
     if (message.authorType === 'BUYER') {
       history.push({ role: 'buyer', text });
       continue;

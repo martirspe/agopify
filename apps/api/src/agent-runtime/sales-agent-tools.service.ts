@@ -16,8 +16,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CommerceSyncService } from '../commerce-integrations/commerce-sync.service';
 import { OrderShipping, OrdersService } from '../orders/orders.service';
-import { orderReference, releaseOrder } from '../orders/settlement';
+import { releaseOrder } from '../orders/settlement';
 import { PaymentsService } from '../payments/payments.service';
+import { MerchantAccountsService } from '../payments/merchant-accounts.service';
+import type { ManualPaymentInstructions } from '@agopify/contracts';
 import { SalesSearchService } from './sales-search.service';
 import type { ShippingRules } from '../storefront/shipping';
 import { variantOptions } from '../catalog/variant-options';
@@ -459,6 +461,7 @@ export class SalesAgentToolsService {
     @Optional() private readonly payments?: PaymentsService,
     @Optional() private readonly semantic?: SalesSearchService,
     @Optional() private readonly commerceSync?: CommerceSyncService,
+    @Optional() private readonly accounts?: MerchantAccountsService,
   ) {}
 
   /**
@@ -469,6 +472,30 @@ export class SalesAgentToolsService {
     if (!this.payments) return true;
     const status = await this.payments.providerStatus(tenantId);
     return status.provider !== 'none';
+  }
+
+  private async manualCheckout(tenantId: string) {
+    const methods = await this.accounts?.manualMethods(tenantId);
+    if (!methods?.length) return [];
+    const provider = await this.payments?.providerStatus(tenantId);
+    if (provider?.provider === 'mercadopago') return [];
+    return methods.flatMap((method) => {
+      switch (method.kind) {
+        case 'yape_qr':
+          return method.qrImage ? [{ label: 'Yape', method }] : [];
+        case 'plin_qr':
+          return method.qrImage ? [{ label: 'Plin', method }] : [];
+        case 'bank_transfer':
+          return method.bankAccounts?.some((account) => account.account || account.cci)
+            ? [{ label: 'transferencia bancaria', method }] : [];
+        default:
+          return [];
+      }
+    });
+  }
+
+  async supportsChatPaymentQr(tenantId: string, channelId?: string | null): Promise<boolean> {
+    return (await this.channelKind(tenantId, channelId)) === ProductChannelKind.WHATSAPP;
   }
 
   extractProductRefs(text: string): ProductRef[] {
@@ -610,7 +637,7 @@ export class SalesAgentToolsService {
       (!order.expiresAt || order.expiresAt.getTime() > Date.now()) &&
       payment?.status === 'PENDING';
     return {
-      id: order.id, status: order.status, orderRef: orderReference(order),
+      id: order.id, status: order.status, orderRef: order.code,
       checkoutUrl: canPay ? payment.checkoutUrl ?? undefined : undefined,
       totalLabel: moneyLabel(order.currency, order.totalCents),
       items: order.items,
@@ -1276,6 +1303,8 @@ export class SalesAgentToolsService {
     replayed?: boolean;
     externalCatalogUnverified?: boolean;
     externalCatalogPriceUpdated?: boolean;
+    manualPaymentLabels?: string[];
+    manualPaymentInstructions?: ManualPaymentInstructions[];
     externalCatalogQuantityOffer?: {
       quantities: number[];
       verifiedProductIds: string[];
@@ -1330,8 +1359,11 @@ export class SalesAgentToolsService {
         : undefined;
 
     if (params.mode === 'playground' || params.mode === 'shadow') {
+      const manualPaymentLabels = params.createPaymentLink && currency === 'PEN' && totalCents > 0
+        ? (await this.manualCheckout(params.tenantId)).map(({ label }) => label)
+        : [];
       const fakeOrderId = `pg_order_${(orderDraftHash ?? lines[0].product.handle).slice(0, 16)}`;
-      const fakeUrl = params.createPaymentLink
+      const fakeUrl = params.createPaymentLink && !manualPaymentLabels.length
         ? `https://playground.local/checkout/${fakeOrderId}`
         : undefined;
       const traces: AgentToolTrace[] = [
@@ -1348,7 +1380,7 @@ export class SalesAgentToolsService {
           },
         },
       ];
-      if (params.createPaymentLink) {
+      if (fakeUrl) {
         traces.push({
           name: 'create_payment_link',
           status: 'ok',
@@ -1362,6 +1394,7 @@ export class SalesAgentToolsService {
         checkoutUrl: fakeUrl,
         orderDraftHash,
         dryRun: true,
+        ...(manualPaymentLabels.length ? { manualPaymentLabels } : {}),
       };
     }
 
@@ -1537,7 +1570,11 @@ export class SalesAgentToolsService {
           };
         }
       }
-      const paymentsReady = params.createPaymentLink
+      const manualCheckout = params.createPaymentLink && currency === 'PEN' && totalCents > 0
+        ? await this.manualCheckout(params.tenantId)
+        : [];
+      const manualPaymentLabels = manualCheckout.map(({ label }) => label);
+      const paymentsReady = params.createPaymentLink && !manualPaymentLabels.length
         ? await this.canCreatePaymentLink(params.tenantId)
         : false;
       const createPaymentLink = params.createPaymentLink && paymentsReady;
@@ -1566,7 +1603,7 @@ export class SalesAgentToolsService {
       const payment = order.payments?.[0];
       const checkoutUrl = payment?.checkoutUrl ?? undefined;
       const paymentLinkUnavailable =
-        params.createPaymentLink && !checkoutUrl;
+        params.createPaymentLink && !checkoutUrl && !manualPaymentLabels.length;
       const traces: AgentToolTrace[] = [
         {
           name: 'create_order',
@@ -1585,7 +1622,7 @@ export class SalesAgentToolsService {
         },
       ];
 
-      if (params.createPaymentLink) {
+      if (params.createPaymentLink && !manualPaymentLabels.length) {
         traces.push({
           name: 'create_payment_link',
           status: checkoutUrl ? 'ok' : 'error',
@@ -1613,11 +1650,16 @@ export class SalesAgentToolsService {
       return {
         traces,
         orderId: order.id,
-        orderRef: orderReference(order),
+        orderRef: order.code,
         checkoutUrl,
         orderDraftHash,
         dryRun: false,
         replayed,
+        ...(!checkoutUrl && manualPaymentLabels.length &&
+          (order.status === 'DRAFT' || order.status === 'PENDING_PAYMENT') ? {
+          manualPaymentLabels,
+          manualPaymentInstructions: manualCheckout.map(({ method }) => method),
+        } : {}),
         ...(paymentLinkUnavailable ? { paymentLinkUnavailable: true } : {}),
       };
     } catch (error) {

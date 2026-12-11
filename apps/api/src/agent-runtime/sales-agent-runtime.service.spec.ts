@@ -199,6 +199,73 @@ describe('sales agent buyer replies', () => {
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Bolsa de lona', 'Bolsa', 'la bolsa'],
+    ['Termo de acero', 'Termos', 'el termo'],
+  ])('advances from a category alias to manual checkout for %s', async (name, category, alias) => {
+    const item = { ...product, name, categories: [category], basePriceCents: 2990 };
+    jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([item]);
+    jest.spyOn(tools, 'catalogOverview').mockResolvedValue({
+      total: 1, storeUrl: null, categories: [{ label: category, names: [category], count: 1 }],
+    });
+    jest.spyOn(tools, 'browseProducts').mockResolvedValue({ products: [item], remaining: 0 });
+    jest.spyOn(tools, 'createOrderWithOptionalLink').mockResolvedValue({
+      traces: [], dryRun: true, orderId: 'pg_order_manual',
+      manualPaymentLabels: ['Yape', 'transferencia bancaria'],
+    });
+    let state = initialSalesState();
+    let turns: ConversationTurn[] = [];
+    const send = async (text: string) => {
+      const result = await runtime.generateReply({
+        tenantId: 'tenant-1', mode: 'playground', inboundText: text, history: turns, salesState: state,
+      });
+      state = result.salesState!;
+      turns = [...turns, { role: 'buyer', text }, ...buildAgentContext([
+        { authorType: 'SALES_AGENT', body: result.replyText, metadata: { tools: result.tools } },
+      ]).history];
+      return result;
+    };
+    await send('Hola');
+    expect((await send('Qué venden')).replyText).toContain(name);
+    const selection = await send(`Quiero ${alias}`);
+    expect(selection.replyText).toContain('¿Cuántas unidades');
+    expect(selection.replyText).not.toContain('Estas son algunas opciones');
+    expect((await send('3')).replyText).toContain('distrito');
+    const reply = await send('SJL');
+    expect(reply.replyText).toMatch(/Pedido de prueba.*No hagas ningún pago/);
+    expect(reply.replyText).toContain(`3 × ${name}`);
+    expect(reply.replyText).toContain('Yape o transferencia bancaria');
+    expect(reply.replyText).toContain('San Juan de Lurigancho');
+    expect(reply.checkoutUrl).toBeUndefined();
+    expect((await send('Pásame el link')).checkoutUrl).toBeUndefined();
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('attaches the configured QR and account after quoting a real order', async () => {
+    const state = initialSalesState();
+    state.stage = 'CHECKOUT';
+    state.selectedProduct = { productId: product.id };
+    state.pendingLines = [{ productId: product.id, variantId: null, quantity: 3 }];
+    state.missingInformation = ['destination'];
+    jest.spyOn(tools, 'supportsChatPaymentQr').mockResolvedValue(true);
+    jest.spyOn(tools, 'createOrderWithOptionalLink').mockResolvedValue({
+      traces: [], dryRun: false, orderId: 'order-manual',
+      manualPaymentLabels: ['Yape', 'transferencia bancaria'],
+      manualPaymentInstructions: [
+        { kind: 'yape_qr', holder: 'Tienda de prueba', qrImage: 'data:image/png;base64,fixture' },
+        { kind: 'bank_transfer', bankAccounts: [{ holder: 'Tienda de prueba', bank: 'Banco de prueba', account: '000000', destinationId: 'fixture' }] },
+      ],
+    });
+    const reply = await runtime.generateReply({ tenantId: 'tenant-1', inboundText: 'SJL', salesState: state });
+    expect(reply.replyText).toContain('Cuenta: 000000');
+    expect(reply.replyText).toContain('comprobante');
+    expect(reply.checkoutUrl).toBeUndefined();
+    expect(reply.images).toEqual([expect.objectContaining({ paymentQr: true, caption: expect.stringContaining('QR de Yape') })]);
+    expect(reply.escalate).toBe(true);
+    const { history } = buildAgentContext([{ authorType: 'SALES_AGENT', body: reply.replyText, metadata: { tools: reply.tools } }]);
+    expect(history[0].text).not.toContain('000000');
+  });
+
   it.each(['Café Cajamarca', 'Lámpara de mesa'])(
     'keeps the destination and quantity for %s when shipping is unconfigured',
     async (name) => {

@@ -1,6 +1,6 @@
 import { DsNotifyDirective, DsLinkComponent, DsPageFrameComponent, DsSaveBarComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -43,6 +43,7 @@ export class PaymentsPage {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly view = signal<PaymentAccountView | null>(null);
+  readonly manualSettings = viewChild(ManualPaymentSettingsComponent);
 
   readonly form = this.fb.nonNullable.group({
     liveMode: [false],

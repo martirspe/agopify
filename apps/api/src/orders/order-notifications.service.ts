@@ -4,7 +4,6 @@ import { ChannelMessengerService } from '../channels/channel-messenger.service';
 import { InboxEventsService } from '../conversations/inbox-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DigitalAccess, digitalAccessOf } from './digital-access';
-import { orderReference } from './settlement';
 
 /** Meta only allows free-form messages within 24 hours of the buyer's last message. */
 const MESSAGING_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -12,14 +11,14 @@ const MESSAGING_WINDOW_MS = 24 * 60 * 60 * 1000;
 export function paymentConfirmationText(
   order: {
     id: string;
-    code: string | null;
+    code: string;
     totalCents: number;
     currency: string;
   },
   access: DigitalAccess[] = [],
 ): string {
   const total = `${order.currency} ${(order.totalCents / 100).toFixed(2)}`;
-  const text = `¡Recibimos tu pago de ${total}! Tu pedido ${orderReference(order)} quedó confirmado. Gracias por tu compra.`;
+  const text = `¡Recibimos tu pago de ${total}! Tu pedido #${order.code} quedó confirmado. Gracias por tu compra.`;
   const lines = access.map((item) =>
     [
       `• ${item.title}: ${item.url ?? 'te enviaremos el acceso por aquí.'}`,

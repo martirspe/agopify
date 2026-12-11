@@ -21,10 +21,6 @@
     (back)="cancel()"
   >
     <div dsPageActions>
-      @if (!loading() && !loadFailed() && active()) {
-        <ds-button type="button" variant="secondary" class="console-cta-icon console-header-action-icon-mobile" label="Ayuda sobre descuentos"
-          (click)="helpOpen.set(true)"><ds-icon name="circleHelp" [size]="1" /></ds-button>
-      }
       @if (editing() === null && !loading() && !loadFailed() && active() && coupons().length) {
         <ds-button [disabled]="!!busyId()" (click)="openCreatePicker()">Crear descuento</ds-button>
       }
@@ -34,20 +30,6 @@
 
   @if (!loadFailed() && errorMessage(); as error) { <ng-container [dsNotify]="error" dsNotifyTone="error" /> }
   @if (successMessage(); as success) { <ng-container [dsNotify]="success" dsNotifyTone="success" /> }
-
-  @if (helpOpen()) {
-    <dialog dsModal class="tw:modal-frame" aria-labelledby="discount-help-title" (dsModalClose)="helpOpen.set(false)">
-      <section class="ds-dialog-surface ds-dialog-surface--padded tw:grid tw:w-full tw:max-w-lg tw:min-w-0 tw:gap-4">
-        <h2 id="discount-help-title" class="tw:m-0 tw:text-detail tw:font-semibold">Cómo se aplican los descuentos</h2>
-        <ul class="tw:m-0 tw:grid tw:gap-2 tw:ps-5 tw:text-body tw:text-muted">
-          <li><strong class="tw:text-foreground">Con código.</strong> El cliente lo ingresa durante el pago.</li>
-          <li><strong class="tw:text-foreground">Automático.</strong> Se evalúa cuando el pedido no tiene un código.</li>
-          <li>El pedido debe cumplir todas las condiciones del descuento.</li>
-        </ul>
-        <ds-button type="button" variant="secondary" class="tw:justify-self-end" (click)="helpOpen.set(false)">Cerrar</ds-button>
-      </section>
-    </dialog>
-  }
 
   @if (selectingType()) {
     <dialog dsModal class="ds-dialog-surface ds-dialog-surface--native discount-picker" aria-labelledby="discount-picker-title" (dsModalClose)="selectingType.set(false)">
@@ -196,7 +178,7 @@
           @let st = status(coupon);
           <li class="tw:console-index-row tw:border-0 tw:border-t tw:border-solid tw:border-divider discount-row">
             <div class="discount-row__icon"><ds-icon [name]="coupon.kind === 'FREE_SHIPPING' ? 'truck' : coupon.kind === 'BUY_X_GET_Y' ? 'package' : 'ticketPercent'" /></div>
-            <div class="discount-row__main"><div class="discount-row__title"><strong>{{ coupon.label }}</strong><span class="tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted" [class.tw:bg-success/10]="st.ok" [class.tw:text-success-text]="st.ok">{{ st.label }}</span></div><span class="discount-row__meta">{{ summary(coupon) }} · {{ coupon.method === 'CODE' ? 'Código: ' + coupon.code : 'Automático' }}</span>@if (campaignLink(coupon); as link) {<button type="button" class="inline-link" (click)="copyLink(coupon)">{{ copiedCode() === coupon.code ? 'Enlace copiado' : 'Copiar enlace de campaña' }}</button>}</div>
+            <div class="discount-row__main"><div class="discount-row__title"><strong>{{ coupon.label }}</strong><span class="tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:text-muted" [class.tw:bg-success-bg]="st.ok" [class.tw:text-success-text]="st.ok">{{ st.label }}</span></div><span class="discount-row__meta">{{ summary(coupon) }} · {{ coupon.method === 'CODE' ? 'Código: ' + coupon.code : 'Automático' }}</span>@if (campaignLink(coupon); as link) {<button type="button" class="inline-link" (click)="copyLink(coupon)">{{ copiedCode() === coupon.code ? 'Enlace copiado' : 'Copiar enlace de campaña' }}</button>}</div>
             <dl class="discount-row__stats"><div><dt>Usos</dt><dd>{{ coupon.usedCount }}{{ coupon.usageLimit !== null ? ' / ' + coupon.usageLimit : '' }}</dd></div><div><dt>Otorgado</dt><dd>{{ formatSoles(coupon.discountGivenCents) }}</dd></div></dl>
             <div class="discount-row__actions"><ds-button [disabled]="!!busyId()" variant="secondary" (click)="startEdit(coupon)">Editar</ds-button><ds-button variant="ghost" [disabled]="!!busyId()" (click)="toggleActive(coupon)">{{ busyId() === coupon.id ? 'Procesando…' : coupon.isActive ? 'Pausar' : 'Activar' }}</ds-button>@if (coupon.usedCount === 0) {<ds-button class="console-cta-icon" variant="danger-icon" [disabled]="!!busyId()" (click)="remove(coupon)" [label]="'Eliminar descuento ' + coupon.label"><ds-icon name="trash" [size]="1" /></ds-button>}</div>
           </li>

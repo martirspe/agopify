@@ -1,5 +1,6 @@
 import {
   DsQuantityComponent, DsNotifyDirective, DsToastComponent,
+  DsBannerComponent,
   DsButtonComponent,
   DsCheckboxComponent,
   DsEmptyStateComponent,
@@ -63,6 +64,7 @@ const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
     RouterLink,
     ChatComposerInputDirective,
     ChatVoiceButton,
+    DsBannerComponent,
     DsButtonComponent,
     DsCheckboxComponent,
     DsEmptyStateComponent,

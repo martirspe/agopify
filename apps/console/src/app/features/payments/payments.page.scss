@@ -41,7 +41,7 @@
 }
 
 .mode__option:has(input:checked) {
-  border-color: var(--ds-color-primary, #5b8cff);
+  border-color: var(--ds-color-primary);
 }
 
 .steps {

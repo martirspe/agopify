@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { storefrontProductWhere } from '../catalog/product-visibility';
 import { variantOptions } from '../catalog/variant-options';
 import {
@@ -55,7 +55,6 @@ import { liveBusinessEvent, liveReservationId, lockLiveReservation, releasePendi
 const RESERVATION_MS = 15 * 60_000;
 const MANUAL_REVIEW_MS = 60 * 60_000;
 const EXPIRY_SWEEP_MS = 60_000;
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 type FullOrder = Order & { items: OrderItem[] };
 
@@ -245,195 +244,191 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
       where: { tenantId: access.tenantId },
     });
 
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const order = await this.prisma.$transaction(
-          async (tx) => {
-            const reservationId = dto.liveReservationToken ? liveReservationId(this.config.getOrThrow<string>('JWT_ACCESS_SECRET'), access.tenantId, dto.liveReservationToken) : null;
-            if (dto.liveReservationToken && !reservationId) throw new ConflictException('La reserva LIVE venció o no corresponde a esta tienda.');
-            if (reservationId && !(await isIntegrationActive(this.prisma, access.tenantId, 'tiktok_live'))) throw new ForbiddenException('Las compras LIVE están pausadas en esta tienda.');
-            const live = reservationId ? await lockLiveReservation(tx, access.tenantId, reservationId) : null;
-            if (live?.status === 'CHECKED_OUT' && live.orderId) {
-              const existing = await tx.order.findFirst({ where: { id: live.orderId, tenantId: access.tenantId }, include: { items: true } });
-              if (existing?.checkoutKey === dto.checkoutKey && existing.requestHash === requestHash) return existing;
-              throw new ConflictException('Esta reserva ya tiene un pedido. Abre el pedido para continuar.');
-            }
-            if (live && (live.status !== 'PENDING' || live.expiresAt <= new Date())) throw new ConflictException('Esta reserva LIVE ya no está disponible.');
-            if (live && (dto.couponCode || dto.recoveryToken)) throw new BadRequestException('El precio LIVE no se combina con cupones ni carritos de recuperación.');
-            const lines = await this.resolveLines(
-              tx,
-              access.tenantId,
-              dto.items,
-            );
-            const snapshot = live ? reservedLine(live.line) : null;
-            if (snapshot) {
-              const line = lines[0];
-              if (lines.length !== 1 || !line || line.productId !== snapshot.productId || line.variantId !== snapshot.variantId || line.quantity !== snapshot.quantity || !line.ships) throw new ConflictException('El carrito debe coincidir con el producto y las unidades de la reserva LIVE.');
-              line.unitCents = snapshot.unitCents;
-              line.totalCents = snapshot.totalCents;
-              line.title = snapshot.title;
-              line.coupon.unitCents = snapshot.unitCents;
-            }
-            const subtotalCents = lines.reduce(
-              (sum, line) => sum + line.totalCents,
-              0,
-            );
-            const coupon = dto.couponCode?.trim()
-              ? await this.coupons.quote(
-                  tx,
-                  access.tenantId,
-                  {
-                    code: dto.couponCode,
-                    lines: lines.map((l) => l.coupon),
-                    email,
-                  },
-                  { lock: true },
-                )
-              : await this.coupons.automaticQuote(
-                  tx,
-                  access.tenantId,
-                  { lines: lines.map((l) => l.coupon), email },
-                  { lock: true },
-                );
-            const shipsGoods = lines.some((line) => line.ships);
-            const hasServices = lines.some((line) => line.isService);
-            if (coupon?.freeShipping) {
-              if (!shipsGoods)
-                throw new BadRequestException(SERVICES_FREE_SHIPPING);
-              assertFreeShippingCoupon(
-                storefront.freeShippingFromCents,
-                dto.delivery?.mode,
-                subtotalCents,
-              );
-            }
-            const discountCents = coupon?.discountCents ?? 0;
-            let delivery: DeliveryRecord | null = null;
-            let shippingCents = 0;
-            if (shipsGoods) {
-              if (!dto.delivery)
-                throw new BadRequestException('Elige una forma de entrega.');
-              const shipping = quoteShipping(
-                storefront,
-                dto.delivery.mode,
-                subtotalCents - discountCents,
-                coupon?.freeShipping ?? false,
-                place?.code,
-              );
-              if (!shipping) {
-                throw new BadRequestException(
-                  'Elige una forma de entrega disponible.',
-                );
-              }
-              const pickup = shipping.mode === 'PICKUP';
-              shippingCents = shipping.cents;
-              delivery = {
-                mode: shipping.mode,
-                label: shipping.label,
-                address: pickup ? null : (dto.delivery.address?.trim() ?? null),
-                ubigeo: place?.code ?? null,
-                district: place?.district ?? null,
-                province: place?.province ?? null,
-                department: place?.department ?? null,
-                reference: dto.delivery.reference?.trim() || null,
-                eta: pickup
-                  ? storefront.pickupAddress
-                  : 'Tarifa referencial: la cobertura se coordina antes del despacho.',
-                free: shipping.free,
-              };
-            }
-            const stocked = await withAllocations(tx, snapshot ? lines.map((line) => ({ ...line, allocations: snapshot.allocations })) : lines);
-            if (!live) await reserveStock(tx, stocked);
-            const order = await tx.order.create({
-              data: {
-                tenantId: access.tenantId,
-                channel: live ? 'TIKTOK_LIVE' : 'WEB',
-                conversationId: live?.conversationId ?? null,
-                status: 'PENDING_PAYMENT',
-                code: this.newCode(),
-                currency: 'PEN',
-                subtotalCents,
-                discountCents,
-                shippingCents,
-                totalCents: subtotalCents - discountCents + shippingCents,
-                couponCode:
-                  coupon?.coupon.method === 'CODE' ? coupon.coupon.code : null,
-                customerName: dto.customer.name.trim(),
-                customerEmail: email,
-                customerPhone: dto.customer.phone,
-                customerDocument: dto.customer.document ?? null,
-                delivery: delivery ?? Prisma.DbNull,
-                serviceNote: hasServices
-                  ? dto.serviceNote?.trim() || null
-                  : null,
-                checkoutKey: dto.checkoutKey,
-                requestHash,
-                publicToken: randomBytes(24).toString('base64url'),
-                stockState: 'held',
-                expiresAt: live?.expiresAt ?? new Date(Date.now() + RESERVATION_MS),
-                items: {
-                  create: stocked.map((line) => ({
-                    productId: line.productId,
-                    fulfillment: line.fulfillment,
-                    variantId: line.variantId,
-                    title: line.title,
-                    handle: line.handle,
-                    quantity: line.quantity,
-                    unitCents: line.unitCents,
-                    totalCents: line.totalCents,
-                    ...(line.allocations
-                      ? { allocations: line.allocations }
-                      : {}),
-                  })),
-                },
-                ...(coupon
-                  ? {
-                      redemption: {
-                        create: {
-                          couponId: coupon.coupon.id,
-                          customerKey:
-                            coupon.customerKey ?? couponCustomerKey(email),
-                          discountCents,
-                        },
-                      },
-                    }
-                  : {}),
-              },
-              include: { items: true },
-            });
-            if (live) {
-              await tx.liveReservation.updateMany({ where: { id: live.id, tenantId: access.tenantId, status: 'PENDING' }, data: { status: 'CHECKED_OUT', orderId: order.id } });
-              await liveBusinessEvent(tx, live, 'live_checkout_created');
-            }
-            if (dto.recoveryToken) {
-              const cartId = recoveryId(this.config.getOrThrow<string>('JWT_ACCESS_SECRET'), access.tenantId, dto.recoveryToken);
-              if (!cartId) throw new BadRequestException('El enlace de recuperación venció. Vuelve al carrito para continuar.');
-              await tx.recoveryCart.updateMany({ where: { id: cartId, tenantId: access.tenantId, orderId: null, revokedAt: null }, data: { orderId: order.id, email: null, phone: null, emailConsentAt: null, whatsappConsentAt: null } });
-              await tx.recoveryDelivery.updateMany({ where: { cartId, tenantId: access.tenantId, status: 'PENDING' }, data: { status: 'CANCELLED' } });
-            }
-            return order;
-          },
-          { timeout: 15_000 },
-        );
-        return this.view(order);
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002'
-        ) {
-          const rawTarget = error.meta?.target;
-          const target = typeof rawTarget === 'string' ? rawTarget : Array.isArray(rawTarget) ? rawTarget.filter((value): value is string => typeof value === 'string').join(',') : '';
-          if (target.includes('checkoutKey')) {
-            const raced = await this.findReplay(
-              access.tenantId,
-              dto.checkoutKey,
-              requestHash,
-            );
-            if (raced) return this.view(raced);
+    try {
+      const order = await this.prisma.$transaction(
+        async (tx) => {
+          const reservationId = dto.liveReservationToken ? liveReservationId(this.config.getOrThrow<string>('JWT_ACCESS_SECRET'), access.tenantId, dto.liveReservationToken) : null;
+          if (dto.liveReservationToken && !reservationId) throw new ConflictException('La reserva LIVE venció o no corresponde a esta tienda.');
+          if (reservationId && !(await isIntegrationActive(this.prisma, access.tenantId, 'tiktok_live'))) throw new ForbiddenException('Las compras LIVE están pausadas en esta tienda.');
+          const live = reservationId ? await lockLiveReservation(tx, access.tenantId, reservationId) : null;
+          if (live?.status === 'CHECKED_OUT' && live.orderId) {
+            const existing = await tx.order.findFirst({ where: { id: live.orderId, tenantId: access.tenantId }, include: { items: true } });
+            if (existing?.checkoutKey === dto.checkoutKey && existing.requestHash === requestHash) return existing;
+            throw new ConflictException('Esta reserva ya tiene un pedido. Abre el pedido para continuar.');
           }
-          if (target.includes('code') && attempt < 3) continue;
+          if (live && (live.status !== 'PENDING' || live.expiresAt <= new Date())) throw new ConflictException('Esta reserva LIVE ya no está disponible.');
+          if (live && (dto.couponCode || dto.recoveryToken)) throw new BadRequestException('El precio LIVE no se combina con cupones ni carritos de recuperación.');
+          const lines = await this.resolveLines(
+            tx,
+            access.tenantId,
+            dto.items,
+          );
+          const snapshot = live ? reservedLine(live.line) : null;
+          if (snapshot) {
+            const line = lines[0];
+            if (lines.length !== 1 || !line || line.productId !== snapshot.productId || line.variantId !== snapshot.variantId || line.quantity !== snapshot.quantity || !line.ships) throw new ConflictException('El carrito debe coincidir con el producto y las unidades de la reserva LIVE.');
+            line.unitCents = snapshot.unitCents;
+            line.totalCents = snapshot.totalCents;
+            line.title = snapshot.title;
+            line.coupon.unitCents = snapshot.unitCents;
+          }
+          const subtotalCents = lines.reduce(
+            (sum, line) => sum + line.totalCents,
+            0,
+          );
+          const coupon = dto.couponCode?.trim()
+            ? await this.coupons.quote(
+                tx,
+                access.tenantId,
+                {
+                  code: dto.couponCode,
+                  lines: lines.map((l) => l.coupon),
+                  email,
+                },
+                { lock: true },
+              )
+            : await this.coupons.automaticQuote(
+                tx,
+                access.tenantId,
+                { lines: lines.map((l) => l.coupon), email },
+                { lock: true },
+              );
+          const shipsGoods = lines.some((line) => line.ships);
+          const hasServices = lines.some((line) => line.isService);
+          if (coupon?.freeShipping) {
+            if (!shipsGoods)
+              throw new BadRequestException(SERVICES_FREE_SHIPPING);
+            assertFreeShippingCoupon(
+              storefront.freeShippingFromCents,
+              dto.delivery?.mode,
+              subtotalCents,
+            );
+          }
+          const discountCents = coupon?.discountCents ?? 0;
+          let delivery: DeliveryRecord | null = null;
+          let shippingCents = 0;
+          if (shipsGoods) {
+            if (!dto.delivery)
+              throw new BadRequestException('Elige una forma de entrega.');
+            const shipping = quoteShipping(
+              storefront,
+              dto.delivery.mode,
+              subtotalCents - discountCents,
+              coupon?.freeShipping ?? false,
+              place?.code,
+            );
+            if (!shipping) {
+              throw new BadRequestException(
+                'Elige una forma de entrega disponible.',
+              );
+            }
+            const pickup = shipping.mode === 'PICKUP';
+            shippingCents = shipping.cents;
+            delivery = {
+              mode: shipping.mode,
+              label: shipping.label,
+              address: pickup ? null : (dto.delivery.address?.trim() ?? null),
+              ubigeo: place?.code ?? null,
+              district: place?.district ?? null,
+              province: place?.province ?? null,
+              department: place?.department ?? null,
+              reference: dto.delivery.reference?.trim() || null,
+              eta: pickup
+                ? storefront.pickupAddress
+                : 'Tarifa referencial: la cobertura se coordina antes del despacho.',
+              free: shipping.free,
+            };
+          }
+          const stocked = await withAllocations(tx, snapshot ? lines.map((line) => ({ ...line, allocations: snapshot.allocations })) : lines);
+          if (!live) await reserveStock(tx, stocked);
+          const order = await tx.order.create({
+            data: {
+              tenantId: access.tenantId,
+              channel: live ? 'TIKTOK_LIVE' : 'WEB',
+              conversationId: live?.conversationId ?? null,
+              status: 'PENDING_PAYMENT',
+              currency: 'PEN',
+              subtotalCents,
+              discountCents,
+              shippingCents,
+              totalCents: subtotalCents - discountCents + shippingCents,
+              couponCode:
+                coupon?.coupon.method === 'CODE' ? coupon.coupon.code : null,
+              customerName: dto.customer.name.trim(),
+              customerEmail: email,
+              customerPhone: dto.customer.phone,
+              customerDocument: dto.customer.document ?? null,
+              delivery: delivery ?? Prisma.DbNull,
+              serviceNote: hasServices
+                ? dto.serviceNote?.trim() || null
+                : null,
+              checkoutKey: dto.checkoutKey,
+              requestHash,
+              publicToken: randomBytes(24).toString('base64url'),
+              stockState: 'held',
+              expiresAt: live?.expiresAt ?? new Date(Date.now() + RESERVATION_MS),
+              items: {
+                create: stocked.map((line) => ({
+                  productId: line.productId,
+                  fulfillment: line.fulfillment,
+                  variantId: line.variantId,
+                  title: line.title,
+                  handle: line.handle,
+                  quantity: line.quantity,
+                  unitCents: line.unitCents,
+                  totalCents: line.totalCents,
+                  ...(line.allocations
+                    ? { allocations: line.allocations }
+                    : {}),
+                })),
+              },
+              ...(coupon
+                ? {
+                    redemption: {
+                      create: {
+                        couponId: coupon.coupon.id,
+                        customerKey:
+                          coupon.customerKey ?? couponCustomerKey(email),
+                        discountCents,
+                      },
+                    },
+                  }
+                : {}),
+            },
+            include: { items: true },
+          });
+          if (live) {
+            await tx.liveReservation.updateMany({ where: { id: live.id, tenantId: access.tenantId, status: 'PENDING' }, data: { status: 'CHECKED_OUT', orderId: order.id } });
+            await liveBusinessEvent(tx, live, 'live_checkout_created');
+          }
+          if (dto.recoveryToken) {
+            const cartId = recoveryId(this.config.getOrThrow<string>('JWT_ACCESS_SECRET'), access.tenantId, dto.recoveryToken);
+            if (!cartId) throw new BadRequestException('El enlace de recuperación venció. Vuelve al carrito para continuar.');
+            await tx.recoveryCart.updateMany({ where: { id: cartId, tenantId: access.tenantId, orderId: null, revokedAt: null }, data: { orderId: order.id, email: null, phone: null, emailConsentAt: null, whatsappConsentAt: null } });
+            await tx.recoveryDelivery.updateMany({ where: { cartId, tenantId: access.tenantId, status: 'PENDING' }, data: { status: 'CANCELLED' } });
+          }
+          return order;
+        },
+        { timeout: 15_000 },
+      );
+      return this.view(order);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const rawTarget = error.meta?.target;
+        const target = typeof rawTarget === 'string' ? rawTarget : Array.isArray(rawTarget) ? rawTarget.filter((value): value is string => typeof value === 'string').join(',') : '';
+        if (target.includes('checkoutKey')) {
+          const raced = await this.findReplay(
+            access.tenantId,
+            dto.checkoutKey,
+            requestHash,
+          );
+          if (raced) return this.view(raced);
         }
-        throw error;
       }
+      throw error;
     }
   }
 
@@ -652,7 +647,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
       processing_mode: 'automatic',
       external_reference: order.id,
       total_amount: total,
-      description: `Pedido ${order.code}`,
+      description: `Pedido #${order.code}`,
       payer: {
         email: order.customerEmail,
         ...(dto.identificationType && dto.identificationNumber
@@ -1221,13 +1216,6 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
     return place;
   }
 
-  private newCode(): string {
-    let code = 'P';
-    for (let i = 0; i < 6; i++)
-      code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-    return code;
-  }
-
   private async view(order: FullOrder): Promise<PublicOrder> {
     const { kinds, digitalAccess } = await orderFulfillment(
       this.prisma,
@@ -1255,7 +1243,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
     return {
       ...(manualPaymentMethods.length && { manualPaymentMethods }),
       id: order.id,
-      code: order.code ?? order.id.slice(-6).toUpperCase(),
+      code: order.code,
       token: order.publicToken ?? '',
       status: order.status as PublicOrderStatus,
       paymentState: order.paymentState,

@@ -138,7 +138,7 @@
                 }
               </div>
             </div>
-            <ds-menu #viewMenu class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas" menuId="products-index-sort" mode="panel" align="end" (focusin)="closeFilterPanel()" (click)="closeFilterPanel()">
+            <ds-menu #viewMenu class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas" menuId="products-index-sort" mode="panel" align="end" [focusOnPointerOpen]="false" (focusin)="closeFilterPanel()" (click)="closeFilterPanel()">
               <span dsMenuTrigger class="console-catalog-filter-trigger">
                 <ds-icon name="columns" [size]="1" />
               </span>
@@ -147,7 +147,7 @@
                   <span class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">
                     <ds-icon name="arrowDownUp" [size]="0.95" aria-hidden="true" />Ordenar por
                   </span>
-                  <ds-menu mode="panel" variant="button" align="end" label="Ordenar por" menuId="products-sort-choices" class="console-catalog-view__select">
+                  <ds-menu mode="panel" variant="button" align="end" label="Ordenar por" menuId="products-sort-choices" class="console-catalog-view__select" [focusOnPointerOpen]="false">
                     <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">
                       <span class="tw:min-w-0 tw:truncate" [attr.title]="sortCriterion().label">{{ sortCriterion().label }}</span>
                       <ds-icon class="tw:shrink-0" name="chevronDown" [size]="0.75" />

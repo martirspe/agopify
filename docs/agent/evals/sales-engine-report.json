@@ -2,16 +2,16 @@
   "mode": "deterministic-offline",
   "datasetVersion": "2026.12.03",
   "dataset": "sales-engine",
-  "fixtureCount": 42,
-  "runtimeCases": 39,
+  "fixtureCount": 43,
+  "runtimeCases": 40,
   "integrationCases": 3,
   "metrics": {
     "context_retention": {
-      "samples": 13,
+      "samples": 14,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 39,
+      "samples": 40,
       "value": 0
     },
     "intent_accuracy": {
@@ -23,7 +23,7 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 22,
+      "samples": 23,
       "value": 1
     },
     "inventory_accuracy": {
@@ -31,7 +31,7 @@
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 39,
+      "samples": 40,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -59,7 +59,7 @@
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 4,
+      "samples": 5,
       "value": 1
     },
     "image_accuracy": {
@@ -68,6 +68,16 @@
     }
   },
   "cases": [
+    {
+      "id": "buy-a-presented-product-by-name-prefix",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "checkout_accuracy": 1
+      }
+    },
     {
       "id": "colloquial-catalog-sample",
       "metrics": {

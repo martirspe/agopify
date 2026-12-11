@@ -10,7 +10,6 @@ dialog.playground {
 .playground__panel {
   --playground-gutter: var(--ds-space-6);
   --playground-thread-end-gap: var(--ds-space-8);
-  --playground-canvas: color-mix(in srgb, var(--ds-color-bg) 42%, var(--ds-color-surface));
 
   box-sizing: border-box;
   display: grid;
@@ -20,7 +19,6 @@ dialog.playground {
   min-inline-size: 0;
   overflow: hidden;
   color: var(--ds-color-text-primary);
-  font-size: var(--ds-type-sm);
   animation: playground-enter var(--ds-motion-base) var(--ds-ease-out) both;
 }
 
@@ -43,8 +41,8 @@ dialog.playground {
 }
 
 .playground__avatar {
-  inline-size: var(--ds-touch-target);
-  block-size: var(--ds-touch-target);
+  inline-size: var(--ds-space-8);
+  block-size: var(--ds-space-8);
   background: var(--ds-color-primary);
   color: var(--ds-color-primary-contrast);
 }
@@ -53,26 +51,11 @@ dialog.playground {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 
-  h2 {
-    margin: 0;
-    font: var(--ds-console-weight-bold) var(--ds-console-detail-title-size) / 1.2 var(--ds-font-display);
-    letter-spacing: -0.025em;
-
-    &:focus { outline: none; }
-  }
+  h2:focus { outline: none; }
 }
 
 .playground__mode {
-  display: inline-flex;
-  align-items: center;
   justify-self: start;
-  gap: var(--ds-space-1);
-  margin: 0;
-  padding: var(--ds-space-1) var(--ds-space-2);
-  border-radius: var(--ds-radius-pill);
-  background: var(--ds-color-bg);
-  color: var(--ds-color-text-secondary);
-  font-size: var(--ds-type-caption);
 
   ds-icon { flex: none; }
 }
@@ -91,7 +74,7 @@ dialog.playground {
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-block-end: var(--playground-thread-end-gap);
-  background: var(--playground-canvas);
+  background: var(--ds-color-bg);
   container-type: size;
 
   &:focus-visible {
@@ -115,13 +98,6 @@ dialog.playground {
     align-content: safe center;
   }
 
-  &:has(.playground__welcome-icon--agent) {
-    background: radial-gradient(
-      ellipse at 50% 35%,
-      color-mix(in srgb, var(--ds-color-primary) 15%, transparent),
-      transparent 65%
-    );
-  }
 }
 
 .playground__welcome {
@@ -134,37 +110,21 @@ dialog.playground {
   text-align: center;
   overflow-wrap: anywhere;
 
-  h3 {
-    margin: var(--ds-space-2) 0 0;
-    font: var(--ds-console-weight-bold) var(--ds-console-type-hero) / var(--ds-console-leading-title) var(--ds-font-display);
-    letter-spacing: -0.035em;
-    text-wrap: balance;
-  }
+  h3 { text-wrap: balance; }
 
   p {
     margin: 0;
     max-inline-size: 32ch;
     color: var(--ds-color-text-secondary);
     text-wrap: pretty;
-    line-height: 1.55;
   }
 }
 
 .playground__welcome-icon {
-  inline-size: var(--ds-space-12);
-  block-size: var(--ds-space-12);
+  inline-size: var(--ds-space-10);
+  block-size: var(--ds-space-10);
   border: var(--ds-border-width) solid var(--ds-color-border);
   background: var(--ds-color-surface);
-  box-shadow: var(--ds-shadow-sm);
-}
-
-.playground__welcome-icon--agent {
-  inline-size: calc(var(--ds-space-12) + var(--ds-space-4));
-  block-size: calc(var(--ds-space-12) + var(--ds-space-4));
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-color-primary);
-  color: var(--ds-color-primary-contrast);
-  box-shadow: var(--ds-shadow-sm);
 }
 
 .playground__thread {
@@ -309,13 +269,6 @@ dialog.playground {
   background: var(--ds-color-surface);
 }
 
-.playground__examples h3 {
-  margin: 0 0 var(--ds-space-4);
-  font-size: var(--ds-type-sm);
-  font-weight: var(--ds-console-weight-bold);
-  color: var(--ds-color-text-primary);
-}
-
 .playground__suggestions,
 .playground__activity {
   display: grid;
@@ -363,11 +316,18 @@ dialog.playground {
 
 .playground__composer {
   @include chat.surface;
+  --chat-input-focus-background: transparent;
+  --playground-input-height: var(--ds-console-control-height);
   display: flex;
   align-items: center;
   gap: var(--ds-space-2);
-  padding: var(--ds-space-2);
+  padding: var(--ds-space-1) var(--ds-space-2);
   box-shadow: none;
+
+  &:has(textarea:focus-visible:not([data-pointer-focus])) {
+    outline: calc(2 * var(--ds-border-width)) solid var(--ds-color-focus-ring);
+    outline-offset: var(--ds-border-width);
+  }
 
   ds-button { display: flex; flex: none; }
 
@@ -376,12 +336,12 @@ dialog.playground {
     box-sizing: border-box;
     flex: 1;
     min-inline-size: 0;
-    min-block-size: var(--ds-touch-target);
+    min-block-size: var(--playground-input-height);
     max-block-size: 7rem;
     field-sizing: content;
     resize: none;
     overflow: auto;
-    padding: var(--ds-space-2) var(--ds-space-3);
+    padding: calc((var(--playground-input-height) - var(--ds-space-5)) / 2) var(--ds-space-2);
     border-radius: var(--ds-radius-md);
     color: inherit;
   }
@@ -392,8 +352,6 @@ dialog.playground {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--ds-space-1) var(--ds-space-3);
-  color: var(--ds-color-text-secondary);
-  font-size: var(--ds-type-caption);
 }
 
 .playground__shortcut kbd {
@@ -475,6 +433,7 @@ dialog.playground {
 
 @media (pointer: coarse) {
   .playground__shortcut { display: none; }
+  .playground__composer { --playground-input-height: var(--ds-touch-target); }
 }
 
 @media (max-height: 30rem) {

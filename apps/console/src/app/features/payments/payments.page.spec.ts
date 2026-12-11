@@ -30,7 +30,10 @@ describe('Payment account connection', () => {
     const { page, fixture, api } = await setup({ ...account, connected: true, publicKey: credential });
     page.form.patchValue({ publicKey: '', accessToken: credential, liveMode: true });
     page.form.markAsDirty(); fixture.detectChanges();
-    const discard = Array.from(fixture.nativeElement.querySelectorAll('ds-save-bar button') as NodeListOf<HTMLButtonElement>).find(button => button.textContent?.trim() === 'Descartar');
+    const docks = (fixture.nativeElement as HTMLElement).querySelectorAll('.ds-page-frame__overlay > ds-save-bar');
+    expect(docks).toHaveLength(1);
+    expect(docks[0].querySelector('button[form="payment-form"]')).not.toBeNull();
+    const discard = Array.from(docks[0].querySelectorAll('button')).find(button => button.textContent?.trim() === 'Descartar');
     discard?.click(); fixture.detectChanges();
     expect(page.form.getRawValue()).toEqual({ publicKey: credential, accessToken: '', webhookSecret: '', liveMode: false });
     expect(page.form.pristine).toBe(true);
@@ -100,9 +103,18 @@ describe('Payment account connection', () => {
     settings.addAccount(transfer);
     settings.addAccount(transfer);
     settings.removeAccount(transfer, transfer.bankAccounts[1]);
-    Object.assign(transfer.bankAccounts[0], { bank: 'Banco A', holder: 'Tienda', account: '000001' });
-    Object.assign(transfer.bankAccounts[1], { bank: 'Banco B', holder: 'Tienda', cci: '00000000000000000002' });
-    await settings.save();
+    Object.assign(transfer.bankAccounts[0], { bank: 'Banco A', holder: 'Tienda', account: '000-001' });
+    Object.assign(transfer.bankAccounts[1], { bank: 'Banco B', holder: 'Tienda', cci: '000 000-0000000000-02' });
+    fixture.detectChanges();
+    const dock = (fixture.nativeElement as HTMLElement).querySelector('.ds-page-frame__overlay > ds-save-bar')!;
+    const save = dock.querySelector<HTMLButtonElement>('button[form="manual-payment-form"]')!;
+    save.click();
+    await fixture.whenStable();
+    expect(api.saveManualMethods).not.toHaveBeenCalled();
+    expect(settings.error()).toContain('Cuenta bancaria 2');
+    transfer.bankAccounts[1].cci = '000 000-000000000000-02';
+    save.click();
+    await fixture.whenStable();
     expect(api.saveManualMethods).toHaveBeenCalledWith([{
       kind: 'bank_transfer',
       bankAccounts: [
@@ -110,6 +122,20 @@ describe('Payment account connection', () => {
         { bank: 'Banco B', holder: 'Tienda', cci: '00000000000000000002' },
       ],
     }]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeNull();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const bank = root.querySelector<HTMLInputElement>('.bank-account__fields input')!;
+    bank.value = 'Cambio sin guardar';
+    bank.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('ds-save-bar button[type="button"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root.querySelector<HTMLInputElement>('.bank-account__fields input')!.value).toBe('Banco A');
+    expect(root.querySelector('ds-save-bar')).toBeNull();
+    expect(api.saveManualMethods).toHaveBeenCalledTimes(1);
   });
 
   it('describes a connected test account without promising real payments', async () => {

@@ -194,7 +194,9 @@ function buildRuntime(catalog, fixture) {
   tools.createOrderWithOptionalLink = async () => ({
     traces: [{ name: 'create_order', status: 'ok', summary: 'fixture' }],
     orderId: 'order-training',
-    checkoutUrl: 'https://example.test/pay',
+    ...(fixture.manualPaymentLabels
+      ? { manualPaymentLabels: fixture.manualPaymentLabels }
+      : { checkoutUrl: 'https://example.test/pay' }),
     dryRun: true,
   });
   tools.listActivePublishedDiscounts = async () => ({

@@ -530,16 +530,6 @@
   max-height: 45%;
   overflow: auto;
   overscroll-behavior: contain;
-  background: color-mix(in srgb, var(--ds-color-warning) 8%, var(--ds-color-surface));
-}
-
-.window-notice summary {
-  min-height: var(--ds-console-control-height);
-  align-content: center;
-  color: var(--ds-color-warning-text);
-  font-size: var(--ds-console-type-sm);
-  font-weight: var(--ds-console-weight-bold);
-  cursor: pointer;
 }
 
 .window-notice p,

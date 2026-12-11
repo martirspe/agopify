@@ -1,22 +1,29 @@
-import { DsCatalogIndexThumbnailComponent, DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsToastService } from '@agopify/ui';
+import { DsCatalogIndexThumbnailComponent, DsQuantityComponent, DsNotifyDirective, DsToastService } from '@agopify/ui';
 import { DsCheckboxComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent } from '@agopify/ui';
 import {
+  DsCatalogIndexComponent, DsCatalogIndexControlsComponent, DsCatalogIndexQueryDirective,
+  DsCatalogIndexSearchComponent, DsCatalogIndexSelectorComponent,
+  DsCatalogIndexToolbarComponent, DsCatalogFilterPanelComponent, DsCatalogFilterChipsComponent,
+} from '@agopify/ui';
+import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith } from 'rxjs';
-import { DsButtonComponent } from '@agopify/ui';
+import { DsButtonComponent, DsLinkComponent } from '@agopify/ui';
 import { DsEmptyStateComponent } from '@agopify/ui';
 import { DsIconComponent } from '@agopify/ui';
 import { DsPageHeaderComponent } from '@agopify/ui';
@@ -30,11 +37,17 @@ import {
 } from '../../core/api/orders-api.service';
 import { AuthApiService } from '../../core/auth/auth-api.service';
 import { TenantsApiService } from '../../core/api/tenants-api.service';
-import { readOrderList } from './order-list';
+import { CatalogColumnControlsComponent } from '../../shared/catalog-column-controls.component';
+import {
+  ORDER_COLUMNS, ORDER_FACETS, ORDER_FACET_KEYS, orderCsv, readOrderFacets, readOrderList,
+  type OrderColumn, type OrderFacet, type OrderFacets,
+} from './order-list';
 
-type ViewMode = 'table' | 'kanban';
+type OrderAction = { status: OrderStatus; label: string };
+
 type TabMode = 'new' | 'all';
-type PickerFilter = 'categories' | 'tags' | 'vendor';
+type PickerFilter = 'categories' | 'collections' | 'status' | 'kind' | 'tags' | 'vendor';
+type PickerSearchScope = 'all' | 'name' | 'id' | 'sku' | 'variantId' | 'variantTitle';
 type OrderContact = { name: string; phone: string };
 const ORDER_PRICE_PATTERN = /^\d{1,7}(?:[.,]\d{1,2})?$/;
 const GRAMS_PER_WEIGHT_UNIT = { kg: 1000, g: 1, lb: 453.59237, oz: 28.349523125 } as const;
@@ -44,12 +57,13 @@ function orderPriceCents(price: string): number {
   return Number(whole) * 100 + Number(decimal.padEnd(2, '0'));
 }
 
-const KANBAN_COLUMNS = [
-  { id: 'PENDING_PAYMENT', label: 'Por pagar', icon: 'creditCard' },
-  { id: 'PAID', label: 'Pagado', icon: 'check' },
-  { id: 'FULFILLING', label: 'Preparando', icon: 'package' },
-  { id: 'SHIPPED', label: 'Enviado', icon: 'truck' },
-  { id: 'COMPLETED', label: 'Completado', icon: 'check' },
+const ORDER_STATUS_OPTIONS = [
+  { id: 'PENDING_PAYMENT', icon: 'clock' },
+  { id: 'PAID', icon: 'check' },
+  { id: 'FULFILLING', icon: 'package' },
+  { id: 'SHIPPED', icon: 'truck' },
+  { id: 'COMPLETED', icon: 'check' },
+  { id: 'CANCELLED', icon: 'x' },
 ] as const;
 
 @Component({
@@ -57,7 +71,6 @@ const KANBAN_COLUMNS = [
   standalone: true,
   imports: [
     DsQuantityComponent, DsNotifyDirective,
-    DsToastComponent,
     DsCheckboxComponent,
     DsCatalogIndexThumbnailComponent,
     DsPageFrameComponent,
@@ -68,10 +81,16 @@ const KANBAN_COLUMNS = [
     DatePipe,
     ReactiveFormsModule,
     RouterLink,
+    RouterLinkActive,
     DsButtonComponent,
+    DsLinkComponent,
     DsEmptyStateComponent,
     DsIconComponent,
     DsPageHeaderComponent,
+    DsCatalogIndexComponent, DsCatalogIndexControlsComponent, DsCatalogIndexQueryDirective,
+    DsCatalogIndexSearchComponent, DsCatalogIndexSelectorComponent,
+    DsCatalogIndexToolbarComponent, DsCatalogFilterPanelComponent, DsCatalogFilterChipsComponent,
+    CatalogColumnControlsComponent, NgTemplateOutlet,
   ],
   templateUrl: './orders.page.html',
   styleUrl: './orders.page.scss',
@@ -85,14 +104,35 @@ export class OrdersPage {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly tenants = inject(TenantsApiService);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private contactTimer: ReturnType<typeof setTimeout> | undefined;
   private contactRequest = 0;
   private listRequest = 0;
   private detailRequest = 0;
+  private previewCatalogRequest?: Promise<void>;
 
   readonly scope = this.route.snapshot.data?.['orderScope'] as Exclude<OrderListScope, 'orders'> | undefined;
+  readonly detailPage = this.route.snapshot.data?.['orderDetail'] === true;
+  get detailListPath() {
+    const source = this.route.snapshot.queryParamMap.get('desde');
+    return source === 'drafts' ? '/orders/drafts' : source === 'abandoned' ? '/orders/abandoned' : '/orders';
+  }
+
+  get detailListTitle() {
+    switch (this.detailListPath) {
+      case '/orders/drafts': return 'Borradores';
+      case '/orders/abandoned': return 'Pedidos abandonados';
+      default: return 'Pedidos';
+    }
+  }
+
+  get detailListFilters() {
+    const { desde, orderId, ...filters } = this.route.snapshot.queryParams ?? {};
+    return filters;
+  }
+
   readonly createOpen = this.route.snapshot.data?.['createDraft'] === true;
   readonly title = this.scope === 'drafts' ? 'Borradores' : this.scope === 'abandoned' ? 'Pedidos abandonados' : 'Pedidos';
   readonly orders = signal<OrderDto[]>([]);
@@ -100,36 +140,99 @@ export class OrdersPage {
   readonly productsLoading = signal(false);
   readonly productsFailed = signal(false);
   readonly selected = signal<OrderDto | null>(null);
+  readonly internalNote = signal('');
+  readonly noteDraft = signal<string | null>(null);
+  readonly noteError = signal(false);
+  readonly pendingOrderAction = signal<OrderAction | null>(null);
   readonly detailLoading = signal(false);
   readonly detailFailed = signal(false);
   readonly detailId = signal('');
-  readonly loading = signal(!this.createOpen);
+  readonly loading = signal(!this.createOpen && !this.detailPage);
   readonly refreshing = signal(false);
   readonly loadFailed = signal(false);
   readonly hasOrderHistory = signal<boolean | null>(null);
   readonly saving = signal(false);
-  readonly view = signal<ViewMode>('table');
   readonly tab = signal<TabMode>('new');
   readonly query = signal('');
   readonly statusFilter = signal<OrderStatus | 'ALL'>('ALL');
-  readonly mockMode = signal(this.scope !== 'abandoned');
+  readonly mockMode = signal(!this.detailPage && this.scope !== 'abandoned');
+  readonly paymentProviderReady = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly trackingDraft = signal('');
   readonly reconcileDraft = signal('');
   readonly emailPreview = signal<{ subject: string; status: string; safeHtml: SafeHtml } | null>(null);
   private readonly sanitizer = inject(DomSanitizer);
 
-  readonly columns = KANBAN_COLUMNS;
-  readonly hasFilters = computed(() => Boolean(this.query().trim() || this.statusFilter() !== 'ALL'));
-  readonly statusFilterLabel = computed(() => {
-    const status = this.statusFilter();
-    return status === 'ALL' ? '' : this.statusLabel(status);
+  readonly filterPanel = signal<'dimensions' | 'estado' | OrderFacet | null>(null);
+  readonly orderFacets = signal<OrderFacets>({});
+  readonly hideArchived = signal(false);
+  readonly statusOptions = computed(() => [
+    { value: 'ALL', label: 'Todos los estados', icon: 'list' as const },
+    ...ORDER_STATUS_OPTIONS.map(({ id, icon }) => ({ value: id, label: this.statusLabel(id), icon })),
+  ].map(option => ({ ...option, selected: option.value === this.statusFilter() })));
+  readonly filterPanelLabel = computed(() => {
+    const panel = this.filterPanel();
+    if (!panel || panel === 'dimensions') return 'Filtrar pedidos';
+    return panel === 'estado' ? 'Estado del pedido' : ORDER_FACETS[panel].label;
   });
-  readonly summary = computed(() => ({
-    total: this.filteredOrders().length,
-    awaitingPayment: this.filteredOrders().filter(order => order.status === 'PENDING_PAYMENT').length,
-    awaitingFulfillment: this.filteredOrders().filter(order => order.status === 'PAID').length,
-  }));
+  readonly filterOptions = computed(() => {
+    const panel = this.filterPanel();
+    if (!panel || panel === 'dimensions') return [
+      ...(!this.scope ? [{ value: 'estado', label: 'Estado del pedido', icon: 'shoppingBag' as const }] : []),
+      ...ORDER_FACET_KEYS.map(value => ({ value, label: ORDER_FACETS[value].label, icon: ORDER_FACETS[value].icon })),
+    ];
+    const back = { value: 'dimensions', label: 'Volver a los filtros', icon: 'chevronLeft' as const };
+    if (panel === 'estado') return [back, ...this.statusOptions()];
+    const selected = this.orderFacets()[panel];
+    return [
+      back,
+      { value: 'ALL', label: 'Cualquier valor', selected: !selected },
+      ...ORDER_FACETS[panel].options.map(option => ({ ...option, selected: option.value === selected })),
+    ];
+  });
+  readonly hasFilters = computed(() => Boolean(this.query().trim() || this.filterChips().length));
+  readonly filterChips = computed(() => {
+    const status = this.statusFilter();
+    const chips = status === 'ALL' ? [] : [{ key: 'estado', label: 'Pedido: ' + this.statusLabel(status), removeLabel: 'Quitar filtro de estado' }];
+    for (const key of ORDER_FACET_KEYS) {
+      const facet = ORDER_FACETS[key];
+      const option = facet.options.find(entry => entry.value === this.orderFacets()[key]);
+      if (option) chips.push({ key, label: facet.label + ': ' + option.label, removeLabel: 'Quitar filtro: ' + facet.label + ' · ' + option.label });
+    }
+    if (this.hideArchived()) chips.push({ key: 'ocultarArchivados', label: 'Sin archivados', removeLabel: 'Quitar filtro de archivados' });
+    return chips;
+  });
+  readonly listTabs = [{ id: 'new', label: 'Pendientes' }, { id: 'all', label: 'Todos' }] as const;
+  readonly orderRoutes = [
+    { path: '/orders', label: 'Pedidos' },
+    { path: '/orders/drafts', label: 'Borradores' },
+    { path: '/orders/abandoned', label: 'Pedidos abandonados' },
+  ] as const;
+  readonly listColumns = signal(this.defaultColumns());
+  readonly visibleColumns = computed(() => this.listColumns().filter(column => column.shown));
+  readonly sort = signal<{ id: OrderColumn | 'order'; direction: 'ascending' | 'descending' }>({
+    id: 'date', direction: 'descending',
+  });
+  readonly viewSettingsChanged = computed(() =>
+    this.sort().id !== 'date' || this.sort().direction !== 'descending'
+    || this.listColumns().some((column, index) => !column.shown || column.id !== ORDER_COLUMNS[index].id),
+  );
+  readonly sortColumns = [{ id: 'order', label: 'Pedido' }, ...this.defaultColumns()] as const;
+  readonly sortLabel = computed(() => this.sortColumns.find(column => column.id === this.sort().id)?.label ?? 'Fecha');
+  readonly sortDirections = computed(() => {
+    const id = this.sort().id;
+    return [
+      { id: 'ascending', label: id === 'date' ? 'Más antiguos primero' : id === 'total' || id === 'items' ? 'De menor a mayor' : 'Ascendente' },
+      { id: 'descending', label: id === 'date' ? 'Más recientes primero' : id === 'total' || id === 'items' ? 'De mayor a menor' : 'Descendente' },
+    ] as const;
+  });
+  readonly chosenIds = signal<ReadonlySet<string>>(new Set());
+  readonly chosenOrders = computed(() => this.displayOrders().filter(order => this.chosenIds().has(order.id)));
+  readonly showOnlySelected = signal(false);
+  readonly visibleOrders = computed(() => this.showOnlySelected() ? this.chosenOrders() : this.displayOrders());
+  readonly allOrdersChosen = computed(() => this.chosenOrders().length > 0 && this.chosenOrders().length === this.visibleOrders().length);
+  readonly exportOpen = signal(false);
+  readonly exportSelection = signal(false);
 
   readonly createForm = this.fb.nonNullable.group({
     items: this.fb.array<ReturnType<OrdersPage['createLine']>>([], Validators.required),
@@ -138,12 +241,15 @@ export class OrdersPage {
   });
   readonly pickerOpen = signal(false);
   readonly productQuery = signal('');
-  readonly productSearchBy = signal('all');
-  readonly pickerFilter = signal<PickerFilter | ''>('');
-  readonly pickerFilterValue = signal('');
+  readonly productSearchBy = signal<PickerSearchScope>('all');
+  readonly pickerFilter = signal<PickerFilter | null>(null);
+  readonly pickerFilterSelections = signal<Partial<Record<PickerFilter, readonly string[]>>>({});
   readonly onlyPicked = signal(false);
   readonly pickerFilters = [
     { id: 'categories', label: 'Categorías', icon: 'layers' },
+    { id: 'collections', label: 'Colecciones', icon: 'layers' },
+    { id: 'status', label: 'Estado', icon: 'check' },
+    { id: 'kind', label: 'Tipo de producto', icon: 'package' },
     { id: 'tags', label: 'Etiquetas', icon: 'fileText' },
     { id: 'vendor', label: 'Proveedores', icon: 'package' },
   ] as const;
@@ -246,20 +352,32 @@ export class OrdersPage {
 
   readonly pickerProducts = computed(() => {
     const query = this.productQuery().trim().toLocaleLowerCase('es');
-    const filter = this.pickerFilter();
-    const value = this.pickerFilterValue();
+    const filters = this.pickerActiveFilters();
     const selected = this.pickedProducts();
     const added = this.addedProductIds();
     return this.products().filter(product => {
       if (this.onlyPicked()) return added.has(product.id) || selected.has(product.id);
-      if (filter && value && !this.productFilterValues(product, filter).includes(value)) return false;
+      if (!filters.every(({ id, values }) => this.productFilterValues(product, id).some(value => values.includes(value)))) return false;
       if (!query) return true;
       const searchBy = this.productSearchBy();
-      const fields = searchBy === 'name' ? [product.name] : searchBy === 'sku' ? [product.sku] :
-        searchBy === 'id' ? [product.id] : [product.name, product.sku, product.id];
+      const variants = product.variants ?? [];
+      const fieldsByScope = {
+        name: [product.name],
+        id: [product.id],
+        sku: [product.sku, ...variants.map(variant => variant.sku)],
+        variantId: variants.map(variant => variant.id),
+        variantTitle: variants.map(variant => (variant.options ?? [
+          { value: variant.option1Value }, { value: variant.option2Value }, { value: variant.option3Value },
+        ]).map(option => option.value).filter(Boolean).join(' / ')),
+      };
+      const fields = searchBy === 'all' ? Object.values(fieldsByScope).flat() : fieldsByScope[searchBy];
       return fields.some(field => field?.toLocaleLowerCase('es').includes(query));
     });
   });
+  readonly pickerActiveFilters = computed(() => this.pickerFilters.flatMap(filter => {
+    const values = this.pickerFilterSelections()[filter.id];
+    return values?.length ? [{ ...filter, values }] : [];
+  }));
   readonly pickerFilterValues = computed(() => {
     const filter = this.pickerFilter();
     return filter ? [...new Set(this.products().flatMap(product => this.productFilterValues(product, filter)))]
@@ -267,12 +385,31 @@ export class OrdersPage {
   });
 
   private productFilterValues(product: ProductOption, filter: PickerFilter): string[] {
-    return filter === 'vendor' ? product.vendor ? [product.vendor] : [] : product[filter] ?? [];
+    switch (filter) {
+      case 'collections': return product.collections?.map(collection => collection.title) ?? [];
+      case 'status': return product.isAvailable ? ['Activo'] : [];
+      case 'kind': return product.kind ? [{ PRODUCT: 'Físico', SERVICE: 'Servicio', DIGITAL: 'Digital' }[product.kind]] : [];
+      case 'vendor': return product.vendor ? [product.vendor] : [];
+      default: return product[filter] ?? [];
+    }
   }
 
-  setPickerFilter(filter: PickerFilter | ''): void {
+  showPickerFilter(filter: PickerFilter | null): void {
     this.pickerFilter.set(filter);
-    this.pickerFilterValue.set('');
+    afterNextRender(() => {
+      this.host.nativeElement.querySelector<HTMLElement>('#order-product-filter:popover-open [data-picker-focus]')?.focus();
+    }, { injector: this.injector });
+  }
+
+  togglePickerFilterValue(filter: PickerFilter, value: string): void {
+    this.pickerFilterSelections.update(selections => {
+      const values = selections[filter] ?? [];
+      return { ...selections, [filter]: values.includes(value) ? values.filter(item => item !== value) : [...values, value] };
+    });
+  }
+
+  clearPickerFilters(filter?: PickerFilter): void {
+    this.pickerFilterSelections.update(selections => filter ? { ...selections, [filter]: [] } : {});
   }
   readonly canAddPicked = computed(() => {
     const products = this.products().filter(product => this.pickedProducts().has(product.id));
@@ -294,7 +431,8 @@ export class OrdersPage {
     this.pickerAnnouncement.set('');
     this.productQuery.set('');
     this.productSearchBy.set('all');
-    this.setPickerFilter('');
+    this.pickerFilter.set(null);
+    this.pickerFilterSelections.set({});
     this.onlyPicked.set(false);
     this.pickedProducts.set(new Set());
     this.pickerOpen.set(true);
@@ -386,22 +524,134 @@ export class OrdersPage {
 
   readonly filteredOrders = computed(() => {
     const status = this.statusFilter();
-    const list = this.orders();
-    if (status === 'ALL') return list;
-    return list.filter((order) => order.status === status);
+    const { canal, pago, entrega } = this.orderFacets();
+    return this.orders().filter(order =>
+      (status === 'ALL' || order.status === status)
+      && (!this.hideArchived() || !order.archivedAt)
+      && (!canal || order.channel === canal)
+      && (!pago || this.listPaymentFilterValue(order) === pago)
+      && (!entrega || (order.delivery?.mode ?? 'none') === entrega),
+    );
   });
 
-  readonly kanbanBoard = computed(() => {
-    const list = this.filteredOrders();
-    const allColumns = [...this.columns, { id: 'CANCELLED' as const, label: 'Cancelado' }];
-    const visibleColumns = this.statusFilter() !== 'ALL'
-      ? allColumns.filter(column => column.id === this.statusFilter())
-      : allColumns.filter(column => column.id !== 'CANCELLED' || list.some(order => order.status === 'CANCELLED'));
-    return visibleColumns.map((column) => ({
-      ...column,
-      orders: list.filter((order) => order.status === column.id),
-    }));
+  private listPaymentFilterValue(order: OrderDto): string {
+    return order.paymentState === 'manual_review' ? 'manual_review' : this.latestPayment(order)?.status ?? 'none';
+  }
+
+  readonly displayOrders = computed(() => {
+    const { id, direction } = this.sort();
+    return [...this.filteredOrders()].sort((left, right) => {
+      const a = this.columnValue(left, id);
+      const b = this.columnValue(right, id);
+      const delta = typeof a === 'number' && typeof b === 'number'
+        ? a - b
+        : String(a).localeCompare(String(b), 'es', { numeric: true, sensitivity: 'base' });
+      return direction === 'ascending' ? delta : -delta;
+    });
   });
+
+  columnValue(order: OrderDto, column: OrderColumn | 'order'): string | number {
+    switch (column) {
+      case 'order': return order.code;
+      case 'date': return Date.parse(this.listDate(order) ?? '') || 0;
+      case 'customer': return order.customerName || order.customerPhone || '—';
+      case 'channel': return ({ WEB: 'Tienda web', WHATSAPP: 'WhatsApp', INSTAGRAM: 'Instagram', MANUAL: 'Manual' } as Record<string, string>)[order.channel] ?? order.channel;
+      case 'total': return order.totalCents;
+      case 'payment': return this.listPaymentLabel(order);
+      case 'status': return this.statusLabel(order.status, order);
+      case 'items': return order.items.reduce((total, item) => total + item.quantity, 0);
+      case 'delivery': return order.delivery?.label ?? '—';
+    }
+  }
+
+  listPaymentLabel(order: OrderDto): string {
+    if (order.paymentState === 'manual_review') return 'En revisión';
+    const payment = this.latestPayment(order);
+    if (payment) return this.paymentLabel(payment.status);
+    return 'Sin registro';
+  }
+
+  sortOrders(id: OrderColumn | 'order'): void {
+    const current = this.sort();
+    this.sort.set({ id, direction: current.id === id && current.direction === 'ascending' ? 'descending' : 'ascending' });
+  }
+
+  setSortColumn(id: OrderColumn | 'order'): void {
+    this.sort.update(sort => ({ ...sort, id }));
+  }
+
+  setSortDirection(direction: 'ascending' | 'descending'): void {
+    this.sort.update(sort => ({ ...sort, direction }));
+  }
+
+  toggleColumn(id: OrderColumn): void {
+    this.listColumns.update(columns => columns.map(column => column.id === id ? { ...column, shown: !column.shown } : column));
+  }
+
+  moveColumn({ source, target }: { source: string; target: string }): void {
+    this.listColumns.update(columns => {
+      const from = columns.findIndex(column => column.id === source);
+      const to = columns.findIndex(column => column.id === target);
+      if (from === -1 || to === -1 || from === to) return columns;
+      const next = [...columns];
+      next.splice(to, 0, ...next.splice(from, 1));
+      return next;
+    });
+  }
+
+  resetColumns(): void {
+    this.listColumns.set(this.defaultColumns());
+    this.sort.set({ id: 'date', direction: 'descending' });
+  }
+
+  private defaultColumns() {
+    return ORDER_COLUMNS.map(column => ({
+      ...column,
+      label: column.id === 'date' && this.scope === 'abandoned' ? 'Vencimiento' : column.label,
+      shown: true,
+    }));
+  }
+
+  chooseOrder(id: string, checked: boolean): void {
+    this.chosenIds.update(ids => {
+      const next = new Set(ids);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    if (!this.chosenIds().size) this.showOnlySelected.set(false);
+  }
+
+  chooseVisibleOrders(checked: boolean): void {
+    this.chosenIds.set(new Set(checked ? this.displayOrders().map(order => order.id) : []));
+    if (!checked) this.showOnlySelected.set(false);
+  }
+
+  openExport(selection = false): void {
+    this.exportSelection.set(selection);
+    this.exportOpen.set(true);
+  }
+
+  exportOrders(): void {
+    if (this.loading() || this.refreshing() || this.loadFailed()) return;
+    const orders = this.exportSelection() ? this.chosenOrders() : this.displayOrders();
+    if (!orders.length) return;
+    const content = orderCsv([
+      ['Pedido', this.scope === 'abandoned' ? 'Vencimiento' : 'Fecha', 'Cliente', 'Canal', 'Total', 'Moneda', 'Pago', 'Estado del pedido', 'Artículos', 'Entrega'],
+      ...orders.map(order => [
+        '#' + order.code, this.listDate(order) ?? '', order.customerName ?? '', this.columnValue(order, 'channel'),
+        (order.totalCents / 100).toFixed(2), order.currency, this.listPaymentLabel(order),
+        this.statusLabel(order.status, order), this.columnValue(order, 'items'), order.delivery?.label ?? '',
+      ]),
+    ]);
+    const url = URL.createObjectURL(new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = this.scope === 'drafts' ? 'borradores-agopify.csv' : this.scope === 'abandoned' ? 'pedidos-abandonados-agopify.csv' : 'pedidos-agopify.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.exportOpen.set(false);
+  }
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.contactTimer));
@@ -413,15 +663,39 @@ export class OrdersPage {
       void this.loadTenantCurrency().catch(() => undefined);
       return;
     }
+    if (this.detailPage) {
+      this.destroyRef.onDestroy(() => ++this.detailRequest);
+      void this.api.getPaymentProvider().then(provider => {
+        this.mockMode.set(provider.mockMode);
+        this.paymentProviderReady.set(true);
+      }, () => undefined);
+      this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
+        const id = params.get('orderId');
+        if (id) void this.loadDetail(id);
+      });
+      return;
+    }
     let initialized = false;
     let previousFilters = '';
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const legacyOrderId = params.get('orderId');
+      if (legacyOrderId) {
+        void this.router.navigate(['/orders', legacyOrderId], {
+          queryParams: this.detailRouteQuery(), replaceUrl: true,
+        });
+        return;
+      }
       const state = readOrderList(params);
       this.tab.set(state.tab);
-      this.view.set(this.scope ? 'table' : state.view);
       this.query.set(state.query);
       this.statusFilter.set(this.scope || state.status === 'DRAFT' ? 'ALL' : state.status);
-      const filters = JSON.stringify([state.tab, state.query, state.status]);
+      this.hideArchived.set(params.get('ocultarArchivados') === '1');
+      const facets = readOrderFacets(params);
+      if (JSON.stringify(facets) !== JSON.stringify(this.orderFacets())) {
+        this.orderFacets.set(facets);
+        this.chooseVisibleOrders(false);
+      }
+      const filters = JSON.stringify([state.tab, state.query, state.status, this.hideArchived()]);
       if (initialized && filters !== previousFilters) void this.load(true);
       previousFilters = filters;
       initialized = true;
@@ -442,10 +716,6 @@ export class OrdersPage {
         this.mockMode.set(provider.mockMode);
         await this.load();
       }
-      const orderId = this.route.snapshot.queryParamMap.get('orderId');
-      if (orderId) {
-        await this.openOrder(orderId);
-      }
     } catch {
       this.loadFailed.set(true);
       this.errorMessage.set('No pudimos cargar pedidos.');
@@ -456,16 +726,19 @@ export class OrdersPage {
 
   async load(keepControls = false): Promise<void> {
     const request = ++this.listRequest;
+    this.chooseVisibleOrders(false);
     this.refreshing.set(keepControls);
     this.loading.set(!keepControls);
     this.loadFailed.set(false);
     this.errorMessage.set(null);
     try {
       const q = this.query() || undefined;
-      const orders = await this.api.list(this.scope ? { scope: this.scope, q } : {
+      const archiveFilter = this.hideArchived() ? { hideArchived: true } : {};
+      const orders = await this.api.list(this.scope ? { scope: this.scope, q, ...archiveFilter } : {
           scope: 'orders',
           tab: this.tab(),
           q,
+          ...archiveFilter,
           status:
             this.tab() === 'all' && this.statusFilter() !== 'ALL'
               ? (this.statusFilter() as OrderStatus)
@@ -503,14 +776,18 @@ export class OrdersPage {
     }
   }
 
+  loadPreviewImages(order: OrderDto): void {
+    if (!order.items.some(item => item.productId)) return;
+    this.previewCatalogRequest ??= this.api.listProducts().then(products => {
+      this.products.set(products);
+    }).catch(() => {
+      this.previewCatalogRequest = undefined;
+    });
+  }
+
   setTab(tab: TabMode): void {
     this.cancelSearch();
     this.updateList({ pestana: tab === 'all' ? 'todos' : null, estado: null, q: this.query() || null });
-  }
-
-  setView(view: ViewMode): void {
-    this.cancelSearch();
-    this.updateList({ vista: view === 'table' ? null : view, q: this.query() || null });
   }
 
   onSearch(value: string): void {
@@ -522,6 +799,68 @@ export class OrdersPage {
   onStatusFilter(value: string): void {
     this.cancelSearch();
     this.updateList({ pestana: 'todos', estado: value === 'ALL' ? null : value, q: this.query() || null });
+  }
+
+  chooseListFilter(value: string, search: HTMLInputElement, field: HTMLElement): void {
+    const panel = this.filterPanel();
+    if (!panel) return;
+    if (panel === 'dimensions' || value === 'dimensions') {
+      const restoreFocus = field.ownerDocument.activeElement !== search;
+      if (restoreFocus) search.focus();
+      this.filterPanel.set(value as 'dimensions' | 'estado' | OrderFacet);
+      if (restoreFocus) {
+        afterNextRender(() => field.querySelector<HTMLButtonElement>('[data-filter-option]')?.focus(), { injector: this.injector });
+      }
+      return;
+    }
+    search.focus();
+    this.filterPanel.set(null);
+    if (panel === 'estado') this.onStatusFilter(value);
+    else this.setOrderFacet(panel, value === 'ALL' ? null : value);
+  }
+
+  removeListFilter(key: string): void {
+    if (key === 'estado') this.removeStatusFilter();
+    else if (key === 'ocultarArchivados') this.setHideArchived(false);
+    else this.setOrderFacet(key as OrderFacet, null);
+  }
+
+  setHideArchived(hide: boolean): void {
+    this.cancelSearch();
+    this.updateList({ ocultarArchivados: hide ? '1' : null, q: this.query() || null });
+  }
+
+  private setOrderFacet(key: OrderFacet, value: string | null): void {
+    this.cancelSearch();
+    this.updateList({ [key]: value, q: this.query() || null });
+  }
+
+  onFilterFocusOut(event: FocusEvent, field: HTMLElement): void {
+    if (!field.contains(event.relatedTarget as Node | null)) this.filterPanel.set(null);
+  }
+
+  onFilterKeydown(event: KeyboardEvent, search: HTMLInputElement, field: HTMLElement): void {
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape' && this.filterPanel()) {
+      event.preventDefault();
+      search.focus();
+      this.filterPanel.set(null);
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const direction = event.key === 'ArrowDown' ? 1 : -1;
+    const focusOption = () => {
+      const options = Array.from(field.querySelectorAll<HTMLButtonElement>('[data-filter-option]'));
+      const current = options.indexOf(event.target as HTMLButtonElement);
+      const next = current < 0 ? (direction === 1 ? 0 : options.length - 1) : (current + direction + options.length) % options.length;
+      options[next]?.focus();
+    };
+    if (this.filterPanel()) focusOption();
+    else {
+      this.filterPanel.set('dimensions');
+      afterNextRender(focusOption, { injector: this.injector });
+    }
   }
 
   removeSearch(): void {
@@ -536,7 +875,7 @@ export class OrdersPage {
 
   clearFilters(): void {
     this.cancelSearch();
-    this.updateList({ q: null, estado: null });
+    this.updateList({ q: null, estado: null, canal: null, pago: null, entrega: null, ocultarArchivados: null });
   }
 
   private cancelSearch(): void {
@@ -597,7 +936,7 @@ export class OrdersPage {
         })),
         createPaymentLink: false,
       });
-      await this.router.navigate(['/orders/drafts'], { queryParams: { orderId: order.id }, replaceUrl: true });
+      await this.router.navigate(['/orders', order.id], { queryParams: { desde: 'drafts' }, replaceUrl: true });
       this.notifications.success('Borrador guardado');
     } catch {
       this.errorMessage.set('No se pudo crear el pedido.');
@@ -606,21 +945,34 @@ export class OrdersPage {
     }
   }
 
-  async openOrder(orderId: string): Promise<void> {
+  detailRouteQuery() {
+    return { ...this.detailListFilters, desde: this.scope };
+  }
+
+  async navigateToOrder(orderId: string): Promise<void> {
+    await this.router.navigate(['/orders', orderId], { queryParams: this.detailRouteQuery() });
+  }
+
+  async loadDetail(orderId: string): Promise<void> {
     const request = ++this.detailRequest;
     this.detailId.set(orderId);
+    this.pendingOrderAction.set(null);
+    this.noteDraft.set(null);
+    this.internalNote.set('');
     this.selected.set(null);
     this.detailLoading.set(true);
     this.detailFailed.set(false);
     this.errorMessage.set(null);
-    this.notifications.clear();
+    this.emailPreview.set(null);
     this.trackingDraft.set('');
     this.reconcileDraft.set('');
     try {
       const order = await this.api.get(orderId);
       if (request === this.detailRequest) {
         this.selected.set(order);
+        this.internalNote.set(order.internalNote?.text ?? '');
         this.trackingDraft.set(order.trackingCode ?? '');
+        this.loadPreviewImages(order);
       }
     } catch {
       if (request === this.detailRequest) this.detailFailed.set(true);
@@ -629,26 +981,72 @@ export class OrdersPage {
     }
   }
 
+  openOrderNote(): void {
+    this.noteError.set(false);
+    this.noteDraft.set(this.internalNote());
+  }
+
+  closeOrderNote(): void {
+    if (!this.saving()) this.noteDraft.set(null);
+  }
+
+  async saveOrderNote(order: OrderDto): Promise<void> {
+    const text = this.noteDraft()?.trim();
+    if (text === undefined || text === this.internalNote() || text.length > 2000 || this.saving()) return;
+    this.saving.set(true);
+    this.noteError.set(false);
+    const request = this.detailRequest;
+    try {
+      const note = await this.api.setInternalNote(order.id, text);
+      if (request !== this.detailRequest) return;
+      this.internalNote.set(note.text);
+      this.noteDraft.set(null);
+      this.notifications.success(note.text ? 'Nota guardada' : 'Nota eliminada');
+    } catch {
+      if (request === this.detailRequest) this.noteError.set(true);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  async setArchived(order: OrderDto): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    const archived = !order.archivedAt;
+    const request = this.detailRequest;
+    try {
+      const updated = await this.api.setArchived(order.id, archived);
+      if (request !== this.detailRequest) return;
+      this.selected.set(updated);
+      this.notifications.success(archived ? 'Pedido archivado' : 'Pedido restaurado');
+    } catch {
+      if (request !== this.detailRequest) return;
+      this.errorMessage.set(archived ? 'No pudimos archivar el pedido.' : 'No pudimos restaurar el pedido.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   closeDetail(): void {
     if (this.saving()) return;
-    ++this.detailRequest;
-    this.selected.set(null);
-    this.detailLoading.set(false);
-    this.detailFailed.set(false);
+    void this.router.navigate([this.detailListPath], { queryParams: this.detailListFilters });
   }
 
   async createLink(order: OrderDto): Promise<void> {
     if (this.saving() || !this.canCollect(order)) return;
     this.saving.set(true);
+    const request = this.detailRequest;
     try {
       const updated = await this.api.createPaymentLink(
         order.id,
         Boolean(order.conversationId),
       );
+      if (request !== this.detailRequest) return;
       this.selected.set(updated);
       this.notifications.success('Enlace de pago generado');
-      await this.load();
     } catch {
+      if (request !== this.detailRequest) return;
       this.errorMessage.set('No pudimos generar el enlace de pago. Inténtalo de nuevo.');
     } finally {
       this.saving.set(false);
@@ -675,33 +1073,64 @@ export class OrdersPage {
     const payment = order.payments.find((item) => item.status === 'PENDING');
     if (!payment) return;
     this.saving.set(true);
+    const request = this.detailRequest;
     try {
       await this.api.simulatePayment(payment.id);
+      if (request !== this.detailRequest) return;
       this.notifications.success('Pago de prueba registrado');
-      await this.load();
-      this.selected.set(await this.api.get(order.id));
+      const updated = await this.api.get(order.id);
+      if (request !== this.detailRequest) return;
+      this.selected.set(updated);
     } catch {
+      if (request !== this.detailRequest) return;
       this.errorMessage.set('No se pudo simular el pago.');
     } finally {
       this.saving.set(false);
     }
   }
 
-  async advance(order: OrderDto, status: OrderStatus): Promise<void> {
+  readonly isFulfillmentAction = ({ status }: OrderAction): boolean =>
+    status === 'FULFILLING' || status === 'SHIPPED' || status === 'COMPLETED';
+
+  requestOrderAction(action: OrderAction): void {
+    if (this.saving()) return;
+    this.errorMessage.set(null);
+    this.pendingOrderAction.set(action.status === 'CANCELLED' ? { ...action, label: 'Cancelar pedido' } : action);
+  }
+
+  closeOrderAction(): void {
+    if (!this.saving()) this.pendingOrderAction.set(null);
+  }
+
+  async confirmOrderAction(order: OrderDto, status: OrderStatus): Promise<void> {
+    if (this.saving()) return;
+    if (await this.advance(order, status)) {
+      this.closeOrderAction();
+      this.notifications.success('Pedido actualizado');
+    }
+  }
+
+  async advance(order: OrderDto, status: OrderStatus): Promise<boolean> {
+    if (this.saving()) return false;
     const trackingCode = this.trackingDraft().trim();
     if (status === 'SHIPPED' && this.needsTracking(order) && !trackingCode) {
       this.errorMessage.set('Ingresa el código de seguimiento antes de marcar el envío.');
-      return;
+      return false;
     }
     this.saving.set(true);
     this.errorMessage.set(null);
+    const request = this.detailRequest;
     try {
       const updated = await this.api.updateStatus(order.id, status, status === 'SHIPPED' ? trackingCode : undefined);
+      if (request !== this.detailRequest) return false;
       this.selected.set(updated);
-      this.trackingDraft.set('');
-      await this.load();
+      this.trackingDraft.set(updated.trackingCode ?? '');
+      return true;
     } catch (error) {
-      this.errorMessage.set(this.apiMessage(error) ?? 'Transición de estado no permitida.');
+      if (request === this.detailRequest) {
+        this.errorMessage.set(this.apiMessage(error) ?? 'Transición de estado no permitida.');
+      }
+      return false;
     } finally {
       this.saving.set(false);
     }
@@ -714,13 +1143,17 @@ export class OrdersPage {
   async reconcile(order: OrderDto): Promise<void> {
     this.saving.set(true);
     this.errorMessage.set(null);
+    const request = this.detailRequest;
     try {
       const result = await this.api.reconcile(order.id, this.reconcileDraft().trim() || undefined);
+      if (request !== this.detailRequest) return;
       this.notifications.success(`Mercado Pago ${result.reference}: ${this.providerStatusLabel(result.providerStatus)}.`);
       this.reconcileDraft.set('');
-      await this.load();
-      this.selected.set(await this.api.get(order.id));
+      const updated = await this.api.get(order.id);
+      if (request !== this.detailRequest) return;
+      this.selected.set(updated);
     } catch (error) {
+      if (request !== this.detailRequest) return;
       this.errorMessage.set(this.apiMessage(error) ?? 'No se pudo conciliar el pago.');
     } finally {
       this.saving.set(false);
@@ -729,11 +1162,14 @@ export class OrdersPage {
 
   async openEmailPreview(order: OrderDto): Promise<void> {
     this.errorMessage.set(null);
+    const request = this.detailRequest;
     try {
       const preview = await this.api.emailPreview(order.id);
+      if (request !== this.detailRequest) return;
       // Server-rendered email with escaped buyer data; shown in a sandboxed iframe without scripts.
       this.emailPreview.set({ ...preview, safeHtml: this.sanitizer.bypassSecurityTrustHtml(preview.html) });
     } catch (error) {
+      if (request !== this.detailRequest) return;
       this.errorMessage.set(this.apiMessage(error) ?? 'No pudimos generar la vista previa del correo.');
     }
   }
@@ -788,6 +1224,16 @@ export class OrdersPage {
     }
   }
 
+  async copyOrderReference(order: OrderDto): Promise<void> {
+    this.errorMessage.set(null);
+    try {
+      await navigator.clipboard.writeText('#' + order.code);
+      this.notifications.success('Número de pedido copiado');
+    } catch {
+      this.errorMessage.set('No pudimos copiar el número. Puedes seleccionarlo en el encabezado.');
+    }
+  }
+
   formatMoney(cents: number, currency: string): string {
     return new Intl.NumberFormat('es-PE', {
       style: 'currency',
@@ -813,9 +1259,9 @@ export class OrdersPage {
       case 'DRAFT':
         return 'Borrador';
       case 'PENDING_PAYMENT':
-        return order?.paymentState === 'manual_review' ? 'Pago en revisión' : 'Por pagar';
+        return 'Pendiente de confirmación';
       case 'PAID':
-        return 'Pagado';
+        return 'Por preparar';
       case 'FULFILLING':
         return 'Preparando';
       case 'SHIPPED':
@@ -844,7 +1290,41 @@ export class OrdersPage {
     }
   }
 
-  nextActions(order: OrderDto): Array<{ status: OrderStatus; label: string }> {
+  orderSubtotal(order: OrderDto): number {
+    return order.items.reduce((sum, item) => sum + item.totalCents, 0);
+  }
+
+  orderPaidTotal(order: OrderDto): number | null {
+    const payment = order.payments.find(item => item.status === 'SUCCEEDED' && item.currency === order.currency);
+    return payment?.amountCents ?? null;
+  }
+
+  orderPaymentLabel(order: OrderDto): string {
+    if (order.paymentState === 'manual_review') return 'Pago en revisión';
+    if (this.orderPaidTotal(order) !== null || ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'].includes(order.status)) return 'Pagado';
+    if (order.status === 'CANCELLED') return 'Cobro cerrado';
+    const payment = this.latestPayment(order);
+    return payment ? 'Pago: ' + this.paymentLabel(payment.status).toLowerCase() : 'Sin cobro registrado';
+  }
+
+  orderActivity(order: OrderDto) {
+    const events: Array<{
+      id: string;
+      date: string;
+      label: string;
+      payment?: OrderDto['payments'][number];
+    }> = order.payments.map(payment => ({
+      id: payment.id,
+      date: payment.createdAt,
+      label: 'Registro de cobro · ' + this.formatMoney(payment.amountCents, payment.currency),
+      payment,
+    }));
+    if (order.archivedAt) events.push({ id: 'archived', date: order.archivedAt, label: 'Pedido archivado' });
+    events.push({ id: 'created', date: order.createdAt, label: 'Pedido creado' });
+    return events.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  }
+
+  nextActions(order: OrderDto): OrderAction[] {
     const pickup = this.isPickup(order);
     const ship: { status: OrderStatus; label: string } = {
       status: 'SHIPPED',

@@ -5,7 +5,7 @@ import { OrderEmailService, htmlToText } from './order-email.service';
 
 const order = {
   id: 'order-1',
-  code: 'VD-0001',
+  code: '1001',
   status: 'SHIPPED',
   customerName: 'Ana',
   customerEmail: 'ana@example.pe',
@@ -70,6 +70,7 @@ describe('OrderEmailService transport', () => {
     const body = command.input.Content?.Simple?.Body;
     expect(body?.Html?.Data).toContain('Tienda &#38; Co');
     expect(body?.Text?.Data).toContain('Tienda & Co');
+    expect(body?.Text?.Data).toContain('Pedido #1001');
     expect(body?.Text?.Data).not.toMatch(/<[^>]+>/);
   });
 

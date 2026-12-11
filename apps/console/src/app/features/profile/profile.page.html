@@ -79,8 +79,8 @@
                   <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
                     <h3 id="profile-email-access" class="tw:m-0 tw:text-body tw:font-semibold">Correo electrónico</h3>
                     <span class="tw:rounded-sm tw:px-2 tw:py-1 tw:text-caption tw:font-medium"
-                      [class.tw:bg-success/10]="p.emailVerifiedAt" [class.tw:text-success-text]="p.emailVerifiedAt"
-                      [class.tw:bg-warning/10]="!p.emailVerifiedAt" [class.tw:text-warning-text]="!p.emailVerifiedAt">
+                      [class.tw:bg-success-bg]="p.emailVerifiedAt" [class.tw:text-success-text]="p.emailVerifiedAt"
+                      [class.tw:bg-warning-bg]="!p.emailVerifiedAt" [class.tw:text-warning-text]="!p.emailVerifiedAt">
                       {{ p.emailVerifiedAt ? 'Confirmado' : 'Por confirmar' }}
                     </span>
                   </div>
@@ -104,7 +104,7 @@
                     <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
                       <h3 id="profile-google-access" class="tw:m-0 tw:text-body tw:font-semibold">Google</h3>
                       <span class="tw:rounded-sm tw:px-2 tw:py-1 tw:text-caption tw:font-medium"
-                        [class.tw:bg-success/10]="p.googleLinked" [class.tw:text-success-text]="p.googleLinked"
+                        [class.tw:bg-success-bg]="p.googleLinked" [class.tw:text-success-text]="p.googleLinked"
                         [class.tw:bg-surface]="!p.googleLinked" [class.tw:text-muted]="!p.googleLinked">
                         {{ p.googleLinked ? 'Vinculado' : 'Sin vincular' }}
                       </span>
@@ -222,7 +222,7 @@
                         <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
                           <strong class="tw:wrap-anywhere tw:text-body">{{ session.device }}</strong>
                           @if (session.current) {
-                            <span class="tw:rounded-sm tw:bg-success/10 tw:px-2 tw:py-1 tw:text-caption tw:font-medium tw:text-success-text">Esta sesión</span>
+                            <span class="tw:rounded-sm tw:bg-success-bg tw:px-2 tw:py-1 tw:text-caption tw:font-medium tw:text-success-text">Esta sesión</span>
                           }
                         </div>
                         <span class="tw:text-caption tw:text-muted">Última renovación <time [attr.datetime]="session.createdAt">{{ sessionDate(session.createdAt) }}</time></span>
@@ -290,8 +290,8 @@
             </div>
             <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
               <span class="tw:inline-flex tw:items-center tw:gap-1 tw:rounded-sm tw:px-2 tw:py-1 tw:text-caption tw:font-medium"
-                [class.tw:bg-success/10]="p.emailVerifiedAt" [class.tw:text-success-text]="p.emailVerifiedAt"
-                [class.tw:bg-warning/10]="!p.emailVerifiedAt" [class.tw:text-warning-text]="!p.emailVerifiedAt">
+                [class.tw:bg-success-bg]="p.emailVerifiedAt" [class.tw:text-success-text]="p.emailVerifiedAt"
+                [class.tw:bg-warning-bg]="!p.emailVerifiedAt" [class.tw:text-warning-text]="!p.emailVerifiedAt">
                 <ds-icon [name]="p.emailVerifiedAt ? 'circleCheck' : 'mail'" [size]="0.875" />
                 {{ p.emailVerifiedAt ? 'Correo confirmado' : 'Correo por confirmar' }}
               </span>

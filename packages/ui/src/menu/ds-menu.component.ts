@@ -33,6 +33,7 @@ export class DsMenuComponent {
   readonly variant = input<'plain' | 'button' | 'field' | 'icon'>('plain');
   readonly align = input<'start' | 'end'>('start');
   readonly matchTrigger = input(false);
+  readonly focusOnPointerOpen = input(true);
   readonly disabled = input(false);
   readonly open = signal(false);
   readonly opened = output<void>();
@@ -64,11 +65,12 @@ export class DsMenuComponent {
   private actions() { return Array.from(this.panel()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []).filter(e => !e.matches(':disabled') && e.getClientRects().length > 0); }
   private controls() { return Array.from(this.panel()?.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex="0"]') ?? []).filter(e => !e.matches(':disabled') && e.getClientRects().length > 0); }
 
-  toggle() {
-    if (this.open()) this.close(); else this.show();
+  toggle(event?: MouseEvent) {
+    if (this.open()) this.close();
+    else this.show(false, !event?.detail || this.focusOnPointerOpen());
   }
 
-  show(last = false) {
+  show(last = false, focusControls = true) {
     if (this.open() || this.disabled()) return;
     const panel = this.panel();
     const trigger = this.trigger();
@@ -77,6 +79,7 @@ export class DsMenuComponent {
     this.open.set(true);
     this.opened.emit();
     this.positionPanel();
+    if (!focusControls) return;
     const targets = this.mode() === 'panel' ? this.controls() : this.actions();
     (last ? targets.at(-1) : targets[0])?.focus({ preventScroll: true });
   }

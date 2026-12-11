@@ -4,6 +4,83 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Mensajes muestra de forma visible cuándo se cierra la ventana de respuesta y ofrece un acceso claro a las plantillas de WhatsApp.
+
+- El historial del pedido agrupa los eventos por fecha y facilita la consulta del estado y la referencia de cada cobro.
+
+- El detalle del pedido destaca el total, reúne cada acción con sus datos y mejora la lectura de artículos, contacto e historial en móvil.
+
+- En Pedidos, Pendiente de confirmación y Por preparar identifican etapas del pedido. El estado del cobro se muestra en Pago, incluida la revisión manual en móvil.
+
+- La página Descuentos ya no muestra el acceso de ayuda en la cabecera.
+
+- Pedidos se muestra en una tabla en escritorio y una lista compacta en móvil.
+
+- Los pedidos de cada negocio se numeran desde #1001 en la consola, la tienda, los correos y los chats. Los pedidos existentes reciben su número por orden de creación y conservan sus enlaces de seguimiento.
+
+- El detalle del pedido usa las tarjetas compartidas de la consola para artículos, pago, cliente e historial.
+
+- El detalle del pedido concentra las acciones de preparación junto al encabezado de artículos, ofrece un acceso para copiar el número de pedido y permite consultar los datos de cada registro de cobro desde el historial.
+
+- El sidebar contraído muestra las subsecciones en paneles laterales accesibles con ratón y teclado. Los tooltips cortos usan bordes de cápsula y los paneles usan el radio compartido de los menús.
+
+- El botón para contraer el sidebar y el contador de Pedidos se alinean con el extremo de la navegación expandida.
+
+- La navegación de la consola muestra cuántos pedidos nuevos tiene el negocio y actualiza el contador al cambiar un pedido.
+
+- Las tablas y los menús distinguen el hover neutro, la selección y el hover sobre una selección con tonos compartidos.
+
+- Los encabezados de tabla, el foco de formularios y la pulsación de acciones principales usan los mismos roles cromáticos en claro y oscuro.
+
+- La consola unifica los grises de navegación, tablas, formularios, modales y el asistente. El foco y las selecciones se distinguen del hover. Las acciones principales usan fondo negro en claro y blanco suave en oscuro.
+- Los indicadores de éxito, advertencia, error e información comparten fondos y texto en listas, avisos y notificaciones de la consola.
+
+- El selector de productos de los borradores permite combinar filtros del catálogo y buscar por datos de variantes, con la selección disponible al cambiar de búsqueda.
+
+- El equipo puede agregar, editar y borrar la nota interna de un pedido desde la consola.
+
+- El detalle del pedido reúne las acciones de preparación junto a los artículos y las de cobro junto al resumen de pago. Incluye confirmaciones para los cambios de estado, destino de entrega y un historial con los registros de cobro.
+
+- El detalle del pedido y el editor de borradores comparten el ancho de contenido, las columnas y los márgenes en escritorio y móvil.
+
+- El detalle del pedido muestra la acción principal en la cabecera y agrupa las demás en un menú de tres puntos con iconos. Los artículos y el resumen de pago adoptan los patrones del editor de borradores.
+
+- Cada pedido abre en una página propia de la consola con enlace directo y regreso al listado de origen. El detalle muestra los artículos, el pago, el cliente y la actividad del pedido.
+
+- El detalle de pedido reúne artículos, entrega y pago en la columna principal, con los datos del cliente al lado. Las acciones se agrupan en la cabecera y junto a los artículos.
+
+- Los pedidos se pueden archivar y restaurar desde el detalle. «Ocultar archivados» los excluye del listado y conserva la preferencia en la URL.
+
+- Pedidos tiene un botón independiente en la cabecera para alternar entre Lista y Tablero.
+
+- Los paneles de visualización de Pedidos y Productos distinguen el hover, el menú abierto y el foco de teclado, con controles de columna compactos en escritorio.
+
+- La vista rápida de artículos muestra el estado del pedido, la forma de entrega, miniaturas, cantidades y precios unitarios.
+
+- Borradores y Pedidos abandonados usan el mismo índice de Pedidos, incluidos los filtros del buscador, el menú de orden y columnas y la exportación de la selección.
+
+- Las acciones masivas de Pedidos comparten con Productos la altura de cabecera y los estilos de los botones y del selector. El panel de visualización reutiliza el submenú de ordenación y el control de columnas de Productos.
+
+- La cabecera de Pedidos comparte con Productos los estilos de tabla y los indicadores de ordenación, con más espacio para el cliente y el estado.
+
+- El buscador de Pedidos permite combinar filtros de estado del pedido, canal, estado del pago y forma de entrega. Los filtros aplicados aparecen como etiquetas removibles en el buscador.
+
+- Pedidos muestra los filtros aplicados dentro del buscador con los componentes compartidos de Productos. La tabla permite consultar los artículos de un pedido y elegir el criterio y la dirección del orden.
+
+- El listado de Pedidos muestra las acciones masivas en la cabecera al seleccionar filas y permite mostrar solo los pedidos seleccionados.
+
+- Pedidos incorpora el índice compacto de la consola, columnas configurables, ordenación y exportación CSV de la vista o de la selección.
+
+- Ago adjunta los QR de cobro configurados en WhatsApp y muestra los datos de transferencia al confirmar el total. El equipo verifica el comprobante.
+
+- Ago continúa la compra cuando el comprador nombra una opción mostrada y pide la cantidad antes de cotizar el envío. Si los cobros manuales están configurados y no hay un proveedor en línea conectado, explica las opciones y deriva la coordinación al equipo. El simulador reproduce ese recorrido.
+
+- El modal Probar a Ago usa la jerarquía tipográfica de la consola y diferencia el inicio de la conversación, los ejemplos y el campo de mensaje.
+
+- Cobros usa la cápsula de guardado existente para descartar o guardar cambios en los métodos manuales y Mercado Pago.
+
+- Corrige el guardado de transferencias bancarias con números de cuenta o CCI que contienen espacios o guiones. Si un número no es válido, indica qué cuenta debes revisar.
+
 - El inicio de la consola destaca el siguiente paso de configuración, muestra el avance por tareas y reúne los pasos pendientes en una lista adaptada a móvil.
 
 - Las opciones de Colecciones y Etiquetas se pueden marcar o desmarcar pulsando el texto o cualquier punto de la fila.

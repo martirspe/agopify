@@ -38,6 +38,8 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- El apartado «Orders» de la constitución incluye Kanban. La consola usa una tabla en escritorio y una lista compacta en móvil.
+
 - La auditoría inicial de `AI-SALES-ENGINE.md` describe el ingreso de WhatsApp antes del soporte de voz. El flujo actual de audio está documentado en su sección «Mensajes de voz de WhatsApp».
 
 - La expectativa anterior de portada en `store-editor-ai.e2e-spec.ts` omitía `mode`. El DTO y el controlador conservan `rewrite` como valor predeterminado.

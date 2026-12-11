@@ -116,7 +116,6 @@ export class CouponsPage {
   /** `null` = editor closed, `'new'` = creating, otherwise the coupon being edited. */
   readonly editing = signal<Coupon | 'new' | null>(null);
   readonly selectingType = signal(false);
-  readonly helpOpen = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9_-]{3,30}$/)]],

@@ -64,6 +64,6 @@
   @if (errorMessage(); as message) { <p class="payment__error" role="alert">{{ message }}</p> }
   @if (order(); as o) {
     @if (!processing() && !manualReview() && !paid()) { <button type="button" class="store-btn store-btn--secondary store-btn--block" [disabled]="busy()" (click)="editCheckout()">Modificar datos del pedido</button> }
-    <a class="payment__receipt" [routerLink]="['/pedido', o.id]" [queryParams]="{ t: o.token }">Ver estado del pedido {{ o.code }}</a>
+    <a class="payment__receipt" [routerLink]="['/pedido', o.id]" [queryParams]="{ t: o.token }">Ver estado del pedido #{{ o.code }}</a>
   }
 </section>

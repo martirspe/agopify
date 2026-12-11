@@ -104,8 +104,8 @@
   }
 
   &[aria-current='page'] {
-    background: var(--ds-console-cta-bg);
-    color: var(--ds-console-cta-text);
+    background: var(--ds-console-nav-bg);
+    color: var(--ds-console-nav-text-active);
   }
 
   &:focus-visible {
@@ -120,8 +120,8 @@
     }
 
     &[aria-current='page']:hover {
-      background: var(--ds-console-cta-hover);
-      color: var(--ds-console-cta-text);
+      background: color-mix(in srgb, var(--ds-console-nav-bg) 84%, var(--ds-console-nav-text-active));
+      color: var(--ds-console-nav-text-active);
     }
   }
 }

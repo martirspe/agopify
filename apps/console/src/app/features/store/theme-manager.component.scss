@@ -56,8 +56,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 1rem 1.25rem;
-  background: linear-gradient(180deg, #303030 0%, #1a1a1a 100%);
-  color: #fff;
+  background: var(--ds-color-surface-elevated);
+  color: var(--ds-color-text-primary);
 }
 
 .theme-current__meta {
@@ -68,7 +68,7 @@
   h2, p { margin: 0; }
   h2 {
     overflow-wrap: anywhere;
-    color: #fff;
+    color: var(--ds-color-text-primary);
     font-size: var(--ds-console-type-lg);
     font-weight: var(--ds-console-weight-semibold);
     letter-spacing: -0.01em;
@@ -78,7 +78,7 @@
     flex-wrap: wrap;
     gap: 0.35rem;
     align-items: center;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--ds-color-text-secondary);
     font-size: var(--ds-console-type-compact);
     line-height: 1.4;
   }
@@ -91,8 +91,8 @@
   align-items: center;
   margin-left: 0.15rem;
 }
-.theme-current__ok { color: #8ce99a; }
-.theme-current__warn { color: #ffd43b; }
+.theme-current__ok { color: var(--ds-color-success-text); }
+.theme-current__warn { color: var(--ds-color-warning-text); }
 
 .theme-current__actions {
   display: flex;
@@ -109,17 +109,17 @@
   padding: 0 0.75rem;
   border: 0;
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-color-surface);
-  box-shadow: rgba(0, 0, 0, 0.12) 0 1px 2px;
-  color: var(--ds-console-text);
+  background: var(--ds-console-cta-bg);
+  box-shadow: color-mix(in srgb, var(--ds-color-shadow) 12%, transparent) 0 1px 2px;
+  color: var(--ds-console-cta-text);
   font-size: var(--ds-console-type-caption);
   font-weight: var(--ds-console-weight-medium);
   text-decoration: none;
 }
 
-.theme-current__edit:hover { background: #f3f3f3; }
+.theme-current__edit:hover { background: var(--ds-console-cta-hover); }
 .theme-current__edit:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--ds-color-focus-ring);
   outline-offset: 2px;
 }
 
@@ -130,12 +130,12 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.85rem 1.25rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: #111;
-  color: #fff;
+  border-top: 1px solid var(--ds-color-divider);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text-primary);
 
   strong { display: block; font-size: var(--ds-console-type-compact); font-weight: var(--ds-console-weight-semibold); }
-  span { color: rgba(255, 255, 255, 0.72); font-size: var(--ds-console-type-caption); line-height: 1.4; }
+  span { color: var(--ds-color-text-secondary); font-size: var(--ds-console-type-caption); line-height: 1.4; }
 }
 
 .theme-current__footer-actions {
@@ -146,7 +146,7 @@
 }
 
 .theme-current__link {
-  color: #fff;
+  color: var(--ds-color-text-primary);
   font-size: var(--ds-console-type-compact);
   font-weight: var(--ds-console-weight-medium);
   text-decoration: underline;

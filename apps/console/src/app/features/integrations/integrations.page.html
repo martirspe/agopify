@@ -44,7 +44,7 @@
               </div>
             </div>
             <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:sm:justify-end">
-              <span class="tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:font-semibold tw:text-muted" [class.tw:bg-success/10]="card.status === 'active'" [class.tw:text-success-text]="card.status === 'active'" [class.tw:bg-warning/10]="card.status === 'paused' || card.status === 'needs'" [class.tw:text-warning-text]="card.status === 'paused' || card.status === 'needs'">{{ featureStatusLabel(card) }}</span>
+              <span class="tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-1 tw:text-caption tw:font-semibold tw:text-muted" [class.tw:bg-success-bg]="card.status === 'active'" [class.tw:text-success-text]="card.status === 'active'" [class.tw:bg-warning-bg]="card.status === 'paused' || card.status === 'needs'" [class.tw:text-warning-text]="card.status === 'paused' || card.status === 'needs'">{{ featureStatusLabel(card) }}</span>
               <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
                 @switch (card.status) {
                   @case ('active') {

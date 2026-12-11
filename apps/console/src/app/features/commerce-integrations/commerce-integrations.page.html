@@ -110,9 +110,9 @@
                       <span class="tw:truncate tw:font-semibold">{{ connection.name }}</span>
                       <span
                         class="tw:shrink-0 tw:rounded-sm tw:bg-canvas tw:px-2 tw:py-0.5 tw:text-caption tw:font-semibold tw:text-muted"
-                        [class.tw:bg-success/10]="connection.status === 'CONNECTED'"
+                        [class.tw:bg-success-bg]="connection.status === 'CONNECTED'"
                         [class.tw:text-success-text]="connection.status === 'CONNECTED'"
-                        [class.tw:bg-danger/10]="connection.status === 'ERROR'"
+                        [class.tw:bg-danger-bg]="connection.status === 'ERROR'"
                         [class.tw:text-danger-text]="connection.status === 'ERROR'"
                       >{{ statusLabel(connection.status) }}</span>
                     </span>
