@@ -162,9 +162,11 @@ export class ChannelsController {
     @Req() request: RawBodyRequest<FastifyRequest>,
     @Headers('x-hub-signature-256') signature?: string,
   ) {
-    this.channelsService.assertMetaSignature(request.rawBody, signature);
+    const signatureVerified = this.channelsService.assertMetaSignature(request.rawBody, signature);
     return this.channelsService.handleMetaWebhook(
       body as Parameters<ChannelsService['handleMetaWebhook']>[0],
+      undefined,
+      signatureVerified,
     );
   }
 

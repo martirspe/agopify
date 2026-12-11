@@ -201,13 +201,138 @@
               </div>
             </ds-menu>
           </div>
-          <div class="thread-head__status" aria-live="polite">
-            <span class="flag" [class.flag--agent]="thread.agentEnabled">
-              <ds-icon [name]="thread.agentEnabled ? 'sparkles' : 'user'" [size]="0.8" />
-              {{ thread.agentEnabled ? 'IA activa' : 'Atención manual' }}
-            </span>
-            @if (thread.markedUnattended) { <span class="flag flag--alert">Sin atender</span> }
-            @if (thread.markedAsSale) { <span class="flag flag--sale">Venta</span> }
+          <div class="thread-head__status">
+            <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2" aria-live="polite">
+              <span class="flag" [class.flag--agent]="thread.agentEnabled">
+                <ds-icon [name]="thread.agentEnabled ? 'sparkles' : 'user'" [size]="0.8" />
+                {{ thread.agentEnabled ? 'IA activa' : 'Atención manual' }}
+              </span>
+              @if (thread.markedUnattended) { <span class="flag flag--alert">Sin atender</span> }
+              @if (thread.markedAsSale) { <span class="flag flag--sale">Venta</span> }
+            </div>
+            <ng-template #opportunityDetail>
+              <section class="tw:grid tw:gap-3 tw:text-body" aria-label="Oportunidad comercial">
+                <h3 class="tw:m-0 tw:text-compact tw:font-semibold">Oportunidad comercial</h3>
+                @if (scoring(); as result) {
+                  @if (result.id === thread.id && result.error) {
+                    <p role="alert">No se pudo cargar la oportunidad.</p>
+                    <ds-button variant="secondary" (click)="loadScoring(thread.id)">Reintentar</ds-button>
+                  } @else if (result.id === thread.id && result.data; as score) {
+                    <div class="tw:grid tw:gap-1 tw:rounded-card tw:bg-canvas tw:p-3">
+                      <span class="tw:text-caption tw:text-muted">Puntuación vigente</span>
+                      <p class="tw:m-0 tw:text-section tw:font-semibold tw:tabular-nums">{{ score.currentScore }}/100 · {{ scoringLabels[score.currentTemperature] }}</p>
+                      @if (score.score !== score.currentScore) {
+                        <p class="tw:m-0 tw:text-caption tw:text-muted">La antigüedad de las señales ajustó la puntuación desde {{ score.score }}.</p>
+                      }
+                    </div>
+                    <dl class="tw:m-0 tw:grid tw:grid-cols-2 tw:gap-x-3 tw:gap-y-2 tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:break-words tw:[&_dd]:font-medium">
+                      <dt>Etapa</dt><dd>{{ scoringLabels[score.dimensions.stage] }}</dd>
+                      <dt>Oportunidad</dt><dd>{{ scoringLabels[score.dimensions.opportunityStatus] }}</dd>
+                      <dt>Cliente</dt><dd>{{ score.dimensions.customerLifecycle === 'NEW' ? 'Nuevo' : scoringLabels[score.dimensions.customerLifecycle] }}</dd>
+                      <dt>Sentimiento</dt><dd>{{ scoringLabels[score.dimensions.sentiment] }}</dd>
+                      <dt>Prioridad</dt><dd>{{ scoringLabels[score.dimensions.priority] }}</dd>
+                      <dt>Atención</dt><dd>{{ scoringLabels[score.dimensions.assignment] }}</dd>
+                    </dl>
+                    <p class="tw:text-caption tw:text-muted">Actualizado el {{ score.asOf | date:'dd/MM/yyyy HH:mm' }}. Las señales pierden peso en plazos distintos según su tipo.</p>
+                    @if (score.protectCheckout) { <p>La confirmación conserva su peso mientras el pedido espera el pago.</p> }
+                    @if (score.events.length) {
+                      <h4 class="tw:m-0 tw:border-t tw:border-divider tw:pt-3 tw:text-compact tw:font-semibold">Señales de compra</h4>
+                    }
+                    <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                      @for (event of score.events; track event.id) {
+                        <li class="tw:break-words tw:py-2">
+                          <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-x-2">
+                            <span class="tw:font-medium">{{ scoringLabels[event.signal] }}</span>
+                            <span class="tw:whitespace-nowrap tw:font-semibold tw:tabular-nums">{{ event.currentPoints }} pts hoy</span>
+                          </div>
+                          @if (event.points !== event.currentPoints) { <div class="tw:text-caption tw:text-muted">{{ event.points }} pts sin ajuste por antigüedad</div> }
+                          @if (event.previousScore !== undefined && event.score !== undefined) {
+                            <div class="tw:text-caption tw:text-muted">Puntuación registrada de {{ event.previousScore }} a {{ event.score }}</div>
+                          }
+                          <div class="tw:text-caption tw:text-muted">{{ event.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                          @if (event.reason) { <p>{{ event.reason }}</p> }
+                        </li>
+                      }
+                    </ul>
+                  } @else if (result.id === thread.id && result.data === null) {
+                    <p role="status">Todavía no hay señales para calificar esta oportunidad.</p>
+                  } @else {
+                    <p role="status">Cargando oportunidad…</p>
+                  }
+                } @else {
+                  <p role="status">Cargando oportunidad…</p>
+                }
+              </section>
+            </ng-template>
+            <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1">
+              <ds-menu #scoringMenu label="Oportunidad" menuId="conversation-scoring" mode="panel" variant="plain" align="end"
+                class="tw:[--ds-menu-width:20rem] tw:[--menu-trigger-radius:var(--ds-radius-pill)] tw:[--menu-trigger-hover:var(--ds-color-interactive-selected-subtle)]"
+                (opened)="loadScoring(thread.id)">
+                <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-2 tw:px-3 tw:text-compact tw:font-semibold">
+                  <ds-icon name="chartColumn" [size]="0.9" aria-hidden="true" />
+                  Oportunidad
+                  <ds-icon [name]="scoringMenu.open() ? 'chevronUp' : 'chevronDown'" [size]="0.75" aria-hidden="true" />
+                </span>
+                <div class="tw:p-3"><ng-container [ngTemplateOutlet]="opportunityDetail" /></div>
+              </ds-menu>
+              <ds-menu label="Perfil del cliente" menuId="conversation-customer-profile" mode="panel" variant="plain" align="end"
+                class="tw:[--ds-menu-width:24rem] tw:[--menu-trigger-radius:var(--ds-radius-pill)] tw:[--menu-trigger-hover:var(--ds-color-interactive-selected-subtle)]"
+                (opened)="loadCustomerProfile(thread.id); loadScoring(thread.id)">
+                <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-2 tw:px-3 tw:text-compact tw:font-semibold">
+                  <ds-icon name="user" [size]="0.9" aria-hidden="true" />
+                  Perfil del cliente
+                </span>
+                <div class="tw:grid tw:gap-4 tw:p-3 tw:text-body">
+                  <div>
+                    <h3 class="tw:m-0 tw:break-words tw:text-section tw:font-semibold">{{ thread.contactName || thread.contactPhone || 'Cliente sin nombre' }}</h3>
+                    <p class="tw:m-0 tw:text-caption tw:text-muted">Actividad de esta conversación · {{ channelLabel(thread.channel.type) }}</p>
+                  </div>
+                  @if (customerProfile()?.id === thread.id && customerProfile()?.data; as profile) {
+                    @if (profile.lastInboundAt) {
+                      <p class="tw:m-0 tw:text-caption tw:text-muted">Último mensaje del cliente · {{ profile.lastInboundAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                    }
+                    <section class="tw:grid tw:gap-2" aria-label="Últimos pedidos">
+                      <h4 class="tw:m-0 tw:text-compact tw:font-semibold">Últimos pedidos</h4>
+                      <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                        @for (order of profile.orders; track order.id) {
+                          <li class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-2">
+                            <a dsLink variant="secondary" [routerLink]="['/orders', order.id]">Pedido {{ order.code }}</a>
+                            <div class="tw:grid tw:gap-1">
+                              <span>{{ formatMoney(order.totalCents, order.currency) }} · {{ orderStatusLabel(order.status) }}</span>
+                              <time class="tw:text-caption tw:text-muted" [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy' }}</time>
+                            </div>
+                          </li>
+                        } @empty {
+                          <li class="tw:text-muted">Esta conversación todavía no tiene pedidos confirmados.</li>
+                        }
+                      </ul>
+                    </section>
+                    <section class="tw:grid tw:gap-2" aria-label="Recordatorios de pago">
+                      <h4 class="tw:m-0 tw:text-compact tw:font-semibold">Recordatorios de pago</h4>
+                      @if (profile.paymentRemindersOptedOutAt) {
+                        <p class="tw:m-0">El cliente se dio de baja de los recordatorios.</p>
+                      }
+                      <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                        @for (reminder of profile.paymentReminders; track reminder.id) {
+                          <li class="tw:flex tw:flex-wrap tw:justify-between tw:gap-2 tw:py-2">
+                            <time [attr.datetime]="reminder.scheduledAt">{{ reminder.scheduledAt | date:'dd/MM/yyyy HH:mm' }}</time>
+                            <strong>{{ reminderLabels[reminder.status] || 'Sin determinar' }}</strong>
+                          </li>
+                        } @empty {
+                          <li class="tw:text-muted">Todavía no hay recordatorios en esta conversación.</li>
+                        }
+                      </ul>
+                    </section>
+                  } @else if (customerProfile()?.id === thread.id && customerProfile()?.error) {
+                    <p class="tw:m-0" role="alert">No se pudo cargar la actividad del cliente.</p>
+                    <ds-button variant="secondary" (click)="loadCustomerProfile(thread.id)">Reintentar actividad</ds-button>
+                  } @else {
+                    <p class="tw:m-0" role="status">Cargando actividad del cliente…</p>
+                  }
+                  <div class="tw:border-t tw:border-divider tw:pt-3"><ng-container [ngTemplateOutlet]="opportunityDetail" /></div>
+                </div>
+              </ds-menu>
+            </div>
           </div>
         </header>
 

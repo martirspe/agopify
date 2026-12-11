@@ -1033,6 +1033,8 @@ model Conversation {
   markedAsSale     Boolean            @default(false)
   markedUnattended Boolean            @default(false)
   lastInboundAt    DateTime?
+  paymentRemindersOptedOutAt DateTime?
+  paymentRemindersIntervenedAt DateTime?
   salesState       Json               @default("{}")
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
@@ -1043,6 +1045,7 @@ model Conversation {
   orders   Order[]
   salesTurns SalesEngineTurn[]
   opportunity SalesOpportunity?
+  paymentReminders PaymentReminder[]
   leadScoreEvents LeadScoreEvent[]
   appointmentOffers AppointmentOffer[]
   bookedAppointments AppointmentSlot[]
@@ -1066,6 +1069,7 @@ model SalesOpportunity {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   events LeadScoreEvent[]
+  paymentReminders PaymentReminder[]
   @@unique([tenantId, conversationId])
   @@index([tenantId, score])
 }
@@ -1183,6 +1187,7 @@ model Message {
   createdAt      DateTime          @default(now())
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  paymentReminder PaymentReminder?
 
   @@index([conversationId, createdAt])
   @@index([enginePending, createdAt])
@@ -1325,11 +1330,48 @@ model Order {
   redemption   CouponRedemption?
   events       PaymentEvent[]
   liveReservation LiveReservation?
+  paymentReminders PaymentReminder[]
 
   @@unique([tenantId, code])
   @@index([tenantId, status])
   @@index([tenantId, channel])
   @@index([stockState, expiresAt])
+}
+
+enum PaymentReminderStatus {
+  SCHEDULED
+  PROCESSING
+  SENT
+  CANCELLED
+  SKIPPED
+  FAILED
+  EXPIRED
+}
+
+model PaymentReminder {
+  id String @id @default(cuid())
+  tenantId String
+  conversationId String
+  opportunityId String
+  orderId String
+  consentMessageId String @unique
+  consentAt DateTime
+  scheduledBy String
+  scheduledAt DateTime
+  status PaymentReminderStatus @default(SCHEDULED)
+  reason String?
+  policyVersion Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  opportunity SalesOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  consentMessage Message @relation(fields: [consentMessageId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, orderId])
+  @@index([tenantId, conversationId, createdAt])
+  @@index([status, scheduledAt])
+  @@index([status, updatedAt])
 }
 
 model OrderInternalNote {

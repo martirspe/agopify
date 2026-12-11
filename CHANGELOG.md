@@ -4,11 +4,17 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Mensajes incorpora un perfil del cliente con la explicación de la oportunidad, los últimos pedidos y los recordatorios de pago de la conversación.
+
+- Ago permite al equipo programar un recordatorio de pago por WhatsApp cuando el comprador lo pide en el chat. El recordatorio se cancela si el comprador responde, se da de baja, paga el pedido o interviene un operador.
+
 - Configuración reúne General, Equipo, Tu plan y Facturación en un panel con regreso a la pantalla anterior. El menú de usuario prioriza la cuenta, la seguridad y la apariencia, seguidas de ayuda y cierre de sesión.
 
 - Tienda web despliega sus subsecciones dentro de la navegación principal de la consola.
 
 - Tienda web reúne la visibilidad y los accesos de configuración en la cabecera, y acerca las opciones de diseño a la vista previa y la selección a cada tema de la biblioteca.
+
+- Mensajes muestra la puntuación vigente de cada oportunidad, cómo cambia con la antigüedad de sus señales y qué prioridad de atención tiene.
 
 - Ago permite corregir y recalcular el score de cada oportunidad con reglas y ventanas configurables por negocio; la API conserva la explicación de cada cambio y evita aplicar dos veces una corrección.
 

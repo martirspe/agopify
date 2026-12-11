@@ -11,6 +11,7 @@ import { ChannelMessengerService } from '../channels/channel-messenger.service';
 import { isIntegrationActive } from '../integrations/integration-state';
 import { buildAgentContext, HISTORY_LIMIT } from '../agent-runtime/conversation-context';
 import { SalesAgentRuntimeService } from '../agent-runtime/sales-agent-runtime.service';
+import { readSalesState } from '../agent-runtime/sales-state';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { MediaService } from '../catalog/media.service';
 import { MetaWhatsAppClient } from '../channels/meta-whatsapp.client';
@@ -19,12 +20,12 @@ import { OrderEmailService } from '../checkout/order-email.service';
 import { InboxEventsService } from './inbox-events.service';
 import { SalesGatewayService } from './sales-gateway.service';
 import { WHATSAPP_AUDIO_PENDING } from './whatsapp-audio';
+import { isReminderConsent, isReminderOptOut, WHATSAPP_WINDOW_MS } from './payment-reminder-policy';
+import { PaymentRemindersService } from './payment-reminders.service';
 import {
   toMessageTemplate,
   renderTemplateBody,
 } from './message-templates';
-
-const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class ConversationsService {
@@ -40,6 +41,7 @@ export class ConversationsService {
     private readonly inboxEvents: InboxEventsService,
     private readonly emails: OrderEmailService,
     private readonly salesGateway: SalesGatewayService,
+    private readonly paymentReminders: PaymentRemindersService,
   ) {}
 
   list(
@@ -88,6 +90,30 @@ export class ConversationsService {
       orderBy: [{ updatedAt: 'desc' }],
       take: 100,
     });
+  }
+
+  async getCustomerProfile(tenantId: string, conversationId: string) {
+    const profile = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, tenantId },
+      select: {
+        lastInboundAt: true,
+        paymentRemindersOptedOutAt: true,
+        orders: {
+          where: { tenantId, status: { not: 'DRAFT' } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 10,
+          select: { id: true, code: true, status: true, totalCents: true, currency: true, createdAt: true },
+        },
+        paymentReminders: {
+          where: { tenantId },
+          orderBy: [{ scheduledAt: 'desc' }, { id: 'desc' }],
+          take: 10,
+          select: { id: true, scheduledAt: true, status: true },
+        },
+      },
+    });
+    if (!profile) throw new NotFoundException('Conversación no encontrada.');
+    return profile;
   }
 
   async getById(tenantId: string, conversationId: string) {
@@ -155,6 +181,9 @@ export class ConversationsService {
         : data.agentEnabled === false
           ? 'PAUSED'
           : undefined);
+    if (data.agentEnabled === false || (status && status !== 'OPEN') || data.markedAsSale === true) {
+      await this.paymentReminders.recordIntervention(tenantId, conversationId);
+    }
     const updated = await this.prisma.conversation.update({
       where: { id: conversationId },
       data: {
@@ -186,6 +215,7 @@ export class ConversationsService {
     }
 
     const recipient = this.messenger.recipientOf(conversation.channel, conversation);
+    await this.paymentReminders.recordIntervention(tenantId, conversationId);
     const send = recipient ? await this.messenger.sendText(conversation.channel, recipient, text) : null;
     if (send && !send.ok) {
       this.logger.warn(`Operator outbound failed: ${send.error}`);
@@ -261,6 +291,7 @@ export class ConversationsService {
       throw new BadRequestException('Completa todas las variables de la plantilla con texto sin saltos de línea ni tabulaciones.');
     }
     const rendered = renderTemplateBody(template, variables);
+    await this.paymentReminders.recordIntervention(tenantId, conversationId);
     const send = await this.metaWhatsApp.sendTemplateMessage({
       phoneNumberId: metadata.phoneNumberId,
       accessToken: metadata.accessToken,
@@ -317,6 +348,7 @@ export class ConversationsService {
     fromPhone: string;
     contactName?: string;
     externalMessageId?: string;
+    whatsappReceivedAt?: number;
   } & ({ text: string; audioMediaId?: never } | { audioMediaId: string; text?: never })) {
     const channel = await this.prisma.channel.findFirst({
       where: {
@@ -341,6 +373,7 @@ export class ConversationsService {
       text: params.text,
       audioMediaId: params.audioMediaId,
       externalMessageId: params.externalMessageId,
+      whatsappReceivedAt: params.whatsappReceivedAt,
     });
   }
 
@@ -375,6 +408,7 @@ export class ConversationsService {
       text?: string;
       audioMediaId?: string;
       externalMessageId?: string;
+      whatsappReceivedAt?: number;
     },
   ) {
     const now = new Date();
@@ -402,6 +436,11 @@ export class ConversationsService {
 
     const text = params.audioMediaId ? WHATSAPP_AUDIO_PENDING : params.text;
     if (!text) return { ignored: true };
+    const whatsappReceivedAt = channel.type === 'WHATSAPP' && params.externalMessageId &&
+      params.whatsappReceivedAt && params.whatsappReceivedAt <= now.getTime()
+      ? params.whatsappReceivedAt : undefined;
+    const optOut = Boolean(whatsappReceivedAt && isReminderOptOut(text));
+    const reminderCommand = optOut || Boolean(whatsappReceivedAt && isReminderConsent(text));
 
     const captured = await this.prisma.$transaction(async (tx) => {
     const conversation = await tx.conversation.upsert({
@@ -420,12 +459,16 @@ export class ConversationsService {
         lastInboundAt: now,
         status: 'OPEN',
         agentEnabled: true,
+        ...(optOut && { paymentRemindersOptedOutAt: now }),
+        ...(reminderCommand && { markedUnattended: true }),
       },
       update: {
         contactName: params.contactName ?? undefined,
         lastInboundAt: now,
         status: 'OPEN',
         updatedAt: now,
+        ...(optOut && { paymentRemindersOptedOutAt: now }),
+        ...(reminderCommand && { markedUnattended: true }),
       },
     });
 
@@ -435,12 +478,20 @@ export class ConversationsService {
         direction: 'INBOUND',
         authorType: 'BUYER',
         body: text,
-        ...(params.audioMediaId ? { metadata: { source: 'whatsapp_audio', mediaId: params.audioMediaId } } : {}),
+        ...(params.audioMediaId
+          ? { metadata: { source: 'whatsapp_audio', mediaId: params.audioMediaId } }
+          : reminderCommand && !optOut && whatsappReceivedAt
+            ? { metadata: { whatsappReceivedAt, paymentReminderOrderId: readSalesState(conversation.salesState).orderId ?? null } }
+            : {}),
         externalId: params.externalMessageId,
         inboundKey: params.externalMessageId ? `${channel.tenantId}/${channel.id}/${params.externalMessageId}` : undefined,
-        enginePending: durable,
+        enginePending: durable && !reminderCommand,
       },
     });
+    if (channel.type === 'WHATSAPP') {
+      await this.paymentReminders.cancelPending(tx, channel.tenantId, conversation.id,
+        optOut ? 'OPT_OUT' : 'BUYER_REPLIED');
+    }
     return { conversation, inbound };
     }).catch((error: unknown) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
@@ -456,6 +507,8 @@ export class ConversationsService {
       where: { id: channel.id },
       data: { lastActiveAt: now, healthStatus: 'CONNECTED' },
     });
+
+    if (reminderCommand) return { conversationId: conversation.id, agentSkipped: true };
 
     if (durable) {
       await this.salesGateway.buffered(tenantId, conversation.id, inbound.id);
@@ -602,7 +655,7 @@ export class ConversationsService {
         reason: 'Sin mensaje entrante reciente del cliente.',
       };
     }
-    const closesAt = new Date(lastInboundAt.getTime() + WINDOW_MS);
+    const closesAt = new Date(lastInboundAt.getTime() + WHATSAPP_WINDOW_MS);
     const canSendFreeForm = closesAt.getTime() > Date.now();
     return {
       canSendFreeForm,

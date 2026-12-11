@@ -27,7 +27,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { auditTime, tap } from 'rxjs';
@@ -40,6 +40,8 @@ import {
   ConversationDetail,
   ConversationListItem,
   MessagingApiService,
+  type ConversationScoring,
+  type ConversationCustomerProfile,
   MessageTemplate,
 } from '../../core/api/messaging-api.service';
 
@@ -61,6 +63,7 @@ const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
     DsQuantityComponent, DsNotifyDirective, DsToastComponent,
     ReactiveFormsModule,
     DatePipe,
+    NgTemplateOutlet,
     RouterLink,
     ChatComposerInputDirective,
     ChatVoiceButton,
@@ -114,6 +117,47 @@ export class MessagesPage {
 
   readonly conversations = signal<ConversationListItem[]>([]);
   readonly selected = signal<ConversationDetail | null>(null);
+  readonly scoring = signal<{ id: string; data?: ConversationScoring | null; error?: boolean } | null>(null);
+  protected readonly customerProfile = signal<{ id: string; data?: ConversationCustomerProfile; error?: boolean } | null>(null);
+  protected readonly reminderLabels: Record<string, string> = {
+    SCHEDULED: 'Programado', PROCESSING: 'En proceso', SENT: 'Enviado',
+    CANCELLED: 'Cancelado', SKIPPED: 'Omitido', FAILED: 'Requiere revisión', EXPIRED: 'Vencido',
+  };
+  protected readonly scoringLabels: Record<string, string> = {
+    NEW: 'Nueva', DISCOVERY: 'Descubrimiento', QUALIFICATION: 'Evaluación',
+    PRODUCT_SEARCH: 'Búsqueda', RECOMMENDATION: 'Recomendación', OBJECTION_HANDLING: 'Objeciones',
+    PRODUCT_SELECTED: 'Selección', CHECKOUT: 'Confirmación', PAYMENT_PENDING: 'Pago pendiente',
+    WON: 'Ganada', LOST: 'Perdida', HUMAN_HANDOFF: 'Derivación',
+    OPEN: 'Abierta', ABANDONED: 'Abandonada', PROSPECT: 'Prospecto', RETURNING: 'Recurrente',
+    NEGATIVE: 'Negativo', UNKNOWN: 'Sin determinar', URGENT: 'Urgente', HIGH: 'Alta', NORMAL: 'Normal',
+    HUMAN: 'Atención manual', TEAM: 'Equipo', AGO: 'Ago',
+    UNQUALIFIED: 'Sin calificar', COLD: 'Frío', WARM: 'Tibio', INTERESTED: 'Interesado',
+    HOT: 'Caliente', READY_TO_BUY: 'Listo para comprar',
+    PRODUCT_INTEREST: 'Interés en productos', PURCHASE_REQUEST: 'Intención de compra',
+    ORDER_CREATED: 'Pedido creado', MANUAL_CORRECTION: 'Corrección manual',
+  };
+
+  protected async loadScoring(id: string) {
+    const request = { id };
+    this.scoring.set(request);
+    try {
+      const data = await this.api.getScoring(id);
+      if (this.scoring() === request) this.scoring.set({ id, data });
+    } catch {
+      if (this.scoring() === request) this.scoring.set({ id, error: true });
+    }
+  }
+
+  protected async loadCustomerProfile(id: string) {
+    const request = { id };
+    this.customerProfile.set(request);
+    try {
+      const data = await this.api.getCustomerProfile(id);
+      if (!this.destroyRef.destroyed && this.customerProfile() === request) this.customerProfile.set({ id, data });
+    } catch {
+      if (!this.destroyRef.destroyed && this.customerProfile() === request) this.customerProfile.set({ id, error: true });
+    }
+  }
   readonly messageTimeline = computed(() => {
     let previousDay: string | undefined;
     const messages: readonly ConversationDetail['messages'][number][] = this.selected()?.messages ?? [];
@@ -351,6 +395,8 @@ export class MessagesPage {
   private switchConversation(id: string | null): void {
     const previous = this.openedConversationId();
     if (previous === id) return;
+    this.customerProfile.set(null);
+    this.scoring.set(null);
     const text = this.composer.controls.text.value;
     if (previous && text) this.replyDrafts.set(previous, text);
     if (previous && !text) this.replyDrafts.delete(previous);

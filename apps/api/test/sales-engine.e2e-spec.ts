@@ -239,6 +239,17 @@ describe('AI Sales Engine integration (e2e)', () => {
       expect(recalculated?.events.every((event) => event.ruleVersion === 1 && event.projectionVersion === 2)).toBe(true);
       await scoring.configure(tenantA, { ...DEFAULT_SIGNAL_POINTS, PRODUCT_SELECTED: 20 }, 30);
       expect((await scoring.getPolicy(tenantA))?.version).toBe(2);
+      await prisma.leadScoreEvent.updateMany({
+        where: { tenantId: tenantA, opportunityId: first.id, source: 'AGENT' },
+        data: { createdAt: new Date(Date.now() - 90 * 86_400_000) },
+      });
+      expect(await scoring.get(tenantA, conversation.id)).toMatchObject({
+        score: 42,
+        currentScore: 0,
+        currentTemperature: 'UNQUALIFIED',
+        dimensions: { opportunityStatus: 'OPEN', customerLifecycle: 'PROSPECT' },
+      });
+      await expect(scoring.get(tenantB, conversation.id)).rejects.toThrow('Conversación no encontrada');
       await expect(prisma.$transaction((tx) => scoring.record(tx, tenantB, conversation.id, message.id, state, true)))
         .rejects.toThrow('Conversación no encontrada');
       await expect(scoring.correct(tenantB, conversation.id, 'operator-fixture', 5, 'Ajuste comprobado', '00000000-0000-4000-8000-000000000002'))

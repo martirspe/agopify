@@ -11,11 +11,13 @@ import { SalesInfrastructureModule } from '../agent-runtime/sales-infrastructure
 import { SalesGatewayService } from './sales-gateway.service';
 import { LeadScoringService } from '../agent-runtime/lead-scoring.service';
 import { AiModelsModule } from '../ai-models/ai-models.module';
+import { PaymentRemindersController } from './payment-reminders.controller';
+import { PaymentRemindersService } from './payment-reminders.service';
 
 @Module({
   imports: [AgentRuntimeModule, AppointmentsModule, MetaWhatsAppModule, BillingModule, CatalogModule, CheckoutModule, SalesInfrastructureModule, AiModelsModule],
-  controllers: [ConversationsController],
-  providers: [ConversationsService, SalesGatewayService, LeadScoringService],
+  controllers: [ConversationsController, PaymentRemindersController],
+  providers: [ConversationsService, SalesGatewayService, LeadScoringService, PaymentRemindersService],
   exports: [ConversationsService],
 })
 export class ConversationsModule {}

@@ -58,6 +58,12 @@ export class ConversationsController {
     return this.leadScoring.get(user.tenantId, conversationId);
   }
 
+  @Get(':conversationId/customer-profile')
+  @ApiOperation({ summary: 'Consultar la actividad comercial del cliente en la conversación' })
+  getCustomerProfile(@CurrentUser() user: AuthUserPayload, @Param('conversationId') conversationId: string) {
+    return this.conversationsService.getCustomerProfile(user.tenantId, conversationId);
+  }
+
   @Post(':conversationId/scoring/corrections')
   @ApiOperation({ summary: 'Apply an auditable manual score correction' })
   correctScoring(@CurrentUser() user: AuthUserPayload, @Param('conversationId') conversationId: string, @Body() dto: CorrectLeadScoreDto) {

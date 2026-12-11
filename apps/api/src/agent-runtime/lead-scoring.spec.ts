@@ -1,7 +1,25 @@
 import { initialSalesState } from './sales-state';
+import { commercialDimensions } from './lead-scoring';
 import { buyingSignals, leadTemperature, replayScore, signalPoints, DEFAULT_SIGNAL_POINTS } from './lead-scoring';
 
 describe('lead scoring rules', () => {
+  it('ages interest first and preserves a checkout with an unpaid order', () => {
+    const events = ['PRODUCT_INTEREST', 'CHECKOUT', 'ORDER_CREATED'].map((signal, index) => ({
+      id: String(index), signal, source: 'AGENT', points: 0, createdAt: new Date(0),
+    }));
+    const policy = { weights: DEFAULT_SIGNAL_POINTS, windowDays: 30, version: 1 };
+    const asOf = new Date(45 * 86_400_000);
+    expect(replayScore(events, policy, { asOf, protectCheckout: false }).map((event) => event.points)).toEqual([0, 5, 25]);
+    expect(replayScore(events, policy, { asOf, protectCheckout: true }).map((event) => event.points)).toEqual([0, 10, 25]);
+    expect(replayScore(events, policy).at(-1)?.score).toBe(40);
+  });
+
+  it('keeps a complaint urgent independently of purchase status and history', () => {
+    const state = { ...initialSalesState(), stage: 'HUMAN_HANDOFF' as const, handoffReason: 'complaint' };
+    expect(commercialDimensions(state, { status: 'OPEN', agentEnabled: false, markedUnattended: false }, { paidCount: 2 }))
+      .toEqual({ stage: 'HUMAN_HANDOFF', opportunityStatus: 'OPEN', customerLifecycle: 'RETURNING',
+        sentiment: 'NEGATIVE', priority: 'URGENT', assignment: 'HUMAN' });
+  });
   it('scores observed progress without inferring intent from a greeting or objection', () => {
     const state = initialSalesState();
     expect(buyingSignals(state)).toEqual([]);

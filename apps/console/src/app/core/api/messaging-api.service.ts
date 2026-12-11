@@ -89,6 +89,24 @@ export type ConversationDetail = ConversationListItem & {
   } | null;
 };
 
+export interface ConversationScoring {
+  currentScore: number;
+  currentTemperature: string;
+  score: number;
+  asOf: string;
+  windowDays: number;
+  protectCheckout: boolean;
+  dimensions: Record<'stage' | 'opportunityStatus' | 'customerLifecycle' | 'sentiment' | 'priority' | 'assignment', string>;
+  events: { id: string; signal: string; reason: string | null; points: number; currentPoints: number; createdAt: string; previousScore?: number; score?: number }[];
+}
+
+export interface ConversationCustomerProfile {
+  lastInboundAt: string | null;
+  paymentRemindersOptedOutAt: string | null;
+  orders: { id: string; code: string; status: string; totalCents: number; currency: string; createdAt: string }[];
+  paymentReminders: { id: string; scheduledAt: string; status: string }[];
+}
+
 export type ChannelDiagnostics = {
   connected: boolean;
   healthStatus: 'CONNECTED' | 'DEGRADED' | 'DISCONNECTED' | 'PENDING';
@@ -207,6 +225,18 @@ export class MessagingApiService {
         `${environment.apiBaseUrl}/conversations/${id}`,
       ),
     );
+  }
+
+  getCustomerProfile(id: string) {
+    return firstValueFrom(this.http.get<ConversationCustomerProfile>(
+      `${environment.apiBaseUrl}/conversations/${id}/customer-profile`,
+    ));
+  }
+
+  getScoring(id: string) {
+    return firstValueFrom(this.http.get<ConversationScoring | null>(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/scoring`,
+    ));
   }
 
   updateConversation(

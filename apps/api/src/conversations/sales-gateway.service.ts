@@ -519,6 +519,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
             await this.leadScoring.record(
               tx, tenantId, conversationId, pending.at(-1)!.id, result.salesState,
               inboundTexts.some((text) => extractBuyerIntents(text).intents.includes('purchase_intent')),
+              readSalesState(conversation.salesState),
             );
           }
           await tx.message.updateMany({

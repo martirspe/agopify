@@ -179,7 +179,7 @@ export class ChannelsService {
       if (this.config.get<string>('NODE_ENV') === 'production') {
         throw new UnauthorizedException('Meta webhook signature is not configured');
       }
-      return;
+      return false;
     }
     if (!rawBody || !signatureHeader?.startsWith('sha256=')) {
       throw new UnauthorizedException('Missing Meta signature');
@@ -196,9 +196,14 @@ export class ChannelsService {
     ) {
       throw new UnauthorizedException('Invalid Meta signature');
     }
+    return true;
   }
 
-  async handleMetaWebhook(payload: MetaWebhookPayload, connection?: { tenantId: string; channelId: string; phoneNumberId: string; wabaId: string }) {
+  async handleMetaWebhook(
+    payload: MetaWebhookPayload,
+    connection?: { tenantId: string; channelId: string; phoneNumberId: string; wabaId: string },
+    signatureVerified = false,
+  ) {
     const entries = payload.entry ?? [];
     const results = [];
 
@@ -232,6 +237,8 @@ export class ChannelsService {
               contactName: contact?.profile?.name,
               ...content,
               externalMessageId: message.id,
+              whatsappReceivedAt: signatureVerified && typeof message.timestamp === 'string' && /^\d{10}$/.test(message.timestamp)
+                ? Number(message.timestamp) * 1000 : undefined,
               ...(connection ? { tenantId: connection.tenantId, channelId: connection.channelId } : {}),
             }),
           );
@@ -318,6 +325,7 @@ type MetaWebhookPayload = {
         contacts?: Array<{ wa_id?: string; profile?: { name?: string } }>;
         messages?: Array<{
           id?: string;
+          timestamp?: string;
           from: string;
           type?: string;
           text?: { body?: string };

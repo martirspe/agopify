@@ -171,7 +171,7 @@ export class WhatsAppManualService {
     const secret = this.credentials.open(String(stored.appSecretEnc));
     if (!rawBody || !signature || !/^sha256=[a-fA-F0-9]{64}$/.test(signature) || !timingSafeEqual(createHmac('sha256', secret).update(rawBody).digest(), Buffer.from(signature.slice(7), 'hex'))) throw new UnauthorizedException('Invalid Meta signature');
     if (!stored.accessToken || !['CONNECTED', 'DEGRADED'].includes(channel.healthStatus)) return { processed: 0, results: [] };
-    return this.channels.handleMetaWebhook(body, { tenantId: channel.tenantId, channelId: channel.id, phoneNumberId: String(stored.phoneNumberId), wabaId: String(stored.wabaId) });
+    return this.channels.handleMetaWebhook(body, { tenantId: channel.tenantId, channelId: channel.id, phoneNumberId: String(stored.phoneNumberId), wabaId: String(stored.wabaId) }, true);
   }
 
   private manager(user: AuthUserPayload) { assertManager(user, 'Solo el dueño o un administrador puede gestionar WhatsApp.'); }

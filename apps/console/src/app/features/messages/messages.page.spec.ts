@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, viewChild } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, NEVER } from 'rxjs';
 import { InboxStreamService } from '../../core/api/inbox-stream.service';
@@ -45,6 +46,10 @@ async function setup(fail = false) {
     listTemplates: vi.fn<(id: string) => Promise<MessageTemplate[]>>(async () => []),
     sendTemplate: vi.fn(async (_id: string, _payload: { templateId: string; variables: string[] }) => ({ notice: 'WhatsApp aceptó la plantilla.' })),
     getConversation: vi.fn(async (id: string) => thread(id)),
+    getScoring: vi.fn<MessagingApiService['getScoring']>(async () => null),
+    getCustomerProfile: vi.fn<MessagingApiService['getCustomerProfile']>(async () => ({
+      lastInboundAt: null, paymentRemindersOptedOutAt: null, orders: [], paymentReminders: [],
+    })),
     updateConversation: vi.fn<() => Promise<void>>(async () => { throw new Error('unavailable'); }),
     sendMessage: vi.fn(async () => ({ notice: 'Respuesta enviada. IA pausada.' })),
   };
@@ -70,6 +75,79 @@ beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addE
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('inbox recovery and selection', () => {
+  it('loads the customer profile on demand and keeps its activity error recoverable', async () => {
+    const { page, api, fixture } = await setup();
+    api.getCustomerProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+      lastInboundAt: '2026-12-11T12:00:00Z',
+      paymentRemindersOptedOutAt: null,
+      orders: [{ id: 'order', code: '1001', status: 'PAID', totalCents: 3000, currency: 'PEN', createdAt: '2026-12-11T12:00:00Z' }],
+      paymentReminders: [{ id: 'reminder', scheduledAt: '2026-12-11T13:00:00Z', status: 'CANCELLED' }],
+    });
+    await page.openConversation('qa');
+    fixture.detectChanges();
+    expect(api.getCustomerProfile).not.toHaveBeenCalled();
+    const profile = fixture.debugElement.query(By.css('ds-menu[menuId="conversation-customer-profile"]'));
+    profile.triggerEventHandler('opened');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(profile.nativeElement.textContent).toContain('No se pudo cargar la actividad del cliente.');
+    const retry = [...profile.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>]
+      .find(button => button.textContent?.includes('Reintentar actividad'));
+    retry?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.getCustomerProfile.mock.calls).toEqual([['qa'], ['qa']]);
+    expect(api.getScoring).toHaveBeenCalledWith('qa');
+    expect(profile.nativeElement.textContent).toContain('Pedido 1001');
+    expect(profile.nativeElement.textContent).toContain('Cancelado');
+    expect(profile.nativeElement.textContent).toContain('Todavía no hay señales');
+  });
+
+  it('discards a profile response from the previously selected conversation', async () => {
+    const { page, api, fixture } = await setup();
+    type Profile = Awaited<ReturnType<MessagingApiService['getCustomerProfile']>>;
+    let resolvePrevious!: (profile: Profile) => void;
+    api.getCustomerProfile.mockReturnValueOnce(new Promise<Profile>(resolve => { resolvePrevious = resolve; }));
+    const openProfile = () => fixture.debugElement
+      .query(By.css('ds-menu[menuId="conversation-customer-profile"]')).triggerEventHandler('opened');
+
+    await page.openConversation('first');
+    fixture.detectChanges();
+    openProfile();
+    await page.openConversation('second');
+    fixture.detectChanges();
+    openProfile();
+    resolvePrevious({
+      lastInboundAt: null, paymentRemindersOptedOutAt: null, paymentReminders: [],
+      orders: [{ id: 'previous', code: 'ANTERIOR', status: 'PAID', totalCents: 100, currency: 'PEN', createdAt: '2026-12-11T12:00:00Z' }],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(api.getCustomerProfile.mock.calls).toEqual([['first'], ['second']]);
+    expect(fixture.nativeElement.textContent).not.toContain('ANTERIOR');
+    expect(fixture.nativeElement.textContent).toContain('Esta conversación todavía no tiene pedidos confirmados.');
+  });
+
+  it('loads the selected opportunity when its panel opens', async () => {
+    const { page, api, fixture } = await setup();
+    api.getScoring.mockResolvedValue({
+      score: 45, currentScore: 22, currentTemperature: 'WARM', asOf: '2026-12-11T12:00:00Z',
+      windowDays: 30, protectCheckout: false,
+      dimensions: { stage: 'DISCOVERY', opportunityStatus: 'OPEN', customerLifecycle: 'PROSPECT',
+        sentiment: 'NEGATIVE', priority: 'URGENT', assignment: 'HUMAN' },
+      events: [],
+    });
+    await page.openConversation('qa');
+    fixture.detectChanges();
+    expect(api.getScoring).not.toHaveBeenCalled();
+    fixture.debugElement.query(By.css('ds-menu[menuId="conversation-scoring"]')).triggerEventHandler('opened');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.getScoring).toHaveBeenCalledWith('qa');
+    expect(fixture.nativeElement.textContent).toContain('22/100 · Tibio');
+    expect(fixture.nativeElement.textContent).toContain('Urgente');
+  });
   it('uses only the contact name for avatar initials', async () => {
     const { page, fixture } = await setup();
     page.conversations.set([{ ...thread('qa'), contactName: 'Lucía (ejemplo)' }]);

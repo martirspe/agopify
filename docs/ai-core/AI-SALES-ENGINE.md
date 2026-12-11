@@ -88,6 +88,18 @@ La validación rechaza importes sin respaldo, atribución de precio a otro produ
 
 ## Operación
 
+### Recordatorios de pago por WhatsApp
+
+El equipo acuerda un único recordatorio con el comprador en el chat del pedido. Después de indicarle qué negocio lo enviará y a qué hora, el comprador puede escribir «Recuérdenme el pago por WhatsApp». Agopify conserva la referencia al mensaje autenticado por Meta, la fecha de Meta y el identificador del pedido activo. El mensaje queda pendiente de atención para que el equipo programe el recordatorio.
+
+La API autenticada expone `GET` y `POST /api/v1/conversations/:conversationId/payment-reminders`. Para programar, enviar `consentMessageId` y `scheduledAt` en ISO 8601 con zona horaria. El horario debe quedar al menos un minuto en el futuro, dentro de las 24 horas desde el consentimiento y antes del vencimiento del pedido. Repetir el mismo consentimiento y horario devuelve el registro original. Se admite un recordatorio por pedido y una programación por conversación en 24 horas.
+
+El comprador puede responder «BAJA». El equipo también puede registrar una baja con `POST /api/v1/conversations/:conversationId/payment-reminders/opt-out` o cancelar una tarea puntual con `POST /api/v1/conversations/:conversationId/payment-reminders/:reminderId/cancel`. Una baja impide nuevas programaciones en ese hilo. Una respuesta posterior, una pausa del agente o un envío del operador invalidan la autorización pendiente. El worker cancela pedidos cerrados o pagados y verifica al enviar el estado y los cobros del pedido, la disponibilidad local, la vigencia del plan, la intervención humana y el canal.
+
+El worker sondea PostgreSQL cada 15 segundos y reutiliza el lock de conversación. Solo envía texto durante la ventana de atención y registra el mensaje cuando Meta confirma que lo aceptó. Si el proceso se interrumpe o la entrega queda incierta, se registra `DELIVERY_UNCONFIRMED` y se evita otro intento automático. El punto de autorización es la última lectura de PostgreSQL previa a la solicitud a Meta. Una solicitud ya entregada al proveedor queda fuera del alcance de la cancelación.
+
+El alcance es un pedido de WhatsApp con estado pendiente de pago y una oportunidad en el mismo hilo. La interfaz de programación es la API. El envío fuera de ventana requiere una futura integración con plantillas aprobadas. [Política de mensajes de WhatsApp Business](https://business.whatsapp.com/policy/preview?lang=es_LA)
+
 Configuración validada y documentada en ambas plantillas `.env`: `SALES_ENGINE_MODE`, `SALES_DEBOUNCE_MS`, `SALES_RECENT_MESSAGES_LIMIT`, `SALES_SUMMARY_THRESHOLD`, `SALES_CONTEXT_TOKEN_BUDGET`, `SALES_MEMORY_TTL_SECONDS`, `SALES_CUSTOMER_MEMORY_TTL_DAYS`, `SALES_LOCK_TTL_MS`, `SALES_TOOL_TIMEOUT_MS`, `SALES_RETRIEVAL_TOP_K`, `SALES_SIMILARITY_THRESHOLD`, `SALES_EMBEDDING_MODEL`, `SALES_HANDOFF_FAILURE_THRESHOLD`, `SALES_GATEWAY_CONCURRENCY`. Se mantienen `OPENAI_MODEL`, `OPENAI_API_KEY`, `REDIS_URL` y `QDRANT_URL` existentes. La confianza de hechos deterministas es 1; no se añade un umbral probabilístico sin un extractor probabilístico.
 
 Endpoints autenticados, tenant derivado del JWT:
