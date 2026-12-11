@@ -36,6 +36,7 @@
     "bootstrap:host": "sudo bash scripts/bootstrap-host.sh",
     "bootstrap:host:generate": "bash scripts/bootstrap-host.sh --generate-only",
     "test:docker": "node scripts/dev/docker.mjs test",
+    "benchmark:ago-inbox": "node scripts/dev/docker.mjs benchmark-inbox",
     "build": "npm run build -w @agopify/api && npm run build -w @agopify/web && npm run build -w @agopify/console && npm run build -w @agopify/store",
     "build:api": "npm run build -w @agopify/api",
     "build:web": "npm run build -w @agopify/web",

@@ -282,3 +282,16 @@ La API autenticada añade `GET /api/v1/conversations/:conversationId/customer-pr
 El endpoint añade el corte `asOf`, el conteo de hilos y mensajes elegibles y la mayor espera desde el fin de su ventana de silencio. Usa el mismo valor de configuración que el worker y excluye negocios suspendidos del conteo elegible. Los percentiles p50, p95 y p99 de latencia del runtime se calculan sobre trazas numéricas válidas de siete días, con número de muestras y valores nulos si faltan mediciones. Los campos anteriores conservan su contrato. Las consultas agregadas se restringen al negocio autenticado y no exponen trazas individuales. No requiere migración ni configuración nueva.
 
 **Verificación.** Pasaron `npm run build:api`, `git diff --check` y 41/41 E2E de `sales-engine` en Docker aislado. El caso nuevo comprueba ráfagas, debounce cero, suspensión, alcance por negocio, ausencia de muestras y exclusión de datos inválidos o antiguos. Con tres muestras sintéticas obtiene p50 de 40 ms y p95 y p99 de 90 ms. Estas cifras verifican el cálculo. La siguiente unidad mide la cola bajo carga representativa y contención para establecer una línea base. Quedan abiertas la entrega por canal, el coste y el ensayo de restauración.
+
+## Fase 9 · Línea base reproducible de la cola multitenant
+
+**Corte del 11 de diciembre de 2026.** El commit `f4ddf895` ya exponía las métricas de espera y latencia. Faltaba un ensayo reproducible que hiciera competir a varios negocios por las mismas plazas de procesamiento. `npm run benchmark:ago-inbox` ejecuta dos escenarios optativos contra PostgreSQL, Redis y Qdrant aislados. Usa un worker, cuatro negocios, 128 conversaciones y 256 mensajes sintéticos por escenario. El transporte se simula y las respuestas se generan de forma determinista.
+
+El ensayo compara cuatro y ocho plazas, registra la espera desde el fin de la ventana de silencio hasta la creación del turno y comprueba progreso de otros negocios con una conversación bloqueada durante tres ciclos. Valida que cada conversación tenga un turno enviado con sus dos mensajes y que la cola se vacíe. Los resultados se agregan por cohorte sin datos de contacto. El comando y las condiciones están en [Operaciones](../OPERATIONS.md#desarrollo-y-pruebas).
+
+| Plazas | Muestras | Espera p50 | Espera p95 | Espera p99 | Drenado | Ciclos |
+|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 128 | 7 689 ms | 15 179 ms | 15 674 ms | 15 766 ms | 32 |
+| 8 | 128 | 3 618 ms | 7 569 ms | 7 574 ms | 7 629 ms | 16 |
+
+**Verificación.** Pasaron el build, la validación del script y los 43 E2E de ventas, incluidos los dos escenarios de medición en Docker aislado. Se corrigió la preparación de la carga para intercalar las fechas de los negocios y registrar la recepción que exige la ventana del canal. Docker 29.9.3 disponía de 8 CPU y 7,68 GiB de RAM. La latencia p95 del runtime por negocio fue de 42 a 51 ms con cuatro plazas y de 35 a 38 ms con ocho, sobre 32 muestras por negocio en cada escenario. La línea base corresponde a una ráfaga sintética en un host local, con un único worker y proveedores simulados. Se conserva la configuración de producción. La siguiente unidad es medir carga sostenida y contención entre réplicas.

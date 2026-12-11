@@ -87,7 +87,8 @@ else if (mode === 'logs') {
   const services = flags.length ? flags : ['postgres', 'redis', 'qdrant'];
   run([...composeFile, 'logs', '-f', '--tail', '200', ...services]);
 } else if (mode === 'ps') run([...composeFile, 'ps', '-a']);
-else if (mode === 'test') {
+else if (mode === 'test' || mode === 'benchmark-inbox') {
+  const benchmarkInbox = mode === 'benchmark-inbox';
   const setup = spawnSync(process.execPath, ['scripts/dev/setup-local.mjs'], { stdio: 'inherit' });
   if (setup.error) throw setup.error;
   if (setup.status !== 0) process.exit(setup.status || 1);
@@ -101,6 +102,7 @@ else if (mode === 'test') {
     REDIS_URL: '',
     QDRANT_URL: 'http://qdrant:6333',
     QDRANT_API_KEY: '',
+    RUN_AGO_INBOX_BENCHMARK: benchmarkInbox ? '1' : '0',
   };
   const envFlags = Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
   run([...composeFile, '--profile', 'apps', 'build', 'deps']);
@@ -110,8 +112,11 @@ else if (mode === 'test') {
     if (!run([...composeFile, '--profile', 'tests', 'up', '-d', '--wait', 'test-postgres', 'test-qdrant', 'test-redis'], { exit: false })) {
       throw new Error('No se pudo iniciar PostgreSQL de pruebas.');
     }
+    const suite = benchmarkInbox
+      ? 'npx jest --runInBand --config ./test/jest-e2e.json --runTestsByPath test/sales-engine.e2e-spec.ts --testNamePattern="benchmarks multitenant inbox"'
+      : 'npx jest && npx jest --runInBand --config ./test/jest-e2e.json';
     passed = run([...composeFile, '--profile', 'apps', 'run', '--rm', '--no-deps', ...envFlags, 'test-api', 'sh', '-c',
-      'npx prisma migrate deploy && node ../../scripts/data/load-catalog-taxonomy.mjs && npx jest && npx jest --runInBand --config ./test/jest-e2e.json'], { exit: false });
+      `npx prisma migrate deploy && node ../../scripts/data/load-catalog-taxonomy.mjs && ${suite}`], { exit: false });
   } finally {
     run([...composeFile, '--profile', 'tests', 'rm', '--stop', '--force', 'test-postgres', 'test-qdrant'], { exit: false });
   }
@@ -126,5 +131,5 @@ else if (mode === 'test') {
   run(['image', 'prune', '-f'], { exit: false });
   console.log('Listo. Solo queda el stack de desarrollo (agopify-dev).');
 } else {
-  throw new Error('Modo no reconocido. Usa infra, dev, down, logs, ps, test o clean-legacy.');
+  throw new Error('Modo no reconocido. Usa infra, dev, down, logs, ps, test, benchmark-inbox o clean-legacy.');
 }

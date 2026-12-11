@@ -52,11 +52,14 @@ Redis debe responder `PONG` y Qdrant, HTTP 200. El Compose de desarrollo publica
 | --- | --- |
 | API unitaria | `npm run test -w @agopify/api -- --runInBand` |
 | API unitaria y e2e aisladas | `npm run test:docker` |
+| Línea base de la cola de Ago en Docker aislado | `npm run benchmark:ago-inbox` |
 | Consola, web o tienda | `npm run test -w @agopify/console -- --watch=false` (usa `@agopify/web` o `@agopify/store` para las otras apps) |
 | Compilación | `npm run build` o `npm run build:api`, `build:web`, `build:console`, `build:store` mediante npm |
 | Separación de frontends | `npm run check:boundaries` y, tras compilar web y consola, `npm run check:frontend-runtime` |
 
 `test:docker` crea una red, base y servicios de prueba temporales, sin exponer puertos ni usar la base de desarrollo. El runner retira la API temporal, PostgreSQL y Qdrant. Redis de pruebas puede seguir activo; consulta su estado con `npm run docker:ps`. CI verifica entorno, compila las cuatro apps y ejecuta suites unitarias, de temas, frontends y evaluaciones del agente. El workflow actual es de verificación y el despliegue se ejecuta desde el VPS. [Workflow de CI](../.github/workflows/ci.yml).
+
+`benchmark:ago-inbox` usa ese entorno aislado y ejecuta solo los escenarios de medición. En cada escenario siembra directamente el inbox durable con 256 mensajes sintéticos en 128 conversaciones de cuatro negocios y compara configuraciones de 4 y 8 plazas de un único worker. Usa una ventana de silencio de 250 ms y ciclos de hasta un inicio cada 500 ms. Una conversación permanece bloqueada durante los tres primeros ciclos. El agente es determinista y el canal se simula. Cada línea `AGO_INBOX_BENCHMARK` informa el número de muestras, los percentiles de espera elegible, la latencia del runtime por negocio y el tiempo entre la elegibilidad y la última respuesta persistida. La espera elegible termina al crear el turno. El ensayo falla si la cola queda pendiente, hay duplicados o los otros negocios no avanzan durante la contención.
 
 Para una migración local, usa `npm run prisma:migrate -- --name <nombre_en_snake_case>` sobre la base de desarrollo. El historial incluye `0001_init` y migraciones posteriores. Agrega una migración para los cambios de esquema y conserva íntegro el historial aplicado. [Migraciones](../apps/api/prisma/migrations).
 

@@ -6,6 +6,7 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { createHmac, randomBytes } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import Redis from 'ioredis';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -197,6 +198,115 @@ describe('AI Sales Engine integration (e2e)', () => {
     await app?.close();
   });
   beforeEach(() => send?.mockClear());
+
+  const benchmark = process.env.RUN_AGO_INBOX_BENCHMARK === '1' ? it : it.skip;
+  benchmark.each([4, 8])('benchmarks multitenant inbox with %i worker slots', async (slots) => {
+    const tenantIds: string[] = [];
+    const threadsPerTenant = 32;
+    const tickMs = 500;
+    const debounceMs = 250;
+    const previousSlots = config.get('SALES_GATEWAY_CONCURRENCY', 1);
+    const previousDebounce = config.get('SALES_DEBOUNCE_MS', 0);
+    config.set('SALES_GATEWAY_CONCURRENCY', slots);
+    config.set('SALES_DEBOUNCE_MS', debounceMs);
+    try {
+      const cohorts = [];
+      for (let index = 0; index < 4; index++) {
+        const tenant = await prisma.tenant.create({
+          data: {
+            slug: `bench-${run}-${slots}-${index}`, name: 'Inbox benchmark',
+            channels: { create: { type: 'WHATSAPP', displayName: 'Benchmark', healthStatus: 'CONNECTED' } },
+          },
+          include: { channels: { select: { id: true } } },
+        });
+        tenantIds.push(tenant.id);
+        const threads = await prisma.conversation.createManyAndReturn({
+          data: Array.from({ length: threadsPerTenant }, (_, thread) => ({
+            tenantId: tenant.id, channelId: tenant.channels[0].id,
+            contactPhone: `fixture-${index}-${thread}`, externalThreadId: `fixture-${thread}`,
+          })),
+          select: { id: true },
+        });
+        cohorts.push({ tenantId: tenant.id, threads });
+      }
+      const pendingAt = new Date();
+      const held = cohorts[0].threads[0].id;
+      const readyTimes = new Map<string, number>();
+      await prisma.message.createMany({
+        data: cohorts.flatMap(({ threads }, cohortIndex) => threads.flatMap(({ id }, threadIndex) => {
+          // Interleave tenants in the oldest-first candidate order.
+          const at = pendingAt.getTime() - (threadsPerTenant - threadIndex) * cohorts.length + cohortIndex;
+          readyTimes.set(id, at + debounceMs);
+          return ['Hola', '¿Me pueden ayudar?'].map((body, index) => ({
+            conversationId: id, authorType: 'BUYER', direction: 'INBOUND',
+            enginePending: true, body, createdAt: new Date(at - (1 - index)),
+          }));
+        })),
+      });
+      await prisma.conversation.updateMany({
+        where: { tenantId: { in: tenantIds } },
+        data: { lastInboundAt: pendingAt },
+      });
+      const ops = app.get(SalesEngineOpsService);
+      const owner = app.get(SalesConversationLock);
+      const startedAt = Math.max(...readyTimes.values());
+      await delay(Math.max(0, startedAt - Date.now()));
+      let cycles = 0;
+      const tick = async () => {
+        const started = Date.now();
+        await gateway.drain();
+        cycles++;
+        return Math.max(0, tickMs - (Date.now() - started));
+      };
+      const initial = await Promise.all(tenantIds.map(id => ops.metrics(id)));
+      expect(initial.reduce((sum, metric) => sum + metric.eligibleBacklog.conversations, 0)).toBe(128);
+      const contended = await owner.run(cohorts[0].tenantId, held, async () => {
+        for (let cycle = 0; cycle < 3; cycle++) await delay(await tick());
+        expect(await prisma.salesEngineTurn.count({ where: { conversationId: held } })).toBe(0);
+        expect(await prisma.salesEngineTurn.count({
+          where: { tenantId: { in: tenantIds.slice(1) }, status: 'SENT' },
+        })).toBeGreaterThan(0);
+        return true;
+      });
+      expect(contended).toBe(true);
+      const remaining = () => prisma.message.count({
+        where: { enginePending: true, conversation: { tenantId: { in: tenantIds } } },
+      });
+      while (await remaining()) {
+        if (cycles >= 64) throw new Error('Inbox benchmark did not drain within 64 cycles');
+        await delay(await tick());
+      }
+      const turns = await prisma.salesEngineTurn.findMany({
+        where: { tenantId: { in: tenantIds } },
+        select: { tenantId: true, conversationId: true, createdAt: true, updatedAt: true, status: true, inboundIds: true },
+      });
+      expect(turns).toHaveLength(128);
+      expect(new Set(turns.map(turn => turn.conversationId)).size).toBe(128);
+      expect(turns.every(turn => turn.status === 'SENT' && turn.inboundIds.length === 2)).toBe(true);
+      expect(send).toHaveBeenCalledTimes(128);
+      const summarize = (sample: typeof turns) => {
+        const waits = sample.map(turn => turn.createdAt.getTime() - readyTimes.get(turn.conversationId)!).sort((a, b) => a - b);
+        expect(waits[0]).toBeGreaterThanOrEqual(0);
+        const percentile = (p: number) => waits[Math.ceil(waits.length * p) - 1];
+        return { samples: waits.length, p50Ms: percentile(0.5), p95Ms: percentile(0.95), p99Ms: percentile(0.99), maxMs: waits.at(-1) };
+      };
+      const byTenant = await Promise.all(tenantIds.map(async (id, index) => ({
+        cohort: index + 1,
+        eligibleWait: summarize(turns.filter(turn => turn.tenantId === id)),
+        runtime: (await ops.metrics(id)).agentRuntimeLatency,
+      })));
+      expect(byTenant.map(({ runtime }) => runtime.samples)).toEqual(tenantIds.map(() => threadsPerTenant));
+      console.info('AGO_INBOX_BENCHMARK', JSON.stringify({
+        slots, tickMs, debounceMs, cycles,
+        elapsedMs: Math.max(...turns.map(turn => turn.updatedAt.getTime())) - startedAt,
+        inboundMessages: 256, replies: turns.length, eligibleWait: summarize(turns), byTenant,
+      }));
+    } finally {
+      config.set('SALES_GATEWAY_CONCURRENCY', previousSlots);
+      config.set('SALES_DEBOUNCE_MS', previousDebounce);
+      await prisma.tenant.deleteMany({ where: { id: { in: tenantIds } } });
+    }
+  }, 120_000);
 
   it('persists an isolated lead score once for a replayed buyer signal', async () => {
     const thread = `lead-score-${run}`;
