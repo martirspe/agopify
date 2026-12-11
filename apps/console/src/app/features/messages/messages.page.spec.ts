@@ -75,6 +75,38 @@ beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addE
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('inbox recovery and selection', () => {
+  it('restores opportunity, channel and search filters from the URL and clears them together', async () => {
+    const { fixture, api, queryParamMap } = await setup();
+    queryParamMap.next(convertToParamMap({
+      channel: 'WHATSAPP', stage: 'PAYMENT_PENDING', opportunityStatus: 'WON', q: 'Lucía',
+    }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.listConversations).toHaveBeenLastCalledWith(expect.objectContaining({
+      channelType: 'WHATSAPP', stage: 'PAYMENT_PENDING', opportunityStatus: 'WON', q: 'Lucía',
+    }));
+    const root = fixture.nativeElement as HTMLElement;
+    const status = root.querySelector<HTMLSelectElement>('select[aria-label="Estado de oportunidad"]')!;
+    expect(status.value).toBe('WON');
+    status.value = 'OPEN';
+    status.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.listConversations).toHaveBeenLastCalledWith(expect.objectContaining({
+      channelType: 'WHATSAPP', stage: 'PAYMENT_PENDING', opportunityStatus: 'OPEN', q: 'Lucía',
+    }));
+    expect(TestBed.inject(Router).navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ channel: 'WHATSAPP', stage: 'PAYMENT_PENDING', opportunityStatus: 'OPEN', q: 'Lucía' }),
+    }));
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Limpiar filtros')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.listConversations).toHaveBeenLastCalledWith(expect.objectContaining({
+      channelType: undefined, stage: undefined, opportunityStatus: undefined, q: undefined,
+    }));
+    expect(root.textContent).toContain('Sin conversaciones todavía');
+  });
+
   it('loads the customer profile on demand and keeps its activity error recoverable', async () => {
     const { page, api, fixture } = await setup();
     api.getCustomerProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
@@ -359,7 +391,9 @@ describe('inbox recovery and selection', () => {
     expect(page.filterSales()).toBe(false);
     expect(page.filterUnattended()).toBe(false);
     expect(page.openedConversationId()).toBe('qa');
-    expect(api.listConversations).toHaveBeenLastCalledWith({ q: undefined, unattended: undefined, salesOnly: undefined });
+    expect(api.listConversations).toHaveBeenLastCalledWith({
+      q: undefined, unattended: undefined, salesOnly: undefined, channelType: undefined, stage: undefined, opportunityStatus: undefined,
+    });
   });
 
   it('does not send an empty or whitespace-only manual reply', async () => {

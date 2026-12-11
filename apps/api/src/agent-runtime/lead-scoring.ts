@@ -64,13 +64,17 @@ export function replayScore(
   });
 }
 
+export const OPPORTUNITY_STATUSES = ['OPEN', 'WON', 'LOST', 'ABANDONED'] as const;
+export type OpportunityStatus = (typeof OPPORTUNITY_STATUSES)[number];
+export const WON_ORDER_STATUSES: readonly string[] = ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'];
+
 export function commercialDimensions(
   state: SalesState,
   conversation: { agentEnabled: boolean; markedUnattended: boolean; status: string },
   orders: { paidCount: number; currentStatus?: string },
 ) {
   const complaint = state.handoffReason === 'complaint' || state.intents.includes('complaint');
-  const won = ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'].includes(orders.currentStatus ?? '');
+  const won = WON_ORDER_STATUSES.includes(orders.currentStatus ?? '');
   return {
     stage: state.stage,
     opportunityStatus: won ? 'WON' : state.stage === 'LOST' || orders.currentStatus === 'CANCELLED'

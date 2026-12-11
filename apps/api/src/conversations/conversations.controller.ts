@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   Get,
   MessageEvent,
@@ -16,6 +17,8 @@ import { CurrentUser } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { ConversationsService } from './conversations.service';
 import { LeadScoringService } from '../agent-runtime/lead-scoring.service';
+import { OPPORTUNITY_STATUSES, type OpportunityStatus } from '../agent-runtime/lead-scoring';
+import { SALES_STAGES, type SalesStage } from '../agent-runtime/sales-state';
 import { assertManager } from '../common/roles';
 import { ConfigureLeadScoringDto, CorrectLeadScoreDto } from './dto/lead-scoring.dto';
 import { InboxEventsService } from './inbox-events.service';
@@ -85,18 +88,29 @@ export class ConversationsController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'List conversations with optional sales stage, opportunity status, channel and search filters' })
   list(
     @CurrentUser() user: AuthUserPayload,
     @Query('channelType') channelType?: ChannelType,
     @Query('unattended') unattended?: string,
     @Query('salesOnly') salesOnly?: string,
     @Query('q') q?: string,
+    @Query('stage') stage?: SalesStage,
+    @Query('opportunityStatus') opportunityStatus?: OpportunityStatus,
   ) {
+    if (stage !== undefined && !SALES_STAGES.includes(stage)) {
+      throw new BadRequestException('La etapa de la oportunidad no es válida.');
+    }
+    if (opportunityStatus !== undefined && !OPPORTUNITY_STATUSES.includes(opportunityStatus)) {
+      throw new BadRequestException('El estado de la oportunidad no es válido.');
+    }
     return this.conversationsService.list(user.tenantId, {
       channelType,
       unattended: unattended === 'true',
       salesOnly: salesOnly === 'true',
       q,
+      stage,
+      opportunityStatus,
     });
   }
 

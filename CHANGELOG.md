@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Mensajes permite combinar la etapa y el estado de la oportunidad con el canal, la búsqueda y los filtros de atención y ventas.
+
 - Mensajes incorpora un perfil del cliente con la explicación de la oportunidad, los últimos pedidos y los recordatorios de pago de la conversación.
 
 - Ago permite al equipo programar un recordatorio de pago por WhatsApp cuando el comprador lo pide en el chat. El recordatorio se cancela si el comprador responde, se da de baja, paga el pedido o interviene un operador.

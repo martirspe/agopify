@@ -204,6 +204,8 @@ export class MessagingApiService {
     unattended?: boolean;
     salesOnly?: boolean;
     channelType?: string;
+    stage?: string;
+    opportunityStatus?: string;
   }) {
     let params = new HttpParams();
     if (filters?.q) params = params.set('q', filters.q);
@@ -211,6 +213,8 @@ export class MessagingApiService {
     if (filters?.salesOnly) params = params.set('salesOnly', 'true');
     if (filters?.channelType)
       params = params.set('channelType', filters.channelType);
+    if (filters?.stage) params = params.set('stage', filters.stage);
+    if (filters?.opportunityStatus) params = params.set('opportunityStatus', filters.opportunityStatus);
     return firstValueFrom(
       this.http.get<ConversationListItem[]>(
         `${environment.apiBaseUrl}/conversations`,

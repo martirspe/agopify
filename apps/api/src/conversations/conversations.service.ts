@@ -11,7 +11,8 @@ import { ChannelMessengerService } from '../channels/channel-messenger.service';
 import { isIntegrationActive } from '../integrations/integration-state';
 import { buildAgentContext, HISTORY_LIMIT } from '../agent-runtime/conversation-context';
 import { SalesAgentRuntimeService } from '../agent-runtime/sales-agent-runtime.service';
-import { readSalesState } from '../agent-runtime/sales-state';
+import { readSalesState, SALES_STAGES, type SalesStage } from '../agent-runtime/sales-state';
+import { WON_ORDER_STATUSES, type OpportunityStatus } from '../agent-runtime/lead-scoring';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { MediaService } from '../catalog/media.service';
 import { MetaWhatsAppClient } from '../channels/meta-whatsapp.client';
@@ -26,6 +27,17 @@ import {
   toMessageTemplate,
   renderTemplateBody,
 } from './message-templates';
+
+type ConversationFilters = {
+  channelType?: ChannelType;
+  unattended?: boolean;
+  salesOnly?: boolean;
+  q?: string;
+  stage?: SalesStage;
+  opportunityStatus?: OpportunityStatus;
+};
+
+const INBOX_LIMIT = 100;
 
 @Injectable()
 export class ConversationsService {
@@ -44,14 +56,9 @@ export class ConversationsService {
     private readonly paymentReminders: PaymentRemindersService,
   ) {}
 
-  list(
+  async list(
     tenantId: string,
-    filters?: {
-      channelType?: ChannelType;
-      unattended?: boolean;
-      salesOnly?: boolean;
-      q?: string;
-    },
+    filters: ConversationFilters = {},
   ) {
     const where: Prisma.ConversationWhereInput = {
       tenantId,
@@ -70,8 +77,13 @@ export class ConversationsService {
         : {}),
     };
 
+    const matches = filters.stage || filters.opportunityStatus
+      ? await this.findOpportunityMatches(tenantId, filters)
+      : undefined;
+    if (matches?.length === 0) return [];
+
     return this.prisma.conversation.findMany({
-      where,
+      where: matches ? { ...where, id: { in: matches.map(({ id }) => id) } } : where,
       include: {
         channel: {
           select: {
@@ -87,9 +99,54 @@ export class ConversationsService {
           omit: { appointmentTurn: true },
         },
       },
-      orderBy: [{ updatedAt: 'desc' }],
-      take: 100,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: INBOX_LIMIT,
     });
+  }
+
+  private findOpportunityMatches(tenantId: string, filters: ConversationFilters) {
+    const search = `%${filters.q ?? ''}%`;
+    // Match readSalesState's fallback and the same current order as the scoring explanation.
+    return this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT c.id
+      FROM "Conversation" c
+      JOIN "SalesOpportunity" opportunity
+        ON opportunity."conversationId" = c.id AND opportunity."tenantId" = c."tenantId"
+      CROSS JOIN LATERAL (
+        SELECT CASE
+          WHEN c."salesState"->'version' = '1'::jsonb
+            AND c."salesState"->>'stage' IN (${Prisma.join(SALES_STAGES)})
+          THEN c."salesState"
+          ELSE '{"stage":"NEW"}'::jsonb
+        END AS state
+      ) sales
+      ${filters.opportunityStatus ? Prisma.sql`
+        LEFT JOIN LATERAL (
+          SELECT o.status
+          FROM "Order" o
+          WHERE o."tenantId" = c."tenantId" AND o."conversationId" = c.id
+            AND (NULLIF(sales.state->>'orderId', '') IS NULL OR o.id = sales.state->>'orderId')
+          ORDER BY o."createdAt" DESC, o.id DESC
+          LIMIT 1
+        ) current_order ON true
+      ` : Prisma.empty}
+      WHERE c."tenantId" = ${tenantId}
+        ${filters.channelType ? Prisma.sql`AND EXISTS (
+          SELECT 1 FROM "Channel" channel WHERE channel.id = c."channelId" AND channel.type = ${filters.channelType}::"ChannelType"
+        )` : Prisma.empty}
+        ${filters.unattended ? Prisma.sql`AND c."markedUnattended"` : Prisma.empty}
+        ${filters.salesOnly ? Prisma.sql`AND c."markedAsSale"` : Prisma.empty}
+        ${filters.q ? Prisma.sql`AND (c."contactName" ILIKE ${search} OR c."contactPhone" LIKE ${search})` : Prisma.empty}
+        ${filters.stage ? Prisma.sql`AND sales.state->>'stage' = ${filters.stage}` : Prisma.empty}
+        ${filters.opportunityStatus ? Prisma.sql`AND (CASE
+          WHEN current_order.status::text IN (${Prisma.join(WON_ORDER_STATUSES)}) THEN 'WON'
+          WHEN sales.state->>'stage' = 'LOST' OR current_order.status = 'CANCELLED' THEN 'LOST'
+          WHEN c.status = 'CLOSED' AND current_order.status IS NULL THEN 'ABANDONED'
+          ELSE 'OPEN'
+        END) = ${filters.opportunityStatus}` : Prisma.empty}
+      ORDER BY c."updatedAt" DESC, c.id DESC
+      LIMIT ${INBOX_LIMIT}
+    `;
   }
 
   async getCustomerProfile(tenantId: string, conversationId: string) {

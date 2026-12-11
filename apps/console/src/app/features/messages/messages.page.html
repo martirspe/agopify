@@ -17,6 +17,37 @@
           <span class="tw:sr-only">Buscar conversaciones</span>
           <input #inboxSearch type="search" placeholder="Buscar conversaciones…" [value]="query()" (input)="onSearch(inboxSearch.value)" />
         </label>
+        <div class="tw:grid tw:gap-2" role="group" aria-label="Canal y oportunidad">
+          <ds-select>
+            <select #inboxChannel aria-label="Canal" [value]="filterChannel()"
+              (change)="updateOpportunityFilters(inboxChannel.value, inboxStage.value, inboxOpportunity.value)">
+              <option value="">Todos los canales</option>
+              @for (channel of channelOptions; track channel) {
+                <option [value]="channel">{{ channelLabel(channel) }}</option>
+              }
+            </select>
+          </ds-select>
+          <div class="tw:grid tw:grid-cols-2 tw:gap-2">
+            <ds-select>
+              <select #inboxStage aria-label="Etapa de oportunidad" [value]="filterStage()"
+                (change)="updateOpportunityFilters(inboxChannel.value, inboxStage.value, inboxOpportunity.value)">
+                <option value="">Todas las etapas</option>
+                @for (stage of stageOptions; track stage) {
+                  <option [value]="stage">{{ scoringLabels[stage] }}</option>
+                }
+              </select>
+            </ds-select>
+            <ds-select>
+              <select #inboxOpportunity aria-label="Estado de oportunidad" [value]="filterOpportunity()"
+                (change)="updateOpportunityFilters(inboxChannel.value, inboxStage.value, inboxOpportunity.value)">
+                <option value="">Todos los estados</option>
+                @for (status of opportunityOptions; track status) {
+                  <option [value]="status">{{ scoringLabels[status] }}</option>
+                }
+              </select>
+            </ds-select>
+          </div>
+        </div>
         <div class="inbox__filters" role="group" aria-label="Filtros de conversaciones">
           <button
             type="button"
@@ -34,6 +65,9 @@
           >
             Ventas
           </button>
+          @if (hasFilters() && conversations().length) {
+            <button type="button" class="tw:console-filter-chip" (click)="clearFilters()">Limpiar filtros</button>
+          }
         </div>
       </div>
 
@@ -58,10 +92,10 @@
         </ds-empty-state>
       } @else if (conversations().length === 0) {
         <ds-empty-state
-          [title]="query() || filterSales() || filterUnattended() ? 'No hay coincidencias' : 'Sin conversaciones todavía'"
-          [body]="query() || filterSales() || filterUnattended() ? 'Prueba otra búsqueda o cambia los filtros.' : 'Conecta un canal para recibir aquí los mensajes de tus clientes.'"
+          [title]="hasFilters() ? 'No hay coincidencias' : 'Sin conversaciones todavía'"
+          [body]="hasFilters() ? 'Prueba otra búsqueda o cambia los filtros.' : 'Conecta un canal para recibir aquí los mensajes de tus clientes.'"
         >
-          @if (query() || filterSales() || filterUnattended()) { <ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a dsLink routerLink="/channels">Conectar un canal</a> }
+          @if (hasFilters()) { <ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a dsLink routerLink="/channels">Conectar un canal</a> }
         </ds-empty-state>
       } @else {
         <ul class="thread-list">

@@ -144,6 +144,60 @@ describe('Agreed WhatsApp payment reminders (e2e)', () => {
 
   const reminderSends = () => send.mock.calls.filter((call) => call[2] === REMINDER_TEXT);
 
+  it('filters opportunity stage and status before the inbox limit, with channel, search and tenant scope', async () => {
+    const matching = await fixture();
+    const open = await fixture();
+    const abandoned = await fixture();
+    const instagram = await prisma.channel.create({
+      data: { tenantId, type: 'INSTAGRAM', displayName: 'Instagram de prueba' },
+    });
+    const otherChannel = await fixture();
+    const matchName = 'Lucía filtro de oportunidad';
+    const oldest = new Date('2026-01-01T00:00:00Z');
+    await prisma.conversation.update({ where: { id: matching.conversation.id }, data: { contactName: matchName, updatedAt: oldest } });
+    await prisma.conversation.update({ where: { id: open.conversation.id }, data: { contactName: matchName } });
+    await prisma.conversation.update({
+      where: { id: abandoned.conversation.id },
+      data: { contactName: matchName, status: 'CLOSED', salesState: { version: 999, stage: 'PAYMENT_PENDING' } },
+    });
+    await prisma.order.delete({ where: { id: abandoned.order.id } });
+    await prisma.conversation.update({
+      where: { id: otherChannel.conversation.id }, data: { contactName: matchName, channelId: instagram.id },
+    });
+    for (const f of [matching, otherChannel]) {
+      await prisma.order.update({ where: { id: f.order.id }, data: { status: 'PAID' } });
+      // A newer order must not replace the order explicitly linked in state.
+      await prisma.order.create({ data: { tenantId, conversationId: f.conversation.id, status: 'PENDING_PAYMENT' } });
+    }
+    await prisma.conversation.createMany({
+      data: Array.from({ length: 101 }, () => ({ tenantId, channelId, contactName: matchName })),
+    });
+    const newer = await prisma.conversation.findMany({
+      where: { tenantId, channelId, contactName: matchName, externalThreadId: null },
+      select: { id: true },
+    });
+    await prisma.salesOpportunity.createMany({
+      data: newer.map(({ id }) => ({ tenantId, conversationId: id })),
+    });
+
+    const list = (query: string, auth = headers) => app.inject({
+      method: 'GET', url: `/api/v1/conversations?${query}`, headers: auth,
+    });
+    const query = 'channelType=WHATSAPP&q=luc%C3%ADa&stage=PAYMENT_PENDING&opportunityStatus=WON';
+    const result = await list(query);
+    expect(result.statusCode).toBe(200);
+    expect(result.json<{ id: string }[]>().map(row => row.id)).toEqual([matching.conversation.id]);
+    expect((await list(query, otherHeaders)).json()).toEqual([]);
+    expect((await list('stage=not-a-stage')).statusCode).toBe(400);
+    expect((await list('opportunityStatus=not-a-status')).statusCode).toBe(400);
+    expect((await list('stage=NEW&opportunityStatus=ABANDONED&q=luc%C3%ADa')).json()
+      .map((row: { id: string }) => row.id)).toEqual([abandoned.conversation.id]);
+    const detail = await app.inject({
+      method: 'GET', url: `/api/v1/conversations/${matching.conversation.id}/scoring`, headers,
+    });
+    expect(detail.json().dimensions).toMatchObject({ stage: 'PAYMENT_PENDING', opportunityStatus: 'WON' });
+  });
+
   it('projects only this business and conversation in the customer profile', async () => {
     const customer = await fixture();
     const otherThread = await fixture();

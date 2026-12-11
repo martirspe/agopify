@@ -180,6 +180,17 @@ export class MessagesPage {
   readonly orderModalOpen = signal(false);
   readonly filterUnattended = signal(false);
   readonly filterSales = signal(false);
+  protected readonly filterChannel = signal('');
+  protected readonly filterStage = signal('');
+  protected readonly filterOpportunity = signal('');
+  protected readonly channelOptions = ['WHATSAPP', 'INSTAGRAM', 'TIKTOK_LIVE'];
+  protected readonly stageOptions = [
+    'NEW', 'DISCOVERY', 'QUALIFICATION', 'PRODUCT_SEARCH', 'RECOMMENDATION', 'OBJECTION_HANDLING',
+    'PRODUCT_SELECTED', 'CHECKOUT', 'PAYMENT_PENDING', 'WON', 'LOST', 'HUMAN_HANDOFF',
+  ];
+  protected readonly opportunityOptions = ['OPEN', 'WON', 'LOST', 'ABANDONED'];
+  protected readonly hasFilters = computed(() => Boolean(this.query() || this.filterSales() ||
+    this.filterUnattended() || this.filterChannel() || this.filterStage() || this.filterOpportunity()));
   readonly query = signal('');
   readonly errorMessage = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
@@ -222,12 +233,21 @@ export class MessagesPage {
       const unattended = params.get('unattended') === '1';
       const sales = params.get('sale') === '1';
       const query = params.get('q') ?? '';
+      const channel = this.channelOptions.find(value => value === params.get('channel')) ?? '';
+      const stage = this.stageOptions.find(value => value === params.get('stage')) ?? '';
+      const opportunity = this.opportunityOptions.find(value => value === params.get('opportunityStatus')) ?? '';
       const filtersChanged = unattended !== this.filterUnattended()
         || sales !== this.filterSales()
-        || query !== this.query();
+        || query !== this.query()
+        || channel !== this.filterChannel()
+        || stage !== this.filterStage()
+        || opportunity !== this.filterOpportunity();
       this.filterUnattended.set(unattended);
       this.filterSales.set(sales);
       this.query.set(query);
+      this.filterChannel.set(channel);
+      this.filterStage.set(stage);
+      this.filterOpportunity.set(opportunity);
       if (initialRoute || filtersChanged) void this.loadList();
       initialRoute = false;
       const openId = params.get('conversation');
@@ -331,6 +351,9 @@ export class MessagesPage {
         q: this.query() || undefined,
         unattended: this.filterUnattended() || undefined,
         salesOnly: this.filterSales() || undefined,
+        channelType: this.filterChannel() || undefined,
+        stage: this.filterStage() || undefined,
+        opportunityStatus: this.filterOpportunity() || undefined,
       });
       if (request !== this.listRequest || this.destroyRef.destroyed) return;
       this.conversations.set(data);
@@ -683,6 +706,17 @@ export class MessagesPage {
     this.query.set('');
     this.filterUnattended.set(false);
     this.filterSales.set(false);
+    this.filterChannel.set('');
+    this.filterStage.set('');
+    this.filterOpportunity.set('');
+    this.syncFiltersToUrl(this.openedConversationId() ?? undefined);
+    void this.loadList();
+  }
+
+  protected updateOpportunityFilters(channel: string, stage: string, opportunity: string): void {
+    this.filterChannel.set(channel);
+    this.filterStage.set(stage);
+    this.filterOpportunity.set(opportunity);
     this.syncFiltersToUrl(this.openedConversationId() ?? undefined);
     void this.loadList();
   }
@@ -760,6 +794,9 @@ export class MessagesPage {
         unattended: this.filterUnattended() ? '1' : null,
         sale: this.filterSales() ? '1' : null,
         q: this.query() || null,
+        channel: this.filterChannel() || null,
+        stage: this.filterStage() || null,
+        opportunityStatus: this.filterOpportunity() || null,
         conversation: conversationId ?? null,
       },
       queryParamsHandling: 'merge',
