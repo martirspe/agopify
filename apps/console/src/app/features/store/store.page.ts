@@ -26,6 +26,7 @@ import {
   DsEmptyStateComponent,
   DsFormSectionComponent,
   DsIconComponent,
+  DsMenuComponent,
   DsPageFrameComponent,
   DsPageHeaderComponent,
   DsSaveBarComponent,
@@ -64,7 +65,7 @@ export const TEMPLATE_OPTIONS = latestThemes().map(theme => ({
 @Component({
   selector: 'app-store-page',
   standalone: true,
-  imports: [DsQuantityComponent, DsNotifyDirective, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, DsDisclosureComponent, DsFormSectionComponent, ThemeManagerComponent, ConversionSettingsComponent, DsSelectComponent, ReactiveFormsModule, RouterLink, DsButtonComponent, DsIconComponent, DsPageHeaderComponent, IntegrationGateComponent],
+  imports: [DsQuantityComponent, DsNotifyDirective, DsPageFrameComponent, DsSaveBarComponent, DsEmptyStateComponent, DsDisclosureComponent, DsFormSectionComponent, ThemeManagerComponent, ConversionSettingsComponent, DsSelectComponent, ReactiveFormsModule, RouterLink, DsButtonComponent, DsIconComponent, DsMenuComponent, DsPageHeaderComponent, IntegrationGateComponent],
   templateUrl: './store.page.html',
   styleUrl: './store.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

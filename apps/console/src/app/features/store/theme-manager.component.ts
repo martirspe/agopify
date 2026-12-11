@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { DsNotifyDirective, DsButtonComponent, DsIconComponent } from '@agopify/ui';
+import { DsNotifyDirective, DsButtonComponent, DsIconComponent, DsLinkComponent, DsMenuComponent } from '@agopify/ui';
 import { StoreApiService, type StoreThemeCatalog } from '../../core/api/store-api.service';
 import { compareVersions } from '@agopify/themes/catalog';
 
 @Component({
   selector: 'app-theme-manager',
-  imports: [DsNotifyDirective, RouterLink, DsButtonComponent, DsIconComponent],
+  imports: [DsNotifyDirective, RouterLink, DsButtonComponent, DsIconComponent, DsLinkComponent, DsMenuComponent, NgTemplateOutlet],
   templateUrl: './theme-manager.component.html',
   styleUrl: './theme-manager.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -15,7 +16,7 @@ import { compareVersions } from '@agopify/themes/catalog';
 export class ThemeManagerComponent {
   private readonly api = inject(StoreApiService);
   readonly inEditor = input(false);
-  /** Merchant-facing store name shown on the current-theme card (Shopify Online Store pattern). */
+  /** Merchant-facing name shown on the theme card. */
   readonly storeName = input('');
   /** Host without protocol, e.g. `tienda.ejemplo.pe`. */
   readonly storeHost = input('');

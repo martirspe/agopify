@@ -17,7 +17,23 @@
     @if (!loading() && !loadFailed() && active() && view(); as v) {
       <div dsPageActions>
         @if (section() === 'temas') {
-          <span class="store-visibility" [class.store-visibility--live]="v.availability.public">{{ visibilityLabel() }}</span>
+          <ds-menu [label]="'Visibilidad de la tienda: ' + visibilityLabel()" menuId="store-visibility" variant="button" align="end">
+            <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-1.5">
+              <ds-icon [name]="v.availability.public ? 'eye' : 'eyeOff'" [size]="1" />
+              {{ visibilityLabel() }}
+              <ds-icon name="chevronDown" [size]="1" />
+            </span>
+            @if (hasChanges() || saving()) {
+              <p class="ds-menu-description">Guarda o descarta tus cambios para modificar la visibilidad.</p>
+            } @else if (isPublished()) {
+              <button role="menuitem" type="button" [disabled]="mutationBusy()" (click)="unpublish()">Despublicar</button>
+            } @else {
+              @if (!v.canPublish) {
+                <p class="ds-menu-description">Completa los requisitos de publicación de tu tienda.</p>
+              }
+              <button role="menuitem" type="button" [disabled]="mutationBusy() || !v.canPublish" (click)="publish()">Publicar tienda</button>
+            }
+          </ds-menu>
         }
         <ds-button
           variant="secondary"
@@ -28,13 +44,20 @@
             busyAction() === 'preview'
               ? 'Abriendo…'
               : section() === 'temas'
-                ? 'Vista previa de la tienda'
+                ? 'Ver tienda'
                 : v.availability.public
                   ? 'Abrir tienda'
                   : 'Ver tienda'
           }}
         </ds-button>
-        @if (!hasChanges() && !saving()) {
+        @if (section() === 'temas') {
+          <ds-menu label="Más acciones de la tienda" menuId="store-actions" variant="icon" align="end">
+            <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+            <a role="menuitem" routerLink="/store" [queryParams]="{ seccion: 'preferencias' }"><ds-icon name="settings" [size]="1" />Preferencias</a>
+            <a role="menuitem" routerLink="/domain"><ds-icon name="globe" [size]="1" />Dominio propio</a>
+            <a role="menuitem" routerLink="/tracking"><ds-icon name="chartColumn" [size]="1" />Analítica de la tienda</a>
+          </ds-menu>
+        } @else if (!hasChanges() && !saving()) {
           @if (isPublished()) {
             <ds-button variant="secondary" [disabled]="mutationBusy()" (click)="unpublish()">
               {{ busyAction() === 'unpublish' ? 'Despublicando…' : 'Despublicar' }}
@@ -151,14 +174,10 @@
             (staged)="onThemeStaged()"
             (published)="onThemePublished()"
           />
-          <section class="theme-library" aria-labelledby="theme-library-title">
-            <header class="theme-library__header">
-              <div>
-                <h2 id="theme-library-title">Descubre temas</h2>
-                <p>Elige una plantilla. Al guardar queda en borrador hasta publicarla.</p>
-              </div>
-              <label class="theme-library__industry">
-                <span class="tw:sr-only">Rubro de tu negocio</span>
+          <section class="tw:grid tw:gap-4" aria-labelledby="theme-library-title">
+            <header class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+              <h2 id="theme-library-title" class="tw:m-0 tw:text-section tw:font-semibold">Biblioteca de temas</h2>
+              <div class="tw:w-full tw:min-w-0 tw:sm:w-auto">
                 <ds-select>
                   <select formControlName="industry" aria-label="Rubro de tu negocio">
                     @for (option of industries; track option.value) {
@@ -166,9 +185,9 @@
                     }
                   </select>
                 </ds-select>
-              </label>
+              </div>
             </header>
-            <div class="templates" role="group" aria-label="Plantillas disponibles">
+            <div class="tw:grid tw:min-w-0 tw:gap-4 tw:sm:grid-cols-2" role="group" aria-label="Plantillas disponibles">
               @for (option of templates(); track option.value) {
                 <article class="template" [class.is-selected]="form.controls.template.value === option.value" [class.is-unavailable]="!option.available">
                   <button
@@ -189,13 +208,20 @@
                     <div class="template__title">
                       <strong>{{ option.label }}</strong>
                       @if (form.controls.template.value === option.value) {
-                        <span class="template__badge">Actual</span>
+                        <span class="template__badge">Seleccionada</span>
                       }
                     </div>
                     @if (!option.available) {
                       <p class="optional">Disponible para {{ option.value === 'stride' ? 'Moda y accesorios' : 'Belleza y cuidado personal' }}</p>
                     } @else {
-                      <a class="template__preview" [href]="templatePreviewUrl(option.value)" target="_blank" rel="noopener">Vista previa</a>
+                      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                        <ds-button type="button" variant="secondary"
+                          [label]="'Elegir tema ' + option.label"
+                          [disabled]="mutationBusy() || form.controls.template.value === option.value"
+                          (click)="pickTemplate(option.value)">Elegir tema</ds-button>
+                        <a class="template__preview" [attr.aria-label]="'Vista previa de ' + option.label + ' (nueva pestaña)'"
+                          [href]="templatePreviewUrl(option.value)" target="_blank" rel="noopener">Vista previa</a>
+                      </div>
                     }
                   </div>
                 </article>

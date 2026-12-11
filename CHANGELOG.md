@@ -4,6 +4,12 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Configuración reúne General, Equipo, Tu plan y Facturación en un panel con regreso a la pantalla anterior. El menú de usuario prioriza la cuenta, la seguridad y la apariencia, seguidas de ayuda y cierre de sesión.
+
+- Tienda web despliega sus subsecciones dentro de la navegación principal de la consola.
+
+- Tienda web reúne la visibilidad y los accesos de configuración en la cabecera, y acerca las opciones de diseño a la vista previa y la selección a cada tema de la biblioteca.
+
 - Ago permite corregir y recalcular el score de cada oportunidad con reglas y ventanas configurables por negocio; la API conserva la explicación de cada cambio y evita aplicar dos veces una corrección.
 
 - El historial del pedido registra cuándo empezó la preparación, cuándo se envió o quedó listo para recoger y cuándo se completó.

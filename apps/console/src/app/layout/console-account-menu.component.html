@@ -28,6 +28,11 @@
     }
     <ds-appearance [menuItem]="true" />
   </div>
+  @if (helpItem(); as item) {
+    <div class="tw:console-account-menu__section" role="group" aria-label="Ayuda">
+      <a role="menuitem" class="tw:console-account-menu__item" [routerLink]="item.path" (click)="navigated.emit()"><ds-icon [name]="item.icon" [size]="1" /><span>{{ item.label }}</span></a>
+    </div>
+  }
   <div class="tw:console-account-menu__section" role="group" aria-label="Sesión">
     <button role="menuitem" type="button" class="tw:console-account-menu__item" [disabled]="logoutDisabled()" (click)="logoutRequested.emit()"><ds-icon name="logOut" [size]="1" /><span>Cerrar sesión</span></button>
   </div>

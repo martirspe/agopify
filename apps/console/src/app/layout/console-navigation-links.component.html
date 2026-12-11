@@ -31,10 +31,11 @@
                 (focusout)="!branch.contains($any($event.relatedTarget)) && $event.relatedTarget !== branch.previousElementSibling && closeBranch(branch)"
                 (keydown)="onBranchKey($event, branch)">
                 <ul class="tw:m-0 tw:grid tw:list-none tw:p-0" [attr.aria-label]="entry.item.label">
-                  @for (item of [entry.item, ...entry.children]; track item.path) {
+                  @for (item of [entry.item, ...entry.children]; track item.section ?? item.path) {
                     <li>
                       <a class="tw:console-rail-link" [routerLink]="item.path"
-                        [attr.aria-current]="active()(item) && (item.path !== entry.item.path || !childActive) ? 'page' : null"
+                        [queryParams]="item.section ? { seccion: item.section } : null"
+                        [attr.aria-current]="active()(item) && (item !== entry.item || !childActive) ? 'page' : null"
                         (click)="closeBranch(branch); navigated.emit()">
                         {{ item.label }}
                         @if (item.path === '/orders' && newOrderCount(); as count) {
@@ -49,7 +50,7 @@
               <div class="tw:console-nav-branch-frame"
                 animate.enter="console-nav-branch-enter" animate.leave="console-nav-branch-leave">
                 <ul class="tw:console-nav-branch" [attr.aria-label]="entry.item.label">
-                  @for (child of entry.children; track child.path) {
+                  @for (child of entry.children; track child.section ?? child.path) {
                     <li>
                       <ng-container [ngTemplateOutlet]="navigationLink"
                         [ngTemplateOutletContext]="{ $implicit: child, current: active()(child), nested: true }" />
@@ -72,6 +73,7 @@
     class="tw:console-rail-link"
     [class.tw:console-nav-child]="nested"
     [routerLink]="item.path"
+    [queryParams]="item.section ? { seccion: item.section } : null"
     [attr.aria-current]="current ? 'page' : null"
     [attr.data-branch-active]="branchActive || null"
     [attr.aria-expanded]="compact() && hasChildren ? false : expanded ?? null"

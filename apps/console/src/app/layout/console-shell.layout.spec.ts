@@ -446,16 +446,16 @@ describe('console navigation', () => {
     expect(nav.querySelector('[aria-label="Contraer navegación"]')).not.toBeNull();
   });
 
-  it('keeps a compact global sidebar while contextual settings retain room for their labels', async () => {
+  it('expands the store branch inside the main navigation', async () => {
     const { fixture, router } = await setup();
     await router.navigateByUrl('/store');
     fixture.detectChanges();
     await fixture.whenStable();
     const global = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
     const contextual = fixture.nativeElement.querySelector('aside[aria-label="Ajustes de sección"]') as HTMLElement;
-    expect(global.className).toContain('tw:w-rail');
-    expect(contextual.classList.contains('tw:console-context-sidebar')).toBe(true);
-    expect(contextual.querySelector('a[href="/domain"]')?.textContent).toContain('Dominio propio');
+    expect(contextual).toBeNull();
+    expect(global.querySelector('a[href="/store"]')?.getAttribute('aria-expanded')).toBe('true');
+    expect(global.querySelector('ul ul a[href="/domain"]')?.textContent).toContain('Dominio propio');
   });
 
   it('keeps inventory and shipping as independent operational destinations', async () => {
@@ -555,31 +555,45 @@ describe('console navigation', () => {
     expect(nav.querySelector('a[href="/inventory"]')?.getAttribute('aria-current')).toBeNull();
   });
 
-  it('keeps the settings sidebar administrative and removes duplicated operational routes', async () => {
+  it('groups business settings and subscription, and returns to the previous route', async () => {
     const { fixture, router } = await setup();
+    await router.navigateByUrl('/products?view=all');
     await router.navigateByUrl('/settings');
     fixture.detectChanges();
     await fixture.whenStable();
     const contextual = fixture.nativeElement.querySelector('aside[aria-label="Ajustes de sección"]') as HTMLElement;
     expect(contextual.textContent).toContain('General');
     expect(contextual.textContent).toContain('Equipo');
-    expect(contextual.querySelector('[role="searchbox"]')).toBeNull();
+    expect(contextual.querySelector('a[href="/plans"]')?.textContent).toContain('Tu plan');
+    expect(contextual.querySelector('a[href="/billing"]')?.textContent).toContain('Facturación');
+    const accountMenu = fixture.nativeElement.querySelector('#console-account-menu') as HTMLElement;
+    expect(accountMenu.querySelector('a[href="/plans"], a[href="/billing"]')).toBeNull();
+    expect(contextual.querySelector('input[type="search"], [role="searchbox"]')).toBeNull();
     fixture.componentInstance.paletteQuery.set('equipo configuracion');
     expect(fixture.componentInstance.filteredPalette()).toContainEqual(expect.objectContaining({ path: '/team' }));
     fixture.componentInstance.paletteQuery.set('datos legales');
     expect(fixture.componentInstance.filteredPalette()).toContainEqual(expect.objectContaining({ path: '/store?seccion=legal' }));
-    for (const route of ['/payments', '/shipping', '/channels', '/integrations', '/plans']) {
+    for (const route of ['/payments', '/shipping', '/channels', '/integrations']) {
       expect(contextual.querySelector(`a[href="${route}"]`)).toBeNull();
     }
     const global = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
     expect(global.querySelector('a[href="/orders"]')).not.toBeNull();
+    await router.navigateByUrl('/billing');
+    fixture.detectChanges();
+    expect(contextual.querySelector('a[href="/billing"]')?.getAttribute('aria-current')).toBe('page');
+    contextual.querySelector<HTMLAnchorElement>('[aria-label="Volver desde Configuración"]')!.click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/products?view=all');
   });
   it('selects store subsections exactly and restores navigation when leaving settings', async () => {
     const { fixture, router } = await setup();
     await router.navigateByUrl('/store?seccion=legal'); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    expect(fixture.componentInstance.contextLocation()).toBe('Datos legales');
-    expect(fixture.componentInstance.railCollapsed()).toBe(true);
-    expect(fixture.nativeElement.querySelector('#console-navigation [data-nav-toggle]')).toBeNull();
+    expect(fixture.componentInstance.currentLocation()).toEqual({ group: 'Tienda web', label: 'Datos legales' });
+    expect(fixture.componentInstance.railCollapsed()).toBe(false);
+    const global = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
+    expect(global.querySelector('[data-nav-toggle]')).not.toBeNull();
+    expect(global.querySelector('a[href="/store?seccion=legal"]')?.getAttribute('aria-current')).toBe('page');
+    expect(global.querySelector('a[href="/store"]')?.getAttribute('aria-current')).toBeNull();
     expect(isContextLinkActive({ label: 'Temas', path: '/store', icon: 'palette', section: 'temas' }, '/store?seccion=legal')).toBe(false);
     expect(contextForUrl('/store/editor')).toBeUndefined();
     await router.navigateByUrl('/products'); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -592,6 +606,8 @@ describe('console navigation', () => {
     expect(appearance?.textContent).toContain('Apariencia');
     expect(nav.querySelectorAll('ds-appearance')).toHaveLength(1);
     expect(account?.textContent).toContain('Cerrar sesión');
+    expect(Array.from(account?.querySelectorAll('[role="menuitem"]') ?? [], item => item.getAttribute('href') ?? item.textContent?.trim()))
+      .toEqual(['/profile', '/profile/security', expect.stringContaining('Apariencia'), '/help', 'Cerrar sesión']);
     expect(fixture.nativeElement.querySelector('#console-navigation > button[role="menuitem"]')).toBeNull();
   });
   it('matches accents and variant SKUs, scopes results, wraps keyboard selection and opens the real catalog', async () => {

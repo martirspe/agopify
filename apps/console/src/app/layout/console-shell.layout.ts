@@ -2,7 +2,7 @@ import { ConsoleAccountMenuComponent } from './console-account-menu.component';
 import { ConsoleSidebarComponent } from './console-sidebar.component';
 import { ConsoleBrandRowComponent } from './console-brand-row.component';
 import { ConsoleWorkspaceComponent } from './console-workspace.component';
-import { ConsoleNavigationLinksComponent } from './console-navigation-links.component';
+import { ConsoleNavigationLinksComponent, type ConsoleNavigationItem } from './console-navigation-links.component';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -42,7 +42,7 @@ import {
 } from '@agopify/ui';
 import { SELLER_SECTIONS } from '../features/seller/seller-config';
 import { initialsOf } from '../features/profile/profile-utils';
-import { CONSOLE_CONTEXTS, contextForUrl, isContextLinkActive, normalizeSearch, type ContextLink } from './console-context';
+import { CONSOLE_CONTEXTS, STORE_NAV_ITEMS, contextForUrl, isContextLinkActive, normalizeSearch, type ContextLink } from './console-context';
 import { ConsoleRailTooltipDirective } from './console-rail-tooltip.directive';
 import { ConsoleAssistantLayoutService } from './console-assistant-layout.service';
 import { CatalogApiService, type ProductDto } from '../core/api/catalog-api.service';
@@ -50,14 +50,10 @@ import { TenantsApiService } from '../core/api/tenants-api.service';
 import { AssistantComposer } from '../features/get-started/assistant-composer';
 import { HomeAssistantPanel } from '../features/get-started/home-assistant.panel';
 
-type ConsoleNavItem = {
-  label: string;
-  path: string;
-  icon: DsIconName;
+type ConsoleNavItem = ConsoleNavigationItem & {
   /** Shown only while this integration is active. */
   integration?: IntegrationKey;
   managerOnly?: boolean;
-  parentPath?: string;
 };
 
 type ConsoleNavGroup = {
@@ -232,10 +228,8 @@ export class ConsoleShellLayout {
   readonly accountItems: ConsoleNavItem[] = [
     { label: 'Mi cuenta', path: '/profile', icon: 'user' },
     { label: 'Seguridad', path: '/profile/security', icon: 'shieldCheck' },
-    { label: 'Tu plan', path: '/plans', icon: 'creditCard' },
-    { label: 'Facturación', path: '/billing', icon: 'creditCard' },
-    { label: 'Centro de ayuda', path: '/help', icon: 'circleHelp' },
   ];
+  readonly accountHelpItem: ConsoleNavItem = { label: 'Centro de ayuda', path: '/help', icon: 'circleHelp' };
 
   /** Pages of active integrations, placed right after their closest sibling. */
   private readonly activeIntegrations = computed(() =>
@@ -283,11 +277,16 @@ export class ConsoleShellLayout {
               : integration.group;
             return section === group.id && integration.sidebar !== false;
           })
-          .map((integration) => ({
-            label: integration.navLabel,
-            path: integration.path.split('?')[0],
-            icon: integration.icon,
-          })),
+          .flatMap((integration) => {
+            const item: ConsoleNavItem = {
+              label: integration.navLabel,
+              path: integration.path.split('?')[0],
+              icon: integration.icon,
+            };
+            return integration.key === 'store'
+              ? [item, ...STORE_NAV_ITEMS.filter(link => link.section !== 'temas').map(link => ({ ...link, parentPath: item.path }))]
+              : [item];
+          }),
       ],
     })),
   );
@@ -371,7 +370,7 @@ export class ConsoleShellLayout {
   private readonly assistantClosedOn = signal<string | null>(null);
   readonly returningAssistantFloat = computed(() => this.assistantClosedOn() === this.currentUrl());
   /**
-   * Full-panel left inset: condensed rail, or rail + context sidebar when settings/store is open.
+   * Full-panel left inset: condensed rail, plus the context sidebar when settings is open.
    * Matches Shopify Sidekick fullscreen (sidebar stays visible).
    */
   readonly assistantInsetStart = computed(() => {
@@ -385,10 +384,14 @@ export class ConsoleShellLayout {
     return 'var(--ds-console-sidebar-width, 13.75rem)';
   });
   readonly contextLocation = computed(() => this.context()?.groups.flatMap(group => group.items).find(item => this.isContextActive(item))?.label);
+  readonly settingsReturnUrl = signal(this.router.parseUrl('/'));
+
   isContextActive(item: ContextLink): boolean { return isContextLinkActive(item, this.currentUrl()); }
 
   readonly currentLocation = computed(() => {
     if (this.context()) return { group: this.context()!.label, label: this.contextLocation() ?? this.context()!.label };
+    const storeLocation = STORE_NAV_ITEMS.find(item => this.isContextActive(item));
+    if (storeLocation) return { group: 'Tienda web', label: storeLocation.label };
     const path = this.currentUrl().split(/[?#]/)[0];
     const sellerSection = SELLER_SECTIONS.find(section => path === `/seller/${section.id}`);
     if (sellerSection) return { group: 'Ago', label: sellerSection.label };
@@ -403,7 +406,7 @@ export class ConsoleShellLayout {
         }
       }
     }
-    const item = [...this.footerItems(), ...this.accountItems].find((entry) => entry.path === path);
+    const item = [...this.footerItems(), ...this.accountItems, this.accountHelpItem].find((entry) => entry.path === path);
     const integration = INTEGRATIONS.find((entry) => entry.path === path);
     return {
       group: 'Tu negocio',
@@ -417,12 +420,13 @@ export class ConsoleShellLayout {
   readonly navigationActive = (item: ConsoleNavItem) => this.isInSection(item);
 
   isInSection(item: ConsoleNavItem): boolean {
+    if (item.section) return this.isContextActive(item);
     const path = this.currentUrl().split(/[?#]/)[0];
     return path === item.path || path.startsWith(`${item.path}/`);
   }
 
   toggleNavigation(): void {
-    /* Settings/store subnav locks the primary rail condensed — same as console. */
+    /* The settings sidebar locks the primary rail in its compact state. */
     if (this.context()) return;
     this.navCollapsed.update((collapsed) => !collapsed);
     afterNextRender(() => {
@@ -567,7 +571,10 @@ export class ConsoleShellLayout {
         icon: 'plug',
       },
     ];
-    actions.push(...CONSOLE_CONTEXTS.flatMap(context => context.groups.flatMap(group => group.items.map(item => ({ id: `context-${item.label}`, label: item.label, hint: context.label, path: item.path + (item.section && item.section !== 'temas' ? `?seccion=${item.section}` : ''), icon: item.icon })))));
+    actions.push(...CONSOLE_CONTEXTS.flatMap(context => context.groups.flatMap(group => group.items
+      .filter(item => !actions.some(action => action.path === item.path))
+      .map(item => ({ id: `context-${item.label}`, label: item.label, hint: context.label, path: item.path, icon: item.icon })))));
+    actions.push(...STORE_NAV_ITEMS.map(item => ({ id: `context-${item.label}`, label: item.label, hint: 'Tienda web', path: item.path + (item.section && item.section !== 'temas' ? `?seccion=${item.section}` : ''), icon: item.icon })));
     return actions.filter(action =>
       this.isOperationalLinkVisible(action.path) &&
       normalizeSearch(q).split(/\s+/).every(token => normalizeSearch(action.label + ' ' + action.hint).includes(token)),
@@ -627,6 +634,16 @@ export class ConsoleShellLayout {
       previousContext = next;
     });
     const entryUrl = this.router.currentNavigation()?.finalUrl?.toString() ?? this.currentUrl();
+    let previousUrl = entryUrl;
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ urlAfterRedirects }) => {
+      if (!contextForUrl(previousUrl) && contextForUrl(urlAfterRedirects)) {
+        this.settingsReturnUrl.set(this.router.parseUrl(previousUrl || '/'));
+      }
+      previousUrl = urlAfterRedirects;
+    });
     this.billing.planUsageUpdates.pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((usage) => {

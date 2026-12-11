@@ -20,6 +20,7 @@ export class ConsoleAccountMenuComponent {
   readonly userEmail = input.required<string>();
   readonly compact = input(false);
   readonly items = input<readonly ConsoleNavigationItem[]>([]);
+  readonly helpItem = input<ConsoleNavigationItem>();
   readonly logoutDisabled = input(false);
   readonly navigated = output<void>();
   readonly logoutRequested = output<void>();

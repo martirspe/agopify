@@ -9,6 +9,7 @@ export type ConsoleNavigationItem = {
   label: string;
   icon: DsIconName;
   parentPath?: string;
+  section?: string;
 };
 export type ConsoleNavigationGroup = {
   id: string;
