@@ -441,10 +441,14 @@ export class OrdersService {
       } else if (dto.status === 'PAID') {
         return settlePaidOrder(tx, fresh, 'Marcado como pagado en la consola');
       } else {
+        const changedAt = new Date();
         await tx.order.update({
-          where: { id: order.id },
+          where: { id: order.id, tenantId },
           data: {
             status: dto.status,
+            ...(dto.status === 'FULFILLING' ? { preparationStartedAt: changedAt } : {}),
+            ...(dto.status === 'SHIPPED' ? { shippedAt: changedAt } : {}),
+            ...(dto.status === 'COMPLETED' ? { completedAt: changedAt } : {}),
             ...(dto.status === 'SHIPPED' && trackingCode
               ? { trackingCode }
               : {}),

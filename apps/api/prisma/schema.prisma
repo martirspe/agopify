@@ -236,6 +236,7 @@ model Tenant {
   conversations      Conversation[]
   salesOpportunities SalesOpportunity[]
   leadScoreEvents    LeadScoreEvent[]
+  salesScoringPolicy SalesScoringPolicy?
   orders             Order[]
   orderSequence      OrderSequence?
   payments           Payment[]
@@ -1069,6 +1070,15 @@ model SalesOpportunity {
   @@index([tenantId, score])
 }
 
+model SalesScoringPolicy {
+  tenantId String @id
+  version Int @default(1)
+  weights Json
+  windowDays Int @default(30)
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
 model LeadScoreEvent {
   id String @id @default(cuid())
   tenantId String
@@ -1080,6 +1090,12 @@ model LeadScoreEvent {
   score Int
   points Int
   ruleVersion Int @default(1)
+  source String @default("AGENT")
+  reason String?
+  actorUserId String?
+  inputPoints Int?
+  initialPoints Int?
+  projectionVersion Int @default(1)
   createdAt DateTime @default(now())
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -1295,6 +1311,9 @@ model Order {
   emailStatus    String       @default("pending")
   emailClaimedAt DateTime?
   archivedAt     DateTime?
+  preparationStartedAt DateTime?
+  shippedAt      DateTime?
+  completedAt    DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 

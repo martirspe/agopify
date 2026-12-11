@@ -65,6 +65,9 @@ export type OrderDto = {
   shippingCents?: number;
   discountCents?: number;
   archivedAt?: string | null;
+  preparationStartedAt?: string | null;
+  shippedAt?: string | null;
+  completedAt?: string | null;
   status: OrderStatus;
   channel: string;
   paymentState?: string | null;

@@ -1,48 +1,123 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import type { SalesState } from './sales-state';
-import { buyingSignals, leadTemperature, LEAD_SCORING_VERSION, signalPoints } from './lead-scoring';
+import { buyingSignals, DEFAULT_SIGNAL_POINTS, leadTemperature, LEAD_SCORING_VERSION, replayScore, ScoringPolicy } from './lead-scoring';
 
 @Injectable()
 export class LeadScoringService {
-  /** Called under the conversation lock, in the same transaction as the accepted turn. */
+  constructor(private readonly prisma: PrismaService) {}
+
+  private async policy(tx: Prisma.TransactionClient, tenantId: string): Promise<ScoringPolicy> {
+    const stored = await tx.salesScoringPolicy.findUnique({ where: { tenantId } });
+    return { weights: { ...DEFAULT_SIGNAL_POINTS, ...(stored?.weights as Partial<typeof DEFAULT_SIGNAL_POINTS> ?? {}) },
+      windowDays: stored?.windowDays ?? 30, version: stored?.version ?? LEAD_SCORING_VERSION };
+  }
+
+  private async lock(tx: Prisma.TransactionClient, tenantId: string, conversationId: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${conversationId}))`;
+    const conversation = await tx.conversation.findFirst({ where: { id: conversationId, tenantId }, select: { id: true } });
+    if (!conversation) throw new NotFoundException('Conversación no encontrada.');
+  }
+
+  private async recalculate(tx: Prisma.TransactionClient, tenantId: string, conversationId: string): Promise<void> {
+    const opportunity = await tx.salesOpportunity.findFirst({ where: { tenantId, conversationId } });
+    if (!opportunity) return;
+    const events = await tx.leadScoreEvent.findMany({ where: { tenantId, opportunityId: opportunity.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    const policy = await this.policy(tx, tenantId);
+    const replayed = replayScore(events, policy);
+    for (const item of replayed) {
+      const original = events.find((event) => event.id === item.id)!;
+      if (original.previousScore !== item.previousScore || original.score !== item.score || original.points !== item.points || original.projectionVersion !== policy.version || original.initialPoints === null) {
+        await tx.leadScoreEvent.updateMany({ where: { id: item.id, tenantId, opportunityId: opportunity.id },
+          data: { previousScore: item.previousScore, score: item.score, points: item.points,
+            projectionVersion: policy.version, ...(original.initialPoints === null ? { initialPoints: original.points || item.points } : {}) } });
+      }
+    }
+    const score = replayed.at(-1)?.score ?? 0;
+    if (score !== opportunity.score || opportunity.scoringVersion !== policy.version) {
+      await tx.salesOpportunity.updateMany({ where: { id: opportunity.id, tenantId, conversationId },
+        data: { score, temperature: leadTemperature(score), scoringVersion: policy.version } });
+    }
+  }
+
+  /** Called in the same transaction as the accepted turn. */
   async record(tx: Prisma.TransactionClient, tenantId: string, conversationId: string, messageId: string, state: SalesState, explicitPurchase = false): Promise<void> {
     const signals = buyingSignals(state, explicitPurchase);
     if (!signals.length) return;
-    const conversation = await tx.conversation.findFirst({
-      where: { id: conversationId, tenantId }, select: { id: true },
-    });
-    if (!conversation) throw new Error('LEAD_SCORING_CONVERSATION_NOT_FOUND');
-    const opportunity = await tx.salesOpportunity.upsert({
-      where: { tenantId_conversationId: { tenantId, conversationId } },
-      create: { tenantId, conversationId },
-      update: {},
-    });
-    let score = opportunity.score;
-    let changed = false;
+    await this.lock(tx, tenantId, conversationId);
+    const opportunity = await tx.salesOpportunity.upsert({ where: { tenantId_conversationId: { tenantId, conversationId } },
+      create: { tenantId, conversationId }, update: {} });
+    const policy = await this.policy(tx, tenantId);
+    let added = false;
     for (const signal of signals) {
-      const replay = await tx.leadScoreEvent.findUnique({
-        where: { tenantId_messageId_signal: { tenantId, messageId, signal } },
-        select: { id: true },
-      });
-      if (replay) continue;
-      const prior = await tx.leadScoreEvent.findFirst({
-        where: { tenantId, opportunityId: opportunity.id, signal },
-        select: { id: true },
-      });
-      if (prior) continue;
-      const points = signalPoints(signal);
-      const next = Math.min(100, Math.max(0, score + points));
-      await tx.leadScoreEvent.create({
-        data: { tenantId, conversationId, opportunityId: opportunity.id, messageId, signal,
-          previousScore: score, score: next, points: next - score, ruleVersion: LEAD_SCORING_VERSION },
-      });
-      score = next;
-      changed = true;
+      const existing = await tx.leadScoreEvent.findUnique({ where: { tenantId_messageId_signal: { tenantId, messageId, signal } }, select: { id: true } });
+      if (existing) continue;
+      await tx.leadScoreEvent.create({ data: { tenantId, conversationId, opportunityId: opportunity.id, messageId, signal,
+        previousScore: 0, score: 0, points: 0, ruleVersion: policy.version } });
+      added = true;
     }
-    if (changed) await tx.salesOpportunity.updateMany({
-      where: { id: opportunity.id, tenantId, conversationId },
-      data: { score, temperature: leadTemperature(score), scoringVersion: LEAD_SCORING_VERSION, lastSignalAt: new Date() },
-    });
+    if (added) {
+      await this.recalculate(tx, tenantId, conversationId);
+      await tx.salesOpportunity.updateMany({ where: { id: opportunity.id, tenantId, conversationId }, data: { lastSignalAt: new Date() } });
+    }
+  }
+
+  async get(tenantId: string, conversationId: string) {
+    const conversation = await this.prisma.conversation.findFirst({ where: { id: conversationId, tenantId }, select: { id: true } });
+    if (!conversation) throw new NotFoundException('Conversación no encontrada.');
+    return this.prisma.salesOpportunity.findFirst({ where: { tenantId, conversationId },
+      include: { events: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, signal: true, source: true,
+        reason: true, previousScore: true, score: true, points: true, ruleVersion: true,
+        initialPoints: true, projectionVersion: true, createdAt: true } } } });
+  }
+
+  async correct(tenantId: string, conversationId: string, actorUserId: string, points: number, reason: string, correctionId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, tenantId, conversationId);
+      const opportunity = await tx.salesOpportunity.upsert({ where: { tenantId_conversationId: { tenantId, conversationId } },
+        create: { tenantId, conversationId }, update: {} });
+      const policy = await this.policy(tx, tenantId);
+      const existing = await tx.leadScoreEvent.findUnique({ where: { tenantId_messageId_signal: { tenantId, messageId: correctionId, signal: 'MANUAL_CORRECTION' } },
+        select: { conversationId: true, inputPoints: true, reason: true, actorUserId: true } });
+      if (existing) {
+        if (existing.conversationId !== conversationId || existing.inputPoints !== points || existing.reason !== reason || existing.actorUserId !== actorUserId)
+          throw new ConflictException('La clave de corrección ya se usó con otros datos.');
+        return;
+      }
+      await tx.leadScoreEvent.create({ data: { tenantId, conversationId, opportunityId: opportunity.id, messageId: correctionId,
+        signal: 'MANUAL_CORRECTION', source: 'MANUAL', reason, actorUserId, points: 0, inputPoints: points,
+        previousScore: 0, score: 0, ruleVersion: policy.version } });
+      await this.recalculate(tx, tenantId, conversationId);
+    }, { timeout: 120_000 });
+    return this.get(tenantId, conversationId);
+  }
+
+  async configure(tenantId: string, weights: Record<string, number>, windowDays: number) {
+    const policy = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${tenantId}), 7711)`;
+      const current = await tx.salesScoringPolicy.findUnique({ where: { tenantId } });
+      const currentWeights = (current?.weights ?? DEFAULT_SIGNAL_POINTS) as Record<string, number>;
+      if ((current?.windowDays ?? 30) === windowDays &&
+          Object.keys(DEFAULT_SIGNAL_POINTS).every((signal) => currentWeights[signal] === weights[signal])) {
+        return current ?? { weights: DEFAULT_SIGNAL_POINTS, windowDays: 30, version: LEAD_SCORING_VERSION };
+      }
+      const next = await tx.salesScoringPolicy.upsert({ where: { tenantId },
+        create: { tenantId, weights, windowDays, version: LEAD_SCORING_VERSION + 1 },
+        update: { weights, windowDays, version: { increment: 1 } } });
+      const opportunities = await tx.salesOpportunity.findMany({ where: { tenantId }, select: { conversationId: true } });
+      for (const opportunity of opportunities) {
+        await this.lock(tx, tenantId, opportunity.conversationId);
+        await this.recalculate(tx, tenantId, opportunity.conversationId);
+      }
+      return next;
+    }, { timeout: 120_000 });
+    return { weights: policy.weights, windowDays: policy.windowDays, version: policy.version };
+  }
+
+  async getPolicy(tenantId: string) {
+    const stored = await this.prisma.salesScoringPolicy.findUnique({ where: { tenantId } });
+    return stored ? { weights: stored.weights, windowDays: stored.windowDays, version: stored.version }
+      : { weights: DEFAULT_SIGNAL_POINTS, windowDays: 30, version: LEAD_SCORING_VERSION };
   }
 }

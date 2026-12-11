@@ -193,6 +193,23 @@ describe('Storefront tenant isolation (e2e)', () => {
     expect((await orders.list(tenantAId, { scope: 'abandoned', hideArchived: true })).map(order => order.id)).toEqual([abandoned.id]);
   });
 
+  it('preserves fulfillment milestones after completion and rejects cross-tenant changes', async () => {
+    const orders = app.get(OrdersService);
+    const order = await prisma.order.create({ data: { tenantId: tenantAId, status: 'PAID' } });
+    await expect(orders.updateStatus(tenantBId, order.id, { status: 'FULFILLING' })).rejects.toBeInstanceOf(NotFoundException);
+    const preparing = await orders.updateStatus(tenantAId, order.id, { status: 'FULFILLING' });
+    expect(preparing.preparationStartedAt).toBeInstanceOf(Date);
+    const completed = await orders.updateStatus(tenantAId, order.id, { status: 'COMPLETED' });
+    expect(completed).toMatchObject({
+      preparationStartedAt: preparing.preparationStartedAt,
+      shippedAt: null,
+      completedAt: expect.any(Date),
+    });
+    await expect(orders.updateStatus(tenantAId, order.id, { status: 'COMPLETED' })).resolves.toMatchObject({
+      completedAt: completed.completedAt,
+    });
+  });
+
   it('keeps order notes scoped to the merchant and out of order lists', async () => {
     const orders = app.get(OrdersService);
     const order = await prisma.order.create({ data: { tenantId: tenantAId, status: 'PAID' } });

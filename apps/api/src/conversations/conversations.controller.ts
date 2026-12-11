@@ -15,6 +15,9 @@ import { Observable } from 'rxjs';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { ConversationsService } from './conversations.service';
+import { LeadScoringService } from '../agent-runtime/lead-scoring.service';
+import { assertManager } from '../common/roles';
+import { ConfigureLeadScoringDto, CorrectLeadScoreDto } from './dto/lead-scoring.dto';
 import { InboxEventsService } from './inbox-events.service';
 import {
   SendMessageDto,
@@ -30,7 +33,37 @@ export class ConversationsController {
   constructor(
     private readonly conversationsService: ConversationsService,
     private readonly inboxEvents: InboxEventsService,
+    private readonly leadScoring: LeadScoringService,
   ) {}
+
+  @Get('scoring/policy')
+  @ApiOperation({ summary: 'Get scoring rules for this business' })
+  getScoringPolicy(@CurrentUser() user: AuthUserPayload) {
+    return this.leadScoring.getPolicy(user.tenantId);
+  }
+
+  @Patch('scoring/policy')
+  @ApiOperation({ summary: 'Update scoring rules and replay opportunities' })
+  configureScoring(@CurrentUser() user: AuthUserPayload, @Body() dto: ConfigureLeadScoringDto) {
+    assertManager(user, 'Solo el administrador puede cambiar las reglas de puntuación.');
+    return this.leadScoring.configure(user.tenantId, {
+      PRODUCT_INTEREST: dto.productInterest, PRODUCT_SELECTED: dto.productSelected,
+      CHECKOUT: dto.checkout, PURCHASE_REQUEST: dto.purchaseRequest, ORDER_CREATED: dto.orderCreated,
+    }, dto.windowDays);
+  }
+
+  @Get(':conversationId/scoring')
+  @ApiOperation({ summary: 'Get opportunity score and its explanation' })
+  getScoring(@CurrentUser() user: AuthUserPayload, @Param('conversationId') conversationId: string) {
+    return this.leadScoring.get(user.tenantId, conversationId);
+  }
+
+  @Post(':conversationId/scoring/corrections')
+  @ApiOperation({ summary: 'Apply an auditable manual score correction' })
+  correctScoring(@CurrentUser() user: AuthUserPayload, @Param('conversationId') conversationId: string, @Body() dto: CorrectLeadScoreDto) {
+    assertManager(user, 'Solo el administrador puede corregir la puntuación.');
+    return this.leadScoring.correct(user.tenantId, conversationId, user.userId, dto.points, dto.reason, dto.correctionId);
+  }
 
   @Sse('stream')
   @ApiOperation({

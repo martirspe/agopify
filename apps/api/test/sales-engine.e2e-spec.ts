@@ -12,6 +12,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { ConversationsService } from '../src/conversations/conversations.service';
 import { SalesGatewayService } from '../src/conversations/sales-gateway.service';
 import { LeadScoringService } from '../src/agent-runtime/lead-scoring.service';
+import { DEFAULT_SIGNAL_POINTS } from '../src/agent-runtime/lead-scoring';
 import { SalesAgentRuntimeService } from '../src/agent-runtime/sales-agent-runtime.service';
 import { MetaWhatsAppClient } from '../src/channels/meta-whatsapp.client';
 import { OpenAiTranscriptionService } from '../src/ai-models/openai-transcription.service';
@@ -223,10 +224,28 @@ describe('AI Sales Engine integration (e2e)', () => {
       expect(replay.score).toBe(first.score);
       expect(replay.lastSignalAt).toEqual(first.lastSignalAt);
       expect(await prisma.leadScoreEvent.count({ where: { tenantId: tenantA, opportunityId: first.id } })).toBe(2);
+      const correctionId = '00000000-0000-4000-8000-000000000001';
+      await scoring.correct(tenantA, conversation.id, 'operator-fixture', -8, 'Ajuste comprobado', correctionId);
+      const corrected = await scoring.correct(tenantA, conversation.id, 'operator-fixture', -8, 'Ajuste comprobado', correctionId);
+      expect(corrected?.score).toBe(37);
+      expect(corrected?.events).toHaveLength(3);
+      await expect(scoring.correct(tenantA, conversation.id, 'operator-fixture', 5, 'Otro ajuste', correctionId))
+        .rejects.toThrow('La clave de corrección ya se usó');
+      expect(corrected?.events.at(-1)).toEqual(expect.objectContaining({ source: 'MANUAL', reason: 'Ajuste comprobado', points: -8 }));
+      await scoring.configure(tenantA, { ...DEFAULT_SIGNAL_POINTS, PRODUCT_SELECTED: 20 }, 30);
+      const recalculated = await scoring.get(tenantA, conversation.id);
+      expect(recalculated?.score).toBe(42);
+      expect(recalculated?.events.map((event) => event.score)).toEqual([20, 50, 42]);
+      expect(recalculated?.events.every((event) => event.ruleVersion === 1 && event.projectionVersion === 2)).toBe(true);
+      await scoring.configure(tenantA, { ...DEFAULT_SIGNAL_POINTS, PRODUCT_SELECTED: 20 }, 30);
+      expect((await scoring.getPolicy(tenantA))?.version).toBe(2);
       await expect(prisma.$transaction((tx) => scoring.record(tx, tenantB, conversation.id, message.id, state, true)))
-        .rejects.toThrow('LEAD_SCORING_CONVERSATION_NOT_FOUND');
+        .rejects.toThrow('Conversación no encontrada');
+      await expect(scoring.correct(tenantB, conversation.id, 'operator-fixture', 5, 'Ajuste comprobado', '00000000-0000-4000-8000-000000000002'))
+        .rejects.toThrow('Conversación no encontrada');
       expect(await prisma.salesOpportunity.count({ where: { tenantId: tenantB, conversationId: conversation.id } })).toBe(0);
     } finally {
+      await scoring.configure(tenantA, DEFAULT_SIGNAL_POINTS, 30);
       await prisma.conversation.deleteMany({ where: { tenantId: tenantA, id: conversation.id } });
     }
   });
@@ -599,7 +618,7 @@ describe('AI Sales Engine integration (e2e)', () => {
     });
     expect(opportunity.score).toBeGreaterThan(0);
     expect(opportunity.events.length).toBeGreaterThan(0);
-    expect(opportunity.events.every((event) => event.tenantId === tenantA && event.ruleVersion === 1)).toBe(true);
+    expect(opportunity.events.every((event) => event.tenantId === tenantA && event.ruleVersion === opportunity.scoringVersion)).toBe(true);
     expect(orders[0].checkoutKey).toBeTruthy();
     expect(orders[0].items).toEqual([expect.objectContaining({ productId: productA, quantity: 1 })]);
     expect(orders[0].payments).toEqual([expect.objectContaining({

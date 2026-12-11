@@ -1320,6 +1320,13 @@ export class OrdersPage {
       payment,
     }));
     if (order.archivedAt) events.push({ id: 'archived', date: order.archivedAt, label: 'Pedido archivado' });
+    if (order.completedAt) events.push({ id: 'completed', date: order.completedAt, label: 'Pedido completado' });
+    if (order.shippedAt) events.push({ id: 'shipped', date: order.shippedAt, label: this.isPickup(order) ? 'Listo para recoger' : 'Pedido enviado' });
+    if (order.preparationStartedAt) events.push({
+      id: 'preparation-started',
+      date: order.preparationStartedAt,
+      label: this.isServicesOnly(order) ? 'Servicio agendado' : 'Preparación iniciada',
+    });
     events.push({ id: 'created', date: order.createdAt, label: 'Pedido creado' });
     return events.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   }
