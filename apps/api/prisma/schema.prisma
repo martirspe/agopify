@@ -234,6 +234,8 @@ model Tenant {
   products           Product[]
   collections        Collection[]
   conversations      Conversation[]
+  salesOpportunities SalesOpportunity[]
+  leadScoreEvents    LeadScoreEvent[]
   orders             Order[]
   orderSequence      OrderSequence?
   payments           Payment[]
@@ -1039,6 +1041,8 @@ model Conversation {
   messages Message[]
   orders   Order[]
   salesTurns SalesEngineTurn[]
+  opportunity SalesOpportunity?
+  leadScoreEvents LeadScoreEvent[]
   appointmentOffers AppointmentOffer[]
   bookedAppointments AppointmentSlot[]
 
@@ -1046,6 +1050,42 @@ model Conversation {
   @@index([tenantId, status])
   @@index([tenantId, markedUnattended])
   @@index([channelId])
+}
+
+model SalesOpportunity {
+  id String @id @default(cuid())
+  tenantId String
+  conversationId String @unique
+  score Int @default(0)
+  temperature String @default("UNQUALIFIED")
+  scoringVersion Int @default(1)
+  lastSignalAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  events LeadScoreEvent[]
+  @@unique([tenantId, conversationId])
+  @@index([tenantId, score])
+}
+
+model LeadScoreEvent {
+  id String @id @default(cuid())
+  tenantId String
+  conversationId String
+  opportunityId String
+  messageId String
+  signal String
+  previousScore Int
+  score Int
+  points Int
+  ruleVersion Int @default(1)
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  opportunity SalesOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  @@unique([tenantId, messageId, signal])
+  @@index([tenantId, opportunityId, createdAt])
 }
 
 model AppointmentProfessional {

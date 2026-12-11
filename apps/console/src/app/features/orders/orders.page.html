@@ -749,13 +749,14 @@
             Historial del pedido
           </h2>
           @let events = orderActivity(order);
+          @let currentPaymentId = latestPayment(order)?.id;
           <ol class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:border-t tw:border-divider tw:p-0">
             @for (event of events; track event.id; let index = $index) {
               <li class="tw:grid tw:min-w-0 tw:gap-1 tw:py-2 tw:last:pb-0">
                 @if (index === 0 || (event.date | date: 'yyyy-MM-dd') !== (events[index - 1].date | date: 'yyyy-MM-dd')) {
                   <p class="tw:m-0 tw:text-caption tw:font-semibold tw:text-muted">{{ event.date | date: 'dd/MM/yyyy' }}</p>
                 }
-                @if (event.payment; as payment) {
+                @if (event.payment?.id === currentPaymentId ? null : event.payment; as payment) {
                   <details class="tw:group tw:min-w-0">
                     <summary class="tw:flex tw:min-h-11 tw:cursor-pointer tw:list-none tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:rounded-sm tw:px-2 tw:py-1 tw:text-body tw:hover:bg-surface-hover tw:[&::-webkit-details-marker]:hidden">
                       <ds-icon class="tw:shrink-0 tw:text-muted tw:group-open:rotate-90" name="chevronRight" [size]="0.85" aria-hidden="true" />
@@ -775,7 +776,7 @@
                   </details>
                 } @else {
                   <div class="tw:flex tw:min-h-11 tw:items-center tw:gap-2 tw:px-2 tw:py-1">
-                    <ds-icon class="tw:shrink-0 tw:text-muted" [name]="event.id === 'archived' ? 'package' : 'check'" [size]="0.85" aria-hidden="true" />
+                    <ds-icon class="tw:shrink-0 tw:text-muted" [name]="event.payment ? 'creditCard' : event.id === 'archived' ? 'package' : 'check'" [size]="0.85" aria-hidden="true" />
                     <span class="tw:min-w-0 tw:flex-1 tw:wrap-anywhere tw:text-body">{{ event.label }}</span>
                     <time class="tw:text-caption tw:text-muted tw:tabular-nums" [attr.datetime]="event.date">{{ event.date | date: 'HH:mm' }}</time>
                   </div>

@@ -11,6 +11,7 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ConversationsService } from '../src/conversations/conversations.service';
 import { SalesGatewayService } from '../src/conversations/sales-gateway.service';
+import { LeadScoringService } from '../src/agent-runtime/lead-scoring.service';
 import { SalesAgentRuntimeService } from '../src/agent-runtime/sales-agent-runtime.service';
 import { MetaWhatsAppClient } from '../src/channels/meta-whatsapp.client';
 import { OpenAiTranscriptionService } from '../src/ai-models/openai-transcription.service';
@@ -195,6 +196,40 @@ describe('AI Sales Engine integration (e2e)', () => {
     await app?.close();
   });
   beforeEach(() => send?.mockClear());
+
+  it('persists an isolated lead score once for a replayed buyer signal', async () => {
+    const thread = `lead-score-${run}`;
+    await inbound(thread, 'Quiero comprar este producto');
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: tenantA, externalThreadId: thread },
+    });
+    const message = await prisma.message.findFirstOrThrow({
+      where: { conversationId: conversation.id, direction: 'INBOUND' },
+    });
+    const state = initialSalesState();
+    state.selectedProduct = { productId: productA };
+    state.intent = 'purchase';
+    const scoring = app.get(LeadScoringService);
+    try {
+      await prisma.$transaction((tx) => scoring.record(tx, tenantA, conversation.id, message.id, state, true));
+      const first = await prisma.salesOpportunity.findFirstOrThrow({
+        where: { tenantId: tenantA, conversationId: conversation.id },
+      });
+      expect(first.score).toBe(45);
+      await prisma.$transaction((tx) => scoring.record(tx, tenantA, conversation.id, message.id, state, true));
+      const replay = await prisma.salesOpportunity.findFirstOrThrow({
+        where: { tenantId: tenantA, conversationId: conversation.id },
+      });
+      expect(replay.score).toBe(first.score);
+      expect(replay.lastSignalAt).toEqual(first.lastSignalAt);
+      expect(await prisma.leadScoreEvent.count({ where: { tenantId: tenantA, opportunityId: first.id } })).toBe(2);
+      await expect(prisma.$transaction((tx) => scoring.record(tx, tenantB, conversation.id, message.id, state, true)))
+        .rejects.toThrow('LEAD_SCORING_CONVERSATION_NOT_FOUND');
+      expect(await prisma.salesOpportunity.count({ where: { tenantId: tenantB, conversationId: conversation.id } })).toBe(0);
+    } finally {
+      await prisma.conversation.deleteMany({ where: { tenantId: tenantA, id: conversation.id } });
+    }
+  });
 
   it.each(['transcribed', 'unreadable', 'paused'] as const)(
     'processes a signed WhatsApp voice note through the durable inbox (%s)',
@@ -558,6 +593,13 @@ describe('AI Sales Engine integration (e2e)', () => {
       include: { payments: true, items: true },
     });
     expect(orders).toHaveLength(1);
+    const opportunity = await prisma.salesOpportunity.findFirstOrThrow({
+      where: { tenantId: tenantA, conversationId: conversation.id },
+      include: { events: true },
+    });
+    expect(opportunity.score).toBeGreaterThan(0);
+    expect(opportunity.events.length).toBeGreaterThan(0);
+    expect(opportunity.events.every((event) => event.tenantId === tenantA && event.ruleVersion === 1)).toBe(true);
     expect(orders[0].checkoutKey).toBeTruthy();
     expect(orders[0].items).toEqual([expect.objectContaining({ productId: productA, quantity: 1 })]);
     expect(orders[0].payments).toEqual([expect.objectContaining({

@@ -38,6 +38,8 @@ import { readAppointmentCommand } from '../appointments/appointment-command';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { OpenAiTranscriptionService } from '../ai-models/openai-transcription.service';
 import { readWhatsAppAudio, WHATSAPP_AUDIO_RETRY, WHATSAPP_AUDIO_UNREADABLE } from './whatsapp-audio';
+import { LeadScoringService } from '../agent-runtime/lead-scoring.service';
+import { extractBuyerIntents } from '../agent-runtime/buyer-intents';
 
 @Injectable()
 export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
@@ -60,6 +62,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
     private readonly emails: OrderEmailService,
     private readonly appointments: AppointmentsService,
     private readonly transcription: OpenAiTranscriptionService,
+    private readonly leadScoring: LeadScoringService,
   ) {}
   /** Global default when the agent uses `inherit`. Prefer `usesDurablePath`. */
   get enabled(): boolean {
@@ -512,6 +515,12 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
             },
           });
           if (!active.count) throw new Error('SALES_AGENT_PAUSED');
+          if (!shadow && !appointment && result.salesState) {
+            await this.leadScoring.record(
+              tx, tenantId, conversationId, pending.at(-1)!.id, result.salesState,
+              inboundTexts.some((text) => extractBuyerIntents(text).intents.includes('purchase_intent')),
+            );
+          }
           await tx.message.updateMany({
             where: {
               id: { in: pending.map((m) => m.id) },

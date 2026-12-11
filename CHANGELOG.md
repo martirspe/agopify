@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago registra por conversación una oportunidad comercial y señales de progreso deduplicadas, con score y temperatura calculados por reglas versionadas. La historia conserva el cambio de puntos y la referencia al mensaje sin copiar su contenido.
+
 - Mensajes muestra de forma visible cuándo se cierra la ventana de respuesta y ofrece un acceso claro a las plantillas de WhatsApp.
 
 - El historial del pedido agrupa los eventos por fecha y facilita la consulta del estado y la referencia de cada cobro.
