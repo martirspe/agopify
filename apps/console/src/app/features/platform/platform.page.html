@@ -16,7 +16,7 @@
     [backHref]="detail() ? '/platform/tenants' : ''"
   >
     <div dsPageActions>
-      <ds-button variant="secondary" [disabled]="loading() || busy()" (click)="load()"
+      <ds-button icon="rotateCcw" variant="secondary" [disabled]="loading() || busy()" (click)="load()"
         >Actualizar</ds-button
       >
     </div>
@@ -28,7 +28,7 @@
   @if (error()) {
     <ds-banner tone="critical"
       ><span role="alert">{{ error() }}</span
-      ><ds-button dsBannerAction variant="secondary" [disabled]="busy()" (click)="load()"
+      ><ds-button icon="rotateCcw" dsBannerAction variant="secondary" [disabled]="busy()" (click)="load()"
         >Reintentar</ds-button
       ><a dsBannerAction routerLink="/platform/login">Volver al acceso</a></ds-banner
     >
@@ -56,7 +56,7 @@
           </select></ds-select
         >
       }
-      <ds-button type="submit" variant="secondary" [disabled]="loading()">Buscar</ds-button>
+      <ds-button icon="search" type="submit" variant="secondary" [disabled]="loading()">Buscar</ds-button>
     </form>
   }
   @if (loading()) {
@@ -293,7 +293,7 @@
               @if (activation.touched && activation.invalid) {
                 <p role="alert">Revisa los campos antes de continuar.</p>
               }
-              <ds-button type="submit" [disabled]="busy()">{{
+              <ds-button icon="shieldCheck" type="submit" [disabled]="busy()">{{
                 busy()
                   ? 'Procesando…'
                   : activation.controls.kind.value === 'transfer'
@@ -329,7 +329,7 @@
             ><small class="tw:text-caption tw:text-muted" id="suspension-help"
               >Registra un motivo de al menos 8 caracteres. La vigencia pagada no cambia.</small
             >
-            <ds-button
+            <ds-button icon="shieldCheck"
               type="submit"
               [variant]="tenant.suspendedAt ? 'primary' : 'danger'"
               [disabled]="busy()"
@@ -341,7 +341,7 @@
       @if (api.can('accounts.recover')) {
         <ds-form-section title="Acceso de los miembros" description="Envía un enlace para establecer o restablecer la contraseña. La persona elige su clave y conserva el acceso con código." icon="shieldCheck">
           @if (membersError()) {
-            <ds-banner tone="critical">No pudimos cargar los miembros.<ds-button dsBannerAction variant="secondary" [disabled]="busy()" (click)="load()">Reintentar</ds-button></ds-banner>
+            <ds-banner tone="critical">No pudimos cargar los miembros.<ds-button icon="rotateCcw" dsBannerAction variant="secondary" [disabled]="busy()" (click)="load()">Reintentar</ds-button></ds-banner>
           } @else if (members().length) {
             <form id="platform-recovery" [formGroup]="recovery" (ngSubmit)="sendRecovery()" class="tw:grid tw:gap-4">
               <fieldset [disabled]="busy() || loading()" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
@@ -352,7 +352,7 @@
                 <label for="recovery-reason" class="tw:text-caption tw:font-medium">Motivo de la solicitud</label>
                 <textarea id="recovery-reason" formControlName="reason" class="tw:console-field" rows="2" minlength="8" maxlength="300" required [attr.aria-invalid]="recovery.controls.reason.touched && recovery.controls.reason.invalid" aria-describedby="recovery-reason-help"></textarea>
                 <p id="recovery-reason-help" class="tw:m-0 tw:text-caption tw:text-muted">Escribe al menos 8 caracteres. No incluyas contraseñas, códigos ni datos sensibles.</p>
-                <div><ds-button type="submit" variant="secondary" [disabled]="busy() || loading()">{{ busy() ? 'Enviando…' : 'Enviar enlace de contraseña' }}</ds-button></div>
+                <div><ds-button icon="send" type="submit" variant="secondary" [disabled]="busy() || loading()">{{ busy() ? 'Enviando…' : 'Enviar enlace de contraseña' }}</ds-button></div>
               </fieldset>
             </form>
           } @else { <p class="tw:m-0 tw:text-body tw:text-muted">No hay cuentas de cliente disponibles para esta operación.</p> }
@@ -413,7 +413,7 @@
             <span class="tw:md:col-span-3">{{
               user.platformRole === 'SUPERADMIN' ? 'Superadmin' : 'Admin'
             }}</span
-            ><ds-button
+            ><ds-button icon="pencil"
               class="tw:md:col-span-2"
               variant="secondary"
               (click)="editOperator(user)"
@@ -504,7 +504,7 @@
             @if (operator.touched && operator.invalid) {
               <p role="alert">Revisa el correo y registra un motivo de al menos 8 caracteres.</p>
             }
-            <ds-button type="submit" [disabled]="busy()">Revisar cambio de acceso</ds-button>
+            <ds-button icon="shieldCheck" type="submit" [disabled]="busy()">Revisar cambio de acceso</ds-button>
           </fieldset>
         </form>
       </ds-form-section>

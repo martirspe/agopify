@@ -42,7 +42,7 @@
         </a>
         <ds-menu #settingsMenu class="tw:console:hidden! tw:min-w-0" [label]="'Secciones de ' + c.label"
           menuId="console-context-menu" mode="panel">
-          <span dsMenuTrigger class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-caption"><span class="tw:truncate">{{ contextLocation() }}</span><ds-icon name="chevronDown" [size]="0.85" /></span>
+          <span dsMenuTrigger class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:text-caption"><span class="tw:truncate">{{ contextLocation() }}</span><ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" /></span>
           <nav aria-label="Secciones de Configuración" class="tw:pb-2">
             <ng-container [ngTemplateOutlet]="settingsLinks" [ngTemplateOutletContext]="{ menu: settingsMenu }" />
           </nav>
@@ -282,7 +282,7 @@
       <div class="tw:console-search-panel__input-row">
         <ds-icon name="search" [size]="1.25" />
         @if (activeSearchFilter(); as filter) {
-          <button type="button" class="tw:console-search-panel__chip" [attr.aria-label]="'Quitar filtro: ' + filter.label" (click)="setSearchFilter('todos')">
+          <button type="button" class="tw:console-search-panel__chip" [attr.aria-label]="'Quitar filtro: ' + filter.label" (click)="setSearchFilter('all')">
             {{ filter.label }} <ds-icon name="x" [size]="0.875" />
           </button>
         }
@@ -295,7 +295,7 @@
       @if (!paletteFiltersOpen() && !activeSearchFilter() && !paletteQuery().trim()) {
         <div class="tw:console-search-panel__chips" role="group" aria-label="Categorías de búsqueda">
           @for (filter of searchFilters; track filter.id) {
-            @if (filter.id !== 'todos') {
+            @if (filter.id !== 'all') {
               <button type="button" class="tw:console-search-panel__chip" (click)="setSearchFilter(filter.id)">{{ filter.label }}</button>
             }
           }
@@ -319,7 +319,7 @@
             </div>
           }
           <div id="console-search-results" role="listbox" aria-label="Resultados de búsqueda" class="tw:console-search-panel__results" [hidden]="!searchResults().length">
-            @let showingRecent = !paletteQuery().trim() && paletteFilter() === 'todos';
+            @let showingRecent = !paletteQuery().trim() && paletteFilter() === 'all';
             @for (action of searchResults(); track action.id; let i = $index) {
               @if (i === 0 || (!showingRecent && action.id.startsWith('product-') !== searchResults()[i - 1].id.startsWith('product-'))) {
                 <p class="tw:console-search-panel__group" role="presentation">{{ showingRecent ? 'Recientes' : action.id.startsWith('product-') ? 'Productos' : 'Páginas y acciones' }}</p>
@@ -335,7 +335,7 @@
           </div>
           @if (!searchResults().length && !(searchShowsCatalog() && (paletteLoading() || paletteError()))) {
             <div class="tw:console-search-panel__empty" role="status">
-              @if (!paletteQuery().trim() && paletteFilter() === 'todos') {
+              @if (!paletteQuery().trim() && paletteFilter() === 'all') {
                 <p>Encuentra productos, secciones y ajustes.</p>
               } @else {
                 <p>No encontramos coincidencias</p>

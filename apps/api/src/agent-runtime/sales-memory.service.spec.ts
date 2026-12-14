@@ -16,6 +16,7 @@ describe('SalesMemoryService security', () => {
       } as never,
       { redis: null } as never,
       { get: (_key: string, value: unknown) => value } as ConfigService,
+      {} as never,
     );
   });
 

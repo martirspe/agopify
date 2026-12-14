@@ -19,6 +19,7 @@ export type MetricsSummary = MetricsTotals & {
   currency: string;
   conversionRate: number;
   unattendedOpen: number;
+  ago?: Pick<MetricsTotals, 'ordersCreated' | 'paidOrders' | 'revenueCents'>;
   daily?: (MetricsTotals & { date: string })[];
   previous?: MetricsTotals & { from: string; to: string };
 };

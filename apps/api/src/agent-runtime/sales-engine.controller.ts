@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
@@ -32,6 +32,7 @@ export class SalesEngineController {
     return this.operations.diagnose(user.tenantId, conversationId);
   }
   @Get('metrics')
+  @ApiOperation({ summary: 'Métricas de cola, runtime y envío por canal del negocio' })
   metrics(@CurrentUser() user: AuthUserPayload) {
     return this.operations.metrics(user.tenantId);
   }

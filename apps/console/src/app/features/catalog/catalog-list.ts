@@ -1,44 +1,44 @@
 import { ProductDto } from '../../core/api/catalog-api.service';
 
 export const catalogSortOptions = [
-  { id: 'recientes', label: 'Creación, más recientes' },
-  { id: 'antiguos', label: 'Creación, más antiguos' },
-  { id: 'nombre', label: 'Nombre, A–Z' },
-  { id: 'nombre-desc', label: 'Nombre, Z–A' },
+  { id: 'newest', label: 'Creación, más recientes' },
+  { id: 'oldest', label: 'Creación, más antiguos' },
+  { id: 'name', label: 'Nombre, A–Z' },
+  { id: 'name-desc', label: 'Nombre, Z–A' },
   { id: 'stock', label: 'Inventario, menor a mayor' },
   { id: 'stock-desc', label: 'Inventario, mayor a menor' },
-  { id: 'clase', label: 'Tipo, A–Z' },
-  { id: 'clase-desc', label: 'Tipo, Z–A' },
-  { id: 'proveedor', label: 'Proveedor, A–Z' },
-  { id: 'proveedor-desc', label: 'Proveedor, Z–A' },
-  { id: 'actualizados', label: 'Actualización, más recientes' },
-  { id: 'actualizados-asc', label: 'Actualización, más antiguos' },
+  { id: 'kind', label: 'Tipo, A–Z' },
+  { id: 'kind-desc', label: 'Tipo, Z–A' },
+  { id: 'vendor', label: 'Proveedor, A–Z' },
+  { id: 'vendor-desc', label: 'Proveedor, Z–A' },
+  { id: 'updated-desc', label: 'Actualización, más recientes' },
+  { id: 'updated-asc', label: 'Actualización, más antiguos' },
 ] as const;
 
-export const catalogFacetKeys = ['proveedor', 'etiqueta', 'categoria', 'coleccion', 'marca'] as const;
+export const catalogFacetKeys = ['vendor', 'tag', 'category', 'collection', 'brand'] as const;
 export type CatalogFacet = typeof catalogFacetKeys[number];
 
 export const catalogInventoryOptions = [
-  { value: 'con-stock', label: 'Con existencias' },
-  { value: 'agotados', label: 'Agotados' },
+  { value: 'in-stock', label: 'Con existencias' },
+  { value: 'sold-out', label: 'Agotados' },
 ] as const;
 
 export function catalogFacetValues(product: ProductDto, facet: CatalogFacet): string[] {
   switch (facet) {
-    case 'proveedor': return product.vendor ? [product.vendor] : [];
-    case 'etiqueta': return product.tags ?? [];
-    case 'categoria': return product.categoryId ? [product.categoryId] : product.categories.slice(0, 1);
-    case 'coleccion': return product.collectionIds ?? [];
-    case 'marca': return product.brand?.trim() ? [product.brand.trim()] : [];
+    case 'vendor': return product.vendor ? [product.vendor] : [];
+    case 'tag': return product.tags ?? [];
+    case 'category': return product.categoryId ? [product.categoryId] : product.categories.slice(0, 1);
+    case 'collection': return product.collectionIds ?? [];
+    case 'brand': return product.brand?.trim() ? [product.brand.trim()] : [];
   }
 }
 
 export type CatalogListState = {
-  kind: 'todos' | 'productos' | 'servicios' | 'digitales';
+  kind: 'all' | 'products' | 'services' | 'digital';
   query: string;
-  status: 'todos' | 'activo' | 'borrador' | 'archivado' | 'disponibles' | 'pausados';
-  publication: 'todos' | 'visibles' | 'ocultos' | 'whatsapp' | 'instagram' | 'sin-canales';
-  inventory?: 'todos' | typeof catalogInventoryOptions[number]['value'];
+  status: 'all' | 'active' | 'draft' | 'archived' | 'available' | 'paused';
+  publication: 'all' | 'published' | 'unpublished' | 'whatsapp' | 'instagram' | 'no-channels';
+  inventory?: 'all' | typeof catalogInventoryOptions[number]['value'];
   hideArchived?: boolean;
   facets?: Partial<Record<CatalogFacet, string[]>>;
   sort: typeof catalogSortOptions[number]['id'];
@@ -64,25 +64,25 @@ export function catalogStock(product: ProductDto): number | null {
 
 export function filterCatalog(products: ProductDto[], state: CatalogListState): ProductDto[] {
   const words = normalize(state.query.trim()).split(/\s+/).filter(Boolean);
-  const kind = state.kind === 'todos' ? undefined : ({ productos: 'PRODUCT', servicios: 'SERVICE', digitales: 'DIGITAL' } as const)[state.kind];
+  const kind = state.kind === 'all' ? undefined : ({ products: 'PRODUCT', services: 'SERVICE', digital: 'DIGITAL' } as const)[state.kind];
   return products.filter(product => {
     if (kind && product.kind !== kind) return false;
     const status = product.status ?? (product.isAvailable ? 'ACTIVE' : 'DRAFT');
-    if (state.hideArchived && state.status !== 'archivado' && status === 'ARCHIVED') return false;
-    if (state.status === 'activo' && status !== 'ACTIVE') return false;
-    if (state.status === 'borrador' && status !== 'DRAFT') return false;
-    if (state.status === 'archivado' && status !== 'ARCHIVED') return false;
+    if (state.hideArchived && state.status !== 'archived' && status === 'ARCHIVED') return false;
+    if (state.status === 'active' && status !== 'ACTIVE') return false;
+    if (state.status === 'draft' && status !== 'DRAFT') return false;
+    if (state.status === 'archived' && status !== 'ARCHIVED') return false;
     // Legacy query values from older bookmarks.
-    if (state.status === 'disponibles' && status !== 'ACTIVE') return false;
-    if (state.status === 'pausados' && status === 'ACTIVE') return false;
-    if (state.publication === 'visibles' && !channelPublished(product, 'STORE')) return false;
-    if (state.publication === 'ocultos' && channelPublished(product, 'STORE')) return false;
+    if (state.status === 'available' && status !== 'ACTIVE') return false;
+    if (state.status === 'paused' && status === 'ACTIVE') return false;
+    if (state.publication === 'published' && !channelPublished(product, 'STORE')) return false;
+    if (state.publication === 'unpublished' && channelPublished(product, 'STORE')) return false;
     if (state.publication === 'whatsapp' && !channelPublished(product, 'WHATSAPP')) return false;
     if (state.publication === 'instagram' && !channelPublished(product, 'INSTAGRAM')) return false;
-    if (state.publication === 'sin-canales'
+    if (state.publication === 'no-channels'
       && (channelPublished(product, 'STORE') || channelPublished(product, 'WHATSAPP') || channelPublished(product, 'INSTAGRAM'))) return false;
-    if (state.inventory === 'agotados' && catalogStock(product) !== 0) return false;
-    if (state.inventory === 'con-stock' && (catalogStock(product) ?? 0) <= 0) return false;
+    if (state.inventory === 'sold-out' && catalogStock(product) !== 0) return false;
+    if (state.inventory === 'in-stock' && (catalogStock(product) ?? 0) <= 0) return false;
     if (catalogFacetKeys.some(facet => {
       const selected = state.facets?.[facet];
       return selected?.length && !catalogFacetValues(product, facet).some(value => selected.includes(value));
@@ -91,7 +91,7 @@ export function filterCatalog(products: ProductDto[], state: CatalogListState): 
     return words.every(word => text.includes(word));
   }).sort((a, b) => {
     const byName = a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true });
-    if (state.sort === 'nombre' || state.sort === 'nombre-desc') return (state.sort === 'nombre' ? byName : -byName) || a.id.localeCompare(b.id);
+    if (state.sort === 'name' || state.sort === 'name-desc') return (state.sort === 'name' ? byName : -byName) || a.id.localeCompare(b.id);
     let comparison: number;
     switch (state.sort) {
       case 'stock':
@@ -102,23 +102,23 @@ export function filterCatalog(products: ProductDto[], state: CatalogListState): 
         else comparison = (first - second) * (state.sort === 'stock' ? 1 : -1);
         break;
       }
-      case 'clase':
-      case 'clase-desc': {
+      case 'kind':
+      case 'kind-desc': {
         const kinds = { DIGITAL: 0, PRODUCT: 1, SERVICE: 2 };
-        comparison = (kinds[a.kind] - kinds[b.kind]) * (state.sort === 'clase' ? 1 : -1);
+        comparison = (kinds[a.kind] - kinds[b.kind]) * (state.sort === 'kind' ? 1 : -1);
         break;
       }
-      case 'proveedor':
-      case 'proveedor-desc':
+      case 'vendor':
+      case 'vendor-desc':
         comparison = (a.vendor ?? '').localeCompare(b.vendor ?? '', 'es', { sensitivity: 'base' })
-          * (state.sort === 'proveedor' ? 1 : -1);
+          * (state.sort === 'vendor' ? 1 : -1);
         break;
-      case 'actualizados':
-      case 'actualizados-asc':
-        comparison = (Date.parse(a.updatedAt) - Date.parse(b.updatedAt)) * (state.sort === 'actualizados-asc' ? 1 : -1);
+      case 'updated-desc':
+      case 'updated-asc':
+        comparison = (Date.parse(a.updatedAt) - Date.parse(b.updatedAt)) * (state.sort === 'updated-asc' ? 1 : -1);
         break;
       default:
-        comparison = (Date.parse(a.createdAt) - Date.parse(b.createdAt)) * (state.sort === 'antiguos' ? 1 : -1);
+        comparison = (Date.parse(a.createdAt) - Date.parse(b.createdAt)) * (state.sort === 'oldest' ? 1 : -1);
     }
     return comparison || byName || a.id.localeCompare(b.id);
   });

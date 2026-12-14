@@ -43,7 +43,7 @@
       </div>
     </div>
     } @else if (loadFailed()) {
-      <ds-empty-state title="No pudimos cargar los ajustes" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+      <ds-empty-state title="No pudimos cargar los ajustes" body="Revisa tu conexión e inténtalo de nuevo."><ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
     } @else {
       <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-5 tw:lg:grid-cols-3">
         <form id="settings-form" class="tw:grid tw:min-w-0 tw:gap-5 tw:lg:col-span-2" [formGroup]="form" (ngSubmit)="save()">

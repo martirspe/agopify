@@ -55,7 +55,7 @@
         </div>
         <div class="editor__center">
           <ds-empty-state title="No pudimos abrir el editor" [body]="error">
-            <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+            <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
           </ds-empty-state>
         </div>
       </div>
@@ -270,7 +270,7 @@
                                   }
                                 </ul>
                                 <div class="ai-patch__actions">
-                                  <ds-button type="button" [disabled]="aiSectionBusy()" (click)="applySectionAi(aiPrompt)">Aplicar</ds-button>
+                                  <ds-button icon="sparkles" type="button" [disabled]="aiSectionBusy()" (click)="applySectionAi(aiPrompt)">Aplicar</ds-button>
                                   <ds-button type="button" variant="secondary" [disabled]="aiSectionBusy()" (click)="generateSectionWithAi(aiPrompt)">Regenerar</ds-button>
                                   <ds-button type="button" variant="ghost" [disabled]="aiSectionBusy()" (click)="discardSectionAi()">Descartar</ds-button>
                                 </div>
@@ -363,7 +363,7 @@
                       </label>
                     }
                     <div class="ai-patch__actions">
-                      <ds-button type="button" [disabled]="aiPageBusy()" (click)="applyPageAi()">Aplicar</ds-button>
+                      <ds-button icon="sparkles" type="button" [disabled]="aiPageBusy()" (click)="applyPageAi()">Aplicar</ds-button>
                       <ds-button type="button" variant="secondary" [disabled]="aiPageBusy()" (click)="generatePageWithAi()">Regenerar</ds-button>
                       <ds-button type="button" variant="ghost" [disabled]="aiPageBusy()" (click)="discardPageAi()">Descartar</ds-button>
                     </div>
@@ -497,7 +497,7 @@
                             }
                           </ul>
                           <div class="ai-patch__actions">
-                            <ds-button type="button" [disabled]="aiSectionBusy()" (click)="applySectionAi()">Aplicar</ds-button>
+                            <ds-button icon="sparkles" type="button" [disabled]="aiSectionBusy()" (click)="applySectionAi()">Aplicar</ds-button>
                             <ds-button type="button" variant="secondary" [disabled]="aiSectionBusy()" (click)="fillSelectedSectionWithAi()">Regenerar</ds-button>
                             <ds-button type="button" variant="ghost" [disabled]="aiSectionBusy()" (click)="discardSectionAi()">Descartar</ds-button>
                           </div>
@@ -542,7 +542,7 @@
                           <ds-icon name="layers" [size]="1.5" />
                           <p>Tu tienda usa el menú de la plantilla.</p>
                           <p class="hint">Crea uno propio para decidir qué páginas aparecen y en qué orden.</p>
-                          <ds-button (click)="startMenu()">Personalizar menú</ds-button>
+                          <ds-button icon="menu" (click)="startMenu()">Personalizar menú</ds-button>
                         </div>
                       }
                     </section>
@@ -887,7 +887,7 @@
                 </div>
                 <p class="ai__note">La propuesta se ve en la vista previa. Tu borrador conserva la imagen actual hasta que la apliques.</p>
                 <div class="ai-patch__actions">
-                  <ds-button type="button" [disabled]="creating" (click)="applyImageProposal()">Aplicar al borrador</ds-button>
+                  <ds-button icon="sparkles" type="button" [disabled]="creating" (click)="applyImageProposal()">Aplicar al borrador</ds-button>
                   <ds-button type="button" variant="ghost" [disabled]="creating" (click)="discardImageProposal()">Descartar</ds-button>
                 </div>
               </div>

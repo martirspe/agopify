@@ -99,7 +99,7 @@ describe('inventory editing and recovery', () => {
       expect(page.pendingCount()).toBe(0);
     }
     page.setQty(rows[1], '7');
-    params.next(convertToParamMap({ stock: 'bajo' }));
+    params.next(convertToParamMap({ stock: 'low' }));
     expect(page.bulkStockOpen()).toBe(false);
     expect(page.selectedRows()).toHaveLength(0);
     expect(page.draft(rows[1]).qty).toBe('7');
@@ -107,38 +107,38 @@ describe('inventory editing and recovery', () => {
   });
 
   it('sorts saved quantities and SKU in both directions, keeping unlimited stock last and drafts stable', async () => {
-    const { page, params, navigate } = await setup({ orden: 'disponible' });
+    const { page, params, navigate } = await setup({ sort: 'available' });
     expect(page.visible().map(row => row.productId)).toEqual(['shirt', 'bag', 'gift']);
     page.setQty(rows[0], '99');
     expect(page.visible()[0].productId).toBe('shirt');
-    params.next(convertToParamMap({ orden: 'disponible', direccion: 'desc' }));
+    params.next(convertToParamMap({ sort: 'available', direction: 'desc' }));
     expect(page.visible().map(row => row.productId)).toEqual(['bag', 'shirt', 'gift']);
-    params.next(convertToParamMap({ orden: 'sku', direccion: 'desc' }));
+    params.next(convertToParamMap({ sort: 'sku', direction: 'desc' }));
     expect(page.visible().map(row => row.productId)).toEqual(['shirt', 'bag', 'gift']);
-    page.setSort('producto');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { orden: null, pagina: null }, queryParamsHandling: 'merge' }));
+    page.setSort('product');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { sort: null, page: null }, queryParamsHandling: 'merge' }));
     page.setDirection('asc');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { direccion: null, pagina: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { direction: null, page: null } }));
     expect(page.draft(rows[0]).qty).toBe('99');
   });
 
   it('restores column visibility, preserves hidden drafts and makes hidden validation errors reachable', async () => {
-    const { page, fixture, params, navigate } = await setup({ ocultar: 'sku,disponible,desconocida' });
+    const { page, fixture, params, navigate } = await setup({ hideColumns: 'sku,available,desconocida' });
     expect(fixture.nativeElement.querySelector('[id="stock-shirt:small"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('tbody').textContent).not.toContain('CAM-S');
     page.setQty(rows[0], ''); page.showInvalidRow();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, stock: null, orden: null, direccion: null, ocultar: 'sku', pagina: 1 } }));
-    params.next(convertToParamMap({ ocultar: 'sku' })); fixture.detectChanges();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, stock: null, sort: null, direction: null, hideColumns: 'sku', page: 1 } }));
+    params.next(convertToParamMap({ hideColumns: 'sku' })); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[id="stock-shirt:small"]').getAttribute('aria-invalid')).toBe('true');
     page.toggleColumn('sku');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { ocultar: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { hideColumns: null } }));
     page.resetView();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { orden: null, direccion: null, ocultar: null, columnas: null, pagina: null }, queryParamsHandling: 'merge' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { sort: null, direction: null, hideColumns: null, columns: null, page: null }, queryParamsHandling: 'merge' }));
     expect(page.pendingCount()).toBe(1);
   });
 
   it('moves inventory columns in both the heading and the rows and preserves their visibility', async () => {
-    const { fixture, page, params, navigate } = await setup({ columnas: 'disponible,sku,sku,desconocida', ocultar: 'limite' });
+    const { fixture, page, params, navigate } = await setup({ columns: 'available,sku,sku,desconocida', hideColumns: 'unlimited' });
     const element = fixture.nativeElement as HTMLElement;
     const labels = () => [...element.querySelectorAll('table thead th')].map(cell => cell.textContent?.trim()).filter(Boolean);
     expect(labels()).toEqual(['Imagen', 'Producto', 'Disponible', 'SKU']);
@@ -148,23 +148,23 @@ describe('inventory editing and recovery', () => {
     expect(stockInput.compareDocumentPosition(sku) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     element.querySelector<HTMLButtonElement>('button[aria-label="Mover Disponible"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { columnas: null }, queryParamsHandling: 'merge' }));
-    params.next(convertToParamMap({ ocultar: 'limite' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { columns: null }, queryParamsHandling: 'merge' }));
+    params.next(convertToParamMap({ hideColumns: 'unlimited' }));
     fixture.detectChanges();
     expect(labels()).toEqual(['Imagen', 'Producto', 'SKU', 'Disponible']);
     expect(sku.compareDocumentPosition(stockInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(page.columnVisible('limite')).toBe(false);
+    expect(page.columnVisible('unlimited')).toBe(false);
     const visibility = element.querySelector<HTMLButtonElement>('button[aria-label="Mostrar columna Stock ilimitado"]')!;
     expect(visibility.getAttribute('aria-pressed')).toBe('false');
     visibility.click();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { ocultar: null }, queryParamsHandling: 'merge' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { hideColumns: null }, queryParamsHandling: 'merge' }));
   });
 
   it('previews a drag from the column label and changes the order only on release', async () => {
     const { fixture, navigate } = await setup();
     const element = fixture.nativeElement as HTMLElement;
     const source = element.querySelector<HTMLButtonElement>('button[aria-label="Mostrar columna SKU"]')!;
-    const destination = element.querySelector('[data-catalog-column="limite"]')!;
+    const destination = element.querySelector('[data-catalog-column="unlimited"]')!;
     expect(element.querySelectorAll('.console-catalog-view__grip')).toHaveLength(3);
     expect(element.querySelector('button[aria-label="Bajar SKU"]')).toBeNull();
     source.setPointerCapture = vi.fn();
@@ -180,7 +180,7 @@ describe('inventory editing and recovery', () => {
       source.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-        queryParams: { columnas: 'disponible,limite,sku' },
+        queryParams: { columns: 'available,unlimited,sku' },
         queryParamsHandling: 'merge',
       }));
     } finally {
@@ -189,7 +189,7 @@ describe('inventory editing and recovery', () => {
     }
   });
   it('paginates matching records, restores URL settings and bounds invalid pages', async () => {
-    const { page, fixture, params, navigate } = await setup({ pagina: '99', porPagina: '25' });
+    const { page, fixture, params, navigate } = await setup({ page: '99', pageSize: '25' });
     const many = Array.from({ length: 61 }, (_, index) => ({ ...rows[1], productId: `product-${index}`, name: `Producto ${index}` }));
     page.rows.set(many); fixture.detectChanges();
     expect(page.currentPage()).toBe(3);
@@ -198,13 +198,13 @@ describe('inventory editing and recovery', () => {
     expect(fixture.nativeElement.querySelector('[aria-label="Página siguiente"]').disabled).toBe(true);
     page.setPage(4); expect(navigate).not.toHaveBeenCalled();
     page.setPage(2);
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { pagina: 2 }, queryParamsHandling: 'merge' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: 2 }, queryParamsHandling: 'merge' }));
     page.setPageSize('50');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { porPagina: 50, pagina: null } }));
-    params.next(convertToParamMap({ porPagina: '50', pagina: '2' })); fixture.detectChanges();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { pageSize: 50, page: null } }));
+    params.next(convertToParamMap({ pageSize: '50', page: '2' })); fixture.detectChanges();
     expect(page.pagedRows()).toHaveLength(11);
     expect(page.pageStart()).toBe(51);
-    params.next(convertToParamMap({ porPagina: 'invalid', pagina: '-1' })); fixture.detectChanges();
+    params.next(convertToParamMap({ pageSize: 'invalid', page: '-1' })); fixture.detectChanges();
     expect(page.pageSize()).toBe(25); expect(page.currentPage()).toBe(1);
     expect(page.pagedRows()).toHaveLength(25);
     page.rows.set(many.slice(0, 4));
@@ -212,21 +212,21 @@ describe('inventory editing and recovery', () => {
   });
 
   it('keeps page size configurable when there is only one page of inventory', async () => {
-    const { fixture, navigate } = await setup({ porPagina: '100' });
+    const { fixture, navigate } = await setup({ pageSize: '100' });
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('nav[aria-label="Páginas del inventario"]')).toBeNull();
     const pageSize = element.querySelector<HTMLSelectElement>('select[aria-label="Registros por página"]')!;
     expect(pageSize.value).toBe('100');
     pageSize.value = '25';
     pageSize.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { porPagina: null, pagina: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { pageSize: null, page: null } }));
   });
 
   it('retains edits across pages, saves the full draft and locates errors on hidden pages', async () => {
     const { page, fixture, params, navigate, api } = await setup();
     const many = Array.from({ length: 30 }, (_, index) => ({ ...rows[1], productId: `product-${index}` }));
     page.rows.set(many); page.setQty(many[0], '5');
-    params.next(convertToParamMap({ pagina: '2' })); fixture.detectChanges();
+    params.next(convertToParamMap({ page: '2' })); fixture.detectChanges();
     page.setQty(many[29], '7');
     expect(page.pagedRows()).toHaveLength(5);
     expect(page.pendingCount()).toBe(2);
@@ -237,8 +237,8 @@ describe('inventory editing and recovery', () => {
     page.rows.set(many); page.setQty(many[29], '');
     params.next(convertToParamMap({ q: 'oculto' })); fixture.detectChanges();
     page.showInvalidRow();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, stock: null, orden: null, direccion: null, ocultar: null, pagina: 2 } }));
-    params.next(convertToParamMap({ pagina: '2' })); fixture.detectChanges();
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, stock: null, sort: null, direction: null, hideColumns: null, page: 2 } }));
+    params.next(convertToParamMap({ page: '2' })); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[id="stock-product-29:"]').getAttribute('aria-invalid')).toBe('true');
   });
   it('shows the main photo and replaces failed images with the same fallback as products without a photo', async () => {
@@ -252,7 +252,7 @@ describe('inventory editing and recovery', () => {
     expect(fixture.nativeElement.querySelector('tbody tr:first-child td:nth-child(2) ds-icon[name="image"]')).not.toBeNull();
   });
   it('restores URL filters and clears them without discarding hidden edits', async () => {
-    const { fixture, page, params, navigate } = await setup({ q: 'CAM', stock: 'bajo' });
+    const { fixture, page, params, navigate } = await setup({ q: 'CAM', stock: 'low' });
     expect(page.visible()).toEqual([rows[0]]);
     expect(fixture.nativeElement.textContent).not.toMatch(/\d+ resultados? de \d+/);
     page.setQty(rows[1], '5');
@@ -260,15 +260,15 @@ describe('inventory editing and recovery', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('incluidos los productos ocultos');
     page.setFilter('q', 'Bolso');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'Bolso', pagina: null }, queryParamsHandling: 'merge' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'Bolso', page: null }, queryParamsHandling: 'merge' }));
     (fixture.nativeElement.querySelector('[aria-label="Quitar filtro de stock bajo"]') as HTMLButtonElement).click();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { stock: null, pagina: null }, queryParamsHandling: 'merge' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { stock: null, page: null }, queryParamsHandling: 'merge' }));
     page.setQty(rows[1], ''); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Corrige las cantidades marcadas antes de guardar');
     expect(fixture.nativeElement.textContent).toContain('Revisar cantidad');
     page.setQty(rows[1], '5');
     page.clearFilters();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, stock: null, pagina: null }, queryParamsHandling: 'merge' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, stock: null, page: null }, queryParamsHandling: 'merge' }));
     params.next(convertToParamMap({})); fixture.detectChanges();
     expect(page.visible()).toHaveLength(3);
     expect(page.draft(rows[1]).qty).toBe('5');
@@ -322,7 +322,7 @@ describe('inventory editing and recovery', () => {
   });
 
   it('keeps the low-stock filter tied to saved data until the save succeeds', async () => {
-    const { page } = await setup({ stock: 'bajo' });
+    const { page } = await setup({ stock: 'low' });
     page.setQty(rows[0], '8');
     expect(page.visible()).toEqual([rows[0]]);
     page.setUnlimited(rows[0], true);

@@ -21,7 +21,12 @@ describe('Team invites (e2e)', () => {
   let otherOwner: AuthUserPayload;
 
   const createOwner = async (label: string): Promise<AuthUserPayload> => {
-    const tenant = await prisma.tenant.create({ data: { name: `Team ${label}`, slug: `team-${label}-${run}` } });
+    const tenant = await prisma.tenant.create({
+      data: {
+        name: `Team ${label}`, slug: `team-${label}-${run}`,
+        planTier: 'GROW', planTrial: false, planExpiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
     const email = `owner-${label}-${run}@example.test`;
     const user = await prisma.user.create({ data: { email, passwordHash: 'x', fullName: 'Dueño' } });
     await prisma.membership.create({ data: { userId: user.id, tenantId: tenant.id, role: 'OWNER' } });
@@ -77,7 +82,8 @@ describe('Team invites (e2e)', () => {
   });
 
   it('keeps invitations inside their seats and their business', async () => {
-    // The trial includes 2 users: the owner and the person who just joined.
+    // The owner, the member and the pending invitation fill Crece's three seats.
+    await team.invite(owner, { email: `pending-${run}@example.test`, role: 'AGENT' });
     await expect(team.invite(owner, { email: `extra-${run}@example.test`, role: 'AGENT' })).rejects.toThrow(
       ForbiddenException,
     );
@@ -90,7 +96,7 @@ describe('Team invites (e2e)', () => {
     expect(await prisma.membership.count({ where: { id: asesor.id } })).toBe(0);
   });
 
-  it('AUTH-005 enforces role changes and removal through HTTP with the original access token', async () => {
+  it('AUTH-005 revokes sessions after role changes and removal', async () => {
     const email = `revocation-${run}@example.test`;
     emails.push(email);
     const user = await prisma.user.create({ data: { email, passwordHash: 'unused' } });
@@ -104,12 +110,17 @@ describe('Team invites (e2e)', () => {
     expect((await app.inject({ method: 'GET', url: '/team', headers })).statusCode).toBe(200);
 
     await team.updateRole(owner, membership.id, 'AGENT');
-    const demoted = await app.inject({ method: 'GET', url: '/team', headers });
+    expect((await app.inject({ method: 'GET', url: '/team', headers })).statusCode).toBe(401);
+    const agent = await app.get(AuthService).issueTokens({
+      userId: user.id, email, tenantId: owner.tenantId, membershipRole: 'AGENT',
+    });
+    const agentHeaders = { authorization: `Bearer ${agent.accessToken}` };
+    const demoted = await app.inject({ method: 'GET', url: '/team', headers: agentHeaders });
     expect(demoted.statusCode).toBe(200);
     expect(demoted.json().canManage).toBe(false);
-    expect((await app.inject({ method: 'DELETE', url: '/team/invites/nonexistent', headers })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'DELETE', url: '/team/invites/nonexistent', headers: agentHeaders })).statusCode).toBe(403);
 
     await team.removeMember(owner, membership.id);
-    expect((await app.inject({ method: 'GET', url: '/team', headers })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/team', headers: agentHeaders })).statusCode).toBe(401);
   });
 });

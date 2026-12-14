@@ -3,7 +3,12 @@ import {
   DsBannerComponent,
   DsButtonComponent,
   DsCheckboxComponent,
+  DsCatalogIndexToolbarComponent,
+  DsCatalogIndexComponent,
+  DsCatalogFilterSearchComponent,
+  DsDisclosureComponent,
   DsEmptyStateComponent,
+  DsFormSectionComponent,
   DsIconComponent,
   type DsIconName,
   DsLinkComponent,
@@ -27,14 +32,17 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AuthApiService } from '../../core/auth/auth-api.service';
+import type { CustomerIdentityLink } from '../../core/api/messaging-api.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { auditTime, tap } from 'rxjs';
 import { InboxStreamService } from '../../core/api/inbox-stream.service';
 import { ChatComposerInputDirective } from '../../shared/chat-composer-input.directive';
 import { ChatVoiceButton } from '../get-started/chat-voice-button';
 import { ConsoleAssistantLayoutService } from '../../layout/console-assistant-layout.service';
+import { ConsoleRailTooltipDirective } from '../../layout/console-rail-tooltip.directive';
 import { ConsoleAssistantApiService, type InboxAssistantRequest } from '../../core/api/console-assistant-api.service';
 import {
   ConversationDetail,
@@ -55,6 +63,7 @@ const FOLLOW_THRESHOLD_PX = 120;
 /** Bursts of events (agent text + photos) collapse into one refetch. */
 const REFRESH_WINDOW_MS = 300;
 const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
+const MESSAGE_GROUP_INTERVAL_MS = 5 * 60 * 1000;
 
 @Component({
   selector: 'app-messages-page',
@@ -63,20 +72,25 @@ const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
     DsQuantityComponent, DsNotifyDirective, DsToastComponent,
     ReactiveFormsModule,
     DatePipe,
-    NgTemplateOutlet,
     RouterLink,
     ChatComposerInputDirective,
     ChatVoiceButton,
+    ConsoleRailTooltipDirective,
     DsBannerComponent,
     DsButtonComponent,
     DsCheckboxComponent,
+    DsDisclosureComponent,
     DsEmptyStateComponent,
+    DsFormSectionComponent,
     DsIconComponent,
     DsLinkComponent,
     DsMenuComponent,
     DsModalDirective,
     DsPageHeaderComponent,
     DsSelectComponent,
+    DsCatalogIndexToolbarComponent,
+    DsCatalogIndexComponent,
+    DsCatalogFilterSearchComponent,
   ],
   templateUrl: './messages.page.html',
   styleUrl: './messages.page.scss',
@@ -84,6 +98,119 @@ const MESSAGE_DATE = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
 })
 export class MessagesPage {
   private readonly api = inject(MessagingApiService);
+  protected readonly canCorrectScore = inject(AuthApiService).isManager();
+  protected readonly identityStatus = signal<{ links: CustomerIdentityLink[]; peers: ConversationListItem[] } | null>(null);
+  protected readonly identityCommand = signal('');
+  protected readonly identityError = signal('');
+  protected readonly identityBusy = signal(false);
+
+  protected async loadIdentity(id: string, channel: string) {
+    await this.runIdentityAction(id, async () => {
+      const [links, peers] = await Promise.all([
+        this.api.identityLinks(id),
+        this.canCorrectScore
+          ? this.api.listConversations({ channelType: channel === 'WHATSAPP' ? 'INSTAGRAM' : 'WHATSAPP' })
+          : Promise.resolve([]),
+      ]);
+      if (this.openedConversationId() === id) this.identityStatus.set({ links, peers });
+    });
+  }
+
+  protected async beginIdentity(id: string, peerId: string, sharePreferences: boolean) {
+    if (!peerId) return;
+    await this.runIdentityAction(id, async () => {
+      const { command, ...link } = await this.api.beginIdentityLink(id, peerId, sharePreferences);
+      if (this.openedConversationId() !== id) return;
+      this.identityCommand.set(command);
+      this.identityStatus.update(status => status && { ...status, links: [link, ...status.links] });
+    });
+  }
+
+  protected async revokeIdentity(id: string, linkId: string) {
+    await this.runIdentityAction(id, async () => {
+      await this.api.revokeIdentityLink(id, linkId);
+      if (this.customerProfile()?.id === id) await this.loadCustomerProfile(id);
+      const links = await this.api.identityLinks(id);
+      if (this.openedConversationId() !== id) return;
+      this.identityCommand.set('');
+      this.identityStatus.update(status => status && { ...status, links });
+    });
+  }
+
+  protected identityLinkStatus(link: CustomerIdentityLink): string {
+    if (link.revokedAt) return 'Revocado';
+    if (link.whatsappConfirmedAt && link.instagramConfirmedAt) {
+      return link.sharePreferences ? 'Preferencias compartidas con permiso' : 'Verificado en ambos canales';
+    }
+    return Date.parse(link.expiresAt) <= Date.now() ? 'Vencido' : 'Pendiente de confirmación';
+  }
+
+  private async runIdentityAction(id: string, action: () => Promise<void>) {
+    if (this.openedConversationId() !== id || this.identityBusy()) return;
+    this.identityBusy.set(true);
+    this.identityError.set('');
+    try {
+      await action();
+    } catch (error) {
+      if (this.openedConversationId() === id) {
+        this.identityError.set(this.apiError(error, 'No se pudo actualizar la verificación de identidad.'));
+      }
+    } finally {
+      if (this.openedConversationId() === id) this.identityBusy.set(false);
+    }
+  }
+  protected readonly policyForm = inject(FormBuilder).nonNullable.group({
+    windowDays: [30, [Validators.required, Validators.min(1), Validators.max(365)]],
+    productInterest: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    productSelected: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    checkout: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    purchaseRequest: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    orderCreated: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+  });
+  protected readonly policyFields = [
+    { key: 'productInterest' as const, signal: 'PRODUCT_INTEREST', label: 'Interés en productos' },
+    { key: 'productSelected' as const, signal: 'PRODUCT_SELECTED', label: 'Producto seleccionado' },
+    { key: 'checkout' as const, signal: 'CHECKOUT', label: 'Confirmación de compra' },
+    { key: 'purchaseRequest' as const, signal: 'PURCHASE_REQUEST', label: 'Intención de compra' },
+    { key: 'orderCreated' as const, signal: 'ORDER_CREATED', label: 'Pedido creado' },
+  ];
+  protected readonly policyState = signal<'idle' | 'loading' | 'ready' | 'error' | 'saving'>('idle');
+  protected readonly policyFeedback = signal('');
+
+  protected async loadPolicy() {
+    if (this.policyState() === 'loading' || this.policyState() === 'saving') return;
+    this.policyState.set('loading');
+    this.policyFeedback.set('');
+    try {
+      const policy = await this.api.getScoringPolicy();
+      this.policyForm.controls.windowDays.setValue(policy.windowDays);
+      for (const field of this.policyFields) this.policyForm.controls[field.key].setValue(policy.weights[field.signal]);
+      this.policyState.set('ready');
+    } catch {
+      this.policyState.set('error');
+    }
+  }
+
+  protected async savePolicy() {
+    if (this.policyState() !== 'ready' || this.policyForm.invalid) return;
+    const values = this.policyForm.getRawValue();
+    if (!Object.values(values).every(Number.isInteger)) {
+      this.policyFeedback.set('Ingresa valores enteros.');
+      return;
+    }
+    this.policyState.set('saving');
+    this.policyFeedback.set('');
+    try {
+      await this.api.updateScoringPolicy(values);
+      this.policyFeedback.set('Reglas guardadas y oportunidades recalculadas.');
+      const id = this.openedConversationId();
+      if (id) await this.loadScoring(id);
+    } catch (error) {
+      this.policyFeedback.set(this.apiError(error, 'No se pudieron guardar las reglas. Inténtalo de nuevo.'));
+    } finally {
+      this.policyState.set('ready');
+    }
+  }
   private readonly ordersApi = inject(OrdersApiService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -94,7 +221,7 @@ export class MessagesPage {
   private readonly assistantLayout = inject(ConsoleAssistantLayoutService);
   private readonly inboxStream = inject(InboxStreamService);
   private readonly messageList = viewChild<ElementRef<HTMLElement>>('messageList');
-  private readonly inboxSearch = viewChild<ElementRef<HTMLInputElement>>('inboxSearch');
+  private readonly inboxSearch = viewChild<DsCatalogFilterSearchComponent>('inboxSearch');
   private readonly threadTitle = viewChild<ElementRef<HTMLElement>>('threadTitle');
   private readonly assistantTrigger = viewChild<ElementRef<HTMLButtonElement>>('assistantTrigger');
   private readonly assistantContent = viewChild<TemplateRef<unknown>>('assistantContent');
@@ -118,10 +245,60 @@ export class MessagesPage {
   readonly conversations = signal<ConversationListItem[]>([]);
   readonly selected = signal<ConversationDetail | null>(null);
   readonly scoring = signal<{ id: string; data?: ConversationScoring | null; error?: boolean } | null>(null);
+  protected readonly scoreCorrectionBusy = signal(false);
+  protected readonly scoreCorrectionFeedback = signal<{ error: boolean; text: string } | null>(null);
+  private scoreCorrectionAttempt: { conversationId: string; points: number; reason: string; correctionId: string } | null = null;
   protected readonly customerProfile = signal<{ id: string; data?: ConversationCustomerProfile; error?: boolean } | null>(null);
+  private readonly reminderRequest = signal<object | null>(null);
+  protected readonly reminderBusy = computed(() => this.reminderRequest() !== null);
+  protected readonly reminderFeedback = signal<{ error: boolean; text: string } | null>(null);
+  protected readonly preferenceChange = signal<{ id: string; busy: boolean; error?: string } | null>(null);
   protected readonly reminderLabels: Record<string, string> = {
-    SCHEDULED: 'Programado', PROCESSING: 'En proceso', SENT: 'Enviado',
+    SCHEDULED: 'Programado', PROCESSING: 'En proceso', SENT: 'Aceptado por WhatsApp',
     CANCELLED: 'Cancelado', SKIPPED: 'Omitido', FAILED: 'Requiere revisión', EXPIRED: 'Vencido',
+  };
+  protected readonly whatsappDeliveryLabels = {
+    FAILED: 'WhatsApp informó un fallo de entrega',
+    DELIVERED: 'Entregado',
+    READ: 'Leído',
+  };
+  protected readonly reminderReasonLabels: Record<string, string> = {
+    OPERATOR_CANCELLED: 'El equipo canceló el recordatorio.',
+    ORDER_NO_LONGER_PENDING: 'El pedido ya no está pendiente de pago.',
+    OPT_OUT: 'El cliente pidió dejar de recibir recordatorios.',
+    BUYER_REPLIED: 'El cliente volvió a responder en la conversación.',
+    HUMAN_INTERVENTION: 'La conversación pasó a atención del equipo.',
+    CONSENT_SUPERSEDED: 'La conversación cambió después de autorizar el recordatorio.',
+    WINDOW_CLOSED: 'La ventana autorizada de WhatsApp terminó.',
+    TEMPLATE_UNAVAILABLE: 'WhatsApp no tiene disponible la plantilla aprobada para este recordatorio.',
+    CHANNEL_UNAVAILABLE: 'El canal no estaba disponible.',
+    PLAN_UNAVAILABLE: 'El plan no permitía enviar el recordatorio.',
+    ITEMS_UNAVAILABLE: 'Los productos del pedido requieren revisar su disponibilidad.',
+    DELIVERY_UNCONFIRMED: 'El proveedor no confirmó el envío. Revisa la conversación antes de contactar al cliente.',
+  };
+  protected readonly handoffLabels: Record<string, string> = {
+    complaint: 'El cliente presentó un reclamo.',
+    order_complaint: 'El cliente necesita ayuda con un pedido.',
+    buyer_request: 'El cliente solicitó hablar con el equipo.',
+    shipping_rate_unavailable: 'El equipo debe coordinar la entrega.',
+    payment_provider_missing: 'El equipo debe revisar el medio de pago.',
+    manual_payment_checkout: 'El equipo debe coordinar el pago manual.',
+    cancel_order_review: 'El equipo debe revisar la cancelación del pedido.',
+    existing_order_review: 'El equipo debe revisar un pedido existente.',
+    delivery_uncertain: 'El envío de la respuesta requiere revisión.',
+    interrupted_turn: 'La atención se interrumpió y requiere revisión.',
+    turn_failed: 'La atención requiere revisión.',
+  };
+  protected readonly nextActionLabels: Record<string, string> = {
+    understand_need: 'Precisar qué necesita el cliente.',
+    search_products: 'Buscar productos que respondan a su consulta.',
+    help_customer_choose: 'Ayudar al cliente a elegir entre los productos presentados.',
+    ask_critical_question: 'Completar los datos pendientes antes de continuar la compra.',
+    initiate_checkout: 'Confirmar la selección y los datos del pedido.',
+    handle_objection: 'Resolver la objeción del cliente antes de continuar.',
+    quote_shipping: 'Consultar las condiciones de entrega.',
+    verify_payment: 'Revisar el estado del pago del pedido.',
+    handoff_to_human: 'El equipo debe revisar la conversación y responder al cliente.',
   };
   protected readonly scoringLabels: Record<string, string> = {
     NEW: 'Nueva', DISCOVERY: 'Descubrimiento', QUALIFICATION: 'Evaluación',
@@ -148,6 +325,36 @@ export class MessagesPage {
     }
   }
 
+  protected async correctScore(event: Event, id: string, rawPoints: string, rawReason: string) {
+    event.preventDefault();
+    if (this.scoreCorrectionBusy() || this.openedConversationId() !== id) return;
+    const points = Number(rawPoints);
+    const reason = rawReason.trim();
+    if (!rawPoints.trim() || !Number.isInteger(points) || points < -100 || points > 100 || reason.length < 3 || reason.length > 160) {
+      this.scoreCorrectionFeedback.set({ error: true, text: 'Ingresa puntos enteros entre -100 y 100 y un motivo de 3 a 160 caracteres.' });
+      return;
+    }
+    let attempt = this.scoreCorrectionAttempt;
+    if (!attempt || attempt.conversationId !== id || attempt.points !== points || attempt.reason !== reason) {
+      attempt = { conversationId: id, points, reason, correctionId: crypto.randomUUID() };
+      this.scoreCorrectionAttempt = attempt;
+    }
+    this.scoreCorrectionBusy.set(true);
+    this.scoreCorrectionFeedback.set(null);
+    try {
+      await this.api.correctScoring(id, { points, reason, correctionId: attempt.correctionId });
+      if (this.destroyRef.destroyed || this.openedConversationId() !== id) return;
+      this.scoreCorrectionFeedback.set({ error: false, text: 'Corrección registrada.' });
+      await this.loadScoring(id);
+    } catch (error) {
+      if (!this.destroyRef.destroyed && this.openedConversationId() === id) {
+        this.scoreCorrectionFeedback.set({ error: true, text: this.apiError(error, 'No se pudo registrar la corrección. Inténtalo de nuevo.') });
+      }
+    } finally {
+      if (!this.destroyRef.destroyed && this.openedConversationId() === id) this.scoreCorrectionBusy.set(false);
+    }
+  }
+
   protected async loadCustomerProfile(id: string) {
     const request = { id };
     this.customerProfile.set(request);
@@ -158,18 +365,98 @@ export class MessagesPage {
       if (!this.destroyRef.destroyed && this.customerProfile() === request) this.customerProfile.set({ id, error: true });
     }
   }
-  readonly messageTimeline = computed(() => {
-    let previousDay: string | undefined;
-    const messages: readonly ConversationDetail['messages'][number][] = this.selected()?.messages ?? [];
-    return messages.map(message => {
-      const day = MESSAGE_DATE.format(new Date(message.createdAt));
-      const dateLabel = day !== previousDay ? day : null;
-      previousDay = day;
-      return { message, dateLabel };
+
+  protected async changePreference(id: string, statedAt: string, value: string | null) {
+    if (this.customerProfile()?.id !== id || this.preferenceChange()?.busy) return;
+    const request = { id, busy: true };
+    this.preferenceChange.set(request);
+    try {
+      await this.api.changeCustomerPreference(id, statedAt, value);
+      if (this.preferenceChange() === request && this.customerProfile()?.id === id) {
+        await this.loadCustomerProfile(id);
+      }
+    } catch {
+      if (this.preferenceChange() === request) {
+        this.preferenceChange.set({ id, busy: false, error: 'No se pudo cambiar la preferencia. Actualiza el perfil o vuelve a intentarlo.' });
+      }
+    } finally {
+      if (this.preferenceChange() === request) this.preferenceChange.set(null);
+    }
+  }
+
+  protected scheduleReminder(event: Event, id: string, localDate: string) {
+    event.preventDefault();
+    const option = this.customerProfile()?.data?.paymentReminderScheduling;
+    if (!option || this.customerProfile()?.id !== id || this.reminderBusy()) return;
+    const time = new Date(localDate).getTime();
+    if (!Number.isFinite(time) || time < Date.now() + 60_000 || time >= Date.parse(option.closesAt)) {
+      this.reminderFeedback.set({ error: true, text: 'Elige una hora al menos un minuto en el futuro y antes del cierre de la ventana.' });
+      return;
+    }
+    return this.updateReminder(id, async () => {
+      await this.api.schedulePaymentReminder(id, option.consentMessageId, new Date(time).toISOString());
+      return 'Recordatorio programado.';
     });
+  }
+
+  protected cancelReminder(id: string, reminderId: string) {
+    return this.updateReminder(id, async () => {
+      const reminder = await this.api.cancelPaymentReminder(id, reminderId);
+      return reminder.status === 'CANCELLED'
+        ? 'Recordatorio cancelado.'
+        : 'El recordatorio ya cambió de estado.';
+    });
+  }
+
+  protected optOutReminders(id: string) {
+    return this.updateReminder(id, async () => {
+      await this.api.optOutPaymentReminders(id);
+      return 'Se registró la baja y se cancelaron los recordatorios pendientes.';
+    });
+  }
+
+  private async updateReminder(id: string, action: () => Promise<string>) {
+    if (this.reminderBusy() || this.openedConversationId() !== id) return;
+    const request = {};
+    const active = () => !this.destroyRef.destroyed && this.reminderRequest() === request;
+    this.reminderRequest.set(request);
+    this.reminderFeedback.set(null);
+    try {
+      const text = await action();
+      if (!active()) return;
+      this.reminderFeedback.set({ error: false, text });
+      await this.loadCustomerProfile(id);
+    } catch (error) {
+      if (active()) this.reminderFeedback.set({
+        error: true, text: this.apiError(error, 'No se pudo actualizar el recordatorio. Inténtalo de nuevo.'),
+      });
+    } finally {
+      if (active()) this.reminderRequest.set(null);
+    }
+  }
+  readonly messageTimeline = computed(() => {
+    const messages: readonly ConversationDetail['messages'][number][] = this.selected()?.messages ?? [];
+    const timeline = messages.map(message => {
+      const timestamp = new Date(message.createdAt);
+      return { message, day: MESSAGE_DATE.format(timestamp), time: timestamp.getTime() };
+    });
+    const continuesGroup = (previous?: typeof timeline[number], current?: typeof timeline[number]) =>
+      !!previous && !!current && previous.day === current.day &&
+      previous.message.authorType === current.message.authorType &&
+      previous.message.direction === current.message.direction &&
+      current.message.authorType !== 'SYSTEM' &&
+      current.time - previous.time <= MESSAGE_GROUP_INTERVAL_MS;
+
+    return timeline.map((entry, index) => ({
+      message: entry.message,
+      dateLabel: entry.day !== timeline[index - 1]?.day ? entry.day : null,
+      groupedWithPrevious: continuesGroup(timeline[index - 1], entry),
+      groupedWithNext: continuesGroup(entry, timeline[index + 1]),
+    }));
   });
   readonly products = signal<ProductOption[]>([]);
   readonly loadingList = signal(true);
+  protected readonly hasLoadedList = signal(false);
   readonly loadingThread = signal(false);
   readonly openedConversationId = signal<string | null>(null);
   readonly listError = signal(false);
@@ -179,7 +466,12 @@ export class MessagesPage {
   readonly creatingOrder = signal(false);
   readonly orderModalOpen = signal(false);
   readonly filterUnattended = signal(false);
+  protected readonly filterAssignedToMe = signal(false);
+  protected readonly assignmentMembers = signal<Awaited<ReturnType<MessagingApiService['assignmentMembers']>> | null>(null);
+  protected readonly assignmentLoad = signal<'idle' | 'loading' | 'error'>('idle');
   readonly filterSales = signal(false);
+  readonly filterScheduledReminder = signal(false);
+  readonly filterReadyToBuy = signal(false);
   protected readonly filterChannel = signal('');
   protected readonly filterStage = signal('');
   protected readonly filterOpportunity = signal('');
@@ -189,8 +481,91 @@ export class MessagesPage {
     'PRODUCT_SELECTED', 'CHECKOUT', 'PAYMENT_PENDING', 'WON', 'LOST', 'HUMAN_HANDOFF',
   ];
   protected readonly opportunityOptions = ['OPEN', 'WON', 'LOST', 'ABANDONED'];
+  protected readonly inboxFilterPanel = signal('closed');
+  private readonly inboxFilterGroups = [
+    { value: 'channel', label: 'Canal' }, { value: 'stage', label: 'Etapa de oportunidad' },
+    { value: 'opportunity', label: 'Estado de oportunidad' },
+    { value: 'mine', label: 'Asignadas a mí' },
+    { value: 'unattended', label: 'Sin atender' }, { value: 'sales', label: 'Ventas' },
+    { value: 'reminder', label: 'Con recordatorio' }, { value: 'ready', label: 'Listas para comprar' },
+  ];
+  protected readonly inboxFilterTitle = computed(() =>
+    this.inboxFilterGroups.find(group => group.value === this.inboxFilterPanel())?.label ?? 'Filtros');
+  protected readonly inboxFilterChoices = computed(() => {
+    switch (this.inboxFilterPanel()) {
+      case 'channel': return this.channelOptions.map(value => ({ value, label: this.channelLabel(value), selected: this.filterChannel() === value }));
+      case 'stage': return this.stageOptions.map(value => ({ value, label: this.scoringLabels[value], selected: this.filterStage() === value }));
+      case 'opportunity': return this.opportunityOptions.map(value => ({ value, label: this.scoringLabels[value], selected: this.filterOpportunity() === value }));
+      default: return this.inboxFilterGroups;
+    }
+  });
+  protected readonly inboxFilterChips = computed(() => [
+    { key: 'channel', label: this.filterChannel() && this.channelLabel(this.filterChannel()) },
+    { key: 'stage', label: this.scoringLabels[this.filterStage()] },
+    { key: 'opportunity', label: this.scoringLabels[this.filterOpportunity()] },
+    { key: 'mine', label: this.filterAssignedToMe() ? 'Asignadas a mí' : '' },
+    { key: 'unattended', label: this.filterUnattended() ? 'Sin atender' : '' },
+    { key: 'sales', label: this.filterSales() ? 'Ventas' : '' },
+    { key: 'reminder', label: this.filterScheduledReminder() ? 'Con recordatorio' : '' },
+    { key: 'ready', label: this.filterReadyToBuy() ? 'Listas para comprar' : '' },
+  ].filter(chip => chip.label));
+
+  protected chooseInboxFilter(value: string) {
+    const panel = this.inboxFilterPanel();
+    if (panel === 'groups' && ['channel', 'stage', 'opportunity'].includes(value)) {
+      this.inboxFilterPanel.set(value);
+      return;
+    }
+    this.applyInboxFilter(panel === 'groups' ? value : panel, value);
+    this.inboxFilterPanel.set('closed');
+  }
+
+  protected applyInboxFilter(key: string, value = '') {
+    switch (key) {
+      case 'channel': return this.updateOpportunityFilters(value, this.filterStage(), this.filterOpportunity());
+      case 'stage': return this.updateOpportunityFilters(this.filterChannel(), value, this.filterOpportunity());
+      case 'opportunity': return this.updateOpportunityFilters(this.filterChannel(), this.filterStage(), value);
+      case 'mine':
+        this.filterAssignedToMe.update(current => !current);
+        this.syncFiltersToUrl(this.openedConversationId() ?? undefined);
+        return void this.loadList();
+      case 'unattended': return this.toggleUnattendedFilter();
+      case 'sales': return this.toggleSalesFilter();
+      case 'reminder': return this.toggleScheduledReminderFilter();
+      case 'ready': return this.toggleReadyToBuyFilter();
+    }
+  }
+
+  protected closeInboxFilterOnBlur(event: FocusEvent) {
+    const container = event.currentTarget as HTMLElement;
+    if (event.relatedTarget instanceof Node && container.contains(event.relatedTarget)) return;
+    this.inboxFilterPanel.set('closed');
+  }
+
+  protected onInboxFilterKeydown(event: KeyboardEvent, search: HTMLInputElement) {
+    if (event.key === 'Escape' && this.inboxFilterPanel() !== 'closed') {
+      event.preventDefault();
+      search.focus({ preventScroll: true });
+      this.inboxFilterPanel.set('closed');
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const container = event.currentTarget as HTMLElement;
+    const options = Array.from(container.querySelectorAll<HTMLElement>('[data-filter-option]'));
+    const index = options.findIndex(option => option === event.target);
+    if (event.target !== search && index < 0) return;
+    event.preventDefault();
+    const direction = event.key === 'ArrowDown' ? 1 : -1;
+    if (!options.length) {
+      this.inboxFilterPanel.set('groups');
+      afterNextRender(() => container.querySelector<HTMLElement>('[data-filter-option]')?.focus(), { injector: this.injector });
+      return;
+    }
+    const next = index < 0 ? (direction === 1 ? 0 : options.length - 1) : (index + direction + options.length) % options.length;
+    options[next].focus();
+  }
   protected readonly hasFilters = computed(() => Boolean(this.query() || this.filterSales() ||
-    this.filterUnattended() || this.filterChannel() || this.filterStage() || this.filterOpportunity()));
+    this.filterAssignedToMe() || this.filterUnattended() || this.filterScheduledReminder() || this.filterReadyToBuy() || this.filterChannel() || this.filterStage() || this.filterOpportunity()));
   readonly query = signal('');
   readonly errorMessage = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
@@ -230,20 +605,28 @@ export class MessagesPage {
     });
     let initialRoute = true;
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const assignedToMe = params.get('assignedToMe') === '1';
       const unattended = params.get('unattended') === '1';
       const sales = params.get('sale') === '1';
+      const scheduledReminder = params.get('reminder') === '1';
+      const readyToBuy = params.get('readyToBuy') === '1';
       const query = params.get('q') ?? '';
       const channel = this.channelOptions.find(value => value === params.get('channel')) ?? '';
       const stage = this.stageOptions.find(value => value === params.get('stage')) ?? '';
       const opportunity = this.opportunityOptions.find(value => value === params.get('opportunityStatus')) ?? '';
-      const filtersChanged = unattended !== this.filterUnattended()
+      const filtersChanged = assignedToMe !== this.filterAssignedToMe() || unattended !== this.filterUnattended()
         || sales !== this.filterSales()
+        || scheduledReminder !== this.filterScheduledReminder()
+        || readyToBuy !== this.filterReadyToBuy()
         || query !== this.query()
         || channel !== this.filterChannel()
         || stage !== this.filterStage()
         || opportunity !== this.filterOpportunity();
+      this.filterAssignedToMe.set(assignedToMe);
       this.filterUnattended.set(unattended);
       this.filterSales.set(sales);
+      this.filterScheduledReminder.set(scheduledReminder);
+      this.filterReadyToBuy.set(readyToBuy);
       this.query.set(query);
       this.filterChannel.set(channel);
       this.filterStage.set(stage);
@@ -350,13 +733,17 @@ export class MessagesPage {
       const data = await this.api.listConversations({
         q: this.query() || undefined,
         unattended: this.filterUnattended() || undefined,
+        ...(this.filterAssignedToMe() && { assignedToMe: true }),
         salesOnly: this.filterSales() || undefined,
+        scheduledReminder: this.filterScheduledReminder() || undefined,
+        readyToBuy: this.filterReadyToBuy() || undefined,
         channelType: this.filterChannel() || undefined,
         stage: this.filterStage() || undefined,
         opportunityStatus: this.filterOpportunity() || undefined,
       });
       if (request !== this.listRequest || this.destroyRef.destroyed) return;
       this.conversations.set(data);
+      this.hasLoadedList.set(true);
       this.listError.set(false);
     } catch {
       if (request === this.listRequest && !silent) this.listError.set(true);
@@ -410,7 +797,7 @@ export class MessagesPage {
     this.threadError.set(false);
     this.errorMessage.set(null);
     this.syncFiltersToUrl();
-    afterNextRender(() => this.inboxSearch()?.nativeElement.focus({ preventScroll: true }), {
+    afterNextRender(() => this.inboxSearch()?.inputElement.focus({ preventScroll: true }), {
       injector: this.injector,
     });
   }
@@ -419,7 +806,16 @@ export class MessagesPage {
     const previous = this.openedConversationId();
     if (previous === id) return;
     this.customerProfile.set(null);
+    this.preferenceChange.set(null);
+    this.identityStatus.set(null);
+    this.identityCommand.set('');
+    this.identityError.set('');
+    this.identityBusy.set(false);
+    this.reminderRequest.set(null);
+    this.reminderFeedback.set(null);
     this.scoring.set(null);
+    this.scoreCorrectionBusy.set(false);
+    this.scoreCorrectionFeedback.set(null);
     const text = this.composer.controls.text.value;
     if (previous && text) this.replyDrafts.set(previous, text);
     if (previous && !text) this.replyDrafts.delete(previous);
@@ -529,18 +925,70 @@ export class MessagesPage {
     });
   }
 
-  private async updateThread(changes: { agentEnabled?: boolean; markedAsSale?: boolean; markedUnattended?: boolean }): Promise<void> {
+  protected async flagOpportunityForReview(id: string): Promise<void> {
     const thread = this.selected();
-    if (!thread || this.updatingThread()) return;
+    if (!thread || thread.id !== id || this.updatingThread()) return;
+    const needsReview = !thread.markedUnattended;
+    await this.updateThread({ markedUnattended: needsReview });
+    if (this.openedConversationId() !== id || this.errorMessage()) return;
+    this.notice.set(needsReview
+      ? 'Oportunidad añadida a Sin atender.'
+      : 'Oportunidad retirada de Sin atender.');
+    await this.loadScoring(id);
+  }
+
+  protected async loadAssignmentMembers(): Promise<void> {
+    if (!this.canCorrectScore || this.assignmentLoad() === 'loading') return;
+    this.assignmentLoad.set('loading');
+    try {
+      this.assignmentMembers.set(await this.api.assignmentMembers());
+      this.assignmentLoad.set('idle');
+    } catch {
+      this.assignmentMembers.set(null);
+      this.assignmentLoad.set('error');
+    }
+  }
+
+  protected async saveAssignment(id: string, select: HTMLSelectElement): Promise<void> {
+    const thread = this.selected();
+    if (thread?.id !== id) return;
+    const previous = thread.assignee?.id ?? '';
+    const memberId = select.value;
+    select.value = previous;
+    if (memberId === previous || !this.canCorrectScore || this.updatingThread()) return;
     this.updatingThread.set(true);
     this.errorMessage.set(null);
     try {
-      await this.api.updateConversation(thread.id, changes);
-      if (this.openedConversationId() === thread.id) await this.refreshThread(thread.id);
+      await this.api.assignConversation(id, memberId || null);
+      await Promise.all([this.refreshThread(id), this.loadList(true)]);
+      if (this.openedConversationId() === id) this.notice.set(memberId ? 'Responsable actualizado.' : 'Conversación sin responsable.');
+    } catch (error) {
+      this.errorMessage.set(this.apiError(error, 'No se pudo cambiar el responsable. Inténtalo de nuevo.'));
+    } finally {
+      this.updatingThread.set(false);
+    }
+  }
+
+  private async updateThread(
+    changes: { agentEnabled?: boolean; markedAsSale?: boolean; markedUnattended?: boolean },
+  ): Promise<void> {
+    const id = this.selected()?.id;
+    if (!id || this.updatingThread()) return;
+    this.updatingThread.set(true);
+    this.errorMessage.set(null);
+    try {
+      await this.api.updateConversation(id, changes);
+      if (changes.markedUnattended !== undefined) {
+        const markedUnattended = changes.markedUnattended;
+        this.conversations.update(items => this.filterUnattended() && !markedUnattended
+          ? items.filter(item => item.id !== id)
+          : items.map(item => item.id === id ? { ...item, markedUnattended } : item));
+      }
+      if (this.openedConversationId() === id) await this.refreshThread(id);
       await this.loadList(true);
-      if (this.openedConversationId() === thread.id) this.notice.set('Conversación actualizada.');
+      if (this.openedConversationId() === id) this.notice.set('Conversación actualizada.');
     } catch {
-      if (this.openedConversationId() === thread.id) {
+      if (this.openedConversationId() === id) {
         this.errorMessage.set('No pudimos actualizar la conversación. Inténtalo de nuevo.');
       }
     } finally {
@@ -705,7 +1153,10 @@ export class MessagesPage {
   clearFilters(): void {
     this.query.set('');
     this.filterUnattended.set(false);
+    this.filterAssignedToMe.set(false);
     this.filterSales.set(false);
+    this.filterScheduledReminder.set(false);
+    this.filterReadyToBuy.set(false);
     this.filterChannel.set('');
     this.filterStage.set('');
     this.filterOpportunity.set('');
@@ -730,6 +1181,18 @@ export class MessagesPage {
   toggleSalesFilter(): void {
     this.filterSales.update((value) => !value);
     this.syncFiltersToUrl(this.selected()?.id);
+    void this.loadList();
+  }
+
+  toggleScheduledReminderFilter(): void {
+    this.filterScheduledReminder.update(value => !value);
+    this.syncFiltersToUrl(this.selected()?.id);
+    void this.loadList();
+  }
+
+  toggleReadyToBuyFilter(): void {
+    this.filterReadyToBuy.update(value => !value);
+    this.syncFiltersToUrl(this.openedConversationId() ?? undefined);
     void this.loadList();
   }
 
@@ -792,7 +1255,10 @@ export class MessagesPage {
       relativeTo: this.route,
       queryParams: {
         unattended: this.filterUnattended() ? '1' : null,
+        assignedToMe: this.filterAssignedToMe() ? '1' : null,
         sale: this.filterSales() ? '1' : null,
+        reminder: this.filterScheduledReminder() ? '1' : null,
+        readyToBuy: this.filterReadyToBuy() ? '1' : null,
         q: this.query() || null,
         channel: this.filterChannel() || null,
         stage: this.filterStage() || null,

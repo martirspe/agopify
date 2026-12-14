@@ -269,7 +269,7 @@
 
         <div class="import__actions">
           <ds-button variant="ghost" [disabled]="previewing()" (click)="reset()">Cancelar</ds-button>
-          <ds-button [disabled]="!r.canImport || previewing()" (click)="runImport()">
+          <ds-button icon="upload" [disabled]="!r.canImport || previewing()" (click)="runImport()">
             {{ previewing() ? 'Revisando…' : 'Importar ' + plural(r.summary.products, 'producto', 'productos') }}
           </ds-button>
         </div>

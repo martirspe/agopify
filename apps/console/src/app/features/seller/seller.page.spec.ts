@@ -6,7 +6,7 @@ import { AgentAnalyticsDto, AgentsApiService, SalesAgentSummaryDto } from '../..
 import { MessagingApiService } from '../../core/api/messaging-api.service';
 import { SellerPage } from './seller.page';
 import { SellerPlaygroundComponent } from './seller-playground.component';
-import { DsConfirmService } from '@agopify/ui';
+import { DsConfirmService, DsToastService } from '@agopify/ui';
 
 const session = { id: 'test-session', tenantId: 'test-tenant', title: 'Prueba', createdAt: '', updatedAt: '', messages: [] };
 const report: AgentAnalyticsDto = {
@@ -57,6 +57,7 @@ describe('seller configuration feedback', () => {
 
   it('confirms a successful profile save in the shared toast', async () => {
     const { page, fixture, api } = await setupSeller();
+    const toast = vi.spyOn(TestBed.inject(DsToastService), 'success');
     api.update.mockResolvedValue({
       ...page.form.getRawValue(), id: 'test-agent', tenantId: 'test-tenant',
       isPrimary: true, channelIds: [], aiRuntimeMode: 'inherit',
@@ -66,7 +67,7 @@ describe('seller configuration feedback', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('ds-toast [role="status"]')?.textContent).toContain('Agente actualizado');
+    expect(toast).toHaveBeenCalledWith('Agente actualizado', 'Los cambios se aplican desde el próximo mensaje.');
     expect(host.querySelector('.tw\\:feedback-success')).toBeNull();
   });
 

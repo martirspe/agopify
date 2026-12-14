@@ -677,17 +677,20 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
       this.events.publish(tenantId, conversationId);
       return;
     }
-    const send = result.checkoutUrl
-      ? await this.messenger.sendPaymentLink(conversation.channel, recipient, {
+    const deliveryStarted = performance.now();
+    const send = await (result.checkoutUrl
+      ? this.messenger.sendPaymentLink(conversation.channel, recipient, {
           text: result.replyText,
           url: result.checkoutUrl,
           footer: result.orderRef ? `Pedido ${result.orderRef}` : undefined,
         })
-      : await this.messenger.sendText(
-          conversation.channel,
-          recipient,
-          result.replyText,
-        );
+      : this.messenger.sendText(conversation.channel, recipient, result.replyText)
+    ).catch(() => ({ ok: false as const, messageId: undefined }));
+    const channelDelivery = {
+      channel: conversation.channel.type,
+      outcome: send?.ok ? 'ACCEPTED' : send === null ? 'UNAVAILABLE' : 'UNCONFIRMED',
+      latencyMs: Math.round(performance.now() - deliveryStarted),
+    };
     if (!send?.ok) {
       await this.failTurn(
         tenantId,
@@ -695,6 +698,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         turnId,
         [],
         'delivery_uncertain',
+        channelDelivery,
       );
       return;
     }
@@ -722,7 +726,10 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
       }),
       this.prisma.salesEngineTurn.updateMany({
         where: { id: turnId, tenantId, status: 'SENDING' },
-        data: { status: 'SENT' },
+        data: {
+          status: 'SENT',
+          trace: JSON.parse(JSON.stringify({ ...result.trace, channelDelivery })) as Prisma.InputJsonValue,
+        },
       }),
     ]);
     this.events.publish(tenantId, conversationId);
@@ -787,6 +794,7 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
     turnId: string,
     inboundIds: string[],
     errorCode: string,
+    channelDelivery?: Prisma.InputJsonObject,
   ): Promise<void> {
     // No blind retry: a previous action may already have committed or Meta may have accepted a send.
     // agentEnabled is never flipped here — only Inbox "Pausar IA" (or pause-on-handoff) may pause the agent.
@@ -811,7 +819,12 @@ export class SalesGatewayService implements OnModuleInit, OnModuleDestroy {
         where: { id: turnId, tenantId },
         data: {
           status: current?.status === 'SENDING' ? 'UNKNOWN' : 'FAILED',
-          trace: { errorCode },
+          trace: channelDelivery ? {
+            ...(current?.trace && typeof current.trace === 'object' && !Array.isArray(current.trace)
+              ? current.trace : {}),
+            errorCode,
+            channelDelivery,
+          } : { errorCode },
         },
       }),
       this.prisma.message.updateMany({

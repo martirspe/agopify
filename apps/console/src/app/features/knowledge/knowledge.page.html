@@ -74,11 +74,11 @@
           @if (filteredFaqs().length === 0) {
             @if (faqs().length === 0) {
               <ds-empty-state title="Aún no hay preguntas ni políticas" body="Publica la primera respuesta que tus agentes podrán consultar.">
-                <ds-button type="button" variant="secondary" (click)="newFaqQuestion.focus()">Escribir una pregunta</ds-button>
+                <ds-button icon="pencil" type="button" variant="secondary" (click)="newFaqQuestion.focus()">Escribir una pregunta</ds-button>
               </ds-empty-state>
             } @else {
               <ds-empty-state title="No hay entradas en este tema" body="Elige otro tema o vuelve a ver todas las entradas.">
-                <ds-button type="button" variant="secondary" (click)="setKnowledgeFilter('ALL')">Ver todas</ds-button>
+                <ds-button icon="list" type="button" variant="secondary" (click)="setKnowledgeFilter('ALL')">Ver todas</ds-button>
               </ds-empty-state>
             }
           } @else {
@@ -110,7 +110,7 @@
                         <div class="fields__full tw:text-danger-text" role="alert">{{ error }}</div>
                       }
                       <div class="inline-actions fields__full">
-                        <ds-button type="button" [disabled]="knowledgeBusy()" (click)="saveFaqEdit()">Guardar cambios</ds-button>
+                        <ds-button icon="check" type="button" [disabled]="knowledgeBusy()" (click)="saveFaqEdit()">Guardar cambios</ds-button>
                         <ds-button type="button" variant="ghost" [disabled]="knowledgeBusy()" (click)="cancelFaqEdit()">Cancelar</ds-button>
                       </div>
                     </fieldset>
@@ -138,11 +138,11 @@
                   <div class="faq-list__actions">
                     <ds-button type="button" variant="secondary" [disabled]="knowledgeBusy() || !!faqEdit()" (click)="beginFaqEdit(faq)">Editar</ds-button>
                     @if (faq.reviewStatus === 'DRAFT') {
-                      <ds-button type="button" [disabled]="knowledgeBusy()" (click)="approveFaq(faq)">
+                      <ds-button icon="rocket" type="button" [disabled]="knowledgeBusy()" (click)="approveFaq(faq)">
                         Aprobar y publicar
                       </ds-button>
                     }
-                    <ds-button
+                    <ds-button icon="trash"
                       type="button"
                       variant="danger"
                       [disabled]="knowledgeBusy()"
@@ -182,7 +182,7 @@
                 (input)="onFaqAnswer($any($event.target).value)" [disabled]="knowledgeBusy()"
                 placeholder="Sí, hacemos envíos a todo el Perú."></textarea>
             </label>
-            <ds-button type="button" [disabled]="knowledgeBusy() || faqQuestion().trim().length < 4 || faqAnswer().trim().length < 4" (click)="addFaq()">
+            <ds-button icon="rocket" type="button" [disabled]="knowledgeBusy() || faqQuestion().trim().length < 4 || faqAnswer().trim().length < 4" (click)="addFaq()">
               Publicar pregunta
             </ds-button>
           </div>

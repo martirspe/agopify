@@ -10,6 +10,8 @@ import { AgentsModule } from './agents/agents.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ChannelsModule } from './channels/channels.module';
 import { ConversationsModule } from './conversations/conversations.module';
+import { CustomersModule } from './customers/customers.module';
+import { MarketingModule } from './marketing/marketing.module';
 import { InboxEventsModule } from './conversations/inbox-events.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -49,6 +51,8 @@ import { LiveModule } from './live/live.module';
     CatalogModule,
     InboxEventsModule,
     ConversationsModule,
+    CustomersModule,
+    MarketingModule,
     ChannelsModule,
     PaymentsModule,
     OrdersModule,

@@ -200,16 +200,44 @@ describe('AI Sales Engine integration (e2e)', () => {
   beforeEach(() => send?.mockClear());
 
   const benchmark = process.env.RUN_AGO_INBOX_BENCHMARK === '1' ? it : it.skip;
-  benchmark.each([4, 8])('benchmarks multitenant inbox with %i worker slots', async (slots) => {
+  benchmark.each([
+    { replicas: 1, slots: 4, load: 'burst' },
+    { replicas: 1, slots: 8, load: 'burst' },
+    { replicas: 2, slots: 4, load: 'sustained' },
+  ])('benchmarks multitenant inbox ($load, $replicas replicas, $slots slots each)', async ({ replicas, slots, load }) => {
     const tenantIds: string[] = [];
     const threadsPerTenant = 32;
     const tickMs = 500;
     const debounceMs = 250;
+    const threadsPerWave = load === 'sustained' ? 2 : threadsPerTenant;
+    const waveCount = threadsPerTenant / threadsPerWave;
+    let replica: NestFastifyApplication | undefined;
+    let producer: Promise<void> | undefined;
+    let replicaSend: jest.SpyInstance | undefined;
     const previousSlots = config.get('SALES_GATEWAY_CONCURRENCY', 1);
     const previousDebounce = config.get('SALES_DEBOUNCE_MS', 0);
     config.set('SALES_GATEWAY_CONCURRENCY', slots);
     config.set('SALES_DEBOUNCE_MS', debounceMs);
     try {
+      const gateways = [gateway];
+      const locks = [app.get(SalesConversationLock)];
+      if (replicas === 2) {
+        const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+        replica = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+        await replica.init();
+        const replicaConfig = replica.get(ConfigService);
+        replicaConfig.set('SALES_ENGINE_MODE', 'sales-engine-v2');
+        replicaConfig.set('SALES_GATEWAY_CONCURRENCY', slots);
+        replicaConfig.set('SALES_DEBOUNCE_MS', debounceMs);
+        jest.spyOn(replica.get(PlanLimitsService), 'canUseAi').mockResolvedValue(false);
+        replicaSend = jest.spyOn(replica.get(ChannelMessengerService), 'sendText')
+          .mockImplementation(async () => ({ ok: true, messageId: `replica-out-${number++}` }));
+        Object.defineProperty(replica.get(ConversionInfrastructure), 'redis', {
+          value: new Redis('redis://redis:6379/15', { maxRetriesPerRequest: 1 }),
+        });
+        gateways.push(replica.get(SalesGatewayService));
+        locks.push(replica.get(SalesConversationLock));
+      }
       const cohorts = [];
       for (let index = 0; index < 4; index++) {
         const tenant = await prisma.tenant.create({
@@ -225,43 +253,68 @@ describe('AI Sales Engine integration (e2e)', () => {
             tenantId: tenant.id, channelId: tenant.channels[0].id,
             contactPhone: `fixture-${index}-${thread}`, externalThreadId: `fixture-${thread}`,
           })),
-          select: { id: true },
+          select: { id: true, contactPhone: true },
         });
         cohorts.push({ tenantId: tenant.id, threads });
       }
-      const pendingAt = new Date();
       const held = cohorts[0].threads[0].id;
       const readyTimes = new Map<string, number>();
-      await prisma.message.createMany({
-        data: cohorts.flatMap(({ threads }, cohortIndex) => threads.flatMap(({ id }, threadIndex) => {
-          // Interleave tenants in the oldest-first candidate order.
-          const at = pendingAt.getTime() - (threadsPerTenant - threadIndex) * cohorts.length + cohortIndex;
-          readyTimes.set(id, at + debounceMs);
-          return ['Hola', '¿Me pueden ayudar?'].map((body, index) => ({
-            conversationId: id, authorType: 'BUYER', direction: 'INBOUND',
-            enginePending: true, body, createdAt: new Date(at - (1 - index)),
+      const enqueueWave = async (wave: number) => {
+        const pendingAt = new Date();
+        const offset = wave * threadsPerWave;
+        const waveReadyTimes = new Map<string, number>();
+        const data = cohorts.flatMap(({ threads }, cohortIndex) => threads
+          .slice(offset, offset + threadsPerWave).flatMap(({ id }, threadIndex) => {
+            // Interleave tenants in the oldest-first candidate order.
+            const at = pendingAt.getTime() - (threadsPerWave - threadIndex) * cohorts.length + cohortIndex;
+            waveReadyTimes.set(id, at + debounceMs);
+            return ['Hola', '¿Me pueden ayudar?'].map((body, index) => ({
+              conversationId: id, authorType: 'BUYER', direction: 'INBOUND',
+              enginePending: true, body, createdAt: new Date(at - (1 - index)),
+            }));
           }));
-        })),
-      });
-      await prisma.conversation.updateMany({
-        where: { tenantId: { in: tenantIds } },
-        data: { lastInboundAt: pendingAt },
-      });
+        await prisma.$transaction([
+          prisma.conversation.updateMany({
+            where: { id: { in: [...waveReadyTimes.keys()] } },
+            data: { lastInboundAt: pendingAt },
+          }),
+          prisma.message.createMany({ data }),
+        ]);
+        for (const [id, readyAt] of waveReadyTimes) readyTimes.set(id, readyAt);
+      };
+      await enqueueWave(0);
       const ops = app.get(SalesEngineOpsService);
-      const owner = app.get(SalesConversationLock);
+      const [owner] = locks;
       const startedAt = Math.max(...readyTimes.values());
       await delay(Math.max(0, startedAt - Date.now()));
       let cycles = 0;
       const tick = async () => {
         const started = Date.now();
-        await gateway.drain();
+        await Promise.all(gateways.map(worker => worker.drain()));
         cycles++;
         return Math.max(0, tickMs - (Date.now() - started));
       };
       const initial = await Promise.all(tenantIds.map(id => ops.metrics(id)));
-      expect(initial.reduce((sum, metric) => sum + metric.eligibleBacklog.conversations, 0)).toBe(128);
+      expect(initial.reduce((sum, metric) => sum + metric.eligibleBacklog.conversations, 0))
+        .toBe(threadsPerWave * cohorts.length);
       const contended = await owner.run(cohorts[0].tenantId, held, async () => {
-        for (let cycle = 0; cycle < 3; cycle++) await delay(await tick());
+        const attempts = locks.map(lock => jest.spyOn(lock, 'run'));
+        try {
+          producer = (async () => {
+            for (let wave = 1; wave < waveCount; wave++) {
+              await delay(Math.max(0, startedAt + wave * tickMs - debounceMs - Date.now()));
+              await enqueueWave(wave);
+            }
+          })();
+          // Attach a rejection handler while the two workers run. Await the result below.
+          void producer.catch(() => undefined);
+          for (let cycle = 0; cycle < 3; cycle++) await delay(await tick());
+          for (const attempt of attempts) {
+            expect(attempt.mock.calls.some(([, conversationId]) => conversationId === held)).toBe(true);
+          }
+        } finally {
+          attempts.forEach(attempt => attempt.mockRestore());
+        }
         expect(await prisma.salesEngineTurn.count({ where: { conversationId: held } })).toBe(0);
         expect(await prisma.salesEngineTurn.count({
           where: { tenantId: { in: tenantIds.slice(1) }, status: 'SENT' },
@@ -272,18 +325,34 @@ describe('AI Sales Engine integration (e2e)', () => {
       const remaining = () => prisma.message.count({
         where: { enginePending: true, conversation: { tenantId: { in: tenantIds } } },
       });
-      while (await remaining()) {
+      const expectedThreads = threadsPerTenant * cohorts.length;
+      while (readyTimes.size < expectedThreads || await remaining()) {
         if (cycles >= 64) throw new Error('Inbox benchmark did not drain within 64 cycles');
         await delay(await tick());
       }
+      await producer;
       const turns = await prisma.salesEngineTurn.findMany({
         where: { tenantId: { in: tenantIds } },
         select: { tenantId: true, conversationId: true, createdAt: true, updatedAt: true, status: true, inboundIds: true },
       });
-      expect(turns).toHaveLength(128);
-      expect(new Set(turns.map(turn => turn.conversationId)).size).toBe(128);
+      expect(turns).toHaveLength(expectedThreads);
+      expect(new Set(turns.map(turn => turn.conversationId)).size).toBe(expectedThreads);
+      const inbound = await prisma.message.findMany({
+        where: { direction: 'INBOUND', conversation: { tenantId: { in: tenantIds } } },
+        select: { id: true, conversationId: true, enginePending: true },
+      });
+      const turnsByThread = new Map(turns.map(turn => [turn.conversationId, turn]));
       expect(turns.every(turn => turn.status === 'SENT' && turn.inboundIds.length === 2)).toBe(true);
-      expect(send).toHaveBeenCalledTimes(128);
+      expect(inbound).toHaveLength(expectedThreads * 2);
+      expect(inbound.every(message =>
+        !message.enginePending && turnsByThread.get(message.conversationId)?.inboundIds.includes(message.id),
+      )).toBe(true);
+      const calls = [send.mock.calls, ...(replicaSend ? [replicaSend.mock.calls] : [])];
+      const recipients = calls.flat().map(([, recipient]) => recipient as string);
+      expect(recipients.sort()).toEqual(cohorts.flatMap(({ threads }) =>
+        threads.map(({ contactPhone }) => contactPhone),
+      ).sort());
+      expect(calls.every(worker => worker.length > 0)).toBe(true);
       const summarize = (sample: typeof turns) => {
         const waits = sample.map(turn => turn.createdAt.getTime() - readyTimes.get(turn.conversationId)!).sort((a, b) => a - b);
         expect(waits[0]).toBeGreaterThanOrEqual(0);
@@ -296,12 +365,22 @@ describe('AI Sales Engine integration (e2e)', () => {
         runtime: (await ops.metrics(id)).agentRuntimeLatency,
       })));
       expect(byTenant.map(({ runtime }) => runtime.samples)).toEqual(tenantIds.map(() => threadsPerTenant));
+      const lastReplyAt = Math.max(...turns.map(turn => turn.updatedAt.getTime()));
+      const lastEligibleAt = Math.max(...readyTimes.values());
+      const elapsedMs = lastReplyAt - startedAt;
       console.info('AGO_INBOX_BENCHMARK', JSON.stringify({
-        slots, tickMs, debounceMs, cycles,
-        elapsedMs: Math.max(...turns.map(turn => turn.updatedAt.getTime())) - startedAt,
-        inboundMessages: 256, replies: turns.length, eligibleWait: summarize(turns), byTenant,
+        load, replicas, slots, tickMs, debounceMs, cycles, waveCount, threadsPerWave,
+        repliesByReplica: calls.map(worker => worker.length),
+        arrivalSpanMs: lastEligibleAt - startedAt,
+        tailDrainMs: lastReplyAt - lastEligibleAt,
+        repliesPerSecond: turns.length * 1000 / elapsedMs,
+        elapsedMs,
+        inboundMessages: expectedThreads * 2, replies: turns.length, eligibleWait: summarize(turns), byTenant,
       }));
     } finally {
+      await producer?.catch(() => undefined);
+      replicaSend?.mockRestore();
+      await replica?.close();
       config.set('SALES_GATEWAY_CONCURRENCY', previousSlots);
       config.set('SALES_DEBOUNCE_MS', previousDebounce);
       await prisma.tenant.deleteMany({ where: { id: { in: tenantIds } } });
@@ -574,7 +653,15 @@ describe('AI Sales Engine integration (e2e)', () => {
       await prisma.salesEngineTurn.createMany({
         data: [15, 40, 90, '1000', -1, 2000].map((latencyMs, index) => ({
           tenantId: tenant.id, conversationId: quiet.id, inboundIds: [], status: 'SENT',
-          trace: { latencyMs }, createdAt: index === 5 ? priorWeek : latestQuiet,
+          trace: {
+            latencyMs,
+            channelDelivery: {
+              channel: index === 4 ? 'INSTAGRAM' : 'WHATSAPP',
+              outcome: index === 4 ? 'UNAVAILABLE' : index === 2 ? 'UNCONFIRMED' : 'ACCEPTED',
+              latencyMs,
+            },
+          },
+          createdAt: index === 5 ? priorWeek : latestQuiet,
         })),
       });
       const ops = app.get(SalesEngineOpsService);
@@ -585,6 +672,10 @@ describe('AI Sales Engine integration (e2e)', () => {
         oldestWaitMs: result.asOf.getTime() - latestQuiet.getTime() - 10_000,
       });
       expect(result.agentRuntimeLatency).toEqual({ samples: 3, p50Ms: 40, p95Ms: 90, p99Ms: 90 });
+      expect(result.channelDelivery).toEqual([
+        { channel: 'INSTAGRAM', accepted: 0, unconfirmed: 0, unavailable: 1, samples: 0, p50Ms: null, p95Ms: null, p99Ms: null },
+        { channel: 'WHATSAPP', accepted: 3, unconfirmed: 1, unavailable: 0, samples: 3, p50Ms: 40, p95Ms: 90, p99Ms: 90 },
+      ]);
 
       config.set('SALES_DEBOUNCE_MS', 0);
       expect((await ops.metrics(tenant.id)).eligibleBacklog).toMatchObject({ conversations: 2, messages: 4 });
@@ -595,6 +686,7 @@ describe('AI Sales Engine integration (e2e)', () => {
       await prisma.salesEngineTurn.deleteMany({ where: { tenantId: tenant.id } });
       expect((await ops.metrics(tenant.id)).agentRuntimeLatency)
         .toEqual({ samples: 0, p50Ms: null, p95Ms: null, p99Ms: null });
+      expect((await ops.metrics(tenant.id)).channelDelivery).toEqual([]);
     } finally {
       config.set('SALES_DEBOUNCE_MS', debounce);
       await prisma.tenant.delete({ where: { id: tenant.id } });
@@ -751,6 +843,8 @@ describe('AI Sales Engine integration (e2e)', () => {
       expect(await prisma.salesEngineTurn.count({
         where: { tenantId: tenant.id, conversationId: conversation.id, status: 'SENT' },
       })).toBe(1);
+      expect((await app.get(SalesEngineOpsService).metrics(tenant.id)).channelDelivery)
+        .toEqual([expect.objectContaining({ channel: 'INSTAGRAM', accepted: 1, samples: 1 })]);
     } finally {
       await prisma.tenant.delete({ where: { id: tenant.id } });
     }
@@ -1519,6 +1613,14 @@ describe('AI Sales Engine integration (e2e)', () => {
         where: { tenantId: tenantA, conversationId: c.id, status: 'UNKNOWN' },
       }),
     ).toBe(1);
+    const uncertain = await prisma.salesEngineTurn.findFirstOrThrow({
+      where: { tenantId: tenantA, conversationId: c.id },
+    });
+    expect(uncertain.trace).toMatchObject({
+      errorCode: 'delivery_uncertain',
+      channelDelivery: { channel: 'WHATSAPP', outcome: 'UNCONFIRMED', latencyMs: expect.any(Number) },
+    });
+    expect(uncertain.trace).not.toHaveProperty('channelDelivery.error');
     // Delivery failures mark the thread for review but do not pause the agent;
     // only Inbox "Pausar IA" (or pause-on-handoff) flips agentEnabled.
     expect(

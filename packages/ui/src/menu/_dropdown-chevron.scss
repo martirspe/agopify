@@ -1,0 +1,12 @@
+@mixin icon($fallback: var(--ds-color-text-secondary)) {
+  flex: none;
+  color: var(--ds-dropdown-chevron-color, $fallback);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform var(--ds-motion-fast);
+  }
+}
+
+@mixin expanded {
+  transform: rotate(180deg);
+}

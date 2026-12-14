@@ -1,10 +1,7 @@
 import {
-  DsCatalogFilterChipsComponent,
-  DsCatalogFilterPanelComponent,
+  DsCatalogFilterSearchComponent,
   DsCatalogIndexComponent,
   DsCatalogIndexControlsComponent,
-  DsCatalogIndexQueryDirective,
-  DsCatalogIndexSearchComponent,
   DsCatalogIndexSelectorComponent,
   DsCatalogIndexThumbnailComponent,
   DsCatalogIndexToolbarComponent,
@@ -27,7 +24,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators, type AbstractControl } from '@angular/forms';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
 import { distinctUntilChanged, map, startWith } from 'rxjs';
 import { DsRichEditorComponent, RICH_TEXT_PREFIX, DsNotifyDirective, DsLinkComponent, DsToastComponent, DsToastService } from '@agopify/ui';
 import {
@@ -89,31 +86,32 @@ import { CatalogFacet, CatalogListState, catalogCsv, catalogFacetKeys, catalogFa
 import { CatalogColumnControlsComponent } from '../../shared/catalog-column-controls.component';
 import { CatalogColumnDragDirective } from '../../shared/catalog-column-drag.directive';
 import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
+import { normalizeProductFilterParams, productFilterUrlMigration } from './product-filter-params';
 type VariantDraft = CombinationDraft;
 type VariantRow = { variant: VariantDraft; index: number; key: string };
 
 type FaqDraft = { question: string; answer: string };
 
-export type KindFilter = 'todos' | 'productos' | 'servicios' | 'digitales';
-type FilterPanelId = 'closed' | 'dimensions' | 'estado' | 'tipo' | 'inventario' | 'tienda' | CatalogFacet;
+export type KindFilter = 'all' | 'products' | 'services' | 'digital';
+type FilterPanelId = 'closed' | 'dimensions' | 'status' | 'kind' | 'inventory' | 'publication' | CatalogFacet;
 const FILTER_OPTION_SELECTOR = '#catalog-filter-panel [data-filter-option]';
 const COLUMN_SORTS = {
-  producto: ['nombre', 'nombre-desc'],
-  inventario: ['stock', 'stock-desc'],
-  tipo: ['clase', 'clase-desc'],
-  proveedor: ['proveedor', 'proveedor-desc'],
-  creado: ['antiguos', 'recientes'],
-  actualizado: ['actualizados-asc', 'actualizados'],
+  product: ['name', 'name-desc'],
+  inventory: ['stock', 'stock-desc'],
+  kind: ['kind', 'kind-desc'],
+  vendor: ['vendor', 'vendor-desc'],
+  created: ['oldest', 'newest'],
+  updated: ['updated-asc', 'updated-desc'],
 } as const;
-const DEFAULT_HIDDEN_COLUMNS = ['creado', 'actualizado'];
+const DEFAULT_HIDDEN_COLUMNS = ['created', 'updated'];
 const RESET_LIST_FILTERS = {
-  q: null, tipo: null, estado: null, tienda: null, inventario: null, ocultarArchivados: null, pagina: null,
-  proveedor: null, etiqueta: null, categoria: null, coleccion: null, marca: null,
+  q: null, kind: null, status: null, publication: null, inventory: null, hideArchived: null, page: null,
+  vendor: null, tag: null, category: null, collection: null, brand: null,
 };
-const VIEW_DEFAULTS = { ...RESET_LIST_FILTERS, orden: null, columnas: null, ocultarColumnas: null, mostrarColumnas: null, porPagina: null };
+const VIEW_DEFAULTS = { ...RESET_LIST_FILTERS, sort: null, columns: null, hideColumns: null, showColumns: null, pageSize: null };
 type ViewParams = Partial<Record<keyof typeof VIEW_DEFAULTS, string | string[] | null>>;
 type SavedCatalogView = { id: string; name: string; params: ViewParams };
-const KIND_FILTERS: KindFilter[] = ['todos', 'productos', 'servicios', 'digitales'];
+const KIND_FILTERS: KindFilter[] = ['all', 'products', 'services', 'digital'];
 const CREATE_KINDS = new Map<string, ProductKind>([
   ['fisico', 'PRODUCT'], ['digital', 'DIGITAL'], ['servicio', 'SERVICE'],
 ]);
@@ -233,12 +231,9 @@ function toCents(amount: number): number {
   selector: 'app-products-page',
   standalone: true,
   imports: [
-    DsCatalogFilterChipsComponent,
-    DsCatalogFilterPanelComponent,
+    DsCatalogFilterSearchComponent,
     DsCatalogIndexComponent,
     DsCatalogIndexControlsComponent,
-    DsCatalogIndexQueryDirective,
-    DsCatalogIndexSearchComponent,
     DsCatalogIndexSelectorComponent,
     DsCatalogIndexThumbnailComponent,
     DsCatalogIndexToolbarComponent,
@@ -321,41 +316,43 @@ export class ProductsPage {
   readonly bookableProductId = signal<string | null>(null);
   readonly listState = toSignal(
     this.route.queryParamMap.pipe(
+      map(normalizeProductFilterParams),
       map((params): CatalogListState => {
-        const value = params.get('tipo') as KindFilter | null;
+        const value = params.get('kind') as KindFilter | null;
         const oneOf = <T extends string>(key: string, values: readonly T[], fallback: T): T => values.includes(params.get(key) as T) ? params.get(key) as T : fallback;
-        const size = Number(params.get('porPagina'));
-        const page = Number(params.get('pagina'));
-        return { kind: value && KIND_FILTERS.includes(value) ? value : 'todos', query: (params.get('q') ?? '').slice(0, 200),
-          status: oneOf('estado', ['todos', 'activo', 'borrador', 'archivado', 'disponibles', 'pausados'], 'todos'),
-          publication: oneOf('tienda', ['todos', 'visibles', 'ocultos', 'whatsapp', 'instagram', 'sin-canales'], 'todos'),
-          inventory: oneOf('inventario', ['todos', ...catalogInventoryOptions.map(option => option.value)] as const, 'todos'),
-          hideArchived: params.get('ocultarArchivados') === '1',
+        const size = Number(params.get('pageSize'));
+        const page = Number(params.get('page'));
+        return { kind: value && KIND_FILTERS.includes(value) ? value : 'all', query: (params.get('q') ?? '').slice(0, 200),
+          status: oneOf('status', ['all', 'active', 'draft', 'archived', 'available', 'paused'], 'all'),
+          publication: oneOf('publication', ['all', 'published', 'unpublished', 'whatsapp', 'instagram', 'no-channels'], 'all'),
+          inventory: oneOf('inventory', ['all', ...catalogInventoryOptions.map(option => option.value)] as const, 'all'),
+          hideArchived: params.get('hideArchived') === '1',
           facets: Object.fromEntries(catalogFacetKeys.map(key => [key, params.getAll(key)])),
-          sort: oneOf('orden', catalogSortOptions.map(option => option.id), 'recientes'),
+          sort: oneOf('sort', catalogSortOptions.map(option => option.id), 'newest'),
           page: Number.isSafeInteger(page) && page > 0 ? page : 1, pageSize: [25, 50, 100].includes(size) ? size : 25 };
       }),
     ),
-    { initialValue: { kind: 'todos', query: '', status: 'todos', publication: 'todos', sort: 'recientes', page: 1, pageSize: 25 } as CatalogListState },
+    { initialValue: { kind: 'all', query: '', status: 'all', publication: 'all', sort: 'newest', page: 1, pageSize: 25 } as CatalogListState },
   );
   readonly listColumns = [
-    { id: 'estado', label: 'Estado' },
-    { id: 'inventario', label: 'Inventario' },
-    { id: 'categoria', label: 'Categoría' },
-    { id: 'canales', label: 'Canales' },
-    { id: 'tipo', label: 'Tipo de producto' },
-    { id: 'proveedor', label: 'Proveedor' },
-    { id: 'creado', label: 'Creado' },
-    { id: 'actualizado', label: 'Actualizado' },
+    { id: 'status', label: 'Estado' },
+    { id: 'inventory', label: 'Inventario' },
+    { id: 'category', label: 'Categoría' },
+    { id: 'channels', label: 'Canales' },
+    { id: 'kind', label: 'Tipo de producto' },
+    { id: 'vendor', label: 'Proveedor' },
+    { id: 'created', label: 'Creado' },
+    { id: 'updated', label: 'Actualizado' },
   ] as const;
   private readonly hiddenListColumns = toSignal(this.route.queryParamMap.pipe(
+    map(normalizeProductFilterParams),
     map(params => new Set([
-      ...(params.get('ocultarColumnas') ?? '').split(','),
-      ...DEFAULT_HIDDEN_COLUMNS.filter(column => !params.getAll('mostrarColumnas').includes(column)),
+      ...(params.get('hideColumns') ?? '').split(','),
+      ...DEFAULT_HIDDEN_COLUMNS.filter(column => !params.getAll('showColumns').includes(column)),
     ])),
   ), { initialValue: new Set<string>() });
   private readonly listColumnOrder = toSignal(this.route.queryParamMap.pipe(
-    map(params => params.get('columnas')),
+    map(normalizeProductFilterParams), map(params => params.get('columns')),
   ), { initialValue: null });
   readonly orderedListColumns = computed(() => orderCatalogColumns(this.listColumns, this.listColumnOrder()));
   readonly listColumnControls = computed(() => this.orderedListColumns().map(column => ({
@@ -365,41 +362,41 @@ export class ProductsPage {
   readonly shownListColumns = computed(() => this.orderedListColumns().filter(column => this.listColumnVisible(column.id)));
   readonly kindFilter = computed(() => this.listState().kind);
   readonly kindOptions: Array<{ id: KindFilter; label: string }> = [
-    { id: 'todos', label: 'Todos los tipos' },
-    { id: 'productos', label: 'Físicos' },
-    { id: 'servicios', label: 'Servicios' },
-    { id: 'digitales', label: 'Digitales' },
+    { id: 'all', label: 'Todos los tipos' },
+    { id: 'products', label: 'Físicos' },
+    { id: 'services', label: 'Servicios' },
+    { id: 'digital', label: 'Digitales' },
   ];
-  readonly statusViews: Array<{ id: 'todos' | 'activo' | 'borrador' | 'archivado'; label: string }> = [
-    { id: 'todos', label: 'Todos' },
-    { id: 'activo', label: 'Activos' },
-    { id: 'borrador', label: 'Borradores' },
-    { id: 'archivado', label: 'Archivados' },
+  readonly statusViews: Array<{ id: 'all' | 'active' | 'draft' | 'archived'; label: string }> = [
+    { id: 'all', label: 'Todos' },
+    { id: 'active', label: 'Activos' },
+    { id: 'draft', label: 'Borradores' },
+    { id: 'archived', label: 'Archivados' },
   ];
   readonly currentStatusView = computed(() =>
     this.statusViews.find(view => view.id === this.listState().status) ?? this.statusViews[0],
   );
   readonly sortCriteria = [
-    { id: 'producto', label: 'Nombre del producto' },
-    { id: 'inventario', label: 'Inventario' },
-    { id: 'tipo', label: 'Tipo de producto' },
-    { id: 'proveedor', label: 'Proveedor' },
-    { id: 'creado', label: 'Creado' },
-    { id: 'actualizado', label: 'Actualizado' },
+    { id: 'product', label: 'Nombre del producto' },
+    { id: 'inventory', label: 'Inventario' },
+    { id: 'kind', label: 'Tipo de producto' },
+    { id: 'vendor', label: 'Proveedor' },
+    { id: 'created', label: 'Creado' },
+    { id: 'updated', label: 'Actualizado' },
   ] as const;
   readonly sortCriterion = computed(() => this.sortCriteria.find(item => this.columnSort(item.id)) ?? this.sortCriteria[4]);
   readonly sortDirections = computed(() => {
     const id = this.sortCriterion().id;
-    return id === 'creado' || id === 'actualizado' ? ['Más antiguos primero', 'Más recientes primero']
-      : id === 'inventario' ? ['Ascendente', 'Descendente'] : ['A–Z', 'Z–A'];
+    return id === 'created' || id === 'updated' ? ['Más antiguos primero', 'Más recientes primero']
+      : id === 'inventory' ? ['Ascendente', 'Descendente'] : ['A–Z', 'Z–A'];
   });
-  private readonly viewSnapshot = toSignal(this.route.queryParamMap.pipe(map(params => {
+  private readonly viewSnapshot = toSignal(this.route.queryParamMap.pipe(map(normalizeProductFilterParams), map(params => {
     const snapshot: ViewParams = {};
     for (const key of Object.keys(VIEW_DEFAULTS) as Array<keyof ViewParams>) {
       const values = params.getAll(key);
-      if (key !== 'pagina' && values.length) snapshot[key] = values.length === 1 ? values[0] : values;
+      if (key !== 'page' && values.length) snapshot[key] = values.length === 1 ? values[0] : values;
     }
-    return { id: params.get('vista'), params: snapshot };
+    return { id: params.get('view'), params: snapshot };
   })), { initialValue: { id: null, params: {} as ViewParams } });
   readonly savedViews = signal<SavedCatalogView[]>([]);
   readonly activeSavedView = computed(() => this.savedViews().find(view => view.id === this.viewSnapshot().id));
@@ -415,21 +412,21 @@ export class ProductsPage {
   readonly filterPanel = signal<FilterPanelId>('closed');
   private readonly filterSuggestionQuery = signal('');
   private readonly filterDimensions: Array<{ id: Exclude<FilterPanelId, 'closed' | 'dimensions'>; label: string }> = [
-    { id: 'proveedor', label: 'Proveedor' },
-    { id: 'etiqueta', label: 'Etiqueta' },
-    { id: 'estado', label: 'Estado' },
-    { id: 'categoria', label: 'Categoría' },
-    { id: 'tienda', label: 'Canal de ventas' },
-    { id: 'tipo', label: 'Tipo de producto' },
-    { id: 'coleccion', label: 'Colección' },
-    { id: 'marca', label: 'Marca' },
-    { id: 'inventario', label: 'Inventario' },
+    { id: 'vendor', label: 'Proveedor' },
+    { id: 'tag', label: 'Etiqueta' },
+    { id: 'status', label: 'Estado' },
+    { id: 'category', label: 'Categoría' },
+    { id: 'publication', label: 'Canal de ventas' },
+    { id: 'kind', label: 'Tipo de producto' },
+    { id: 'collection', label: 'Colección' },
+    { id: 'brand', label: 'Marca' },
+    { id: 'inventory', label: 'Inventario' },
   ];
   readonly kindCounts = computed((): Record<KindFilter, number> => {
     const list = this.products();
     const services = list.filter((product) => product.kind === 'SERVICE').length;
     const digital = list.filter((product) => product.kind === 'DIGITAL').length;
-    return { todos: list.length, productos: list.length - services - digital, servicios: services, digitales: digital };
+    return { all: list.length, products: list.length - services - digital, services: services, digital: digital };
   });
   readonly statusCounts = computed(() => {
     const list = this.products();
@@ -442,29 +439,29 @@ export class ProductsPage {
       else if (status === 'ARCHIVED') archived += 1;
       else draft += 1;
     }
-    return { todos: list.length, activo: active, borrador: draft, archivado: archived };
+    return { all: list.length, active: active, draft: draft, archived: archived };
   });
   readonly filteredProducts = computed(() => filterCatalog(this.products(), this.listState()));
   readonly activeListFilters = computed(() => {
     const state = this.listState();
     const filters: Array<{ key: string; label: string }> = [];
-    if (state.kind !== 'todos') {
+    if (state.kind !== 'all') {
       filters.push({
-        key: 'tipo',
+        key: 'kind',
         label: `Tipo es ${this.kindOptions.find((option) => option.id === state.kind)?.label ?? 'Tipo'}`,
       });
     }
     const inventory = catalogInventoryOptions.find(option => option.value === state.inventory);
-    if (inventory) filters.push({ key: 'inventario', label: `Inventario: ${inventory.label}` });
-    if (state.hideArchived && state.status !== 'archivado') filters.push({ key: 'ocultarArchivados', label: 'Sin archivados' });
-    if (state.publication !== 'todos') {
+    if (inventory) filters.push({ key: 'inventory', label: `Inventario: ${inventory.label}` });
+    if (state.hideArchived && state.status !== 'archived') filters.push({ key: 'hideArchived', label: 'Sin archivados' });
+    if (state.publication !== 'all') {
       const pubLabel =
-        state.publication === 'visibles' ? 'En tienda web'
+        state.publication === 'published' ? 'En tienda web'
         : state.publication === 'whatsapp' ? 'En WhatsApp'
         : state.publication === 'instagram' ? 'En Instagram'
-        : state.publication === 'sin-canales' ? 'Sin canales publicados'
+        : state.publication === 'no-channels' ? 'Sin canales publicados'
         : 'Ocultos en tienda';
-      filters.push({ key: 'tienda', label: `Canal es ${pubLabel}` });
+      filters.push({ key: 'publication', label: `Canal es ${pubLabel}` });
     }
     for (const facet of catalogFacetKeys) {
       const values = state.facets?.[facet] ?? [];
@@ -478,9 +475,9 @@ export class ProductsPage {
   readonly visibleFilterDimensions = computed(() => {
     const state = this.listState();
     return this.filterDimensions.filter((dimension) => {
-      if (dimension.id === 'tipo' && state.kind !== 'todos') return false;
-      if (dimension.id === 'inventario' && state.inventory && state.inventory !== 'todos') return false;
-      if (dimension.id === 'tienda' && state.publication !== 'todos') return false;
+      if (dimension.id === 'kind' && state.kind !== 'all') return false;
+      if (dimension.id === 'inventory' && state.inventory && state.inventory !== 'all') return false;
+      if (dimension.id === 'publication' && state.publication !== 'all') return false;
       return true;
     });
   });
@@ -496,16 +493,16 @@ export class ProductsPage {
   });
   readonly activeFacet = computed(() => catalogFacetKeys.find(facet => facet === this.filterPanel()));
   readonly facetOptions = computed(() => {
-    const options = { proveedor: new Map<string, string>(), etiqueta: new Map<string, string>(),
-      categoria: new Map<string, string>(), coleccion: new Map<string, string>(), marca: new Map<string, string>() };
+    const options = { vendor: new Map<string, string>(), tag: new Map<string, string>(),
+      category: new Map<string, string>(), collection: new Map<string, string>(), brand: new Map<string, string>() };
     for (const product of this.products()) {
-      for (const facet of ['proveedor', 'etiqueta', 'categoria', 'marca'] as const) {
+      for (const facet of ['vendor', 'tag', 'category', 'brand'] as const) {
         for (const value of catalogFacetValues(product, facet)) {
-          options[facet].set(value, facet === 'categoria' ? this.productCategoryLabel(product) : value);
+          options[facet].set(value, facet === 'category' ? this.productCategoryLabel(product) : value);
         }
       }
     }
-    for (const collection of this.collections()) options.coleccion.set(collection.id, collection.title);
+    for (const collection of this.collections()) options.collection.set(collection.id, collection.title);
     return options;
   });
   readonly filterPanelOptions = computed(() => {
@@ -515,33 +512,33 @@ export class ProductsPage {
     if (facet) return Array.from(this.facetOptions()[facet], ([value, label]) => ({
       value, label, selected: state.facets?.[facet]?.includes(value) ?? false,
     })).sort((a, b) => a.label.localeCompare(b.label, 'es'));
-    if (panel === 'estado') {
+    if (panel === 'status') {
       return this.statusViews.map(view => ({ value: view.id, label: view.label, selected: state.status === view.id }));
     }
-    if (panel === 'tipo') {
+    if (panel === 'kind') {
       return this.kindOptions
-        .filter((option) => option.id !== 'todos')
+        .filter((option) => option.id !== 'all')
         .map((option) => ({
           value: option.id,
           label: `${option.label} (${this.kindCounts()[option.id]})`,
           selected: state.kind === option.id,
         }));
     }
-    if (panel === 'inventario') {
+    if (panel === 'inventory') {
       return catalogInventoryOptions.map(option => ({ ...option, selected: state.inventory === option.value }));
     }
-    if (panel === 'tienda') {
+    if (panel === 'publication') {
       const options: Array<{ value: string; label: string; selected: boolean }> = [];
       if (this.storeActive()) {
         options.push(
-          { value: 'visibles', label: 'En tienda web', selected: state.publication === 'visibles' },
-          { value: 'ocultos', label: 'Ocultos en tienda', selected: state.publication === 'ocultos' },
+          { value: 'published', label: 'En tienda web', selected: state.publication === 'published' },
+          { value: 'unpublished', label: 'Ocultos en tienda', selected: state.publication === 'unpublished' },
         );
       }
       options.push(
         { value: 'whatsapp', label: 'En WhatsApp', selected: state.publication === 'whatsapp' },
         { value: 'instagram', label: 'En Instagram', selected: state.publication === 'instagram' },
-        { value: 'sin-canales', label: 'Sin canales publicados', selected: state.publication === 'sin-canales' },
+        { value: 'no-channels', label: 'Sin canales publicados', selected: state.publication === 'no-channels' },
       );
       return options;
     }
@@ -1140,7 +1137,11 @@ export class ProductsPage {
       const kind = value ? CREATE_KINDS.get(value) : undefined;
       if (kind && !this.editorOpen()) this.openCreate(kind);
     });
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.clearSelection());
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.clearSelection();
+      const migration = productFilterUrlMigration(params);
+      if (Object.keys(migration).length) void this.router.navigate([], { relativeTo: this.route, queryParams: migration, queryParamsHandling: 'merge', replaceUrl: true });
+    });
     void this.load();
     void this.loadCategories();
     void this.loadShippingPackages();
@@ -1354,7 +1355,7 @@ export class ProductsPage {
     this.contentPolicyOpen.set(false);
     this.contentPolicy.set(null);
     this.closeDescriptionSuggestion();
-    this.editorStoreUrl.set(null);
+    if (this.editingId() !== product.id) this.editorStoreUrl.set(null);
     if (this.storeActive()) {
       void this.loadEditorStoreUrl();
     }
@@ -1981,7 +1982,7 @@ export class ProductsPage {
     this.descriptionSuggestion.set('');
     this.descriptionGenerationError.set('');
     try {
-      const data = JSON.stringify({ producto: name.trim(), descripción: descriptionShort.trim(), detalles: instruction.trim(), tono: tone });
+      const data = JSON.stringify({ product: name.trim(), descripción: descriptionShort.trim(), detalles: instruction.trim(), tono: tone });
       const prompt = 'Redacta solo la descripción detallada de este producto en español, en dos párrafos breves y texto plano. Usa únicamente los datos aportados. No inventes atributos, precios, inventario ni garantías. Datos: ' + data;
       const reply = await this.injector.get(ConsoleAssistantApiService).reply(prompt, [], 'products');
       if (!reply.text.trim() || reply.status === 'Ago no está disponible temporalmente') throw new Error('Draft unavailable');
@@ -2651,7 +2652,7 @@ export class ProductsPage {
   }
 
   setKindFilter(filter: KindFilter): void {
-    this.setListFilter('tipo', filter === 'todos' ? '' : filter);
+    this.setListFilter('kind', filter === 'all' ? '' : filter);
   }
 
   openFilterPanel(panel: Exclude<FilterPanelId, 'closed'> = 'dimensions'): void {
@@ -2727,10 +2728,10 @@ export class ProductsPage {
       this.setListFilter(facet, next);
       return;
     }
-    if (panel === 'estado') this.setListFilter('estado', value);
-    if (panel === 'tipo') this.setListFilter('tipo', value);
-    else if (panel === 'inventario') this.setListFilter('inventario', value);
-    else if (panel === 'tienda') this.setListFilter('tienda', value);
+    if (panel === 'status') this.setListFilter('status', value);
+    if (panel === 'kind') this.setListFilter('kind', value);
+    else if (panel === 'inventory') this.setListFilter('inventory', value);
+    else if (panel === 'publication') this.setListFilter('publication', value);
     this.closeFilterPanel();
   }
 
@@ -2756,7 +2757,7 @@ export class ProductsPage {
   setListFilter(key: string, value: string | string[]): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { [key]: value === 'todos' || !value.length ? null : value, pagina: null },
+      queryParams: { [key]: value === 'all' || !value.length ? null : value, page: null },
       queryParamsHandling: 'merge',
       replaceUrl: key === 'q',
     });
@@ -2778,16 +2779,16 @@ export class ProductsPage {
 
   toggleColumnSort(column: string): void {
     const pair = COLUMN_SORTS[column as keyof typeof COLUMN_SORTS];
-    if (pair) this.setListFilter('orden', this.columnSort(column) === 'ascending' ? pair[1] : pair[0]);
+    if (pair) this.setListFilter('sort', this.columnSort(column) === 'ascending' ? pair[1] : pair[0]);
   }
 
   chooseSortCriterion(id: keyof typeof COLUMN_SORTS): void {
     if (this.sortCriterion().id === id) return;
-    this.setListFilter('orden', COLUMN_SORTS[id][id === 'creado' || id === 'actualizado' ? 1 : 0]);
+    this.setListFilter('sort', COLUMN_SORTS[id][id === 'created' || id === 'updated' ? 1 : 0]);
   }
 
   chooseSortDirection(index: number): void {
-    this.setListFilter('orden', COLUMN_SORTS[this.sortCriterion().id][index]);
+    this.setListFilter('sort', COLUMN_SORTS[this.sortCriterion().id][index]);
   }
 
   private viewStorageKey(): string | null {
@@ -2798,10 +2799,29 @@ export class ProductsPage {
   private restoreSavedViews(): void {
     try {
       const key = this.viewStorageKey();
-      if (key) this.savedViews.set(JSON.parse(localStorage.getItem(key) ?? '[]'));
+      if (key) {
+        const views = this.readSavedViews(key);
+        this.savedViews.set(views);
+        const migrated = JSON.stringify(views);
+        if (localStorage.getItem(key) !== migrated) {
+          try { localStorage.setItem(key, migrated); } catch { /* The normalized views remain available in memory. */ }
+        }
+      }
     } catch {
       this.savedViews.set([]);
     }
+  }
+
+  private readSavedViews(key: string): SavedCatalogView[] {
+    const views: SavedCatalogView[] = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return views.map(view => {
+      const params = normalizeProductFilterParams(convertToParamMap(view.params));
+      const entries = params.keys.map(name => {
+        const values = params.getAll(name);
+        return [name, values.length === 1 ? values[0] : values];
+      });
+      return { ...view, params: Object.fromEntries(entries) };
+    });
   }
 
   applySavedView(view: SavedCatalogView): void {
@@ -2832,7 +2852,7 @@ export class ProductsPage {
   private applyViewParams(params: ViewParams, id: string | null): void {
     this.closeFilterPanel();
     void this.router.navigate([], { relativeTo: this.route,
-      queryParams: { ...VIEW_DEFAULTS, ...params, vista: id }, queryParamsHandling: 'merge' });
+      queryParams: { ...VIEW_DEFAULTS, ...params, view: id }, queryParamsHandling: 'merge' });
   }
 
   saveCatalogView(name?: string): void {
@@ -2843,7 +2863,7 @@ export class ProductsPage {
     const key = this.viewStorageKey();
     try {
       if (!key) throw new Error('Missing tenant');
-      const stored: SavedCatalogView[] = JSON.parse(localStorage.getItem(key) ?? '[]');
+      const stored = this.readSavedViews(key);
       const next = stored.some(item => item.id === view.id)
         ? stored.map(item => item.id === view.id ? view : item) : [...stored, view];
       localStorage.setItem(key, JSON.stringify(next));
@@ -2862,7 +2882,7 @@ export class ProductsPage {
     if (columns === undefined) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { columnas: columns },
+      queryParams: { columns: columns },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -2874,14 +2894,14 @@ export class ProductsPage {
     const hidden = this.listColumns.filter(option => !DEFAULT_HIDDEN_COLUMNS.includes(option.id) && !visible.includes(option));
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { ocultarColumnas: hidden.map(option => option.id).join(',') || null, mostrarColumnas: shown.length ? shown : null },
+      queryParams: { hideColumns: hidden.map(option => option.id).join(',') || null, showColumns: shown.length ? shown : null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   }
 
   setListPage(page: number): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { pagina: page > 1 ? Math.min(page, this.totalPages()) : null }, queryParamsHandling: 'merge' });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { page: page > 1 ? Math.min(page, this.totalPages()) : null }, queryParamsHandling: 'merge' });
   }
 
   clearListFilters(): void {
@@ -2889,7 +2909,7 @@ export class ProductsPage {
     void this.router.navigate([], { relativeTo: this.route, queryParams: RESET_LIST_FILTERS, queryParamsHandling: 'merge' });
   }
 
-  showCatalogAttention(key: 'estado' | 'inventario' | 'tienda', value: string): void {
+  showCatalogAttention(key: 'status' | 'inventory' | 'publication', value: string): void {
     void this.router.navigate([], { relativeTo: this.route,
       queryParams: { ...RESET_LIST_FILTERS, [key]: value },
       queryParamsHandling: 'merge',
@@ -3622,9 +3642,9 @@ export class ProductsPage {
       : null;
   }
 
-  setStatusView(status: 'todos' | 'activo' | 'borrador' | 'archivado'): void {
+  setStatusView(status: 'all' | 'active' | 'draft' | 'archived'): void {
     void this.router.navigate([], { relativeTo: this.route,
-      queryParams: { estado: status === 'todos' ? null : status, vista: null, pagina: null }, queryParamsHandling: 'merge' });
+      queryParams: { status: status === 'all' ? null : status, view: null, page: null }, queryParamsHandling: 'merge' });
   }
 
   availabilityLabel(product: ProductDto): string {

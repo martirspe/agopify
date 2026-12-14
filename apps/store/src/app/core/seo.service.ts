@@ -41,7 +41,8 @@ export class SeoService {
     const description =
       input.description?.trim() || store?.seoDescription || store?.tagline || storeName;
     const url = this.absolute(input.path);
-    const image = input.image ?? store?.heroImageUrl ?? (store ? storeBrand(store).logo : null);
+    const homeImage = input.path === '/' && !input.noindex ? store?.seoImageUrl : null;
+    const image = homeImage ?? input.image ?? store?.heroImageUrl ?? (store ? storeBrand(store).logo : null);
     const imageUrl = image ? this.absolute(image) : null;
 
     this.title.setTitle(fullTitle);

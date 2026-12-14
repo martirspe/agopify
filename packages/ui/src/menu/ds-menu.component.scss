@@ -1,4 +1,5 @@
 @use 'dropdown-motion';
+@use 'dropdown-chevron';
 
 ds-menu.ds-menu-host,
 .ds-menu-host {
@@ -285,13 +286,17 @@ ds-menu.ds-menu-host[data-tone='navigation'][data-compact],
   border-radius: var(--ds-radius-pill);
 }
 
+.ds-dropdown-chevron,
 .ds-menu-field-chevron {
-  flex: none;
-  color: var(--ds-dropdown-chevron-color, var(--ds-color-text-primary));
-  transition: transform var(--ds-motion-fast);
+  @include dropdown-chevron.icon;
 }
 
-.ds-menu-trigger[aria-expanded='true'] .ds-menu-field-chevron { transform: rotate(180deg); }
+[aria-expanded='true'] > .ds-dropdown-chevron,
+.ds-menu-trigger[aria-expanded='true'] .ds-dropdown-chevron,
+details[open] > summary > .ds-dropdown-chevron,
+.ds-menu-trigger[aria-expanded='true'] .ds-menu-field-chevron {
+  @include dropdown-chevron.expanded;
+}
 
 .ds-menu-host[data-variant='button'] {
   --menu-trigger-radius: var(--ds-radius-md);

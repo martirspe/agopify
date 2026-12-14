@@ -23,7 +23,6 @@ import type { PayPlanDto } from './dto/plan-checkout.dto';
 import type { NormalizedWebhookEvent } from '../payments/payment-provider.port';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  AI_REPLIES_PER_CHAT,
   CHAT_PACKS,
   currentPeriodStart,
   findChatPack,
@@ -35,6 +34,7 @@ import {
   PLAN_CURRENCY,
   PLAN_NOTES,
   PLAN_TRIAL_DAYS,
+  planIncludesMarketing,
   PREPAY_OPTIONS,
   prepayTotalCents,
   resolvePlanState,
@@ -114,6 +114,7 @@ export class BillingService {
       usage,
       plans: PLAN_CATALOG.map((plan) => ({
         ...plan,
+        includesMarketing: planIncludesMarketing(plan.id),
         prepay: isPurchasable(plan)
           ? PREPAY_OPTIONS.map((option) => {
               const totalCents = prepayTotalCents(plan.priceCents, option);
@@ -125,10 +126,7 @@ export class BillingService {
             })
           : [],
       })),
-      chatPacks: CHAT_PACKS.map((pack) => ({
-        ...pack,
-        aiReplies: pack.chats * AI_REPLIES_PER_CHAT,
-      })),
+      chatPacks: CHAT_PACKS,
       chatPacksAvailable: state.status === 'ACTIVE',
       includedInAllPlans: INCLUDED_IN_ALL_PLANS,
       notes: PLAN_NOTES,
@@ -432,6 +430,8 @@ export class BillingService {
       this.logger.error(`Plan payment ${payment.id} has nothing to credit`);
       return { status: 'review' };
     }
+    const pack = chatPackSize ? findChatPack(chatPackSize) : undefined;
+    if (!planTier && !pack) return { status: 'review' };
 
     await this.prisma.$transaction(async (tx) => {
       const moved = await tx.payment.updateMany({
@@ -444,26 +444,29 @@ export class BillingService {
       });
       if (moved.count !== 1) return;
       const now = new Date();
-      if (!planTier) {
+      if (!planTier && pack) {
         // Chats count toward the month in which they were paid.
         await tx.chatPack.create({
           data: {
             tenantId: payment.tenantId,
             paymentId: payment.id,
-            chats: chatPackSize ?? 0,
+            chats: pack.chats,
+            aiReplies: pack.aiReplies,
             periodStart: currentPeriodStart(now),
           },
         });
         return;
       }
+      if (!planTier) return;
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: payment.tenantId } });
       const start = planPeriodStart(tenant, planTier, now);
+      const planExpiresAt = addPlanMonths(start, payment.planMonths ?? 1);
       await tx.tenant.update({
         where: { id: tenant.id },
         data: {
           planTier,
           planTrial: false,
-          planExpiresAt: addPlanMonths(start, payment.planMonths ?? 1),
+          planExpiresAt,
         },
       });
     });

@@ -126,7 +126,7 @@
           <p id="register-terms-error" class="auth-field__error">{{ message }}</p>
         }
       </div>
-      <ds-button type="submit" [block]="true" [disabled]="submitting() || requestCooldown() > 0">{{
+      <ds-button icon="send" type="submit" [block]="true" [disabled]="submitting() || requestCooldown() > 0">{{
         submitting()
           ? 'Enviando código…'
           : requestCooldown() > 0

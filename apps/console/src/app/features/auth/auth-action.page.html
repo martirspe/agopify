@@ -52,11 +52,11 @@
       </p>
       <div class="auth-status__actions">
         @if (mode === 'reset') {
-          <a dsLink routerLink="/auth/forgot-password" [queryParams]="loginQuery"
+          <a icon="mail" dsLink routerLink="/auth/forgot-password" [queryParams]="loginQuery"
             >Solicitar otro enlace</a
           >
         } @else {
-          <ds-button [block]="true" (click)="showVerificationCode()"
+          <ds-button icon="shieldCheck" [block]="true" (click)="showVerificationCode()"
             >Verificar con un código</ds-button
           >
         }
@@ -74,7 +74,7 @@
       @if (error(); as message) {
         <ng-container [dsNotify]="message" dsNotifyTone="error" />
         <div class="auth-status__actions">
-          <a dsLink routerLink="/auth/login" [queryParams]="loginQuery">Volver a iniciar sesión</a>
+          <a icon="arrowRight" dsLink routerLink="/auth/login" [queryParams]="loginQuery">Volver a iniciar sesión</a>
         </div>
       }
     </div>
@@ -101,7 +101,7 @@
             Si ya recibiste un enlace de verificación, puedes usarlo.
           </p>
         </div>
-        <ds-button
+        <ds-button icon="shieldCheck"
           [block]="true"
           [disabled]="busy() || !ready()"
           (click)="requestVerificationCode()"

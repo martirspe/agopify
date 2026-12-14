@@ -20,8 +20,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { EMPTY, catchError, distinctUntilChanged, filter, fromEvent, map, merge, startWith, switchMap, timer } from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { EMPTY, catchError, distinctUntilChanged, filter, fromEvent, map, merge, of, startWith, switchMap, timer } from 'rxjs';
+import { LiveApiService } from '../core/api/live-api.service';
 import { OrdersApiService } from '../core/api/orders-api.service';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { AccountApiService } from '../core/api/account-api.service';
@@ -62,7 +63,7 @@ type ConsoleNavGroup = {
   items: ConsoleNavItem[];
 };
 
-type SearchFilter = 'todos' | 'productos' | 'pedidos' | 'vendedor' | 'conexiones' | 'ajustes';
+type SearchFilter = 'all' | 'products' | 'orders' | 'seller' | 'connections' | 'settings';
 
 type PaletteAction = {
   id: string;
@@ -115,6 +116,18 @@ export class ConsoleShellLayout {
   private readonly router = inject(Router);
   private readonly orders = inject(OrdersApiService);
   private readonly document = inject(DOCUMENT);
+  private readonly live = inject(LiveApiService);
+  private readonly liveEnabled = computed(() => this.integrations.isActive('tiktok_live'));
+  private readonly hasActiveLiveSession = toSignal(toObservable(this.liveEnabled).pipe(
+    switchMap(enabled => enabled ? merge(
+      this.live.sessionChanges$,
+      merge(timer(60_000, 60_000), fromEvent(this.document, 'visibilitychange'))
+        .pipe(filter(() => this.document.visibilityState === 'visible')),
+    ).pipe(
+      startWith(null),
+      switchMap(() => this.live.activeSession().pipe(map(session => !!session.id), catchError(() => of(false)))),
+    ) : of(false)),
+  ), { initialValue: false });
   readonly newOrderCount = toSignal(merge(
     this.orders.orderChanges,
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
@@ -139,7 +152,7 @@ export class ConsoleShellLayout {
   /** User preference for condensed rail (Ctrl+B / toggle). */
   readonly navCollapsed = signal(false);
   readonly paletteQuery = signal('');
-  readonly paletteFilter = signal<SearchFilter>('todos');
+  readonly paletteFilter = signal<SearchFilter>('all');
   readonly paletteFiltersOpen = signal(false);
   readonly paletteIndex = signal(0);
   readonly paletteLoading = signal(false);
@@ -148,13 +161,13 @@ export class ConsoleShellLayout {
   private paletteProductsLoaded = false;
   readonly paletteRecent = signal<PaletteAction[]>([]);
   readonly searchFilters = [
-    { id: 'todos', label: 'Todo' }, { id: 'productos', label: 'Productos' },
-    { id: 'pedidos', label: 'Pedidos' },
-    { id: 'vendedor', label: 'Ago' }, { id: 'conexiones', label: 'Conexiones' },
-    { id: 'ajustes', label: 'Ajustes' },
+    { id: 'all', label: 'Todo' }, { id: 'products', label: 'Productos' },
+    { id: 'orders', label: 'Pedidos' },
+    { id: 'seller', label: 'Ago' }, { id: 'connections', label: 'Conexiones' },
+    { id: 'settings', label: 'Ajustes' },
   ] as const;
   readonly activeSearchFilter = computed(() =>
-    this.searchFilters.find(filter => filter.id === this.paletteFilter() && filter.id !== 'todos'),
+    this.searchFilters.find(filter => filter.id === this.paletteFilter() && filter.id !== 'all'),
   );
   /** Usage limits and expiry guidance for members without billing permissions. */
   readonly quotaWarning = signal<QuotaWarning | null>(null);
@@ -198,9 +211,11 @@ export class ConsoleShellLayout {
         { label: 'Colecciones', path: '/products/collections', icon: 'layers', parentPath: '/products' },
         { label: 'Inventario', path: '/inventory', icon: 'layers', parentPath: '/products' },
         { label: 'Mensajes', path: '/messages', icon: 'message' },
+        { label: 'Clientes', path: '/customers', icon: 'users' },
+        { label: 'Marketing', path: '/marketing', icon: 'megaphone', managerOnly: true },
         { label: 'Reservas', path: '/appointments', icon: 'calendar', managerOnly: true },
         { label: 'Descuentos', path: '/discounts', icon: 'ticketPercent', integration: 'store' },
-        { label: 'Métricas', path: '/metrics', icon: 'chartColumn' },
+        { label: 'Métricas', path: '/metrics', icon: 'chartLine' },
       ],
     },
     {
@@ -270,6 +285,9 @@ export class ConsoleShellLayout {
             this.isOperationalLinkVisible(item.path) &&
             (!item.integration || this.integrations.isActive(item.integration)),
         ),
+        ...(group.id === 'connect' && this.liveEnabled() && this.hasActiveLiveSession()
+          ? [{ label: 'TikTok LIVE · En vivo', path: '/channels/tiktok-live/active', icon: 'radio' as const }]
+          : []),
         ...this.activeIntegrations()
           .filter((integration) => {
             const section = integration.group === 'catalog' || integration.group === 'results'
@@ -284,7 +302,7 @@ export class ConsoleShellLayout {
               icon: integration.icon,
             };
             return integration.key === 'store'
-              ? [item, ...STORE_NAV_ITEMS.filter(link => link.section !== 'temas').map(link => ({ ...link, parentPath: item.path }))]
+              ? [item, ...STORE_NAV_ITEMS.filter(link => link.section === 'preferencias').map(link => ({ ...link, parentPath: item.path }))]
               : [item];
           }),
       ],
@@ -393,12 +411,14 @@ export class ConsoleShellLayout {
     const storeLocation = STORE_NAV_ITEMS.find(item => this.isContextActive(item));
     if (storeLocation) return { group: 'Tienda web', label: storeLocation.label };
     const path = this.currentUrl().split(/[?#]/)[0];
+    if (path.startsWith('/channels/tiktok-live')) return { group: 'Canales', label: 'TikTok LIVE' };
     const sellerSection = SELLER_SECTIONS.find(section => path === `/seller/${section.id}`);
     if (sellerSection) return { group: 'Ago', label: sellerSection.label };
     if (path === '/products/collections') return { group: 'Productos', label: 'Colecciones' };
     if (path === '/products/import') return { group: 'Productos', label: 'Importar catálogo' };
     if (path === '/orders/drafts' || path === '/orders/drafts/new') return { group: 'Pedidos', label: 'Borradores' };
     if (path === '/orders/abandoned') return { group: 'Pedidos', label: 'Pedidos abandonados' };
+    if (path.startsWith('/customers/')) return { group: 'Clientes', label: 'Ficha del cliente' };
     for (const group of [...this.navGroups(), ...this.baseNavGroups]) {
       for (const item of group.items) {
         if (path === item.path || path.startsWith(`${item.path}/`)) {
@@ -421,7 +441,10 @@ export class ConsoleShellLayout {
 
   isInSection(item: ConsoleNavItem): boolean {
     if (item.section) return this.isContextActive(item);
+    if (item.path === '/store') return this.isContextActive({ ...item, section: 'temas' });
     const path = this.currentUrl().split(/[?#]/)[0];
+    if (item.path === '/channels' && path === '/channels/tiktok-live/active' &&
+      this.liveEnabled() && this.hasActiveLiveSession()) return false;
     return path === item.path || path.startsWith(`${item.path}/`);
   }
 
@@ -556,7 +579,9 @@ export class ConsoleShellLayout {
       ...this.paletteActions.filter(
         (action) => !action.integration || this.integrations.isActive(action.integration),
       ),
-      ...this.activeIntegrations().map((integration) => ({
+      ...this.activeIntegrations().filter(integration => integration.sidebar !== false ||
+        !STORE_NAV_ITEMS.some(item => item.path === integration.path),
+      ).map((integration) => ({
         id: `integration-${integration.key}`,
         label: integration.name,
         hint: 'Integración activa',
@@ -574,7 +599,13 @@ export class ConsoleShellLayout {
     actions.push(...CONSOLE_CONTEXTS.flatMap(context => context.groups.flatMap(group => group.items
       .filter(item => !actions.some(action => action.path === item.path))
       .map(item => ({ id: `context-${item.label}`, label: item.label, hint: context.label, path: item.path, icon: item.icon })))));
-    actions.push(...STORE_NAV_ITEMS.map(item => ({ id: `context-${item.label}`, label: item.label, hint: 'Tienda web', path: item.path + (item.section && item.section !== 'temas' ? `?seccion=${item.section}` : ''), icon: item.icon })));
+    actions.push(...STORE_NAV_ITEMS.map(item => ({
+      id: `context-${item.label}`,
+      label: item.label,
+      hint: item.path === '/tracking' ? 'Tienda web · Píxel y Analytics' : 'Tienda web',
+      path: item.path + (item.section && item.section !== 'temas' ? `?seccion=${item.section}` : ''),
+      icon: item.icon,
+    })));
     return actions.filter(action =>
       this.isOperationalLinkVisible(action.path) &&
       normalizeSearch(q).split(/\s+/).every(token => normalizeSearch(action.label + ' ' + action.hint).includes(token)),
@@ -585,22 +616,22 @@ export class ConsoleShellLayout {
     const q = normalizeSearch(this.paletteQuery());
     const sections = this.filteredPalette().filter(action => {
       switch (filter) {
-        case 'todos': return true;
-        case 'productos': return ['/products', '/products/import', '/inventory', '/discounts'].includes(action.path);
-        case 'pedidos': return ['/orders', '/shipping'].includes(action.path);
-        case 'vendedor': return action.path.startsWith('/seller') || action.path === '/knowledge';
-        case 'conexiones': return action.id.startsWith('integration-') || ['/channels', '/payments', '/integrations', '/tiktok-live'].includes(action.path);
-        case 'ajustes': return action.id.startsWith('context-') || ['/profile', '/help', '/plans', '/billing'].includes(action.path);
+        case 'all': return true;
+        case 'products': return ['/products', '/products/import', '/inventory', '/discounts'].includes(action.path);
+        case 'orders': return ['/orders', '/shipping'].includes(action.path);
+        case 'seller': return action.path.startsWith('/seller') || action.path === '/knowledge';
+        case 'connections': return action.id.startsWith('integration-') || ['/channels', '/payments', '/integrations'].includes(action.path);
+        case 'settings': return action.id.startsWith('context-') || ['/profile', '/help', '/plans', '/billing'].includes(action.path);
       }
     });
     const unique = [...new Map(sections.map(action => [action.path, action])).values()];
-    if (!q && filter === 'todos') return this.paletteRecent().filter(action => this.isOperationalLinkVisible(action.path)).slice(0, 7);
-    const products: PaletteAction[] = (filter === 'todos' || filter === 'productos') && (q || filter === 'productos') ? this.paletteProducts().filter(product => q.split(/\s+/).every(token => normalizeSearch(product.name + ' ' + (product.sku ?? '') + ' ' + (product.brand ?? '') + ' ' + (product.variants ?? []).map(variant => variant.sku ?? '').join(' ')).includes(token))).slice(0, 12).map(product => ({ id: `product-${product.id}`, label: product.name, hint: `Producto${product.sku ? ' · ' + product.sku : ''} · Ver en el catálogo`, path: '/products?q=' + encodeURIComponent(product.name), icon: 'package' })) : [];
+    if (!q && filter === 'all') return this.paletteRecent().filter(action => this.isOperationalLinkVisible(action.path)).slice(0, 7);
+    const products: PaletteAction[] = (filter === 'all' || filter === 'products') && (q || filter === 'products') ? this.paletteProducts().filter(product => q.split(/\s+/).every(token => normalizeSearch(product.name + ' ' + (product.sku ?? '') + ' ' + (product.brand ?? '') + ' ' + (product.variants ?? []).map(variant => variant.sku ?? '').join(' ')).includes(token))).slice(0, 12).map(product => ({ id: `product-${product.id}`, label: product.name, hint: `Producto${product.sku ? ' · ' + product.sku : ''} · Ver en el catálogo`, path: '/products?q=' + encodeURIComponent(product.name), icon: 'package' })) : [];
     return [...products, ...unique.slice(0, 15)];
   });
   readonly searchShowsCatalog = computed(() =>
-    this.paletteFilter() === 'productos' ||
-    (this.paletteFilter() === 'todos' && !!this.paletteQuery().trim()),
+    this.paletteFilter() === 'products' ||
+    (this.paletteFilter() === 'all' && !!this.paletteQuery().trim()),
   );
   readonly activeSearchIndex = computed(() => Math.min(this.paletteIndex(), this.searchResults().length - 1));
   readonly selectedSearchResult = computed(() => this.searchResults()[this.activeSearchIndex()]);
@@ -778,7 +809,7 @@ export class ConsoleShellLayout {
   openPalette(): void {
     this.paletteOpen.set(true);
     this.paletteQuery.set('');
-    this.paletteFilter.set('todos');
+    this.paletteFilter.set('all');
     this.paletteIndex.set(0);
     this.paletteFiltersOpen.set(false);
     this.paletteError.set(false);

@@ -209,6 +209,7 @@ model User {
 model Tenant {
   /// Administrative service suspension; does not alter the paid period.
   suspendedAt DateTime?
+  marketingPaused Boolean @default(true)
   manualPaymentMethods Json?
   /// Offer type prioritized by the business in the setup guide.
   onboardingOfferKind ProductKind?
@@ -234,6 +235,12 @@ model Tenant {
   products           Product[]
   collections        Collection[]
   conversations      Conversation[]
+  customerIdentityLinks CustomerIdentityLink[]
+  marketingConsentEvents MarketingConsentEvent[]
+  marketingControlChanges MarketingControlChange[]
+  marketingTemplateCatalogs MarketingTemplateCatalog[]
+  marketingTemplateDrafts MarketingTemplateDraft[]
+  manualCustomers ManualCustomer[]
   salesOpportunities SalesOpportunity[]
   leadScoreEvents    LeadScoreEvent[]
   salesScoringPolicy SalesScoringPolicy?
@@ -376,6 +383,7 @@ model ChatPack {
   tenantId    String
   paymentId   String   @unique
   chats       Int
+  aiReplies   Int
   /// First day (00:00 UTC) of the calendar month the chats count toward.
   periodStart DateTime
   createdAt   DateTime @default(now())
@@ -535,6 +543,7 @@ model Storefront {
   contactEmail   String?
   seoTitle       String?
   seoDescription String?
+  seoImageUrl    String?
   publishedAt    DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -623,6 +632,7 @@ model Membership {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedConversations Conversation[]
 
   @@unique([tenantId, userId])
   @@index([userId])
@@ -785,6 +795,7 @@ model Channel {
   externalId     String?
   displayName    String?
   metadata       Json?
+  marketingPaused Boolean @default(true)
   lastActiveAt   DateTime?
   /// Sales agent that answers this channel; null falls back to the tenant's primary agent.
   salesAgentId   String?
@@ -795,6 +806,7 @@ model Channel {
   salesAgent    SalesAgent?    @relation(fields: [salesAgentId], references: [id], onDelete: SetNull)
   conversations Conversation[]
   appointmentSlots AppointmentSlot[]
+  whatsappDeliveryReceipts WhatsAppDeliveryReceipt[]
 
   @@unique([tenantId, type, externalId])
   @@index([tenantId, type])
@@ -1022,6 +1034,9 @@ model ProductComponent {
 }
 
 model Conversation {
+  assigneeMembershipId String?
+  assignee Membership? @relation(fields: [assigneeMembershipId], references: [id], onDelete: SetNull)
+  @@index([tenantId, assigneeMembershipId])
   id               String             @id @default(cuid())
   tenantId         String
   channelId        String
@@ -1046,7 +1061,10 @@ model Conversation {
   salesTurns SalesEngineTurn[]
   opportunity SalesOpportunity?
   paymentReminders PaymentReminder[]
+  whatsappIdentityLinks CustomerIdentityLink[] @relation("IdentityWhatsApp")
+  instagramIdentityLinks CustomerIdentityLink[] @relation("IdentityInstagram")
   leadScoreEvents LeadScoreEvent[]
+  preferenceChanges CustomerPreferenceChange[]
   appointmentOffers AppointmentOffer[]
   bookedAppointments AppointmentSlot[]
 
@@ -1054,6 +1072,134 @@ model Conversation {
   @@index([tenantId, status])
   @@index([tenantId, markedUnattended])
   @@index([channelId])
+}
+
+enum MarketingConsentStatus {
+  GRANTED
+  REVOKED
+}
+
+enum MarketingConsentSource {
+  WHATSAPP_INBOUND
+  OPERATOR
+}
+
+model MarketingConsentEvent {
+  id String @id @default(cuid())
+  tenantId String
+  recipientKey String
+  channel ChannelType
+  purpose String
+  status MarketingConsentStatus
+  source MarketingConsentSource
+  version Int
+  conversationId String?
+  messageId String?
+  messageKey String?
+  actorId String?
+  evidenceErasedAt DateTime?
+  occurredAt DateTime
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, messageId])
+  @@unique([tenantId, messageKey])
+  @@index([tenantId, recipientKey, channel, purpose, occurredAt(sort: Desc), status(sort: Desc)], map: "MarketingConsentEvent_recipient_timeline_idx")
+}
+
+enum MarketingTemplateCategory {
+  MARKETING
+  UTILITY
+  AUTHENTICATION
+}
+
+model MarketingTemplateDraft {
+  id String @id @default(cuid())
+  tenantId String
+  name String
+  language String
+  requestedCategory MarketingTemplateCategory
+  body String
+  header String?
+  footer String?
+  buttons Json @default("[]")
+  variableExamples Json @default("[]")
+  variableBindings Json @default("[]")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name, language])
+  @@index([tenantId, updatedAt, id])
+}
+
+model MarketingTemplateCatalog {
+  tenantId String
+  wabaId String
+  templates Json
+  syncStartedAt DateTime @db.Timestamp(6)
+  syncedAt DateTime
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, wabaId])
+}
+
+model MarketingControlChange {
+  id String @id @default(cuid())
+  tenantId String
+  channelId String?
+  actorId String
+  paused Boolean
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+}
+
+model CustomerPreferenceChange {
+  id String @id @default(cuid())
+  tenantId String
+  conversationId String
+  actorId String
+  action String
+  createdAt DateTime @default(now())
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, conversationId, createdAt])
+}
+
+model ManualCustomer {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  phone     String?
+  email     String?
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+}
+
+model CustomerIdentityLink {
+  id String @id @default(cuid())
+  tenantId String
+  whatsappId String
+  instagramId String
+  codeHash String
+  sharePreferences Boolean @default(false)
+  createdBy String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  whatsappConfirmedAt DateTime?
+  instagramConfirmedAt DateTime?
+  revokedAt DateTime?
+  revokedBy String?
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  whatsapp Conversation @relation("IdentityWhatsApp", fields: [whatsappId], references: [id], onDelete: Cascade)
+  instagram Conversation @relation("IdentityInstagram", fields: [instagramId], references: [id], onDelete: Cascade)
+  @@unique([tenantId, codeHash])
+  @@index([tenantId, whatsappId])
+  @@index([tenantId, instagramId])
 }
 
 model SalesOpportunity {
@@ -1348,6 +1494,17 @@ enum PaymentReminderStatus {
   EXPIRED
 }
 
+model WhatsAppDeliveryReceipt {
+  channelId String
+  externalId String
+  rank Int
+  receivedAt DateTime @default(now())
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, externalId])
+  @@index([receivedAt])
+}
+
 model PaymentReminder {
   id String @id @default(cuid())
   tenantId String
@@ -1360,6 +1517,7 @@ model PaymentReminder {
   scheduledAt DateTime
   status PaymentReminderStatus @default(SCHEDULED)
   reason String?
+  externalMessageId String?
   policyVersion Int @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

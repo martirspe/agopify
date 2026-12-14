@@ -21,8 +21,21 @@ function setup(type: ChannelType = 'WHATSAPP') {
   const meta = { listMessageTemplates: jest.fn().mockResolvedValue({ ok: true, templates: [approved] }),
     sendTemplateMessage: jest.fn().mockResolvedValue({ ok: true, messageId: 'wamid-fixture' }) };
   const events = { publish: jest.fn() };
-  const service = new ConversationsService(prisma as never, {} as never, meta as never, {} as never,
-    {} as never, {} as never, events as never, {} as never, {} as never, { recordIntervention: jest.fn() } as never);
+  const service = new ConversationsService(
+    prisma as never,
+    {} as never,
+    meta as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    events as never,
+    {} as never,
+    {} as never,
+    { recordIntervention: jest.fn() } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
   return { service, prisma, meta, conversation };
 }
 

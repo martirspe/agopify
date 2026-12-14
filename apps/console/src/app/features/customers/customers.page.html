@@ -1,0 +1,269 @@
+<section class="catalog tw:grid tw:w-full tw:min-w-0">
+  <ds-page-header title="Clientes" icon="users">
+    <div dsPageActions>
+      <ds-menu variant="icon" label="Más acciones" menuId="customers-header-more" class="console-header-action-icon-mobile">
+        <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+        <button type="button" role="menuitem" [disabled]="loading() || !result()?.items?.length" (click)="exportPage()">
+          <ds-icon name="fileText" [size]="1" /> Exportar página
+        </button>
+        <button type="button" role="menuitem" [disabled]="loading()" (click)="retry()">
+          <ds-icon name="rotateCcw" [size]="1" /> Actualizar listado
+        </button>
+      </ds-menu>
+      <ds-button icon="plus" type="button" (click)="openCreate()">Agregar cliente</ds-button>
+    </div>
+  </ds-page-header>
+  @if (createOpen()) {
+    <dialog dsModal class="ds-dialog-surface ds-dialog-surface--native ds-dialog-surface--padded tw:w-[calc(100%_-_2rem)] tw:max-w-md"
+      aria-labelledby="create-customer-title" (dsModalClose)="closeCreate()">
+      <form [formGroup]="createForm" (ngSubmit)="createCustomer()" [attr.aria-busy]="creating()" class="tw:grid tw:gap-4">
+        <header class="tw:flex tw:items-center tw:justify-between tw:gap-3">
+          <h2 id="create-customer-title" class="tw:m-0 tw:text-section tw:font-semibold">Agregar cliente</h2>
+          <button type="button" class="console-window-control" aria-label="Cerrar" [disabled]="creating()" (click)="closeCreate()">
+            <ds-icon name="x" [size]="1" aria-hidden="true" />
+          </button>
+        </header>
+        <fieldset class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0" [disabled]="creating()">
+          <label class="tw:grid tw:gap-1">Nombre
+            <input class="tw:console-field" formControlName="name" autocomplete="name" maxlength="120" required autofocus
+              [attr.aria-invalid]="createForm.controls.name.touched && createForm.controls.name.invalid"
+              [attr.aria-describedby]="createForm.controls.name.touched && createForm.controls.name.invalid ? 'customer-name-error' : null" />
+            @if (createForm.controls.name.touched && createForm.controls.name.invalid) {
+              <span id="customer-name-error" class="tw:text-caption tw:text-danger-text">Ingresa el nombre del cliente.</span>
+            }
+          </label>
+          <label class="tw:grid tw:gap-1"><span>Teléfono <span class="tw:text-muted">Opcional</span></span>
+            <input class="tw:console-field" type="tel" formControlName="phone" autocomplete="tel" maxlength="30"
+              [attr.aria-invalid]="createForm.controls.phone.touched && createForm.controls.phone.invalid"
+              [attr.aria-describedby]="createForm.controls.phone.touched && createForm.controls.phone.invalid ? 'customer-phone-error' : null" />
+            @if (createForm.controls.phone.touched && createForm.controls.phone.invalid) {
+              <span id="customer-phone-error" class="tw:text-caption tw:text-danger-text">Revisa el formato del teléfono.</span>
+            }
+          </label>
+          <label class="tw:grid tw:gap-1"><span>Correo electrónico <span class="tw:text-muted">Opcional</span></span>
+            <input class="tw:console-field" type="email" formControlName="email" autocomplete="email" maxlength="254"
+              [attr.aria-invalid]="createForm.controls.email.touched && createForm.controls.email.invalid"
+              [attr.aria-describedby]="createForm.controls.email.touched && createForm.controls.email.invalid ? 'customer-email-error' : null" />
+            @if (createForm.controls.email.touched && createForm.controls.email.invalid) {
+              <span id="customer-email-error" class="tw:text-caption tw:text-danger-text">Ingresa un correo electrónico válido.</span>
+            }
+          </label>
+        </fieldset>
+        @if (createError()) {
+          <p class="tw:feedback tw:feedback-danger tw:m-0" role="alert">No pudimos guardar el cliente. Inténtalo de nuevo.</p>
+        }
+        <div class="ds-dialog-actions">
+          <ds-button type="button" variant="ghost" [disabled]="creating()" (click)="closeCreate()">Cancelar</ds-button>
+          <ds-button icon="check" type="submit" [disabled]="creating()">{{ creating() ? 'Guardando…' : 'Guardar cliente' }}</ds-button>
+        </div>
+      </form>
+    </dialog>
+  }
+  <div class="console-catalog-list-body tw:grid tw:min-w-0 tw:gap-5">
+    <div dsCatalogIndex class="catalog-index-layout">
+      <div dsCatalogIndexToolbar class="catalog-index-filters catalog-index-filters--compact" role="search" aria-label="Buscar y filtrar clientes">
+        <div dsCatalogIndexControls>
+          <ds-menu #segmentMenu label="Segmentos de clientes" menuId="customers-segments" class="console-filter-menu tw:min-w-0 tw:max-w-28 tw:sm:max-w-none" (focusin)="filtersOpen.set(false)" (click)="filtersOpen.set(false)">
+            <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">
+              <span class="tw:min-w-0 tw:truncate" [attr.title]="segment().label">{{ segment().label }}</span>
+              <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
+            </span>
+            @for (option of segmentOptions(); track option.value) {
+              <button type="button" role="menuitem" [attr.aria-current]="option.selected ? 'true' : null"
+                (click)="chooseSegment(option.value)">{{ option.label }}</button>
+            }
+          </ds-menu>
+          <ds-catalog-filter-search #catalogSearch queryId="customers-query" panelId="customers-filters" searchLabel="Buscar clientes"
+            panelLabel="Segmentos y canales" [query]="query()" [chips]="chips()" [expanded]="filtersOpen()"
+            [groupsExpanded]="filtersOpen()" [options]="options()" [clearable]="!!query() || !!chips().length"
+            (focusout)="closeSearchOnBlur($event)" (queryFocus)="segmentMenu.close(false); viewMenu.close(false); filtersOpen.set(true)"
+            (queryClick)="filtersOpen.set(true)" (queryChange)="search($event)"
+            (filterKeydown)="filterKeydown($event, catalogSearch.inputElement)"
+            (chooseFilter)="catalogSearch.inputElement.focus(); chooseFilter($event)"
+            (removeFilter)="catalogSearch.inputElement.focus(); removeFilter($event)"
+            (addFilter)="catalogSearch.inputElement.focus(); filtersOpen.set(true)"
+            (clearQuery)="catalogSearch.inputElement.focus(); search('')"
+            (clearFilters)="catalogSearch.inputElement.focus(); clearFilters()" />
+          <ds-menu #viewMenu class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas"
+            menuId="customers-index-view" mode="panel" align="end" [focusOnPointerOpen]="false"
+            (focusin)="filtersOpen.set(false)" (click)="filtersOpen.set(false)">
+            <span dsMenuTrigger class="console-catalog-filter-trigger"><ds-icon name="columns" [size]="1" /></span>
+            <div class="console-catalog-view">
+              <div class="console-catalog-view__sort">
+                <span class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">
+                  <ds-icon name="arrowDownUp" [size]="0.95" aria-hidden="true" /> Ordenar por
+                </span>
+                <ds-menu mode="panel" variant="button" align="end" label="Ordenar por"
+                  menuId="customers-sort-choices" class="console-catalog-view__select" [focusOnPointerOpen]="false">
+                  <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">
+                    <span class="tw:min-w-0 tw:truncate">{{ sortLabel() }}</span>
+                    <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
+                  </span>
+                  <div class="products-sort-group" role="group" aria-label="Criterio">
+                    @for (criterion of sortCriteria; track criterion.id) {
+                      <button type="button" class="products-sort-choice" [attr.aria-pressed]="sort() === criterion.id"
+                        (click)="setSort(criterion.id, criterion.id === 'name' ? 'asc' : 'desc')">
+                        <ds-icon name="check" [size]="0.8" [attr.data-selected]="sort() === criterion.id ? '' : null" />{{ criterion.label }}
+                      </button>
+                    }
+                  </div>
+                  <div class="products-sort-group ds-menu-separator" role="group" aria-label="Dirección">
+                    <button type="button" class="products-sort-choice" [attr.aria-pressed]="direction() === 'asc'" (click)="setSort(sort(), 'asc')">
+                      <ds-icon name="check" [size]="0.8" [attr.data-selected]="direction() === 'asc' ? '' : null" /> Ascendente
+                    </button>
+                    <button type="button" class="products-sort-choice" [attr.aria-pressed]="direction() === 'desc'" (click)="setSort(sort(), 'desc')">
+                      <ds-icon name="check" [size]="0.8" [attr.data-selected]="direction() === 'desc' ? '' : null" /> Descendente
+                    </button>
+                  </div>
+                </ds-menu>
+              </div>
+              <app-catalog-column-controls idPrefix="customers" [columns]="columnControls()"
+                (columnMove)="moveColumn($event)" (columnToggle)="toggleColumn($event)" />
+              @if (viewChanged()) {
+                <div class="console-catalog-view__footer">
+                  <ds-button type="button" variant="ghost" (click)="resetView()">Restablecer vista</ds-button>
+                </div>
+              }
+            </div>
+          </ds-menu>
+        </div>
+      </div>
+      <div class="tw:flow-root tw:min-w-0" [attr.aria-busy]="loading()">
+        @if (loading() && !result()) {
+          <p class="tw:m-0 tw:p-4 tw:text-muted" role="status">Cargando clientes…</p>
+        } @else if (failed()) {
+          <ds-empty-state icon="users" title="No pudimos cargar los clientes" body="Revisa tu conexión e inténtalo de nuevo.">
+            <ds-button icon="rotateCcw" variant="secondary" (click)="retry()">Reintentar</ds-button>
+          </ds-empty-state>
+        } @else if (result(); as page) {
+          @if (rows().length || selection().size) {
+            <div class="tw:console-table-scroll" tabindex="0" role="region" aria-label="Tabla de clientes">
+              <table class="tw:console-table console-catalog-table">
+                <caption class="tw:sr-only">Clientes y actividad de compra</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="console-catalog-table__selection">
+                      <label dsCatalogIndexSelector class="tw:justify-items-center">
+                        <input #selectPage type="checkbox" data-index-selection aria-label="Seleccionar clientes visibles"
+                          [disabled]="loading() || !rows().length"
+                          [checked]="!!rows().length && visibleSelectedCount() === rows().length"
+                          [indeterminate]="visibleSelectedCount() > 0 && visibleSelectedCount() < rows().length"
+                          (change)="selectCustomers(rows(), selectPage.checked)" />
+                      </label>
+                    </th>
+                    @if (selection().size) {
+                      <th scope="colgroup" [attr.colspan]="visibleColumns().length + 1" class="tw:p-0!">
+                        <div class="console-catalog-selection-bar tw:console-index-bulk-actions" role="group" aria-label="Acciones masivas de clientes">
+                          <span class="tw:min-w-0 tw:truncate tw:text-caption tw:font-medium tw:tabular-nums" role="status">
+                            {{ selection().size }} {{ selection().size === 1 ? 'seleccionado' : 'seleccionados' }}
+                          </span>
+                          <ds-button class="tw:hidden tw:sm:block" type="button" variant="ghost" (click)="exportSelection()">Exportar selección</ds-button>
+                          <ds-menu variant="icon" label="Acciones de la selección" menuId="customers-selection-actions">
+                            <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" aria-hidden="true" />
+                            <button type="button" role="menuitem" (click)="exportSelection()"><ds-icon name="fileText" [size]="0.875" /> Exportar selección</button>
+                            <button type="button" role="menuitem" (click)="clearSelection()"><ds-icon name="x" [size]="0.875" /> Quitar selección</button>
+                          </ds-menu>
+                          <ds-button class="console-catalog-selection-clear tw:hidden tw:sm:block" type="button" variant="ghost" (click)="clearSelection()">Quitar selección</ds-button>
+                          <ds-checkbox variant="inline" class="console-catalog-selection-scope">
+                            <input #selectionScope type="checkbox" role="switch" [checked]="showOnlySelected()"
+                              (change)="showOnlySelected.set(selectionScope.checked)" />
+                            Solo selección
+                          </ds-checkbox>
+                        </div>
+                      </th>
+                    } @else {
+                    <th scope="col" [attr.aria-sort]="columnSort('name')">
+                      <ng-container [ngTemplateOutlet]="sortHeader" [ngTemplateOutletContext]="{ $implicit: 'name', label: 'Cliente' }" />
+                    </th>
+                    @for (column of visibleColumns(); track column.id) {
+                      <th scope="col" [class.tw:console-index-number]="column.id === 'orders' || column.id === 'total'" [attr.aria-sort]="columnSort(column.id)">
+                        @if (column.id === 'activity' || column.id === 'orders') {
+                          <ng-container [ngTemplateOutlet]="sortHeader" [ngTemplateOutletContext]="{ $implicit: column.id, label: column.label }" />
+                        } @else { {{ column.label }} }
+                      </th>
+                    }
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (customer of rows(); track customer.key) {
+                    <tr [attr.data-index-selected]="selection().has(customer.key) ? '' : null">
+                      <td class="console-catalog-table__selection">
+                        <label dsCatalogIndexSelector class="tw:justify-items-center">
+                          <input #selectRow type="checkbox" data-index-selection
+                            [attr.aria-label]="'Seleccionar ' + (customer.name || 'cliente sin nombre')"
+                            [checked]="selection().has(customer.key)" [disabled]="loading()"
+                            (change)="selectCustomers([customer], selectRow.checked)" />
+                        </label>
+                      </td>
+                      <th scope="row">
+                        <a [routerLink]="['/customers', customer.key]" class="tw:flex tw:min-w-36 tw:items-center tw:gap-2 tw:rounded-md tw:text-foreground tw:hover:underline">
+                          <span class="console-catalog-thumb tw:grid tw:shrink-0 tw:place-items-center tw:rounded-sm tw:border tw:border-solid tw:border-border tw:bg-canvas tw:text-muted">
+                            <ds-icon name="user" [size]="1" aria-hidden="true" />
+                          </span>
+                          <span class="tw:grid tw:gap-0.5 tw:wrap-anywhere">
+                            <span class="tw:font-semibold">{{ customer.name || 'Cliente sin nombre' }}</span>
+                            @if (customer.phones[0] || customer.emails[0]; as contact) {
+                              <span class="tw:text-caption tw:font-normal tw:text-muted">{{ contact }}</span>
+                            }
+                          </span>
+                        </a>
+                      </th>
+                      @for (column of visibleColumns(); track column.id) {
+                        @switch (column.id) {
+                        @case ('channels') { <td>
+                        <div class="tw:flex tw:flex-wrap tw:gap-1">
+                          @for (channel of customer.channels; track channel) {
+                            <span class="tw:console-filter-chip tw:whitespace-nowrap">{{ channelLabels[channel] ?? channel }}</span>
+                          }
+                        </div>
+                      </td> }
+                      @case ('activity') { <td class="tw:whitespace-nowrap">{{ customer.lastActivityAt | date:'dd/MM/yyyy' }}</td> }
+                      @case ('orders') { <td class="tw:console-index-number">{{ customer.orderCount }}</td> }
+                      @case ('total') { <td class="tw:console-index-number tw:whitespace-nowrap">
+                        @for (total of customer.totals; track total.currency) {
+                          <div>{{ formatMoney(total.totalCents, total.currency) }}</div>
+                        } @empty { <span class="tw:text-muted">—</span> }
+                      </td> }
+                        }
+                      }
+                    </tr>
+                  } @empty {
+                    <tr><td [attr.colspan]="visibleColumns().length + 2"><p class="tw:m-0 tw:p-3 tw:text-muted">Ningún cliente coincide con los filtros actuales.</p></td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (!showOnlySelected()) {
+            <nav class="tw:console-index-pagination console-catalog-pagination tw:border-t-0" aria-label="Paginación de clientes">
+              <span role="status">{{ page.total }} {{ page.total === 1 ? 'cliente' : 'clientes' }}</span>
+              @if (lastPage() > 1) {
+                <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                  <ds-button class="console-cta-icon" variant="secondary" label="Página anterior" [disabled]="page.page <= 1 || loading()" (click)="changePage(page.page - 1)"><ds-icon name="chevronLeft" [size]="0.9" /></ds-button>
+                  <span>Página {{ page.page }} de {{ lastPage() }}</span>
+                  <ds-button class="console-cta-icon" variant="secondary" label="Página siguiente" [disabled]="page.page >= lastPage() || loading()" (click)="changePage(page.page + 1)"><ds-icon name="chevronRight" [size]="0.9" /></ds-button>
+                </div>
+              }
+            </nav>
+            }
+          } @else if (query() || chips().length) {
+            <ds-empty-state icon="search" title="No hay clientes que coincidan" body="Prueba otro término de búsqueda o segmento.">
+              <ds-button icon="x" variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button>
+            </ds-empty-state>
+          } @else {
+            <ds-empty-state icon="users" title="Aún no hay clientes" body="Agrega un cliente o consulta los contactos que lleguen por conversaciones y pedidos.">
+              <ds-button icon="plus" type="button" (click)="openCreate()">Agregar cliente</ds-button>
+            </ds-empty-state>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<ng-template #sortHeader let-column let-label="label">
+  <button type="button" class="console-catalog-table__sort tw:inline-flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
+    [attr.aria-label]="'Ordenar por ' + label" (click)="sortBy(column)">
+    {{ label }} <ds-icon [name]="columnSort(column) === 'ascending' ? 'chevronUp' : columnSort(column) === 'descending' ? 'chevronDown' : 'arrowDownUp'" [size]="0.75" aria-hidden="true" />
+  </button>
+</ng-template>

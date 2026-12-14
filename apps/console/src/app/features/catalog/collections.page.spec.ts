@@ -31,7 +31,7 @@ it('applies, clears and restores search filters in the collections index', async
   published.click();
   await harness.fixture.whenStable();
   harness.detectChanges();
-  expect(router.parseUrl(router.url).queryParams).toEqual({ q: 'Verano', estado: 'published' });
+  expect(router.parseUrl(router.url).queryParams).toEqual({ q: 'Verano', status: 'published' });
 
   root.querySelector<HTMLButtonElement>('ds-catalog-filter-chips button[aria-label^="Quitar filtro"]')!.click();
   await harness.fixture.whenStable();
@@ -72,7 +72,7 @@ it('reorders the collections heading and cells with the shared column grip', asy
   await harness.fixture.whenStable();
   harness.detectChanges();
 
-  expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['columnas']).toBe('imagen,productos,canales,condiciones');
+  expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['columns']).toBe('image,products,channels,conditions');
   const heading = Array.from(root.querySelectorAll('table thead th'), cell => cell.textContent.trim()).filter(Boolean);
   expect(heading).toEqual(['Imagen', 'Título', 'Productos', 'Canales de venta', 'Condiciones']);
   const entry = root.querySelector('table tbody tr')!;

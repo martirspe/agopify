@@ -1,4 +1,5 @@
 @use '../menu/dropdown-motion';
+@use '../menu/dropdown-chevron';
 
 ds-select {
   --select-bg: var(--store-bg, var(--ds-color-surface));
@@ -49,8 +50,10 @@ ds-select .ds-select-trigger {
   transition: border-color var(--ds-motion-fast), box-shadow var(--ds-motion-fast);
 }
 ds-select .ds-select-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ds-select .ds-select-trigger > ds-icon { flex: 0 0 auto; color: var(--ds-dropdown-chevron-color, var(--select-muted)); transition: transform var(--ds-motion-fast); }
-ds-select .ds-select-trigger[aria-expanded=true] > ds-icon { transform: rotate(180deg); }
+ds-select .ds-select-trigger > ds-icon {
+  @include dropdown-chevron.icon(var(--select-muted));
+}
+ds-select .ds-select-trigger[aria-expanded=true] > ds-icon { @include dropdown-chevron.expanded; }
 ds-select .ds-select-trigger:hover:not(:disabled) { border-color: var(--select-brand); }
 ds-select .ds-select-trigger:focus-visible, ds-select > select:focus-visible {
   outline: 2px solid var(--select-brand); outline-offset: 2px;

@@ -1,5 +1,4 @@
 import {
-  AI_REPLIES_PER_CHAT,
   CHAT_PACKS,
   findChatPack,
   findPrepayOption,
@@ -12,7 +11,6 @@ import {
   prepayTotalCents,
   resolvePlanState,
   TRIAL_LIMITS,
-  TRIAL_PLAN,
 } from './plan-catalog';
 
 const now = new Date('2026-10-03T12:00:00Z');
@@ -47,10 +45,15 @@ describe('plan catalog', () => {
     }
   });
 
-  it('caps AI replies per chat on every paid plan', () => {
-    for (const plan of PLAN_CATALOG.filter(isPurchasable)) {
-      expect(plan.aiReplyQuota).toBe((plan.conversationQuota ?? 0) * AI_REPLIES_PER_CHAT);
-    }
+  it('sets independent chat and AI budgets at the published monthly prices', () => {
+    expect(PLAN_CATALOG.filter(isPurchasable).map(plan => [
+      plan.priceCents, plan.conversationQuota, plan.aiReplyQuota,
+    ])).toEqual([
+      [3_900, 100, 1_200],
+      [9_900, 350, 3_500],
+      [24_900, 900, 8_500],
+      [59_900, 2_200, 20_000],
+    ]);
   });
 
   it('gives store editor AI only to plans with the web store', () => {
@@ -66,7 +69,7 @@ describe('plan catalog', () => {
     expect(state).toMatchObject({
       status: 'TRIAL',
       conversationQuota: 50,
-      aiReplyQuota: 50 * AI_REPLIES_PER_CHAT,
+      aiReplyQuota: 750,
       aiTextQuota: 0,
       aiImageQuota: 0,
       productQuota: 25,
@@ -77,11 +80,6 @@ describe('plan catalog', () => {
     expect(planAllows(state, 'store')).toBe(false);
     expect(planAllows(state, 'custom_domain')).toBe(false);
     expect(planAllows(state, 'tracking')).toBe(false);
-  });
-
-  it('keeps trial limits aligned with paid Inicia', () => {
-    expect(TRIAL_PLAN).toBe('START');
-    expect(getPlanDefinition(TRIAL_PLAN)).toMatchObject(TRIAL_LIMITS);
   });
 
   it.each(['START', 'GROW', 'SCALE', 'LEAD', 'ENTERPRISE'] as const)(
@@ -99,7 +97,7 @@ describe('plan catalog', () => {
 
   it('applies the paid plan limits', () => {
     const state = resolvePlanState({ planTier: 'SCALE', planTrial: false, planExpiresAt: future }, now);
-    expect(state).toMatchObject({ status: 'ACTIVE', conversationQuota: 1200, seatQuota: 5, platformBadge: false });
+    expect(state).toMatchObject({ status: 'ACTIVE', conversationQuota: 900, seatQuota: 6, platformBadge: false });
     expect(planAllows(state, 'tracking')).toBe(true);
   });
 
@@ -112,7 +110,7 @@ describe('plan catalog', () => {
       aiTextQuota: 0,
       aiImageQuota: 0,
       productQuota: 0,
-      couponQuota: 20,
+      couponQuota: 25,
       platformBadge: true,
       integrations: [],
     });
@@ -157,18 +155,18 @@ describe('prepay and chat packs', () => {
     expect(PREPAY_OPTIONS.map((option) => [option.months, option.discountPercent])).toEqual([
       [1, 0],
       [3, 5],
-      [6, 10],
-      [12, 15],
+      [6, 7],
+      [12, 10],
     ]);
     expect(findPrepayOption(2)).toBeUndefined();
   });
 
   it('rounds prepaid totals to whole soles', () => {
-    expect(prepayTotalCents(7_900, findPrepayOption(1)!)).toBe(7_900);
-    expect(prepayTotalCents(7_900, findPrepayOption(3)!)).toBe(22_500);
-    expect(prepayTotalCents(7_900, findPrepayOption(12)!)).toBe(80_600);
+    expect(prepayTotalCents(9_900, findPrepayOption(1)!)).toBe(9_900);
+    expect(prepayTotalCents(9_900, findPrepayOption(3)!)).toBe(28_200);
+    expect(prepayTotalCents(9_900, findPrepayOption(12)!)).toBe(106_900);
     for (const option of PREPAY_OPTIONS) {
-      expect(prepayTotalCents(19_900, option) % 100).toBe(0);
+      expect(prepayTotalCents(24_900, option) % 100).toBe(0);
     }
   });
 
@@ -177,7 +175,7 @@ describe('prepay and chat packs', () => {
       const perChat = (pack: (typeof CHAT_PACKS)[number]) => pack.priceCents / pack.chats;
       expect(perChat(CHAT_PACKS[i])).toBeLessThanOrEqual(perChat(CHAT_PACKS[i - 1]));
     }
-    expect(findChatPack(500)?.priceCents).toBe(6_500);
+    expect(findChatPack(500)).toMatchObject({ priceCents: 7_900, aiReplies: 4_000 });
     expect(findChatPack(50)).toBeUndefined();
   });
 });

@@ -39,6 +39,7 @@ import { DsConfirmService } from './ds-confirm.service';
             </ds-button>
             <ds-button
               [variant]="request.tone === 'danger' ? 'danger' : 'primary'"
+              [icon]="request.tone === 'danger' ? 'alert' : 'check'"
               [block]="true"
               (click)="settle(true)"
             >

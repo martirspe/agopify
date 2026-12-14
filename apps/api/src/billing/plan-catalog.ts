@@ -55,6 +55,7 @@ export type PrepayOption = {
 
 export type ChatPackDefinition = {
   chats: number;
+  aiReplies: number;
   priceCents: number;
 };
 
@@ -64,45 +65,27 @@ export const PLAN_CURRENCY = 'PEN';
 /** Plan new businesses try; the database default of `Tenant.planTier` uses the same value. */
 export const TRIAL_PLAN: PlanTier = 'START';
 
-/**
- * AI replies included per new chat. A sales chat uses 6 to 10 replies; 15 covers long chats and
- * returning buyers. Cost reference (gpt-4o-mini, one call per reply, ~5 000 input and ~250 output
- * tokens, US$ 0.15 / 0.60 per million): under S/ 0.004 per reply, so the cap bounds the OpenAI
- * cost of every plan.
- */
-export const AI_REPLIES_PER_CHAT = 15;
-
-/*
- * Store editor AI has its own caps so writing the store never uses the agent's replies. Cost
- * reference: a text request (~1 500 tokens with gpt-4o-mini) is under S/ 0.003; a 1536×1024
- * image with gpt-image-1-mini at medium quality is about S/ 0.06, so at full use the image cap
- * stays under ~3 % of each plan price. Review the caps if `OPENAI_IMAGE_MODEL` changes.
- */
-
-/**
- * Paying several months in advance (one payment, no automatic renewal). Discounts keep at least
- * ~30 % margin at full use of every plan after IGV, the Mercado Pago fee and the AI cost.
- */
+/** One payment for the selected period, without automatic renewal. */
 export const PREPAY_OPTIONS: PrepayOption[] = [
   { months: 1, discountPercent: 0, label: 'Mensual' },
   { months: 3, discountPercent: 5, label: 'Trimestral' },
-  { months: 6, discountPercent: 10, label: 'Semestral' },
-  { months: 12, discountPercent: 15, label: 'Anual' },
+  { months: 6, discountPercent: 7, label: 'Semestral' },
+  { months: 12, discountPercent: 10, label: 'Anual' },
 ];
 
 /** Extra new chats for the current calendar month, each with its AI replies. */
 export const CHAT_PACKS: ChatPackDefinition[] = [
-  { chats: 100, priceCents: 1_500 },
-  { chats: 500, priceCents: 6_500 },
-  { chats: 1000, priceCents: 12_500 },
+  { chats: 100, aiReplies: 800, priceCents: 1_900 },
+  { chats: 500, aiReplies: 4_000, priceCents: 7_900 },
+  { chats: 1000, aiReplies: 8_000, priceCents: 14_900 },
 ];
 
 /**
- * The Inicia trial uses the same limits and integrations as paid Inicia.
+ * The seven-day trial has its own limits.
  */
 export const TRIAL_LIMITS: PlanLimits = {
   conversationQuota: 50,
-  aiReplyQuota: 50 * AI_REPLIES_PER_CHAT,
+  aiReplyQuota: 750,
   aiTextQuota: 0,
   aiImageQuota: 0,
   productQuota: 25,
@@ -121,18 +104,16 @@ export const INCLUDED_IN_ALL_PLANS = [
   'Catálogo con precios y stock reales',
   'Links de pago (tarjeta y Yape) en el chat',
   'Pedidos y mensajes en la consola',
-  'Sin contratos ni cobros automáticos',
+  'Inventario, clientes y métricas operativas',
+  'Reservas por WhatsApp para servicios con horarios disponibles',
 ];
 
-/**
- * How quotas and costs work. The WhatsApp line follows Meta's Peru rate card effective
- * 2026-10-01 (billed to the business's own WhatsApp Business account): update it when Meta
- * changes its rates.
- */
+/** How quotas and third-party costs work. */
 export const PLAN_NOTES = [
-  'Un chat nuevo es una persona que te escribe por primera vez. Si esa persona vuelve a escribirte, no cuenta otra vez.',
-  'Las respuestas con IA son las que tu vendedor escribe con inteligencia artificial. Si llegas al máximo del mes, sigue respondiendo con respuestas básicas de tu catálogo hasta el mes siguiente o hasta que sumes chats extra.',
-  'Meta cobra los mensajes de WhatsApp aparte, en tu cuenta de WhatsApp Business: cada número tiene 1 000 respuestas gratis al mes y luego paga unos S/ 0,10 por respuesta. Un chat de venta usa entre 6 y 10 respuestas.',
+  'La cuota de chats cuenta las conversaciones nuevas del mes. Los mensajes que llegan a una conversación existente no consumen otro chat.',
+  'Las respuestas con IA tienen su propia cuota mensual, compartida por las conversaciones, el simulador y las sugerencias de LIVE. Al agotarla, Ago usa respuestas básicas cuando el flujo lo permite.',
+  'La suscripción de Agopify no incluye los cargos de WhatsApp Business de Meta. Se aplican las tarifas vigentes según el país del destinatario, el tipo de mensaje y las condiciones de la cuenta del negocio.',
+  'Puedes conectar un dominio propio en los planes con tienda. El registro y la renovación del dominio se pagan al proveedor del dominio.',
   'El dinero de tus ventas llega a tu cuenta de Mercado Pago. Agopify no cobra comisión por venta.',
   'Los precios incluyen IGV.',
 ];
@@ -141,13 +122,13 @@ export const PLAN_CATALOG: PlanDefinition[] = [
   {
     id: 'START',
     name: 'Inicia',
-    priceLabel: 'S/ 29 / mes',
-    priceCents: 2_900,
-    conversationQuota: 50,
-    aiReplyQuota: 50 * AI_REPLIES_PER_CHAT,
+    priceLabel: 'S/ 39 / mes',
+    priceCents: 3_900,
+    conversationQuota: 100,
+    aiReplyQuota: 1200,
     aiTextQuota: 0,
     aiImageQuota: 0,
-    productQuota: 25,
+    productQuota: 50,
     couponQuota: 0,
     seatQuota: 1,
     platformBadge: true,
@@ -155,75 +136,76 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     description: 'Poco volumen. Ideal para probar Ago.',
     note: `${PLAN_TRIAL_DAYS} días gratis · sin tarjeta · 50 chats en la prueba`,
     highlights: [
-      '50 chats / mes',
-      '25 productos',
+      '100 chats / mes',
+      '50 productos',
       '1 usuario',
     ],
   },
   {
     id: 'GROW',
     name: 'Crece',
-    priceLabel: 'S/ 79 / mes',
-    priceCents: 7_900,
-    conversationQuota: 400,
-    aiReplyQuota: 400 * AI_REPLIES_PER_CHAT,
-    aiTextQuota: 300,
-    aiImageQuota: 30,
-    productQuota: 100,
-    couponQuota: 5,
-    seatQuota: 2,
+    priceLabel: 'S/ 99 / mes',
+    priceCents: 9_900,
+    conversationQuota: 350,
+    aiReplyQuota: 3_500,
+    aiTextQuota: 150,
+    aiImageQuota: 8,
+    productQuota: 150,
+    couponQuota: 10,
+    seatQuota: 3,
     platformBadge: false,
     integrations: ['store', 'instagram', 'custom_domain', 'tracking', 'team', 'tiktok_live'],
     description: 'El plan para vender todos los días.',
     note: null,
     highlights: [
-      '400 chats / mes',
-      '100 productos',
-      '2 usuarios',
+      '350 chats / mes',
+      '150 productos',
+      '3 usuarios',
+      'Tienda web con dominio propio y medición',
     ],
   },
   {
     id: 'SCALE',
     name: 'Escala',
-    priceLabel: 'S/ 199 / mes',
-    priceCents: 19_900,
-    conversationQuota: 1200,
-    aiReplyQuota: 1200 * AI_REPLIES_PER_CHAT,
-    aiTextQuota: 1000,
-    aiImageQuota: 100,
-    productQuota: 300,
-    couponQuota: 20,
-    seatQuota: 5,
+    priceLabel: 'S/ 249 / mes',
+    priceCents: 24_900,
+    conversationQuota: 900,
+    aiReplyQuota: 8_500,
+    aiTextQuota: 400,
+    aiImageQuota: 20,
+    productQuota: 400,
+    couponQuota: 25,
+    seatQuota: 6,
     platformBadge: false,
     integrations: ['store', 'instagram', 'custom_domain', 'team', 'tracking', 'tiktok_live'],
-    description: 'Más anuncios, más chats y equipo.',
+    description: 'Más capacidad para tu catálogo y tu equipo.',
     note: null,
     highlights: [
-      '1 200 chats / mes',
-      '300 productos',
-      '5 usuarios',
+      '900 chats / mes',
+      '400 productos',
+      '6 usuarios',
     ],
   },
   {
     id: 'LEAD',
     name: 'Lidera',
-    priceLabel: 'S/ 549 / mes',
-    priceCents: 54_900,
-    conversationQuota: 4000,
-    aiReplyQuota: 4000 * AI_REPLIES_PER_CHAT,
-    aiTextQuota: 3000,
-    aiImageQuota: 150,
-    productQuota: 1000,
-    couponQuota: null,
-    seatQuota: 15,
+    priceLabel: 'S/ 599 / mes',
+    priceCents: 59_900,
+    conversationQuota: 2_200,
+    aiReplyQuota: 20_000,
+    aiTextQuota: 900,
+    aiImageQuota: 40,
+    productQuota: 1_000,
+    couponQuota: 60,
+    seatQuota: 12,
     platformBadge: false,
     integrations: ['store', 'instagram', 'custom_domain', 'team', 'tracking', 'tiktok_live'],
     description: 'Alto volumen y soporte prioritario.',
     note: null,
     highlights: [
-      '4 000 chats / mes',
+      '2 200 chats / mes',
       '1 000 productos',
-      '15 usuarios',
+      '12 usuarios',
       'Soporte prioritario',
     ],
   },
@@ -328,6 +310,10 @@ export function resolvePlanState(
 
 export function planAllows(state: PlanState, key: IntegrationKey): boolean {
   return state.integrations.includes(key);
+}
+
+export function planIncludesMarketing(tier: PlanTier): boolean {
+  return tier !== 'START';
 }
 
 /** Cheapest purchasable plan that includes an integration, for upgrade hints. */

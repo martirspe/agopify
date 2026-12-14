@@ -117,6 +117,9 @@ export class LiveController {
   @Get('campaigns') campaigns(@CurrentUser() user: AuthUserPayload) {
     return this.live.campaigns(user.tenantId);
   }
+  @Get('sessions/active') activeSession(@CurrentUser() user: AuthUserPayload) {
+    return this.live.activeSession(user.tenantId);
+  }
   @Post('campaigns') create(
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: LiveCampaignDto,

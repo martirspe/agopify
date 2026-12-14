@@ -9,13 +9,13 @@
   <ds-page-header title="Crear pedido" parentTitle="Borradores" icon="fileText" class="tw:mb-0!"
     [showBack]="true" [backDisabled]="saving()" [backLabel]="'Volver a ' + title.toLowerCase()" (back)="requestCloseCreate()" />
 
-  <form id="order-create-form" class="order-workspace tw:grid tw:gap-6 tw:pt-4 tw:pb-8"
+  <form id="order-create-form" class="tw:console-detail-workspace tw:grid tw:gap-6 tw:pt-4 tw:pb-8"
     [class.tw:max-lg:pt-16]="draftPending() || saving()"
     [formGroup]="createForm" (ngSubmit)="createOrder()" [attr.aria-busy]="saving()">
     @if (errorMessage(); as error) {
       <p role="alert" class="tw:feedback tw:feedback-danger tw:m-0">{{ error }}</p>
     }
-    <fieldset [disabled]="saving()" class="order-workspace__columns tw:m-0 tw:border-0 tw:p-0">
+    <fieldset [disabled]="saving()" class="tw:console-detail-columns tw:m-0 tw:border-0 tw:p-0">
       <legend class="tw:sr-only">Datos del pedido</legend>
       <div class="tw:grid tw:min-w-0 tw:gap-8">
         <p class="tw:m-0 tw:text-detail tw:font-semibold" aria-hidden="true">Crear pedido</p>
@@ -60,7 +60,7 @@
                       @if (linePrice.touched && linePrice.invalid) {
                         <p class="tw:m-0 tw:text-caption tw:text-danger-text">Ingresa un importe con hasta dos decimales.</p>
                       }
-                      <ds-button type="button" [disabled]="linePrice.invalid" (click)="applyLinePrice(index); priceMenu.close()">Aplicar</ds-button>
+                      <ds-button icon="check" type="button" [disabled]="linePrice.invalid" (click)="applyLinePrice(index); priceMenu.close()">Aplicar</ds-button>
                     </div>
                   </ds-menu>
                   <ds-quantity>
@@ -110,7 +110,7 @@
             [matchTrigger]="true" [disabled]="saving()" menuId="order-contact-menu" (opened)="searchContacts('')">
             <span dsMenuTrigger class="tw:flex tw:min-w-0 tw:flex-1 tw:items-center tw:gap-2">
               <span class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-start">{{ contactLabel() || 'Busca o agrega un cliente' }}</span>
-              <ds-icon name="chevronDown" [size]="0.85" />
+              <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
             </span>
             <label class="tw:console-filter-search">
               <ds-icon name="search" [size]="1" />
@@ -182,7 +182,7 @@
         </label>
         <div class="ds-dialog-actions">
           <ds-button type="button" variant="secondary" (click)="contactOpen.set(false)">Cancelar</ds-button>
-          <ds-button type="submit" [disabled]="!contactForm.controls.name.value.trim() && !contactForm.controls.phone.value.trim()">Aplicar al pedido</ds-button>
+          <ds-button icon="check" type="submit" [disabled]="!contactForm.controls.name.value.trim() && !contactForm.controls.phone.value.trim()">Aplicar al pedido</ds-button>
         </div>
       </form>
     </dialog>
@@ -317,7 +317,7 @@
           </ds-button>
           <div class="tw:ml-auto tw:flex tw:items-center tw:gap-2">
             <ds-button type="button" variant="secondary" (click)="pickerOpen.set(false)">Cancelar</ds-button>
-            <ds-button type="button" [disabled]="productsLoading() || productsFailed() || !canAddPicked()" (click)="addPickedProducts()">Agregar</ds-button>
+            <ds-button icon="plus" type="button" [disabled]="productsLoading() || productsFailed() || !canAddPicked()" (click)="addPickedProducts()">Agregar</ds-button>
           </div>
         </footer>
       </div>
@@ -383,7 +383,7 @@
         }
         <div class="ds-dialog-actions">
           <ds-button type="button" variant="secondary" (click)="customOpen.set(false)">Cancelar</ds-button>
-          <ds-button type="submit" [disabled]="customForm.invalid || customWeightGrams() === null">Agregar artículo</ds-button>
+          <ds-button icon="plus" type="submit" [disabled]="customForm.invalid || customWeightGrams() === null">Agregar artículo</ds-button>
         </div>
       </form>
     </dialog>
@@ -442,7 +442,7 @@
     </div>
   </ds-page-header>
 
-  <div class="order-workspace order-detail tw:grid tw:content-start tw:gap-6 tw:pt-5 tw:pb-8" [attr.aria-busy]="detailLoading() || saving()">
+  <div class="tw:console-detail-workspace order-detail tw:grid tw:content-start tw:gap-6 tw:pt-5 tw:pb-8" [attr.aria-busy]="detailLoading() || saving()">
     @if (selected(); as order) {
       <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2">
         <span class="tw:me-1 tw:text-detail tw:font-semibold tw:tabular-nums" aria-hidden="true">#{{ order.code }}</span>
@@ -476,7 +476,7 @@
       </div>
     } @else if (detailFailed()) {
       <ds-empty-state class="tw:lg:col-span-2" title="No pudimos abrir el pedido" body="Vuelve a intentarlo para consultar sus datos.">
-        <ds-button type="button" variant="secondary" (click)="loadDetail(detailId())">Reintentar</ds-button>
+        <ds-button icon="rotateCcw" type="button" variant="secondary" (click)="loadDetail(detailId())">Reintentar</ds-button>
       </ds-empty-state>
     } @else if (selected(); as order) {
       <ng-container [dsNotify]="errorMessage()" dsNotifyTone="error" />
@@ -502,7 +502,7 @@
                     }
                   </ds-menu>
                 }
-                <ds-button type="button" [label]="fulfillmentActions[0].label" [disabled]="saving()" (click)="requestOrderAction(fulfillmentActions[0])">{{ fulfillmentActions[0].label }}</ds-button>
+                <ds-button icon="truck" type="button" [label]="fulfillmentActions[0].label" [disabled]="saving()" (click)="requestOrderAction(fulfillmentActions[0])">{{ fulfillmentActions[0].label }}</ds-button>
               </div>
             }
             </header>
@@ -636,7 +636,7 @@
                         </div>
                       }
                       @if (mockMode() && payment.status === 'PENDING' && canCollect(order)) {
-                        <ds-button
+                        <ds-button icon="creditCard"
                           type="button"
                           [disabled]="saving()"
                           (click)="simulatePay(order)"
@@ -652,9 +652,9 @@
               }
             </div>
             @if (actions[0] && actions[0].status === 'PAID') {
-              <ds-button class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="requestOrderAction(actions[0])">Confirmar abono</ds-button>
+              <ds-button icon="creditCard" class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="requestOrderAction(actions[0])">Confirmar abono</ds-button>
             } @else if (!latestPayment(order) && canCollect(order)) {
-              <ds-button class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="createLink(order)">Generar enlace de pago</ds-button>
+              <ds-button icon="richLink" class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="createLink(order)">Generar enlace de pago</ds-button>
             }
           </section>
 
@@ -691,6 +691,9 @@
           <section class="tw:pb-3">
             <h2 class="tw:m-0 tw:mb-2 tw:flex tw:items-center tw:gap-2 tw:text-section tw:font-semibold"><ds-icon class="tw:text-muted" name="user" [size]="1" aria-hidden="true" /> Cliente</h2>
             <p class="tw:m-0 tw:mb-2 tw:wrap-anywhere tw:text-body tw:font-semibold">{{ order.customerName || 'Sin nombre registrado' }}</p>
+            @if (order.status !== 'DRAFT' && (order.conversationId || order.customerName || order.customerPhone)) {
+              <a dsLink variant="secondary" class="tw:mb-2" [routerLink]="['/customers', 'order-' + order.id]">Ver ficha del cliente</a>
+            }
             <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-body tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:wrap-anywhere">
               <div>
                 <dt>Teléfono</dt>
@@ -806,7 +809,7 @@
           }
           <footer class="ds-dialog-actions">
             <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="closeOrderNote()">Volver</ds-button>
-            <ds-button type="submit" [disabled]="saving() || noteDraft()?.trim() === internalNote()">Guardar nota</ds-button>
+            <ds-button icon="check" type="submit" [disabled]="saving() || noteDraft()?.trim() === internalNote()">Guardar nota</ds-button>
           </footer>
         </form>
       </dialog>
@@ -836,7 +839,7 @@
           }
           <footer class="ds-dialog-actions">
             <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="closeOrderAction()">Volver</ds-button>
-            <ds-button type="submit" [disabled]="saving() || (action.status === 'SHIPPED' && needsTracking(order) && !trackingDraft().trim())">{{ action.label }}</ds-button>
+            <ds-button icon="check" type="submit" [disabled]="saving() || (action.status === 'SHIPPED' && needsTracking(order) && !trackingDraft().trim())">{{ action.label }}</ds-button>
           </footer>
         </form>
       </dialog>
@@ -863,7 +866,7 @@
   <ds-page-header [title]="title" [icon]="scope === 'drafts' ? 'fileText' : scope === 'abandoned' ? 'clock' : 'shoppingBag'" class="tw:mb-0!">
     <div dsPageActions>
       @if (!loadFailed() && displayOrders().length) {
-        <ds-button class="tw:hidden! tw:sm:inline-flex!" type="button" variant="secondary"
+        <ds-button icon="fileText" class="tw:hidden! tw:sm:inline-flex!" type="button" variant="secondary"
           [disabled]="refreshing() || loading()" (click)="openExport()">Exportar</ds-button>
         <ds-menu variant="icon" label="Más acciones" menuId="orders-more" class="console-header-action-icon-mobile tw:sm:hidden!">
           <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
@@ -873,7 +876,7 @@
         </ds-menu>
       }
       @if (scope !== 'abandoned' && (loading() || loadFailed() || refreshing() || filteredOrders().length || hasFilters())) {
-        <ds-button type="button" [disabled]="loading() || loadFailed()" (click)="openCreate()">
+        <ds-button icon="plus" type="button" [disabled]="loading() || loadFailed()" (click)="openCreate()">
           Crear pedido
         </ds-button>
       }
@@ -900,37 +903,23 @@
       }
     </div>
   } @else if (loadFailed()) {
-    <ds-empty-state [title]="scope === 'drafts' ? 'No pudimos cargar los borradores' : scope === 'abandoned' ? 'No pudimos cargar los pedidos abandonados' : 'No pudimos cargar los pedidos'" body="Revisa tu conexión y vuelve a intentarlo."><ds-button variant="secondary" (click)="bootstrap()">Reintentar</ds-button></ds-empty-state>
+    <ds-empty-state [title]="scope === 'drafts' ? 'No pudimos cargar los borradores' : scope === 'abandoned' ? 'No pudimos cargar los pedidos abandonados' : 'No pudimos cargar los pedidos'" body="Revisa tu conexión y vuelve a intentarlo."><ds-button icon="rotateCcw" variant="secondary" (click)="bootstrap()">Reintentar</ds-button></ds-empty-state>
   } @else if (!refreshing() && filteredOrders().length === 0 && !hasFilters()) {
     @if (scope === 'drafts') {
-      <ds-empty-state title="Aún no hay borradores" body="Prepara un pedido manualmente y guárdalo para completar el cobro más adelante."
-        class="tw:sm:[&_.ds-empty]:pt-16!">
-        <span dsEmptyVisual class="tw:mb-5 tw:grid tw:size-24 tw:place-items-center tw:rounded-full tw:bg-canvas tw:text-muted tw:sm:mb-8 tw:sm:size-36" aria-hidden="true">
-          <ds-icon name="fileText" [size]="2.5" />
-        </span>
-        <ds-button type="button" (click)="openCreate()">Crear pedido</ds-button>
+      <ds-empty-state icon="fileText" title="Aún no hay borradores" body="Prepara un pedido manualmente y guárdalo para completar el cobro más adelante.">
+        <ds-button icon="plus" type="button" (click)="openCreate()">Crear pedido</ds-button>
       </ds-empty-state>
     } @else if (scope === 'abandoned') {
-      <div role="status" class="tw:console-list-panel tw:grid tw:min-h-56 tw:items-center tw:gap-6 tw:px-6 tw:py-10 tw:sm:grid-cols-[1fr_auto] tw:sm:px-8">
-        <div class="tw:grid tw:max-w-xl tw:gap-2">
-          <h2 class="tw:m-0 tw:text-section tw:font-semibold tw:sm:text-detail">Aún no hay pedidos abandonados</h2>
-          <p class="tw:m-0 tw:text-body tw:text-muted">Aquí aparecen los pedidos de la tienda cuyo plazo de pago venció sin que se completara la compra.</p>
-        </div>
-        <span class="tw:grid tw:size-24 tw:place-items-center tw:rounded-full tw:bg-canvas tw:text-muted tw:sm:mx-6 tw:sm:size-28" aria-hidden="true">
-          <ds-icon name="clock" [size]="2.5" />
-        </span>
-      </div>
+      <ds-empty-state icon="clock" title="Aún no hay pedidos abandonados"
+        body="Aquí aparecen los pedidos de la tienda cuyo plazo de pago venció sin que se completara la compra." />
     } @else {
     <ds-empty-state
-      class="tw:sm:[&_.ds-empty]:pt-16!"
+      icon="shoppingBag"
       [title]="tab() === 'new' && hasOrderHistory() !== false ? 'No hay pedidos pendientes' : 'Aún no hay pedidos'"
       [body]="tab() === 'new' && hasOrderHistory() !== false ? 'Los pedidos por cobrar o preparar aparecerán aquí.' : 'Los pedidos de tu tienda y tus conversaciones aparecerán aquí.'"
     >
-      <span dsEmptyVisual class="tw:mb-5 tw:grid tw:size-24 tw:place-items-center tw:rounded-full tw:bg-canvas tw:text-muted tw:sm:mb-8 tw:sm:size-36" aria-hidden="true">
-        <ds-icon name="shoppingBag" [size]="2.5" />
-      </span>
-      @if (tab() === 'new' && hasOrderHistory() !== false) { <ds-button type="button" variant="secondary" (click)="setTab('all')">Ver todos los pedidos</ds-button> }
-      <ds-button type="button" (click)="openCreate()">Crear pedido</ds-button>
+      @if (tab() === 'new' && hasOrderHistory() !== false) { <ds-button icon="list" type="button" variant="secondary" (click)="setTab('all')">Ver todos los pedidos</ds-button> }
+      <ds-button icon="plus" type="button" (click)="openCreate()">Crear pedido</ds-button>
     </ds-empty-state>
     }
   } @else {
@@ -939,7 +928,7 @@
       <div dsCatalogIndexControls>
         <ds-menu class="console-filter-menu" label="Vista de pedidos" menuId="orders-views">
           <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
-            {{ !scope && tab() === 'new' ? 'Pendientes' : 'Todos' }} <ds-icon name="chevronDown" [size]="0.85" />
+            {{ !scope && tab() === 'new' ? 'Pendientes' : 'Todos' }} <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
           </span>
           @if (!scope) {
             @for (entry of listTabs; track entry.id) {
@@ -991,7 +980,7 @@
                 menuId="orders-sort-options" class="console-catalog-view__select">
                 <span dsMenuTrigger class="tw:flex tw:min-w-0 tw:items-center tw:gap-1">
                   <span class="tw:min-w-0 tw:truncate" [attr.title]="sortLabel()">{{ sortLabel() }}</span>
-                  <ds-icon class="tw:shrink-0" name="chevronDown" [size]="0.75" />
+                  <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                 </span>
                 <div class="products-sort-group" role="group" aria-label="Criterio">
                   @for (column of sortColumns; track column.id) {
@@ -1035,7 +1024,7 @@
   @if (refreshing()) {
     <div role="status" class="tw:p-4 tw:text-body tw:text-muted">Actualizando pedidos…</div>
   } @else if (filteredOrders().length === 0) {
-      <ds-empty-state title="No hay coincidencias" body="No encontramos pedidos con esta búsqueda y estado. Limpia los filtros para volver a la lista."><ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button></ds-empty-state>
+      <ds-empty-state title="No hay coincidencias" body="No encontramos pedidos con esta búsqueda y estado. Limpia los filtros para volver a la lista."><ds-button icon="x" variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button></ds-empty-state>
   } @else {
     @if (chosenOrders().length) {
       <div class="tw:md:hidden">
@@ -1113,7 +1102,7 @@
                           (opened)="loadPreviewImages(order)" (click)="$event.stopPropagation()">
                           <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-1">
                             {{ columnValue(order, 'items') }} {{ columnValue(order, 'items') === 1 ? 'artículo' : 'artículos' }}
-                            <ds-icon name="chevronDown" [size]="0.75" />
+                            <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                           </span>
                           <div class="tw:grid tw:min-w-0 tw:gap-2 tw:p-2 tw:whitespace-normal">
                             <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
@@ -1222,7 +1211,7 @@
       </fieldset>
       <footer class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
         <ds-button type="button" variant="secondary" (click)="exportOpen.set(false)">Cancelar</ds-button>
-        <ds-button type="button" [disabled]="refreshing() || loadFailed() || !(exportSelection() ? chosenOrders().length : displayOrders().length)" (click)="exportOrders()">Descargar CSV</ds-button>
+        <ds-button icon="fileText" type="button" [disabled]="refreshing() || loadFailed() || !(exportSelection() ? chosenOrders().length : displayOrders().length)" (click)="exportOrders()">Descargar CSV</ds-button>
       </footer>
     </dialog>
   }

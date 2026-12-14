@@ -1,6 +1,11 @@
 <section class="live-page tw:mx-auto tw:min-w-0">
   <ds-page-header title="TikTok LIVE" icon="radio">
     <div dsPageActions>
+      @if (openActiveSession) {
+        <a dsLink variant="secondary" routerLink="/channels/tiktok-live">Configuración de TikTok LIVE</a>
+      } @else {
+        <a dsLink variant="secondary" routerLink="/channels">Volver a Canales</a>
+      }
       <ds-button variant="secondary" (click)="load()" [disabled]="loading() || busy()"><ds-icon name="rotateCcw" [size]="0.9" />Actualizar</ds-button>
     </div>
   </ds-page-header>
@@ -43,6 +48,7 @@
   } @else if (!active()) {
     <app-integration-gate key="tiktok_live" />
   } @else if (status(); as connection) {
+    @if (!openActiveSession || !panel()) {
     <details class="setup" [open]="!panel()">
       <summary>Configuración y campañas</summary>
       <section class="panel" aria-labelledby="connection-title">
@@ -71,7 +77,7 @@
         }
         <div class="actions">
           @if (canManage) {
-            <ds-button (click)="connect()" [disabled]="busy() || !connection.oauthAvailable">{{
+            <ds-button icon="plug" (click)="connect()" [disabled]="busy() || !connection.oauthAvailable">{{
               connection.connected ? 'Reconectar TikTok' : 'Conectar TikTok'
             }}</ds-button>
             @if (connection.accountId) {
@@ -135,7 +141,7 @@
               [readOnly]="!canManage"
           /></ds-quantity></label>
           @if (canManage) {
-            <ds-button type="submit" [disabled]="busy() || settingsForm.invalid"
+            <ds-button icon="check" type="submit" [disabled]="busy() || settingsForm.invalid"
               >Guardar configuración</ds-button
             >
           }
@@ -146,7 +152,7 @@
         <div class="page-header">
           <h2 id="campaign-title">Campañas LIVE</h2>
           @if (canManage) {
-            <ds-button (click)="newCampaign()" [disabled]="busy()">Nueva campaña</ds-button>
+            <ds-button icon="plus" (click)="newCampaign()" [disabled]="busy()">Nueva campaña</ds-button>
           }
         </div>
         @if (!campaigns().length && !showCampaign()) {
@@ -169,7 +175,7 @@
               </div>
               <div class="actions">
                 @if (campaign.status === 'DRAFT') {
-                  <ds-button (click)="start(campaign.id)" [disabled]="busy()"
+                  <ds-button icon="play" (click)="start(campaign.id)" [disabled]="busy()"
                     >Iniciar sesión</ds-button
                   >
                   @if (canManage) {
@@ -291,7 +297,7 @@
             <div class="actions">
               <ds-button variant="secondary" (click)="addOffer()" [disabled]="offers.length >= 50"
                 >Agregar producto</ds-button
-              ><ds-button type="submit" [disabled]="busy() || campaignForm.invalid"
+              ><ds-button icon="check" type="submit" [disabled]="busy() || campaignForm.invalid"
                 >Guardar campaña</ds-button
               ><ds-button variant="ghost" (click)="showCampaign.set(false)">Cerrar</ds-button>
             </div>
@@ -299,6 +305,7 @@
         }
       </section>
     </details>
+    }
     @if (panel(); as p) {
       <section class="panel" aria-labelledby="live-title">
         <div class="page-header">
@@ -401,7 +408,7 @@
                     formControlName="quantity"
                     min="1"
                     [max]="current()?.maxPerCustomer ?? 20" /></ds-quantity></label
-                ><ds-button
+                ><ds-button icon="shoppingBag"
                   type="submit"
                   [disabled]="busy() || reserveForm.invalid || !current()?.availableStock"
                   >Reservar y obtener checkout</ds-button
@@ -435,7 +442,7 @@
                     maxlength="1000"
                     rows="3"
                   ></textarea></label
-                ><ds-button type="submit" [disabled]="busy() || messageForm.invalid"
+                ><ds-button icon="message" type="submit" [disabled]="busy() || messageForm.invalid"
                   >Clasificar mensaje</ds-button
                 >
               </form>

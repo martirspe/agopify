@@ -54,7 +54,7 @@ export class MetricsService {
       AND ("createdAt" <= ${previousTo.toISOString()}::timestamp OR "createdAt" >= ${from.toISOString()}::timestamp)
     `;
 
-    const [rows, unattendedOpen, tenant] = await Promise.all([
+    const [rows, unattendedOpen, tenant, [ago]] = await Promise.all([
       this.prisma.$queryRaw<DailyMetrics[]>`
         WITH conversations AS NOT MATERIALIZED (
           SELECT id, "createdAt" FROM "Conversation" WHERE "tenantId" = ${tenantId}
@@ -107,6 +107,21 @@ export class MetricsService {
         where: { id: tenantId },
         select: { currency: true },
       }),
+      this.prisma.$queryRaw<{ ordersCreated: number; paidOrders: number; revenueCents: number }[]>`
+        SELECT count(*)::integer AS "ordersCreated",
+          count(*) FILTER (WHERE status IN (${paidStatuses}))::integer AS "paidOrders",
+          coalesce(sum("totalCents") FILTER (
+            WHERE status IN (${paidStatuses})
+              AND currency = (SELECT currency FROM "Tenant" WHERE id = ${tenantId})
+          ), 0)::double precision AS "revenueCents"
+        FROM "Order"
+        WHERE "tenantId" = ${tenantId}
+          AND "createdAt" >= ${from.toISOString()}::timestamp
+          AND "createdAt" <= ${to.toISOString()}::timestamp
+          AND status <> 'DRAFT'
+          AND starts_with("checkoutKey", concat('chat:', "tenantId", ':', "conversationId", ':'))
+          AND "conversationId" IS NOT NULL
+      `,
     ]);
 
     const daily = rows.slice(safeDays);
@@ -116,6 +131,7 @@ export class MetricsService {
       from: from.toISOString(),
       to: to.toISOString(),
       currency: tenant.currency,
+      ago,
       ...total,
       conversionRate: total.conversations === 0
         ? 0

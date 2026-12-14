@@ -95,7 +95,10 @@
               "buildTarget": "console:build:production"
             },
             "development": {
-              "buildTarget": "console:build:development"
+              "buildTarget": "console:build:development",
+              "prebundle": {
+                "exclude": ["@angular/ssr"]
+              }
             }
           },
           "defaultConfiguration": "development"

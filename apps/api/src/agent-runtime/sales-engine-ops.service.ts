@@ -6,6 +6,12 @@ import { SalesSearchService } from './sales-search.service';
 import { salesDebounceMs } from './sales-debounce';
 
 type RuntimeLatency = { samples: number; p50Ms: number | null; p95Ms: number | null; p99Ms: number | null };
+type ChannelDelivery = RuntimeLatency & {
+  channel: 'WHATSAPP' | 'INSTAGRAM';
+  accepted: number;
+  unconfirmed: number;
+  unavailable: number;
+};
 type EligibleBacklog = { conversations: number; messages: number; oldestLatestPendingAt: Date | null };
 
 @Injectable()
@@ -43,7 +49,7 @@ export class SalesEngineOpsService {
     const asOf = new Date();
     const since = new Date(asOf.getTime() - 7 * 86_400_000);
     const debounceMs = salesDebounceMs(this.config);
-    const [outcomes, failedIndexJobs, pendingMessages, [eligible], [agentRuntimeLatency]] = await Promise.all([
+    const [outcomes, failedIndexJobs, pendingMessages, [eligible], [agentRuntimeLatency], channelDelivery] = await Promise.all([
       this.prisma.salesEngineTurn.groupBy({
         by: ['status'],
         where: { tenantId, createdAt: { gte: since } },
@@ -82,6 +88,32 @@ export class SalesEngineOpsService {
         ) runtime_samples
         WHERE latency_ms >= 0
       `,
+      this.prisma.$queryRaw<ChannelDelivery[]>`
+        WITH observations AS (
+          SELECT trace->'channelDelivery'->>'channel' AS channel,
+                 trace->'channelDelivery'->>'outcome' AS outcome,
+                 CASE WHEN jsonb_typeof(trace->'channelDelivery'->'latencyMs') = 'number'
+                   THEN (trace->'channelDelivery'->>'latencyMs')::numeric END AS latency_ms
+          FROM "SalesEngineTurn"
+          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+        )
+        SELECT channel,
+               (count(*) FILTER (WHERE outcome = 'ACCEPTED'))::integer AS accepted,
+               (count(*) FILTER (WHERE outcome = 'UNCONFIRMED'))::integer AS unconfirmed,
+               (count(*) FILTER (WHERE outcome = 'UNAVAILABLE'))::integer AS unavailable,
+               count(dispatch_ms)::integer AS samples,
+               percentile_disc(0.50) WITHIN GROUP (ORDER BY dispatch_ms)::float8 AS "p50Ms",
+               percentile_disc(0.95) WITHIN GROUP (ORDER BY dispatch_ms)::float8 AS "p95Ms",
+               percentile_disc(0.99) WITHIN GROUP (ORDER BY dispatch_ms)::float8 AS "p99Ms"
+        FROM (
+          SELECT channel, outcome,
+                 CASE WHEN outcome <> 'UNAVAILABLE' AND latency_ms >= 0 THEN latency_ms END AS dispatch_ms
+          FROM observations
+          WHERE channel IN ('WHATSAPP', 'INSTAGRAM') AND outcome IN ('ACCEPTED', 'UNCONFIRMED', 'UNAVAILABLE')
+        ) measured
+        GROUP BY channel
+        ORDER BY channel
+      `,
     ]);
     return {
       since, outcomes, failedIndexJobs, pendingMessages, asOf,
@@ -93,6 +125,7 @@ export class SalesEngineOpsService {
           : null,
       },
       agentRuntimeLatency,
+      channelDelivery,
     };
   }
 }

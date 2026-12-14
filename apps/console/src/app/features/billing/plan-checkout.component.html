@@ -111,7 +111,7 @@
               placeholder="123456"
             />
           </label>
-          <ds-button type="submit" variant="primary" [block]="true" [disabled]="busy()">
+          <ds-button icon="creditCard" type="submit" variant="primary" [block]="true" [disabled]="busy()">
             {{ busy() ? 'Procesando…' : 'Pagar ' + money(session().amountCents) + ' con Yape' }}
           </ds-button>
         </form>

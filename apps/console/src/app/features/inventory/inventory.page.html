@@ -9,7 +9,7 @@
     >
       <span dsActionStatus role="status">{{ saving() ? 'Guardando cambios…' : pendingCount() === 1 ? '1 cambio pendiente' : pendingCount() + ' cambios pendientes' }}</span>
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discard()">Descartar</ds-button>
-      <ds-button type="button" [disabled]="saving() || hasInvalidQty() || exceedsSaveLimit()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar' }}</ds-button>
+      <ds-button icon="check" type="button" [disabled]="saving() || hasInvalidQty() || exceedsSaveLimit()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar' }}</ds-button>
     </ds-action-bar>
   }
   <ds-page-header title="Inventario" icon="layers">
@@ -62,7 +62,7 @@
     </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar el inventario" body="Revisa tu conexión e inténtalo de nuevo.">
-      <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
+      <ds-button icon="rotateCcw" type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
     </ds-empty-state>
   } @else if (!rows().length) {
     <ds-empty-state title="Aún no hay productos con inventario" body="Agrega productos al catálogo para gestionar sus unidades aquí.">
@@ -74,7 +74,7 @@
         <div dsCatalogIndexControls>
           <ds-menu #stockMenu (focusin)="filterPanelOpen.set(false)" class="console-filter-menu" label="Filtrar por stock" menuId="inventory-stock-view">
             <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
-              {{ lowOnly() ? 'Stock bajo' : 'Todos' }} <ds-icon name="chevronDown" [size]="0.85" />
+              {{ lowOnly() ? 'Stock bajo' : 'Todos' }} <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
             </span>
             @for (option of stockOptions(); track option.value) {
               <button type="button" role="menuitem" [attr.aria-current]="option.selected ? 'true' : null" (click)="selectStockView(option.value)">
@@ -144,7 +144,7 @@
       <div class="tw:flow-root tw:min-w-0">
       @if (!visible().length) {
         <ds-empty-state title="No hay coincidencias" body="Prueba otro nombre o SKU, o limpia los filtros para ver todo el inventario.">
-          <ds-button type="button" variant="secondary" (click)="clearFilters()">Ver todo el inventario</ds-button>
+          <ds-button icon="list" type="button" variant="secondary" (click)="clearFilters()">Ver todo el inventario</ds-button>
         </ds-empty-state>
       } @else {
         <div class="tw:console-table-scroll" role="region" aria-label="Tabla de inventario desplazable" tabindex="0">
@@ -169,10 +169,10 @@
               </th>
             } @else {
               <th scope="col" class="tw:w-12"><span class="tw:sr-only">Imagen</span></th>
-              <th scope="col" [attr.aria-sort]="sortBy() === 'producto' ? (descending() ? 'descending' : 'ascending') : null">
+              <th scope="col" [attr.aria-sort]="sortBy() === 'product' ? (descending() ? 'descending' : 'ascending') : null">
                 <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
-                  aria-label="Ordenar por Producto" (click)="toggleColumnSort('producto')">
-                  Producto <ds-icon [name]="sortBy() === 'producto' ? (descending() ? 'chevronDown' : 'chevronUp') : 'arrowDownUp'" [size]="0.75" />
+                  aria-label="Ordenar por Producto" (click)="toggleColumnSort('product')">
+                  Producto <ds-icon [name]="sortBy() === 'product' ? (descending() ? 'chevronDown' : 'chevronUp') : 'arrowDownUp'" [size]="0.75" />
                 </button>
               </th>
               @for (column of visibleColumns(); track column.id) {
@@ -185,15 +185,15 @@
                       </button>
                     </th>
                   }
-                  @case ('disponible') {
-                    <th scope="col" [attr.aria-sort]="sortBy() === 'disponible' ? (descending() ? 'descending' : 'ascending') : null">
+                  @case ('available') {
+                    <th scope="col" [attr.aria-sort]="sortBy() === 'available' ? (descending() ? 'descending' : 'ascending') : null">
                       <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
-                        aria-label="Ordenar por Disponible" (click)="toggleColumnSort('disponible')">
-                        Disponible <ds-icon [name]="sortBy() === 'disponible' ? (descending() ? 'chevronDown' : 'chevronUp') : 'arrowDownUp'" [size]="0.75" />
+                        aria-label="Ordenar por Disponible" (click)="toggleColumnSort('available')">
+                        Disponible <ds-icon [name]="sortBy() === 'available' ? (descending() ? 'chevronDown' : 'chevronUp') : 'arrowDownUp'" [size]="0.75" />
                       </button>
                     </th>
                   }
-                  @case ('limite') { <th scope="col">{{ column.label }}</th> }
+                  @case ('unlimited') { <th scope="col">{{ column.label }}</th> }
                 }
               }
             }
@@ -222,7 +222,7 @@
                     @if (row.option) { <span>{{ row.option }}</span> }
                     @if (row.usedInSets) { <span>Usado en {{ row.usedInSets }} {{ row.usedInSets === 1 ? 'set' : 'sets' }}</span> }
                     @if (isChanged(row)) { <span class="tw:font-medium">Cambio sin guardar</span> }
-                    @if (columnVisible('disponible') && !d.unlimited && !invalidQty(row)) {
+                    @if (columnVisible('available') && !d.unlimited && !invalidQty(row)) {
                       @if (+d.qty === 0) { <span class="tw:font-medium tw:text-danger-text">Agotado{{ isChanged(row) ? ' al guardar' : '' }}</span> }
                       @else if (+d.qty <= 3) { <span class="tw:font-medium tw:text-warning-text">Stock bajo{{ isChanged(row) ? ' al guardar' : '' }}</span> }
                     }
@@ -233,7 +233,7 @@
               @for (column of visibleColumns(); track column.id) {
               @switch (column.id) {
               @case ('sku') { <td class="tw:whitespace-nowrap">{{ row.sku || 'Sin SKU' }}</td> }
-              @case ('disponible') {
+              @case ('available') {
               <td class="tw:min-w-40">
                 <div class="tw:grid tw:gap-1 tw:text-caption tw:font-medium">
                   <label [for]="'stock-' + track(row)" class="tw:sr-only">Disponible</label>
@@ -244,7 +244,7 @@
                 @if (invalidQty(row)) { <span [id]="'stock-error-' + track(row)" class="tw:text-caption tw:text-danger-text" role="alert">Ingresa un número entero entre 0 y 100 000.</span> }
               </td>
               }
-              @case ('limite') {
+              @case ('unlimited') {
                 <td>
                 <ds-checkbox variant="inline" class="tw:min-w-0">
                   <input type="checkbox" [attr.aria-label]="'Stock ilimitado para ' + row.name + (row.option ? ' ' + row.option : '')" [checked]="d.unlimited" [disabled]="saving()" (change)="setUnlimited(row, $any($event.target).checked)" />Stock ilimitado
@@ -298,7 +298,7 @@
       </fieldset>
       <div class="ds-dialog-actions">
         <ds-button type="button" variant="secondary" (click)="exportOpen.set(false)">Cancelar</ds-button>
-        <ds-button type="submit" [disabled]="!visible().length || (exportScope() === 'selected' && !selectedRows().length)">Descargar CSV</ds-button>
+        <ds-button icon="fileText" type="submit" [disabled]="!visible().length || (exportScope() === 'selected' && !selectedRows().length)">Descargar CSV</ds-button>
       </div>
     </form>
   </dialog>
@@ -330,7 +330,7 @@
       </ul>
       <div class="ds-dialog-actions">
         <ds-button type="button" variant="secondary" (click)="bulkStockOpen.set(false)">Cancelar</ds-button>
-        <ds-button type="submit" [disabled]="!bulkStockQtyValid() || !selectedRows().length">Preparar cambios</ds-button>
+        <ds-button icon="check" type="submit" [disabled]="!bulkStockQtyValid() || !selectedRows().length">Preparar cambios</ds-button>
       </div>
     </form>
   </dialog>

@@ -1,0 +1,212 @@
+<ds-page-frame>
+  <ds-page-header [title]="customer()?.name || 'Ficha del cliente'" parentTitle="Clientes" backHref="/customers" icon="users"
+    class="tw:mb-0!">
+    @if (customer(); as profile) {
+      @if (profile.conversationId || profile.latestOrderId) {
+        <div dsPageActions>
+          <ds-menu variant="button" label="Acciones del cliente" menuId="customer-detail-actions" align="end">
+            <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-2">Más acciones <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" /></span>
+            @if (profile.conversationId) {
+              <a role="menuitem" routerLink="/messages" [queryParams]="{ conversation: profile.conversationId }"><ds-icon name="message" [size]="1" /> Abrir conversación</a>
+            }
+            @if (profile.latestOrderId) {
+              <a role="menuitem" [routerLink]="['/orders', profile.latestOrderId]"><ds-icon name="shoppingBag" [size]="1" /> Ver último pedido</a>
+            }
+          </ds-menu>
+        </div>
+      }
+    }
+  </ds-page-header>
+  <div class="tw:console-detail-workspace tw:grid tw:content-start tw:gap-6 tw:pt-5 tw:pb-8">
+    @if (error(); as failure) {
+      @if (failure === 'missing') {
+        <ds-empty-state icon="users" title="Cliente no encontrado" body="Vuelve al listado para buscar otra ficha.">
+          <a icon="arrowLeft" dsLink variant="secondary" routerLink="/customers">Volver a Clientes</a>
+        </ds-empty-state>
+      } @else {
+        <ds-empty-state icon="users" title="No pudimos cargar la ficha" body="Revisa tu conexión e inténtalo de nuevo.">
+          <ds-button icon="rotateCcw" variant="secondary" (click)="retry()">Reintentar</ds-button>
+        </ds-empty-state>
+      }
+    } @else if (customer(); as profile) {
+      <div class="tw:console-detail-columns">
+        <div class="tw:grid tw:min-w-0 tw:content-start tw:gap-6">
+          <p class="tw:m-0 tw:wrap-anywhere tw:text-detail tw:font-semibold" aria-hidden="true">{{ profile.name || 'Ficha del cliente' }}</p>
+            <dl aria-label="Resumen de compras" class="tw:console-list-panel tw:m-0 tw:grid tw:grid-cols-2 tw:gap-3 tw:p-4 tw:text-body tw:sm:grid-cols-3 tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:font-semibold">
+              <div>
+                <dt>Total pagado</dt>
+                @for (total of profile.totals; track total.currency) {
+                  <dd class="tw:wrap-anywhere tw:tabular-nums">{{ formatMoney(total.totalCents, total.currency) }}</dd>
+                } @empty { <dd>—</dd> }
+              </div>
+              <div><dt>Pedidos</dt><dd>{{ profile.orderCount }}</dd></div>
+              <div><dt>Pedidos pagados</dt><dd>{{ profile.paidOrderCount }}</dd></div>
+            </dl>
+          <section class="tw:grid tw:min-w-0 tw:gap-3" aria-labelledby="customer-orders">
+            <h2 id="customer-orders" class="tw:m-0 tw:text-section tw:font-medium">Último pedido</h2>
+            @if (latestOrder(); as order) {
+              <div class="tw:console-list-panel tw:text-body">
+                <header class="tw:grid tw:gap-2 tw:p-4">
+                  <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+                    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                      <a [routerLink]="['/orders', order.id]" class="tw:font-semibold tw:hover:underline">Pedido {{ order.code }}</a>
+                      <span class="tw:console-filter-chip">{{ orderStatus[order.status] ?? order.status }}</span>
+                    </div>
+                    <strong class="tw:font-semibold tw:tabular-nums">{{ formatMoney(order.totalCents, order.currency) }}</strong>
+                  </div>
+                  <time class="tw:text-caption tw:text-muted" [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+                </header>
+                @let preview = orderPreview();
+                @if (!preview || preview.id !== order.id || preview.state === 'loading') {
+                  <p role="status" class="tw:m-0 tw:border-t tw:border-divider tw:px-4 tw:py-3 tw:text-muted">Cargando artículos…</p>
+                } @else if (preview.state === 'failed') {
+                  <p role="status" class="tw:m-0 tw:border-t tw:border-divider tw:px-4 tw:py-3 tw:text-muted">No pudimos cargar los artículos. <a [routerLink]="['/orders', order.id]" class="tw:underline">Abrir pedido</a></p>
+                } @else {
+                  <ul aria-label="Artículos del último pedido" class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:border-t tw:border-divider tw:p-0">
+                    @for (item of preview.items; track item.id) {
+                      <li class="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:px-4 tw:py-3">
+                        <ds-icon class="tw:shrink-0 tw:text-muted" name="package" [size]="1" aria-hidden="true" />
+                        <span class="tw:min-w-0 tw:flex-1 tw:wrap-anywhere">{{ item.title }}</span>
+                        <span class="tw:text-muted tw:tabular-nums">× {{ item.quantity }}</span>
+                        <strong class="tw:font-medium tw:tabular-nums">{{ formatMoney(item.totalCents, order.currency) }}</strong>
+                      </li>
+                    } @empty {
+                      <li class="tw:px-4 tw:py-3 tw:text-muted">Este pedido no tiene artículos.</li>
+                    }
+                  </ul>
+                }
+              </div>
+              @if (profile.orders.length > 1) {
+                <ds-disclosure title="Otros pedidos recientes">
+                  <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0 tw:text-body">
+                    @for (previous of profile.orders.slice(1); track previous.id) {
+                      <li class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-3">
+                        <div class="tw:grid tw:gap-1">
+                          <a [routerLink]="['/orders', previous.id]" class="tw:w-fit tw:font-semibold tw:hover:underline">Pedido {{ previous.code }}</a>
+                          <time class="tw:text-caption tw:text-muted" [attr.datetime]="previous.createdAt">{{ previous.createdAt | date:'dd/MM/yyyy' }}</time>
+                        </div>
+                        <div class="tw:grid tw:justify-items-end tw:gap-1">
+                          <strong class="tw:tabular-nums">{{ formatMoney(previous.totalCents, previous.currency) }}</strong>
+                          <span class="tw:text-caption tw:text-muted">{{ orderStatus[previous.status] ?? previous.status }}</span>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                </ds-disclosure>
+              }
+            } @else {
+              <div class="tw:console-list-panel tw:p-4 tw:text-body tw:text-muted">Esta ficha aún no tiene pedidos.</div>
+            }
+          </section>
+          <section class="tw:grid tw:min-w-0 tw:gap-3" aria-labelledby="customer-conversations">
+            <h2 id="customer-conversations" class="tw:m-0 tw:text-section tw:font-medium">Conversaciones</h2>
+            <ul class="tw:m-0 tw:grid tw:list-none tw:gap-3 tw:divide-y tw:divide-divider tw:p-4 tw:console-list-panel">
+              @for (thread of profile.conversations; track thread.id) {
+                <li class="tw:grid tw:gap-2 tw:pb-3 tw:last:pb-0">
+                  <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+                    <h3 class="tw:m-0 tw:text-body tw:font-semibold">{{ channels[thread.channel] ?? thread.channel }}</h3>
+              <a dsLink icon="message" variant="secondary" routerLink="/messages" [queryParams]="{ conversation: thread.id }">Ver conversación</a>
+                  </div>
+                  @if (thread.lastInboundAt) {
+                    <p class="tw:m-0 tw:text-caption tw:text-muted">Último mensaje del cliente · {{ thread.lastInboundAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                  }
+                  @if (activity(); as details) {
+                    @if (details.get(thread.id); as conversation) {
+                      @if (conversation.explicitPreference; as preference) {
+                        <p class="tw:m-0 tw:wrap-anywhere"><strong>Preferencia declarada</strong> · {{ preference.value }}</p>
+                      }
+                      @if (conversation.paymentRemindersOptedOutAt) {
+                        <p class="tw:m-0 tw:text-muted">El cliente se dio de baja de los recordatorios de pago.</p>
+                      }
+                      @if (conversation.paymentReminders.length) {
+                        <h4 class="tw:m-0 tw:text-compact tw:font-semibold">Recordatorios de pago recientes</h4>
+                        <ul class="tw:m-0 tw:grid tw:list-none tw:gap-1 tw:p-0 tw:text-caption">
+                          @for (reminder of conversation.paymentReminders; track reminder.id) {
+                            <li>{{ reminder.scheduledAt | date:'dd/MM/yyyy HH:mm' }} · {{ reminderStatus[reminder.status] ?? reminder.status }}</li>
+                          }
+                        </ul>
+                      }
+                    } @else {
+                      <p role="status" class="tw:m-0 tw:text-muted">No pudimos cargar la actividad de esta conversación.</p>
+                      <ds-button variant="secondary" (click)="retry()">Reintentar</ds-button>
+                    }
+                  } @else {
+                    <p role="status" class="tw:m-0 tw:text-muted">Cargando actividad…</p>
+                  }
+                </li>
+              } @empty { <li class="tw:text-muted">Esta ficha aún no tiene conversaciones vinculadas.</li> }
+            </ul>
+          </section>
+        </div>
+        <aside class="tw:grid tw:min-w-0 tw:content-start tw:gap-4" aria-label="Datos del cliente">
+          <section class="tw:console-card tw:grid tw:min-w-0 tw:gap-3" aria-labelledby="customer-contact">
+            <header class="tw:flex tw:items-center tw:justify-between tw:gap-2">
+              <h2 id="customer-contact" class="tw:m-0 tw:text-section tw:font-medium">Información de contacto</h2>
+              @if (profile.conversationId || profile.phones.length || profile.emails.length) {
+                <ds-menu variant="icon" align="end" label="Acciones de contacto" menuId="customer-contact-actions">
+                  <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" aria-hidden="true" />
+                  @if (profile.conversationId) {
+                    <a role="menuitem" routerLink="/messages" [queryParams]="{ conversation: profile.conversationId }"><ds-icon name="message" [size]="1" /> Abrir conversación</a>
+                  }
+                  @for (email of profile.emails; track email) {
+                    <a role="menuitem" [href]="'mailto:' + email"><ds-icon name="mail" [size]="1" /> <span class="tw:min-w-0 tw:wrap-anywhere">{{ email }}</span></a>
+                  }
+                  @for (phone of profile.phones; track phone) {
+                    <a role="menuitem" [href]="'tel:' + phone"><ds-icon name="smartphone" [size]="1" /> <span class="tw:min-w-0 tw:wrap-anywhere">{{ phone }}</span></a>
+                  }
+                </ds-menu>
+              }
+            </header>
+            <dl class="tw:m-0 tw:grid tw:gap-3 tw:text-body tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:wrap-anywhere">
+              <div>
+                <dt>Teléfono</dt>
+                @for (phone of profile.phones; track phone) { <dd>{{ phone }}</dd> }
+                @empty { <dd>Sin registrar</dd> }
+              </div>
+              <div>
+                <dt>Correo electrónico</dt>
+                @for (email of profile.emails; track email) { <dd>{{ email }}</dd> }
+                @empty { <dd>Sin registrar</dd> }
+              </div>
+              <div>
+                <dt>Canales</dt>
+                <dd class="tw:flex tw:flex-wrap tw:gap-1">
+                  @for (channel of profile.channels; track channel) {
+                    <span class="tw:console-filter-chip">{{ channels[channel] ?? channel }}</span>
+                  } @empty { Sin canales vinculados }
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+      <section class="tw:grid tw:min-w-0 tw:gap-3" aria-labelledby="customer-timeline">
+        <h2 id="customer-timeline" class="tw:m-0 tw:text-section tw:font-medium">Cronología</h2>
+        <ol class="tw:console-list-panel tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+          @for (event of timeline(); track event.id) {
+            <li class="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2 tw:px-4 tw:py-3">
+              <div class="tw:grid tw:gap-1">
+                <a [routerLink]="event.route" [queryParams]="event.query" class="tw:w-fit tw:font-semibold tw:hover:underline">{{ event.label }}</a>
+                <span class="tw:text-caption tw:text-muted">{{ event.detail }}</span>
+              </div>
+              <time class="tw:text-caption tw:text-muted" [attr.datetime]="event.date">{{ event.date | date:'dd/MM/yyyy HH:mm' }}</time>
+            </li>
+          } @empty { <li class="tw:p-4 tw:text-muted">Todavía no hay actividad registrada.</li> }
+        </ol>
+      </section>
+    } @else {
+      <div class="tw:console-detail-columns" role="status" aria-busy="true" aria-label="Cargando ficha del cliente">
+        <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+          <span class="tw:console-skeleton tw:h-5 tw:w-2/3 tw:max-w-40"></span>
+          <span class="tw:console-skeleton tw:h-12 tw:w-full"></span>
+          <span class="tw:console-skeleton tw:h-20 tw:w-full"></span>
+        </div>
+        <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+          <span class="tw:console-skeleton tw:h-3 tw:w-2/3"></span>
+          <span class="tw:console-skeleton tw:h-2 tw:w-1/2"></span>
+          <span class="tw:console-skeleton tw:h-2 tw:w-1/2"></span>
+        </div>
+      </div>
+    }
+  </div>
+</ds-page-frame>

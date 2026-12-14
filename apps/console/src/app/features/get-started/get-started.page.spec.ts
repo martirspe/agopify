@@ -7,9 +7,11 @@ import { AccountApiService } from '../../core/api/account-api.service';
 import { AgentsApiService } from '../../core/api/agents-api.service';
 import { BillingApiService, type PlanUsage } from '../../core/api/billing-api.service';
 import { CatalogApiService } from '../../core/api/catalog-api.service';
+import { CommerceIntegrationsApiService } from '../../core/api/commerce-integrations-api.service';
 import { ConsoleAssistantApiService } from '../../core/api/console-assistant-api.service';
 import { IntegrationsApiService } from '../../core/api/integrations-api.service';
 import { MessagingApiService } from '../../core/api/messaging-api.service';
+import { MetricsApiService } from '../../core/api/metrics-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { PaymentsApiService } from '../../core/api/payments-api.service';
 import { ShippingApiService } from '../../core/api/shipping-api.service';
@@ -57,10 +59,11 @@ const assistantStore = {
 
 async function setup(healthStatus = 'CONNECTED', isActive = true, fail = false, missingSeller = false, usage?: Partial<PlanUsage>, businessSetup?: Partial<BusinessSetup>) {
   const tenantApi = tenants(businessSetup);
+  const commerce = { list: vi.fn(async (): Promise<{ status: string; latestSync?: { status: string } }[]> => []) };
   const catalog = { list: vi.fn(async () => {
     if (fail) throw new Error('unavailable');
     return [{ isAvailable: true }];
-  }) };
+  }), inventory: vi.fn(async (): Promise<Array<{ stockUnlimited: boolean; stockQty: number | null }>> => []) };
   TestBed.configureTestingModule({ imports: [GetStartedPage], providers: [
     provideRouter([]),
     billing(usage),
@@ -72,6 +75,10 @@ async function setup(healthStatus = 'CONNECTED', isActive = true, fail = false, 
       return { quality: { score: 240, max: 240 }, isActive, initialMessage: 'Hola', handoffMessage: 'Te atendemos' };
     } } },
     { provide: CatalogApiService, useValue: catalog },
+    { provide: MetricsApiService, useValue: { summary: async () => ({
+      periodDays: 7, currency: 'PEN', ago: { ordersCreated: 3, paidOrders: 2, revenueCents: 2500 },
+    }) } },
+    { provide: CommerceIntegrationsApiService, useValue: commerce },
     { provide: MessagingApiService, useValue: { listChannels: async () => [{ type: 'WHATSAPP', healthStatus, externalId: 'qa-channel' }], listConversations: async () => [{}] } },
     { provide: OrdersApiService, useValue: { list: async () => [{}] } },
     { provide: StoreApiService, useValue: { get: async () => ({ storefront: { status: 'PUBLISHED', logoUrl: 'https://cdn.example/logo.png' }, checklist: [], themeStatus: { active: { template: 'classic', version: '1' }, editing: { template: 'classic', version: '1' } } }) } },
@@ -84,7 +91,7 @@ async function setup(healthStatus = 'CONNECTED', isActive = true, fail = false, 
   await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false));
   fixture.detectChanges();
-  return { fixture, page: fixture.componentInstance, catalog, tenantApi };
+  return { fixture, page: fixture.componentInstance, catalog, tenantApi, commerce };
 }
 
 afterEach(() => {
@@ -126,8 +133,59 @@ describe('onboarding readiness and recovery', () => {
     expect(fixture.nativeElement.textContent).toContain('pasos completados');
   });
 
+  it('omits empty attention and results sections', async () => {
+    const { fixture, page } = await setup();
+    page.conversationTasks.set({ unattended: 0, readyToBuy: 0 });
+    page.agoResults.update(state => ({
+      ...state,
+      summary: state.summary && { ...state.summary, ago: { ordersCreated: 0, paidOrders: 0, revenueCents: 0 } },
+    }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#home-attention-title')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#home-ago-results-title')).toBeNull();
+  });
+
+  it('shows attributed order results on Home', async () => {
+    const { fixture } = await setup();
+    const panel = fixture.nativeElement.querySelector('[aria-labelledby="home-ago-results-title"]') as HTMLElement;
+    expect(Array.from(panel.querySelectorAll('dd')).map(node => node.textContent?.trim()).slice(0, 2))
+      .toEqual(['3', '2']);
+    expect(panel.textContent).toContain('Importe pagado en PEN');
+  });
+
+  it('shows integration incidents without counting intentionally disconnected connections', async () => {
+    const { fixture, page, commerce } = await setup();
+    commerce.list.mockResolvedValue([
+      { status: 'ERROR', latestSync: { status: 'FAILED' } },
+      { status: 'REAUTH_REQUIRED' },
+      { status: 'CONNECTED', latestSync: { status: 'PARTIAL' } },
+      { status: 'DISCONNECTED', latestSync: { status: 'FAILED' } },
+      { status: 'CONNECTED', latestSync: { status: 'COMPLETED' } },
+    ]);
+    await page.loadIntegrationAttention();
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('#home-attention-title')?.closest('section')
+      ?.querySelector('a[href="/commerce-integrations"]');
+    expect(link?.querySelector('strong')?.textContent).toBe('3');
+  });
+
+  it('links only the low stock rows to filtered inventory', async () => {
+    const { fixture, page, catalog } = await setup();
+    catalog.inventory.mockResolvedValue([
+      { stockUnlimited: false, stockQty: 0 },
+      { stockUnlimited: false, stockQty: 3 },
+      { stockUnlimited: false, stockQty: 4 },
+      { stockUnlimited: true, stockQty: null },
+    ]);
+    await page.loadInventoryAttention();
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('#home-attention-title')?.closest('section')
+      ?.querySelector('a[href^="/inventory?stock=low"]');
+    expect(link?.querySelector('strong')?.textContent).toBe('2');
+  });
+
   it('puts the first product above the other setup steps when the store is empty', async () => {
-    const catalog = { list: vi.fn(async () => []) };
+    const catalog = { list: vi.fn(async () => []), inventory: async () => [] };
     TestBed.configureTestingModule({ imports: [GetStartedPage], providers: [
       provideRouter([]),
       billing(),
@@ -136,6 +194,8 @@ describe('onboarding readiness and recovery', () => {
       { provide: TenantsApiService, useValue: tenants({ canManage: false }) },
       { provide: AgentsApiService, useValue: { getPrimary: async () => { throw new HttpErrorResponse({ status: 404 }); } } },
       { provide: CatalogApiService, useValue: catalog },
+      { provide: MetricsApiService, useValue: { summary: async () => ({ ago: { ordersCreated: 0 } }) } },
+      { provide: CommerceIntegrationsApiService, useValue: { list: async () => [] } },
       { provide: MessagingApiService, useValue: { listChannels: async () => [], listConversations: async () => [] } },
       { provide: OrdersApiService, useValue: { list: async () => [] } },
       { provide: StoreApiService, useValue: { get: async () => ({ storefront: { status: 'DRAFT', logoUrl: null }, checklist: [], themeStatus: { active: { template: 'classic', version: '1' }, editing: { template: 'classic', version: '1' } } }) } },
@@ -149,7 +209,7 @@ describe('onboarding readiness and recovery', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#offer-next-title').textContent).toBe('Agrega tu primer producto');
-    const links = Array.from(fixture.nativeElement.querySelectorAll('.home-task')) as HTMLElement[];
+    const links = Array.from(fixture.nativeElement.querySelectorAll('.home-guide .home-task')) as HTMLElement[];
     expect(links.slice(0, 4).map((link) => link.querySelector('span.tw\\:font-semibold')?.textContent?.trim())).toEqual([
       'Elige el diseño de tu tienda',
       'Configura los pagos',

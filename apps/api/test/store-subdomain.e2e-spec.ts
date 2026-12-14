@@ -33,6 +33,9 @@ describe('Store subdomain change (e2e)', () => {
         data: {
           name: slug,
           slug,
+          planTier: 'GROW',
+          planTrial: false,
+          planExpiresAt: new Date(Date.now() + 86_400_000),
           storefront: { create: { displayName: `Tienda ${slug}`, status: 'PUBLISHED', whatsappPhone: '51900000000' } },
           integrations: { create: { key: 'store' } },
         },

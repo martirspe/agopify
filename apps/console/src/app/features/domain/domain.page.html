@@ -21,7 +21,7 @@
       <ds-icon name="alert" />
       <span>{{ error }}</span>
       @if (!view()) {
-        <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
+        <ds-button icon="rotateCcw" type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
       }
     </div>
   }
@@ -61,7 +61,7 @@
     </div>
   } @else if (loadFailed()) {
       <ds-empty-state title="No pudimos cargar esta sección" body="Revisa tu conexión e inténtalo de nuevo.">
-        <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+        <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
       </ds-empty-state>
     } @else if (!active()) {
     <app-integration-gate key="custom_domain" />
@@ -104,7 +104,7 @@
         @if (canManage) {
           <footer>
             @if (v.domain) {
-              <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="verify()">Comprobar</ds-button>
+              <ds-button icon="shieldCheck" type="button" variant="secondary" [disabled]="saving()" (click)="verify()">Comprobar</ds-button>
               <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="remove()">Quitar dominio</ds-button>
             }
           </footer>
@@ -122,7 +122,7 @@
               (algunos proveedores piden solo «www») que apunte a:
               <span class="webhook">
                 <code>{{ v.cnameTarget }}</code>
-                <ds-button type="button" variant="secondary" (click)="copy(v.cnameTarget)">
+                <ds-button icon="copy" type="button" variant="secondary" (click)="copy(v.cnameTarget)">
                   {{ copied() === v.cnameTarget ? 'Copiado' : 'Copiar' }}
                 </ds-button>
               </span>
@@ -133,7 +133,7 @@
                 <code>{{ record.name }}</code> y este valor:
                 <span class="webhook">
                   <code>{{ record.value }}</code>
-                  <ds-button type="button" variant="secondary" (click)="copy(record.value)">
+                  <ds-button icon="copy" type="button" variant="secondary" (click)="copy(record.value)">
                     {{ copied() === record.value ? 'Copiado' : 'Copiar' }}
                   </ds-button>
                 </span>

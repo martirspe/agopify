@@ -83,10 +83,10 @@ export class CouponsPage {
   readonly kinds = Object.keys(KIND_LABELS) as CouponKind[];
   readonly methods: CouponMethod[] = ['CODE', 'AUTOMATIC'];
   readonly creationOptions: { kind: CouponKind; title: string; description: string; icon: DsIconName }[] = [
-    { kind: 'PERCENT', title: 'Porcentaje de descuento', description: 'Reduce un porcentaje del importe de los productos participantes.', icon: 'ticketPercent' },
-    { kind: 'FIXED', title: 'Importe fijo', description: 'Define cuánto descontar en soles y la compra mínima, si corresponde.', icon: 'shoppingBag' },
-    { kind: 'BUY_X_GET_Y', title: 'Compra X, lleva Y', description: 'Ofrece un beneficio en unidades adicionales al comprar una cantidad definida.', icon: 'package' },
-    { kind: 'FREE_SHIPPING', title: 'Envío gratis', description: 'Cubre el envío a domicilio en pedidos que cumplan tus condiciones.', icon: 'truck' },
+    { kind: 'PERCENT', title: 'Porcentaje', description: 'Aplica un porcentaje a los productos que elijas.', icon: 'ticketPercent' },
+    { kind: 'FIXED', title: 'Importe fijo', description: 'Descuenta un monto en soles.', icon: 'shoppingBag' },
+    { kind: 'BUY_X_GET_Y', title: 'Compra X, lleva Y', description: 'Ofrece unidades adicionales al comprar una cantidad mínima.', icon: 'package' },
+    { kind: 'FREE_SHIPPING', title: 'Envío gratis', description: 'Cubre el envío de los pedidos que cumplan tus condiciones.', icon: 'truck' },
   ];
 
   readonly loading = signal(true);

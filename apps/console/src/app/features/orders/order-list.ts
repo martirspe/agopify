@@ -15,17 +15,17 @@ export const ORDER_COLUMNS = [
 export type OrderColumn = typeof ORDER_COLUMNS[number]['id'];
 
 export const ORDER_FACETS = {
-  canal: { label: 'Canal', icon: 'network', options: [
+  channel: { label: 'Canal', icon: 'network', options: [
     { value: 'WEB', label: 'Tienda web' }, { value: 'WHATSAPP', label: 'WhatsApp' },
     { value: 'INSTAGRAM', label: 'Instagram' }, { value: 'MANUAL', label: 'Manual' },
     { value: 'TIKTOK_LIVE', label: 'TikTok LIVE' },
   ] },
-  pago: { label: 'Estado del pago', icon: 'creditCard', options: [
+  payment: { label: 'Estado del pago', icon: 'creditCard', options: [
     { value: 'SUCCEEDED', label: 'Pagado' }, { value: 'PENDING', label: 'Pendiente' },
     { value: 'manual_review', label: 'En revisión' }, { value: 'FAILED', label: 'Fallido' },
     { value: 'CANCELLED', label: 'Cancelado' }, { value: 'none', label: 'Sin registro' },
   ] },
-  entrega: { label: 'Forma de entrega', icon: 'truck', options: [
+  delivery: { label: 'Forma de entrega', icon: 'truck', options: [
     { value: 'PICKUP', label: 'Recojo' }, { value: 'OLVA', label: 'Olva' },
     { value: 'SHALOM', label: 'Shalom' }, { value: 'none', label: 'Sin entrega registrada' },
   ] },
@@ -60,9 +60,9 @@ export type OrderListState = {
 const STATUSES: readonly string[] = ['DRAFT', 'PENDING_PAYMENT', 'PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED', 'CANCELLED'];
 
 export function readOrderList(params: ParamMap): OrderListState {
-  const status = params.get('estado');
+  const status = params.get('status');
   return {
-    tab: params.get('pestana') === 'todos' ? 'all' : 'new',
+    tab: params.get('tab') === 'all' ? 'all' : 'new',
     query: (params.get('q') ?? '').slice(0, 200),
     status: status && STATUSES.includes(status) ? status as OrderStatus : 'ALL',
   };

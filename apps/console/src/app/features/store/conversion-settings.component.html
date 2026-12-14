@@ -2,7 +2,7 @@
   <summary>
     <span class="automation__name">Carritos pendientes</span>
     <span class="state" [class.state--active]="enabled()">{{ loading() ? 'Cargando…' : enabled() ? 'Activo' : 'Desactivado' }}</span>
-    <ds-icon class="chevron" name="chevronDown" [size]="1" />
+    <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
   </summary>
   <div class="automation__body">
     <p class="description">Un recordatorio para quien dejó su compra a medias y eligió recibirlo.</p>
@@ -44,7 +44,7 @@
                 <label class="choice"><input type="checkbox" formControlName="whatsappEnabled" /><span>WhatsApp</span></label>
               </div>
               <details class="advanced">
-                <summary>Cuándo enviar los recordatorios <ds-icon name="chevronDown" [size]="1" /></summary>
+                <summary>Cuándo enviar los recordatorios <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" /></summary>
                 <label class="field">Intervalos en minutos<input formControlName="delays" maxlength="40" /><small>Desde la última actividad. Hasta 3 intervalos: 15, 120, 1440.</small></label>
               </details>
               @if (form.controls.whatsappEnabled.value) {
@@ -57,7 +57,7 @@
           <p class="hint">Los avisos se detienen al reservar el pedido o cancelar los recordatorios.</p>
           @if (success()) { <ng-container [dsNotify]="success()" dsNotifyTone="success" /> }
           @if (auth.isManager()) {
-            <ds-button type="submit" [disabled]="saving() || form.invalid || form.pristine">{{ saving() ? 'Guardando…' : 'Guardar configuración' }}</ds-button>
+            <ds-button icon="check" type="submit" [disabled]="saving() || form.invalid || form.pristine">{{ saving() ? 'Guardando…' : 'Guardar configuración' }}</ds-button>
           }
         </form>
       }

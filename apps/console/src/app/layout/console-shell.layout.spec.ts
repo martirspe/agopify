@@ -6,9 +6,11 @@ import { of, Subject } from 'rxjs';
 import { AccountApiService } from '../core/api/account-api.service';
 import { BillingApiService, type PlanStatus } from '../core/api/billing-api.service';
 import { OrdersApiService } from '../core/api/orders-api.service';
+import { LiveApiService } from '../core/api/live-api.service';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
 import { AuthApiService } from '../core/auth/auth-api.service';
 import { IntegrationsStateService } from '../core/integrations/integrations-state.service';
+import type { IntegrationKey } from '../core/api/billing-api.service';
 import { ConsoleShellLayout } from './console-shell.layout';
 import { CatalogApiService } from '../core/api/catalog-api.service';
 import { TenantsApiService } from '../core/api/tenants-api.service';
@@ -39,6 +41,9 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
   const setupChanges = new Subject<void>();
   const orderChanges = new Subject<void>();
   const countNew = vi.fn(() => of({ count: 0 }));
+  const activeStoreIntegration = signal<IntegrationKey | null>(null);
+  const sessionChanges$ = new Subject<void>();
+  const activeSession = vi.fn(() => of<{ id: string | null }>({ id: null }));
   const businessSetup = { hasPhysicalProducts: true, hasBookableService: false, hasPendingBooking: false };
   TestBed.configureTestingModule({
     imports: [ConsoleShellLayout],
@@ -50,7 +55,8 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
       { provide: TenantsApiService, useValue: { setupChanges, getSetup: () => of({ ...businessSetup }) } },
       { provide: BillingApiService, useValue: { getUsage, planUsageUpdates } },
       { provide: OrdersApiService, useValue: { countNew, orderChanges } },
-      { provide: IntegrationsStateService, useValue: { isActive: (key: string) => key === 'store', refresh: async () => undefined } },
+      { provide: LiveApiService, useValue: { activeSession, sessionChanges$ } },
+      { provide: IntegrationsStateService, useValue: { isActive: (key: string) => key === 'store' || key === activeStoreIntegration(), refresh: async () => undefined } },
       { provide: ConsoleAssistantApiService, useValue: assistantStore },
     ],
   });
@@ -59,7 +65,7 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
   const fixture = TestBed.createComponent(ConsoleShellLayout);
   fixture.detectChanges();
   await fixture.whenStable();
-  return { fixture, router, planUsageUpdates, setupChanges, businessSetup, countNew, orderChanges };
+  return { fixture, router, planUsageUpdates, setupChanges, businessSetup, countNew, orderChanges, activeStoreIntegration, activeSession, sessionChanges$ };
 }
 
 afterEach(() => {
@@ -69,6 +75,48 @@ afterEach(() => {
 });
 
 describe('console navigation', () => {
+  it('shows the TikTok shortcut only while a session is active', async () => {
+    const { fixture, activeStoreIntegration, activeSession, sessionChanges$ } = await setup();
+    const rail: HTMLElement = fixture.nativeElement.querySelector('#console-navigation');
+    const shortcut = () => rail.querySelector('a[href="/channels/tiktok-live/active"]');
+
+    expect(activeSession).not.toHaveBeenCalled();
+    activeStoreIntegration.set('tiktok_live');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(shortcut()).toBeNull();
+    expect(rail.querySelector('a[href="/channels/tiktok-live"]')).toBeNull();
+
+    activeSession.mockReturnValueOnce(of({ id: 'session-1' }));
+    sessionChanges$.next();
+    fixture.detectChanges();
+    expect(shortcut()?.textContent).toContain('En vivo');
+
+    sessionChanges$.next();
+    fixture.detectChanges();
+    expect(shortcut()).toBeNull();
+  });
+
+  it.each([
+    ['tracking', '/tracking', 'Analítica de la tienda', 'pixel'],
+    ['custom_domain', '/domain', 'Dominio propio', 'dominio'],
+  ] as const)('keeps %s in search without adding a sidebar link', async (key, path, label, query) => {
+    const { fixture, activeStoreIntegration } = await setup('ACTIVE', true, path);
+    const nav: HTMLElement = fixture.nativeElement.querySelector('#console-navigation');
+    const links = () => nav.querySelectorAll(`a[href="${path}"]`);
+    expect(links()).toHaveLength(0);
+
+    activeStoreIntegration.set(key);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(links()).toHaveLength(0);
+    expect(fixture.componentInstance.currentLocation()).toEqual({ group: 'Tienda web', label });
+    expect(fixture.componentInstance.filteredPalette().filter(action => action.path === path)).toHaveLength(1);
+    fixture.componentInstance.paletteQuery.set(query);
+    expect(fixture.componentInstance.filteredPalette().filter(action => action.path === path)).toHaveLength(1);
+  });
+
   it('updates the orders badge and announces the exact total', async () => {
     const { fixture, countNew, orderChanges } = await setup('ACTIVE', true, '/orders');
     const root: HTMLElement = fixture.nativeElement;
@@ -455,7 +503,10 @@ describe('console navigation', () => {
     const contextual = fixture.nativeElement.querySelector('aside[aria-label="Ajustes de sección"]') as HTMLElement;
     expect(contextual).toBeNull();
     expect(global.querySelector('a[href="/store"]')?.getAttribute('aria-expanded')).toBe('true');
-    expect(global.querySelector('ul ul a[href="/domain"]')?.textContent).toContain('Dominio propio');
+    expect(global.querySelector('ul ul a[href="/store?seccion=preferencias"]')?.textContent).toContain('Preferencias');
+    expect(global.querySelector('a[href="/domain"]')).toBeNull();
+    expect(global.querySelector('a[href="/tracking"]')).toBeNull();
+    expect(global.querySelector('a[href="/store?seccion=identidad"]')).toBeNull();
   });
 
   it('keeps inventory and shipping as independent operational destinations', async () => {
@@ -506,7 +557,7 @@ describe('console navigation', () => {
     const groups = Array.from(nav.children);
     expect(groups).toHaveLength(3);
     for (const [index, label, routes] of [
-      [0, undefined, ['/', '/orders', '/products', '/products/collections', '/inventory', '/messages', '/discounts', '/metrics', '/store']],
+      [0, undefined, ['/', '/orders', '/products', '/products/collections', '/inventory', '/messages', '/customers', '/marketing', '/discounts', '/metrics', '/store']],
       [1, 'Configurar a Ago', ['/seller']],
       [2, 'Conexiones', ['/channels', '/payments', '/integrations']],
     ] as const) {
@@ -592,7 +643,7 @@ describe('console navigation', () => {
     expect(fixture.componentInstance.railCollapsed()).toBe(false);
     const global = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
     expect(global.querySelector('[data-nav-toggle]')).not.toBeNull();
-    expect(global.querySelector('a[href="/store?seccion=legal"]')?.getAttribute('aria-current')).toBe('page');
+    expect(global.querySelector('a[href="/store?seccion=legal"]')).toBeNull();
     expect(global.querySelector('a[href="/store"]')?.getAttribute('aria-current')).toBeNull();
     expect(isContextLinkActive({ label: 'Temas', path: '/store', icon: 'palette', section: 'temas' }, '/store?seccion=legal')).toBe(false);
     expect(contextForUrl('/store/editor')).toBeUndefined();
@@ -617,8 +668,8 @@ describe('console navigation', () => {
     shell.onPaletteQuery('cafe origen');
     expect(shell.searchResults()[0].label).toBe('Café orgánico');
     shell.onPaletteQuery('CAFE-A'); expect(shell.searchResults()[0].id).toBe('product-sample');
-    shell.setSearchFilter('vendedor'); expect(shell.searchResults()).toEqual([]);
-    shell.setSearchFilter('productos');
+    shell.setSearchFilter('seller'); expect(shell.searchResults()).toEqual([]);
+    shell.setSearchFilter('products');
     shell.onSearchKey(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
     expect(shell.paletteIndex()).toBe(shell.searchResults().length - 1);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
@@ -650,11 +701,11 @@ describe('console navigation', () => {
     dialog.querySelector<HTMLButtonElement>('[aria-label="Limpiar búsqueda"]')!.click();
     fixture.detectChanges();
     expect(shell.paletteQuery()).toBe('');
-    expect(shell.paletteFilter()).toBe('pedidos');
+    expect(shell.paletteFilter()).toBe('orders');
     expect(dialog.querySelector('[role="combobox"]')?.getAttribute('aria-activedescendant')).toBe('search-result-0');
     dialog.querySelector<HTMLButtonElement>('[aria-label="Quitar filtro: Pedidos"]')!.click();
     fixture.detectChanges();
-    expect(shell.paletteFilter()).toBe('todos');
+    expect(shell.paletteFilter()).toBe('all');
     expect(dialog.querySelector('[aria-label="Categorías de búsqueda"]')).not.toBeNull();
   });
 });

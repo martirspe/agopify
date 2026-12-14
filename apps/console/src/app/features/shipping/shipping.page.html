@@ -39,7 +39,7 @@
       }
     </div>
   } @else if (loadError()) {
-    <ds-empty-state title="No pudimos cargar tus envíos" body="Revisa tu conexión y vuelve a intentarlo."><ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+    <ds-empty-state title="No pudimos cargar tus envíos" body="Revisa tu conexión y vuelve a intentarlo."><ds-button icon="rotateCcw" type="button" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else {
     @if (!options().length) {
       <div class="tw:feedback tw:feedback-warning" role="status">

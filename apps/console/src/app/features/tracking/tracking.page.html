@@ -12,7 +12,7 @@
       <ds-icon name="alert" />
       <span>{{ error }}</span>
       @if (!settings()) {
-        <ds-button type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
+        <ds-button icon="rotateCcw" type="button" variant="secondary" (click)="load()">Reintentar</ds-button>
       }
     </div>
   }
@@ -56,7 +56,7 @@
     </div>
   } @else if (loadFailed()) {
       <ds-empty-state title="No pudimos cargar esta sección" body="Revisa tu conexión e inténtalo de nuevo.">
-        <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+        <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
       </ds-empty-state>
     } @else if (!active()) {
     <app-integration-gate key="tracking" />

@@ -25,6 +25,8 @@ Compose deriva `DATABASE_URL`, `CORS_ORIGINS`, `PUBLIC_API_BASE_URL` y `STOREFRO
 
 ## Proveedores y nombres
 
+`MARKETING_CONSENT_EVIDENCE_RETENTION_DAYS` configura el plazo en días para las referencias de evidencia promocional de WhatsApp. Acepta de 0 a 3650. El valor predeterminado 0 desactiva el barrido automático. Consulta [retención y borrado individual](marketing/ARCHITECTURE.md#retención-y-borrado-individual).
+
 Las claves `PAYMENT_CREDENTIALS_KEY`, `CHANNEL_CREDENTIALS_KEY`, `INTEGRATION_CREDENTIALS_KEY` y `TIKTOK_CREDENTIALS_KEY` protegen datos distintos. La activación de TikTok OAuth requiere sus tres claves de cliente y la clave de cifrado propia; consulta [el corte de cuentas existentes](operations/TIKTOK-LIVE.md#corte-de-la-clave-de-cifrado). `PLATFORM_MERCADOPAGO_*` cobra planes de Agopify; los cobros del comercio usan credenciales cifradas por negocio. `SES_REGION` puede diferir de `AWS_REGION`. `CORS_ORIGINS` admite una lista; `PUBLIC_API_BASE_URL` incluye `/api/v1`. Estos nombres conservan conceptos distintos del catálogo MARRSO.
 
 La web principal lee `GA4_MEASUREMENT_ID`, `META_PIXEL_ID`, `META_CAPI_*` y `TIKTOK_PIXEL_ID` solo desde el servicio SSR web en producción. `META_CAPI_ACCESS_TOKEN` y `META_CAPI_APP_SECRET` nunca se entregan al navegador. El desarrollo local no carga esas claves de `.env.example`; las pruebas de la web usan fixtures sintéticos. Los ajustes `SALES_*` de las plantillas muestran los valores predeterminados de sus consumidores y permiten reproducir pruebas locales; un valor privado explícito se conserva cuando se usa para una prueba.

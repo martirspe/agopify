@@ -7,10 +7,10 @@ import {
   afterNextRender,
   computed,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import {
@@ -22,8 +22,10 @@ import {
   DsEmptyStateComponent,
   DsFormSectionComponent,
   DsIconComponent,
+  DsMenuComponent,
   DsModalDirective,
   DsPageHeaderComponent,
+  DsSelectComponent,
 } from '@agopify/ui';
 import {
   BillingApiService,
@@ -36,8 +38,27 @@ import {
 } from '../../core/api/billing-api.service';
 import { PlanCheckoutComponent } from './plan-checkout.component';
 import { AuthApiService } from '../../core/auth/auth-api.service';
+import { integrationInfo } from '../../core/integrations/integrations-state.service';
 
 type PlanOption = BillingOverview['currentPlan'] & { prepay?: PrepayPrice[] };
+type PlanQuota = keyof Pick<PlanOption,
+  'conversationQuota' | 'aiReplyQuota' | 'productQuota' | 'seatQuota' |
+  'couponQuota' | 'aiTextQuota' | 'aiImageQuota'
+>;
+
+const PLAN_QUOTAS: ReadonlyArray<{ key: PlanQuota; label: string }> = [
+  { key: 'conversationQuota', label: 'Chats nuevos al mes' },
+  { key: 'aiReplyQuota', label: 'Respuestas de Ago con IA al mes' },
+  { key: 'productQuota', label: 'Productos en catálogo' },
+  { key: 'seatQuota', label: 'Usuarios (incluye al propietario)' },
+  { key: 'couponQuota', label: 'Cupones activos en la tienda' },
+  { key: 'aiTextQuota', label: 'Textos y secciones con IA al mes' },
+  { key: 'aiImageQuota', label: 'Imágenes con IA al mes' },
+];
+
+const PLAN_INTEGRATIONS = ([
+  'instagram', 'store', 'custom_domain', 'tracking', 'team', 'tiktok_live',
+] as const).map(integrationInfo);
 
 @Component({
   selector: 'app-plans-page',
@@ -51,14 +72,14 @@ type PlanOption = BillingOverview['currentPlan'] & { prepay?: PrepayPrice[] };
     DsEmptyStateComponent,
     DsFormSectionComponent,
     DsIconComponent,
+    DsMenuComponent,
     DsModalDirective,
     DsPageHeaderComponent,
-    NgTemplateOutlet,
+    DsSelectComponent,
     PlanCheckoutComponent,
     RouterLink,
   ],
   templateUrl: './plans.page.html',
-  styleUrl: './plans.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlansPage {
@@ -77,17 +98,22 @@ export class PlansPage {
   readonly successMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(null);
   readonly overview = signal<BillingOverview | null>(null);
+  readonly view = input<string>();
+  readonly choosingPlan = computed(() => this.view() === 'change');
   readonly expired = computed(() => this.overview()?.planStatus === 'EXPIRED');
   readonly trialExpired = computed(() => this.expired() && this.overview()?.planTrial === true);
   readonly planOptions = computed(() => {
     const data = this.overview();
     if (!data) return [];
-    if (!this.expired()) return data.plans;
     const plans = data.plans.filter(plan => plan.priceCents !== null);
+    if (!this.expired()) return plans;
     const previous = plans.find(plan => plan.id === data.currentPlan.id);
     return previous ? [previous, ...plans.filter(plan => plan.id !== previous.id)] : plans;
   });
-  readonly hasCustomPlan = computed(() => this.overview()?.plans.some(plan => plan.priceCents === null) ?? false);
+  readonly customPlan = computed(() => this.overview()?.plans.find(plan => plan.priceCents === null));
+  readonly planQuotas = PLAN_QUOTAS;
+  readonly planIntegrations = PLAN_INTEGRATIONS;
+  private readonly quotaNumber = new Intl.NumberFormat('es-PE');
   readonly reactivated = signal(false);
   readonly unsettledPaymentId = signal<string | null>(null);
   /** Simulated checkout (development without platform credentials) waiting for confirmation. */
@@ -147,12 +173,25 @@ export class PlansPage {
     return data.plans.find((plan) => plan.prepay.length)?.prepay ?? [];
   }
 
+  periodPriceLabel(plan: BillingOverview['plans'][number], months: number): string {
+    if (plan.priceCents === null) return 'Según cotización';
+    const price = plan.prepay.find(option => option.months === months);
+    return price ? this.money(price.totalCents) : 'No disponible';
+  }
+
   money(cents: number): string {
     return new Intl.NumberFormat('es-PE', {
       style: 'currency',
       currency: 'PEN',
       minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
     }).format(cents / 100);
+  }
+
+  quotaLabel(plan: PlanOption, key: PlanQuota): string {
+    const quota = plan[key];
+    if (quota === 0) return 'No incluido';
+    if (quota === null) return plan.priceCents === null ? 'Según cotización' : 'Sin límite fijo';
+    return this.quotaNumber.format(quota);
   }
 
   async selectPlan(plan: PlanOption): Promise<void> {

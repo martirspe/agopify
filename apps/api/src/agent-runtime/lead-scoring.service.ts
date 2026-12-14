@@ -101,14 +101,20 @@ export class LeadScoringService {
     const protectCheckout = currentOrder?.status === 'PENDING_PAYMENT';
     const current = replayScore(opportunity.events, policy, { asOf, protectCheckout });
     const currentScore = current.at(-1)?.score ?? 0;
+    const comparisonAt = new Date(asOf.getTime() - 7 * 86_400_000);
+    const comparisonEvents = opportunity.events.filter(event => event.createdAt <= comparisonAt);
+    const comparisonScore = replayScore(comparisonEvents, policy, { asOf: comparisonAt, protectCheckout }).at(-1)?.score;
     const pointsById = new Map(current.map((event) => [event.id, event.points]));
     return {
       ...opportunity,
       currentScore,
+      sevenDayScoreChange: comparisonScore === undefined ? null : currentScore - comparisonScore,
       currentTemperature: leadTemperature(currentScore),
       asOf,
       windowDays: policy.windowDays,
       protectCheckout,
+      nextBestAction: ['WON', 'LOST'].includes(state.stage) ? null : state.nextBestAction,
+      handoffReason: state.stage === 'HUMAN_HANDOFF' ? state.handoffReason ?? null : null,
       dimensions: commercialDimensions(state, conversation, { paidCount, currentStatus: currentOrder?.status }),
       events: opportunity.events.map(({ inputPoints: _inputPoints, ...event }) => ({
         ...event, currentPoints: pointsById.get(event.id) ?? 0,
@@ -160,8 +166,6 @@ export class LeadScoringService {
   }
 
   async getPolicy(tenantId: string) {
-    const stored = await this.prisma.salesScoringPolicy.findUnique({ where: { tenantId } });
-    return stored ? { weights: stored.weights, windowDays: stored.windowDays, version: stored.version }
-      : { weights: DEFAULT_SIGNAL_POINTS, windowDays: 30, version: LEAD_SCORING_VERSION };
+    return this.policy(this.prisma, tenantId);
   }
 }

@@ -27,6 +27,7 @@ export type PlanDefinition = {
   seatQuota: number | null;
   platformBadge: boolean;
   integrations: IntegrationKey[];
+  includesMarketing?: boolean;
   description: string;
   note: string | null;
   highlights: string[];

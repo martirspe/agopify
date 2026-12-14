@@ -5,8 +5,6 @@ summary::-webkit-details-marker { display: none; }
 .automation__name { flex: 1; font-weight: var(--ds-console-weight-semibold); }
 .state { color: var(--ds-color-text-secondary); background: var(--ds-color-bg); padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--ds-radius-sm); }
 .state--active { color: var(--ds-color-text-primary); background: var(--ds-color-primary); }
-.chevron { transition: transform var(--ds-motion-fast); }
-.automation[open] > summary .chevron { transform: rotate(180deg); }
 .automation__body { display: grid; gap: var(--ds-space-3); padding-bottom: var(--ds-space-3); }
 p { margin: 0; }
 .description, .hint, small, dt { color: var(--ds-color-text-secondary); }
@@ -42,4 +40,3 @@ input:not([type='checkbox']) { box-sizing: border-box; width: 100%; min-height: 
 .message { padding: var(--ds-space-3); background: var(--ds-color-bg); border-radius: var(--ds-radius-sm); }
 .message--error { color: var(--ds-color-danger); }
 summary:focus-visible, input:focus-visible { outline: medium solid var(--ds-color-focus-ring); outline-offset: var(--ds-space-1); }
-@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

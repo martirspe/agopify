@@ -47,21 +47,6 @@
   gap: var(--ds-space-2);
 }
 
-.status-card {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-space-4);
-  align-items: center;
-  padding: var(--ds-space-4) var(--ds-space-5);
-  border: 1px solid var(--ds-color-border);
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-color-surface);
-}
-
-.status-card--live {
-  border-color: color-mix(in srgb, var(--ds-color-success) 45%, var(--ds-color-border));
-}
-
 .status-card__body {
   display: grid;
   flex: 1;
@@ -81,7 +66,6 @@ small {
   font-weight: var(--ds-console-weight-medium);
 }
 
-.status-card__link,
 .rail-link {
   display: inline-flex;
   gap: 0.35rem;
@@ -93,11 +77,6 @@ small {
   padding: 0;
   cursor: pointer;
   font: inherit;
-}
-
-.status-card__link:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 .pill {

@@ -252,7 +252,7 @@ export class IntegrationsPage {
       this.integrations.set(enable ? await this.api.enable(card.key) : await this.api.disable(card.key));
       this.actionSuccess.set(
         enable
-          ? card.sidebar === false
+          ? card.key === 'instagram'
             ? `${card.name} está activa. Configúrala en Canales.`
             : `${card.name} está activa. La encuentras en el menú como «${card.navLabel}».`
           : `Desactivaste ${card.name}.`,

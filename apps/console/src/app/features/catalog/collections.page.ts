@@ -24,7 +24,7 @@ import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-col
 import { downloadCsv } from '../../shared/csv-download';
 import { resizeImage } from '../../core/media/resize-image';
 
-type CollectionColumn = 'imagen' | 'productos' | 'condiciones' | 'canales';
+type CollectionColumn = 'image' | 'products' | 'conditions' | 'channels';
 
 @Component({
   imports: [
@@ -66,11 +66,11 @@ export class CollectionsPage {
   ];
   readonly filterLabel = computed(() => this.filters.find(option => option.value === this.filter())?.label);
   readonly filter = computed(() => {
-    const value = this.params().get('estado');
+    const value = this.params().get('status');
     return value === 'published' || value === 'hidden' ? value : 'all';
   });
   readonly filterChips = computed(() => this.filter() === 'all' ? [] : [
-    { key: 'estado', label: 'Estado es ' + this.filterLabel() },
+    { key: 'status', label: 'Estado es ' + this.filterLabel() },
   ]);
   readonly filterOptions = computed(() => this.filters.map(option => ({
     ...option,
@@ -79,16 +79,16 @@ export class CollectionsPage {
       ? this.rows().length
       : this.rows().filter(row => row.isPublished === (option.value === 'published')).length,
   })));
-  readonly descending = computed(() => this.params().get('orden') === 'desc');
+  readonly descending = computed(() => this.params().get('direction') === 'desc');
   readonly viewColumns = [
-    { id: 'imagen', label: 'Imagen' },
-    { id: 'productos', label: 'Productos' },
-    { id: 'condiciones', label: 'Condiciones' },
-    { id: 'canales', label: 'Canales de venta' },
+    { id: 'image', label: 'Imagen' },
+    { id: 'products', label: 'Productos' },
+    { id: 'conditions', label: 'Condiciones' },
+    { id: 'channels', label: 'Canales de venta' },
   ];
-  readonly hiddenColumns = computed(() => new Set((this.params().get('ocultar') ?? '')
+  readonly hiddenColumns = computed(() => new Set((this.params().get('hideColumns') ?? '')
     .split(',').filter((value): value is CollectionColumn => this.viewColumns.some(column => column.id === value))));
-  readonly orderedColumns = computed(() => orderCatalogColumns(this.viewColumns, this.params().get('columnas')));
+  readonly orderedColumns = computed(() => orderCatalogColumns(this.viewColumns, this.params().get('columns')));
   readonly hasColumnOrder = computed(() => this.orderedColumns().some((column, index) => column.id !== this.viewColumns[index]?.id));
   readonly columnControls = computed(() => this.orderedColumns().map(({ id, label }) => ({ id, label, shown: this.columnVisible(id) })));
   readonly visibleColumns = computed(() => this.orderedColumns().filter(column => this.columnVisible(column.id)));
@@ -108,7 +108,7 @@ export class CollectionsPage {
 
   constructor() { void this.load(); }
 
-  setFilters(queryParams: { q?: string | null; estado?: string | null }): void {
+  setFilters(queryParams: { q?: string | null; status?: string | null }): void {
     this.selected.set([]);
     void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
@@ -118,7 +118,7 @@ export class CollectionsPage {
     if (columns === undefined) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { columnas: columns },
+      queryParams: { columns: columns },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -136,7 +136,7 @@ export class CollectionsPage {
     const value = this.viewColumns.filter(column => hidden.has(column.id as CollectionColumn)).map(column => column.id).join(',');
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { ocultar: value || null },
+      queryParams: { hideColumns: value || null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -149,7 +149,7 @@ export class CollectionsPage {
   resetView(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { orden: null, ocultar: null, columnas: null },
+      queryParams: { direction: null, hideColumns: null, columns: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -159,7 +159,7 @@ export class CollectionsPage {
     if (value !== 'asc' && value !== 'desc') return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { orden: value === 'asc' ? null : value },
+      queryParams: { direction: value === 'asc' ? null : value },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -172,7 +172,7 @@ export class CollectionsPage {
   }
 
   setStatus(value: string): void {
-    this.setFilters({ estado: value === 'all' ? null : value });
+    this.setFilters({ status: value === 'all' ? null : value });
     this.filterPanelOpen.set(false);
   }
 

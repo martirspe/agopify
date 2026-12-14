@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, ProductChannelKind, ProductStatus, Storefront } from '@prisma/client';
+import { MediaService } from '../catalog/media.service';
 import { storefrontProductWhere } from '../catalog/product-visibility';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateStorefrontDto } from './dto/update-storefront.dto';
@@ -62,6 +63,7 @@ export class StorefrontService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly editor: StorefrontEditorService,
+    private readonly media: MediaService,
   ) {}
 
   async get(tenantId: string): Promise<StorefrontSettingsView> {
@@ -88,6 +90,7 @@ export class StorefrontService {
       : template === current.template ? current.themeVersion : getTheme(template)!.version;
     assertTheme(template, version, industry);
     const stageSelection = dto.template !== undefined || template !== (current.themeDraftTemplate ?? current.template);
+    const seoImageUrl = dto.seoImage ? (await this.media.upload(tenantId, dto.seoImage)).url : dto.seoImage;
     const storefront = await this.prisma.storefront.update({
       where: { tenantId },
       data: {
@@ -107,6 +110,7 @@ export class StorefrontService {
         contactEmail: this.optionalText(dto.contactEmail)?.toLowerCase(),
         seoTitle: this.optionalText(dto.seoTitle),
         seoDescription: this.optionalText(dto.seoDescription),
+        seoImageUrl,
         sellerType: dto.sellerType,
         legalName: this.optionalText(dto.legalName),
         ruc: this.optionalText(dto.ruc),

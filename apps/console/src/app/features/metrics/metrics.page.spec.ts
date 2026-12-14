@@ -45,9 +45,16 @@ describe('Metrics summary recovery', () => {
     expect(page.summary()?.conversations).toBe(5); expect(page.loading()).toBe(false);
   });
   it('loads URL periods and defaults unknown values to seven days', async () => {
-    const { page, api, params } = await setup(); params.next(convertToParamMap({ days: '30' }));
-    await vi.waitFor(() => expect(page.loading()).toBe(false)); expect(api.summary).toHaveBeenLastCalledWith(30);
-    params.next(convertToParamMap({ days: '90' })); await vi.waitFor(() => expect(page.loading()).toBe(false)); expect(api.summary).toHaveBeenLastCalledWith(7);
+    const { page, api, params } = await setup();
+    params.next(convertToParamMap({ days: '30' }));
+    expect(api.summary).toHaveBeenLastCalledWith(30);
+    await api.summary.mock.results.at(-1)?.value;
+    expect(page.loading()).toBe(false);
+
+    params.next(convertToParamMap({ days: '90' }));
+    expect(api.summary).toHaveBeenLastCalledWith(7);
+    await api.summary.mock.results.at(-1)?.value;
+    expect(page.loading()).toBe(false);
   });
   it('shows current unattended work even when the selected period has no activity', async () => {
     const { fixture } = await setup({ ...empty, unattendedOpen: 3 });

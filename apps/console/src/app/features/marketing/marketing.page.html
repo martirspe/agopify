@@ -1,0 +1,205 @@
+<ds-page-frame>
+  <ds-page-header title="Marketing" icon="megaphone" />
+  <div class="ds-page-frame__body tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-page tw:gap-5">
+    @let status = overview();
+    @if (status === 'loading') {
+      <div role="status" aria-busy="true" aria-label="Cargando Marketing" class="tw:grid tw:gap-4 tw:sm:grid-cols-2">
+        @for (section of [1, 2]; track section) {
+          <div class="tw:console-card tw:console-list-skeleton" aria-hidden="true">
+            <span class="tw:console-skeleton tw:h-4 tw:w-32"></span>
+            <span class="tw:console-skeleton tw:h-3 tw:w-48 tw:max-w-full"></span>
+          </div>
+        }
+      </div>
+    } @else if (status === 'error') {
+      <ds-empty-state icon="megaphone" title="No pudimos cargar Marketing" body="Revisa tu conexión e inténtalo de nuevo.">
+        <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
+      </ds-empty-state>
+    } @else if (status === 'forbidden') {
+      <ds-empty-state icon="megaphone" title="Acceso restringido" body="El dueño y los administradores pueden consultar Marketing." />
+    } @else if (!status.enabled) {
+      @if (status.reason === 'PLAN_REQUIRED') {
+        <ds-empty-state icon="megaphone" title="Marketing desde Crece" body="Consulta el estado de tus emisores de WhatsApp y administra sus pausas con un plan activo desde Crece.">
+          <a icon="creditCard" dsLink variant="secondary" routerLink="/plans">Ver planes</a>
+        </ds-empty-state>
+      } @else {
+        <ds-empty-state icon="megaphone" title="Marketing está desactivado" body="La disponibilidad de esta sección se configura en Agopify." />
+      }
+    } @else {
+      <div class="tw:grid tw:min-w-0 tw:gap-4 tw:lg:grid-cols-2">
+        <ds-form-section title="WhatsApp" icon="message" density="compact">
+          <a dsSectionActions icon="plug" dsLink variant="secondary" routerLink="/channels">Ver canales</a>
+          <dl class="tw:m-0 tw:grid tw:gap-2 tw:text-body">
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-x-3">
+              <dt>Números conectados</dt>
+              <dd class="tw:m-0 tw:font-semibold">{{ status.whatsapp.connectedSenders }}</dd>
+            </div>
+            <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-x-3">
+              <dt>Envíos de Marketing</dt>
+              <dd class="tw:m-0 tw:font-semibold">Desactivados</dd>
+            </div>
+          </dl>
+        </ds-form-section>
+        <ds-form-section title="Medición de la tienda" icon="chartColumn" density="compact"
+          description="Configura el píxel de Meta y Google Analytics para tu tienda.">
+          <a dsSectionActions icon="settings" dsLink variant="secondary" routerLink="/tracking">Ver configuración</a>
+        </ds-form-section>
+      </div>
+      <ds-form-section title="Emisores de WhatsApp" icon="users" description="Selecciona un emisor para consultar sus plantillas y administrar las pausas.">
+        <div class="tw:grid tw:gap-3">
+          @if (senders(); as channels) {
+            @if (channels.length) {
+              <label for="marketing-sender" class="tw:text-body">Emisor de WhatsApp</label>
+              <ds-select><select #sender id="marketing-sender" class="tw:console-field" [disabled]="busy() || !!catalogOperation()" (change)="selectSender(sender.value)">
+                <option value="">Selecciona un emisor</option>
+                @for (channel of channels; track channel.id) {
+                  <option [value]="channel.id">{{ channel.displayName || 'Emisor ' + ($index + 1) }}</option>
+                }
+              </select></ds-select>
+            } @else {
+              <p class="tw:m-0 tw:text-body tw:text-muted">Conecta un número en Canales para consultar sus plantillas y pausas.</p>
+            }
+          } @else {
+            <ds-button icon="plug" variant="secondary" [disabled]="busy()" (click)="loadSenders()">Cargar emisores</ds-button>
+          }
+          @if (!senders() && error()) {
+            <ds-banner tone="critical">{{ error() }}</ds-banner>
+          }
+        </div>
+      </ds-form-section>
+      @if (senderId()) {
+        <ds-form-section title="Plantillas de WhatsApp" icon="fileText">
+          <div class="tw:grid tw:min-w-0 tw:gap-3">
+            @if (catalogOperation() === 'loading') {
+              <p role="status" class="tw:m-0 tw:text-body">Cargando plantillas…</p>
+            }
+            @if (catalog(); as saved) {
+              @if (saved.syncedAt; as syncedAt) {
+                <p class="tw:m-0 tw:text-body tw:text-muted">Última sincronización · <time [attr.datetime]="syncedAt">{{ syncedAt | date:'dd/MM/yyyy HH:mm' }}</time></p>
+              }
+              <div>
+                <ds-button icon="rotateCcw" variant="secondary" [disabled]="!!catalogOperation()" (click)="loadCatalog(true)">Sincronizar plantillas</ds-button>
+              </div>
+              @if (!saved.syncedAt) {
+                <p class="tw:m-0 tw:text-body tw:text-muted">Sincroniza para consultar las plantillas de esta cuenta de WhatsApp.</p>
+              } @else if (!saved.templates.length) {
+                <p class="tw:m-0 tw:text-body tw:text-muted">Esta cuenta de WhatsApp no tiene plantillas.</p>
+              } @else {
+                <div class="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:xl:grid-cols-4">
+                  <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                    Buscar por nombre
+                    <input #templateSearch type="search" class="tw:console-field tw:w-full" [value]="templateQuery()"
+                      (input)="updateTemplateParam('templateQuery', templateSearch.value)" />
+                  </label>
+                  <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                    Estado
+                    <ds-select><select #statusFilter class="tw:console-field tw:w-full" (change)="updateTemplateParam('templateStatus', statusFilter.value)">
+                      <option value="" [selected]="!templateStatus()">Todos los estados</option>
+                      @for (option of templateStatuses(); track option.value) {
+                        <option [value]="option.value" [selected]="templateStatus() === option.value">{{ option.label }}</option>
+                      }
+                    </select></ds-select>
+                  </label>
+                  <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                    Categoría
+                    <ds-select><select #categoryFilter class="tw:console-field tw:w-full" (change)="updateTemplateParam('templateCategory', categoryFilter.value)">
+                      <option value="" [selected]="!templateCategory()">Todas las categorías</option>
+                      @for (option of templateCategories(); track option.value) {
+                        <option [value]="option.value" [selected]="templateCategory() === option.value">{{ option.label }}</option>
+                      }
+                    </select></ds-select>
+                  </label>
+                  <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                    Ordenar por nombre
+                    <ds-select><select #orderFilter class="tw:console-field tw:w-full" [value]="templateOrder()"
+                      (change)="updateTemplateParam('templateOrder', orderFilter.value)">
+                      <option value="asc">De A a Z</option>
+                      <option value="desc">De Z a A</option>
+                    </select></ds-select>
+                  </label>
+                </div>
+                @let results = filteredTemplates();
+                @if (results.length) {
+                  <p class="tw:m-0 tw:text-body tw:text-muted" role="status">{{ results.length }} {{ results.length === 1 ? 'plantilla' : 'plantillas' }}</p>
+                } @else {
+                  <p class="tw:m-0 tw:text-body tw:text-muted" role="status">Ninguna plantilla coincide con la búsqueda y los filtros.</p>
+                }
+                @if (templateQuery() || templateStatus() || templateCategory()) {
+                  <div><ds-button variant="secondary" (click)="clearTemplateFilters()">Limpiar filtros</ds-button></div>
+                }
+                <ul class="tw:m-0 tw:grid tw:list-none tw:divide-y tw:divide-border tw:p-0">
+                  @for (template of results.slice(0, visibleTemplateCount()); track template.id) {
+                    <li class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                      <div class="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-3 tw:gap-y-1">
+                        <span class="tw:min-w-0 tw:font-semibold tw:[overflow-wrap:anywhere]">{{ template.name }}</span>
+                        <span>{{ templateStatusLabels[template.status] || template.status }}</span>
+                      </div>
+                      <span class="tw:text-muted">
+                        {{ templateCategoryLabels[template.category] || template.category }} · {{ template.language }}
+                        @if (template.quality_score?.score; as quality) {
+                          · Calidad {{ templateQualityLabels[quality] || quality }}
+                        }
+                      </span>
+                      @if (template.rejected_reason; as reason) {
+                        <span class="tw:text-muted tw:[overflow-wrap:anywhere]">Motivo de rechazo · {{ reason }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (results.length > visibleTemplateCount()) {
+                  <div><ds-button variant="secondary" (click)="showMoreTemplates()">Ver más plantillas</ds-button></div>
+                }
+              }
+            }
+            @if (catalogOperation() === 'syncing') {
+              <p role="status" class="tw:m-0 tw:text-body">Sincronizando plantillas…</p>
+            }
+            @if (catalogFeedback()) {
+              <ds-banner tone="success">{{ catalogFeedback() }}</ds-banner>
+            }
+            @if (catalogError()) {
+              <ds-banner tone="critical">{{ catalogError() }}</ds-banner>
+              @if (!catalog()) {
+                <div><ds-button icon="rotateCcw" variant="secondary" (click)="loadCatalog()">Reintentar consulta</ds-button></div>
+              }
+            }
+          </div>
+        </ds-form-section>
+        <ds-form-section title="Pausas de Marketing" icon="pause" description="Controla las pausas del comercio y de cada emisor de WhatsApp.">
+          <div class="tw:grid tw:gap-3">
+            @if (busy()) {
+              <p role="status" class="tw:m-0 tw:text-body">Actualizando controles…</p>
+            }
+            @if (feedback()) {
+              <ds-banner tone="success">{{ feedback() }}</ds-banner>
+            }
+            @if (error()) {
+              <ds-banner tone="critical">{{ error() }}</ds-banner>
+              @if (senderId() && !controls()) {
+                <ds-button icon="rotateCcw" variant="secondary" [disabled]="busy()" (click)="loadControls(senderId())">Reintentar consulta</ds-button>
+              }
+            }
+            @if (controls(); as settings) {
+              <div class="tw:flex tw:flex-wrap tw:gap-2">
+                <ds-button [icon]="settings.tenantPaused ? 'play' : 'pause'" variant="secondary" [disabled]="busy()" (click)="setPaused(!settings.tenantPaused, 'tenant')">
+                  {{ settings.tenantPaused ? 'Levantar pausa del comercio' : 'Pausar comercio' }}
+                </ds-button>
+                <ds-button [icon]="settings.senderPaused ? 'play' : 'pause'" variant="secondary" [disabled]="busy()" (click)="setPaused(!settings.senderPaused, 'sender')">
+                  {{ settings.senderPaused ? 'Levantar pausa del emisor' : 'Pausar emisor' }}
+                </ds-button>
+              </div>
+              <ul class="tw:m-0 tw:text-body tw:text-muted">
+                @for (blocker of settings.dispatch.blockers; track blocker) {
+                  @if (blockerLabels[blocker]; as label) {
+                    <li>{{ label }}</li>
+                  }
+                }
+              </ul>
+            }
+          </div>
+        </ds-form-section>
+      }
+      <app-marketing-template-drafts />
+    }
+  </div>
+</ds-page-frame>

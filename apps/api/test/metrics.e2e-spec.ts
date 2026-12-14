@@ -40,8 +40,8 @@ describe('Business metrics (isolated PostgreSQL)', () => {
       });
       await prisma.order.createMany({
         data: [
-          { tenantId: tenant.id, createdAt: yesterday, status: 'PAID', totalCents: 1200 },
-          { tenantId: tenant.id, createdAt: yesterday, status: 'PENDING_PAYMENT', totalCents: 800 },
+          { tenantId: tenant.id, conversationId: conversation.id, checkoutKey: `chat:${tenant.id}:${conversation.id}:paid`, createdAt: yesterday, status: 'PAID', totalCents: 1200 },
+          { tenantId: tenant.id, conversationId: conversation.id, checkoutKey: `chat:${tenant.id}:${conversation.id}:pending`, createdAt: yesterday, status: 'PENDING_PAYMENT', totalCents: 800 },
           { tenantId: tenant.id, createdAt: yesterday, status: 'PAID', totalCents: 700, currency: 'USD' },
           { tenantId: tenant.id, createdAt: previous, status: 'COMPLETED', totalCents: 500 },
           { tenantId: tenant.id, createdAt: afterCutoff, status: 'PAID', totalCents: 9999 },
@@ -52,6 +52,7 @@ describe('Business metrics (isolated PostgreSQL)', () => {
       expect(result).toMatchObject({
         conversations: 1, inboundMessages: 1, agentMessages: 1, unattendedOpen: 1,
         ordersCreated: 3, paidOrders: 2, revenueCents: 1200,
+        ago: { ordersCreated: 2, paidOrders: 1, revenueCents: 1200 },
         previous: { ordersCreated: 1, paidOrders: 1, revenueCents: 500 },
       });
       expect(result.daily).toHaveLength(7);

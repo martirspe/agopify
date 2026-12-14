@@ -1,11 +1,11 @@
 <section class="metrics-page">
-  <ds-page-header title="Métricas" icon="chartColumn">
+  <ds-page-header title="Métricas" icon="chartLine">
     <div dsPageActions>
       <ds-button variant="secondary" [disabled]="loading()" (click)="load()">
         <ds-icon name="rotateCcw" [size]="0.9" />Actualizar
       </ds-button>
       @if (summary()?.unattendedOpen) {
-        <a dsLink variant="secondary" routerLink="/messages" [queryParams]="{ unattended: '1' }">Atender</a>
+        <a icon="message" dsLink variant="secondary" routerLink="/messages" [queryParams]="{ unattended: '1' }">Atender</a>
       }
     </div>
   </ds-page-header>
@@ -78,7 +78,7 @@
 
       @if (isEmpty(data)) {
         <ds-empty-state title="Sin actividad en este período" body="Los indicadores se actualizarán cuando se registren conversaciones, mensajes o pedidos.">
-          <a dsLink routerLink="/">Ver primeros pasos</a>
+          <a icon="arrowRight" dsLink routerLink="/">Ver primeros pasos</a>
         </ds-empty-state>
       }
 

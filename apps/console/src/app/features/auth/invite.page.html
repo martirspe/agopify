@@ -27,7 +27,7 @@
       /></span>
       <p>La invitación venció o ya fue utilizada. Pide a tu equipo que te envíe un nuevo enlace.</p>
       <div class="auth-status__actions">
-        <a dsLink routerLink="/auth/login">Iniciar sesión</a>
+        <a icon="arrowRight" dsLink routerLink="/auth/login">Iniciar sesión</a>
       </div>
     </div>
   } @else if (loadError()) {
@@ -37,7 +37,7 @@
       /></span>
       <p>No pudimos cargar la invitación. Revisa tu conexión.</p>
       <div class="auth-status__actions">
-        <ds-button type="button" [block]="true" (click)="load()">Volver a intentarlo</ds-button>
+        <ds-button icon="rotateCcw" type="button" [block]="true" (click)="load()">Volver a intentarlo</ds-button>
       </div>
     </div>
   } @else if (preview(); as invite) {

@@ -295,3 +295,261 @@ El ensayo compara cuatro y ocho plazas, registra la espera desde el fin de la ve
 | 8 | 128 | 3 618 ms | 7 569 ms | 7 574 ms | 7 629 ms | 16 |
 
 **Verificación.** Pasaron el build, la validación del script y los 43 E2E de ventas, incluidos los dos escenarios de medición en Docker aislado. Se corrigió la preparación de la carga para intercalar las fechas de los negocios y registrar la recepción que exige la ventana del canal. Docker 29.9.3 disponía de 8 CPU y 7,68 GiB de RAM. La latencia p95 del runtime por negocio fue de 42 a 51 ms con cuatro plazas y de 35 a 38 ms con ocho, sobre 32 muestras por negocio en cada escenario. La línea base corresponde a una ráfaga sintética en un host local, con un único worker y proveedores simulados. Se conserva la configuración de producción. La siguiente unidad es medir carga sostenida y contención entre réplicas.
+
+## Fase 9 · Carga sostenida y contención del gateway
+
+**Corte del 11 de diciembre de 2026.** El commit `d31d2ee1` ya incluía las dos ráfagas. El mismo comando añade 16 tandas de ocho conversaciones cada 500 ms, con cuatro negocios, dos mensajes por conversación y dos instancias del gateway de cuatro plazas cada una. Las instancias se ejecutan en contextos Nest independientes dentro de Jest. Comparten PostgreSQL y Redis aislados mediante clientes separados. El runtime es determinista y el transporte está simulado. El ensayo comprueba que ambas instancias encuentran el hilo retenido durante los primeros tres ciclos, que los otros negocios avanzan durante el bloqueo y que cada mensaje se consume en el único turno y envío de su conversación.
+
+| Configuración | Espera p50 | Espera p95 | Espera p99 | Respuestas/s | Drenado desde la última elegibilidad |
+|---|---:|---:|---:|---:|---:|
+| Ráfaga, 1 × 4 plazas | 7 702 ms | 15 188 ms | 15 678 ms | 8,15 | 15 710 ms |
+| Ráfaga, 1 × 8 plazas | 3 618 ms | 7 571 ms | 7 576 ms | 16,79 | 7 624 ms |
+| Sostenida, 2 × 4 plazas | 44 ms | 535 ms | 540 ms | 15,89 | 556 ms |
+
+**Verificación.** Pasaron `npm run build:api` y los tres escenarios E2E de `npm run benchmark:ago-inbox` en Docker. En el escenario sostenido, las instancias enviaron 65 y 63 respuestas. Las tandas abarcaron 7 500 ms de elegibilidad. El mayor tiempo de espera fue 1 539 ms y el p95 del runtime por cohorte osciló entre 23 y 46 ms. Las ráfagas y la carga sostenida usan patrones de llegada distintos. Estas cifras registran el comportamiento local con 128 muestras por escenario. No hubo cambios de esquema, configuración de producción ni contrato HTTP.
+
+**Siguiente unidad.** Instrumentar latencia y resultado de entrega por canal. La validación con réplicas desplegadas en procesos separados y proveedores reales sigue pendiente antes de definir SLO.
+
+## Fase 9 · Latencia y resultado del envío principal por canal
+
+**Corte del 11 de diciembre de 2026.** El árbol de trabajo ya incluía la línea base sostenida. El gateway ahora mide la llamada al transporte de WhatsApp o Instagram con un reloj monotónico. Guarda canal, duración y resultado en la traza del turno junto con el cambio de estado. Registra la aceptación del proveedor, una respuesta incierta o la falta de transporte. La falta de confirmación sigue enviando el turno a revisión y evita el reenvío automático. La traza de envío excluye contenido, destinatarios, credenciales y errores crudos del proveedor.
+
+`GET /api/v1/agent-engine/metrics` incorpora `channelDelivery` con conteos, muestras y percentiles p50, p95 y p99 por canal. La consulta utiliza el negocio autenticado y la ventana de siete días. El alcance es el envío primario de texto o enlace de pago, incluido su fallback. La aceptación mide la respuesta del proveedor. Los estados de entrega al dispositivo, los adjuntos posteriores y los recordatorios requieren medición propia. No hay migración ni backfill. En un rollback, la API anterior puede seguir usando las trazas.
+
+**Verificación.** Pasaron el build de API, 45 pruebas unitarias del runtime, la evaluación determinista de ventas y los 44 E2E de ventas en Docker aislado, incluidos los tres escenarios de carga. Las regresiones comprobaron aceptación en Instagram, resultado incierto en WhatsApp sin reenvío, aislamiento por negocio y exclusión de duraciones inválidas o antiguas.
+
+**Siguiente unidad.** Obtener una línea base de envío con réplicas desplegadas y proveedores reales. Esa medición precede a cualquier SLO y requiere un entorno representativo.
+
+## Fases 6–8 · Gestión de recordatorios de pago en Mensajes
+
+**Corte del 11 de diciembre de 2026.** El árbol ya tenía las métricas de envío por canal, el servicio de recordatorios y el historial en el perfil. Se priorizó terminar el recorrido de atención en Mensajes. El equipo puede elegir una fecha y hora local y cancelar un recordatorio pendiente desde el perfil. Después de cada acción, la consola vuelve a consultar el estado y descarta los resultados de otro hilo.
+
+El perfil autenticado añade `paymentReminderScheduling` con el identificador del consentimiento y el límite de envío cuando el pedido activo es elegible. El límite respeta el cierre de la ventana de WhatsApp y el vencimiento del pedido. El servidor vuelve a comprobar los datos al programar mediante la API existente. La cancelación depende del estado vigente y mantiene la protección contra envíos duplicados. No hay migración ni configuración nueva. Desplegar la API antes de la consola.
+
+**Verificación.** Pasaron los builds de API y consola, 29 pruebas de Mensajes, 10 E2E de recordatorios en Docker aislado y `git diff --check`. La regresión comprueba la aparición de la opción tras el consentimiento firmado, el aislamiento, la programación y la cancelación. El validador tipográfico conserva dos incidencias en Productos. La verificación visual en navegador y el envío con una cuenta real quedan pendientes.
+
+**Siguiente prioridad funcional.** Habilitar en Mensajes el registro explícito de la baja solicitada por el comprador mediante la API existente. La línea base de envío en un entorno desplegado continúa como trabajo operativo.
+
+## Fases 6–8 · Baja de recordatorios en Mensajes
+
+El perfil de una conversación de WhatsApp permite al equipo registrar la baja solicitada por el comprador. La API existente guarda la preferencia y cancela los recordatorios pendientes. La consola actualiza el perfil y muestra el resultado, con recuperación de errores y protección frente a cambios de conversación. La preferencia corresponde al hilo actual. No se requiere migración.
+
+**Verificación.** El build de consola y las 29 pruebas existentes de Mensajes aprobaron. La interacción nueva y su presentación visual quedan pendientes de verificación específica.
+
+## Fase 8 · Motivo de derivación en la oportunidad
+
+Mensajes presenta el motivo disponible cuando el estado comercial está en atención humana. La API autenticada devuelve el motivo guardado en la conversación del negocio y la consola traduce los motivos conocidos. Para motivos desconocidos muestra una indicación general. La información aparece en el panel de oportunidad y en el perfil que lo reutiliza. No requiere migración. Para desplegar, actualizar la API antes de la consola.
+
+**Verificación.** Pasaron los builds de API y consola y las 29 pruebas existentes de Mensajes. Quedan pendientes una regresión específica de los motivos y la inspección visual en navegador.
+
+## Fases 5 y 8 · Corrección de puntuación en Mensajes
+
+Los administradores pueden registrar un ajuste entero y su motivo en el panel de oportunidad. La consola usa la API de correcciones auditables existente, vuelve a cargar la explicación y conserva la clave de idempotencia al reintentar la misma solicitud. El servidor valida permisos, negocio y contenido. Las correcciones y su motivo quedan en el historial existente. No se requieren migraciones.
+
+**Verificación.** Pasaron el build de consola y 30 pruebas de Mensajes. La regresión cubre un fallo de red seguido del reintento con la misma clave. La inspección visual en navegador queda pendiente.
+
+## Fases 6–8 · Explicación del resultado de recordatorios
+
+El perfil del cliente incluye el motivo persistido de cada recordatorio y lo presenta en español. Explica cancelaciones, vencimiento, falta de disponibilidad y envíos inciertos. Los motivos desconocidos ofrecen una indicación general de revisión. Se reutiliza el campo existente y se conserva el alcance por negocio y conversación.
+
+**Verificación.** Pasaron los builds de API y consola, las 30 pruebas de Mensajes y la comprobación de espacios de Git. La inspección visual y la nueva proyección HTTP en Docker quedan pendientes de validación específica.
+
+## Fase 8 · Siguiente paso comercial visible
+
+El panel de oportunidad y el perfil que lo reutiliza muestran el siguiente paso guardado por Ago. La proyección autenticada usa el estado de la conversación y omite la recomendación cuando la etapa es ganada o perdida. La consola presenta los pasos conocidos con instrucciones en español. Esto permite al equipo identificar si falta comprender la necesidad, completar datos, confirmar selección, revisar el pago o continuar una derivación. No requiere migración.
+
+**Verificación.** Pasaron los builds de API y consola y las 30 pruebas de Mensajes, incluida la visualización del siguiente paso. La inspección visual en navegador y una regresión HTTP específica quedan pendientes.
+
+## Fases 5 y 8 · Configuración de reglas en Mensajes
+
+Los administradores pueden consultar y modificar las cinco ponderaciones y la ventana de señales del negocio en el panel de oportunidad. La interfaz carga las reglas bajo demanda, valida rangos y valores enteros y explica que guardar recalcula las oportunidades del negocio. Se reutilizan la autorización y el replay transaccional de la API existente. La interfaz muestra carga, error recuperable, guardado y resultado. No se requieren migraciones.
+
+**Verificación.** Pasaron el build de consola y 31 pruebas de Mensajes, incluida la carga y el guardado de ponderaciones editadas. Queda pendiente la inspección visual en navegador.
+
+## Fase 8 · Última intervención del equipo en el perfil
+
+El perfil comercial muestra la fecha de la última respuesta humana de la conversación. La consulta autenticada restringe el mensaje al hilo y al negocio y devuelve solo la fecha. Esto permite valorar la atención reciente junto a la última interacción del comprador. No requiere migración.
+
+**Verificación.** Pasaron los builds de API y consola y `git diff --check`. La prueba E2E de la proyección fue actualizada, pero su ejecución en Docker y la inspección visual quedan pendientes.
+
+## Fase 8 · Atención de oportunidades prioritarias
+
+El panel de oportunidad permite marcar una conversación prioritaria como «Sin atender». Reutiliza la actualización autenticada de la conversación y refresca la bandeja y la explicación. La acción se oculta cuando el hilo ya tiene esa marca. No requiere una migración ni un endpoint nuevo.
+
+**Verificación.** Pasaron el build de consola y las 31 pruebas existentes de Mensajes. La acción nueva y su presentación visual requieren una comprobación específica.
+
+## Fase 8 · Cierre de la atención desde la oportunidad
+
+El panel de oportunidad permite retirar la marca «Sin atender» cuando el equipo termina la revisión. La misma acción contextual sirve para marcar una oportunidad prioritaria y para cerrar esa marca. Se reutiliza la actualización de conversación autenticada y, tras guardar, se vuelven a consultar la bandeja y la prioridad. El control permanece disponible para cerrar la marca aunque la prioridad vigente haya cambiado. No requiere migración ni endpoint nuevo.
+
+**Verificación.** Pasaron el build de consola, las 32 pruebas de Mensajes y `git diff --check`. La regresión nueva comprueba que cerrar la atención envía `markedUnattended: false` y vuelve a consultar la oportunidad. La inspección visual en navegador queda pendiente.
+
+## Fase 8 · Próximo seguimiento en la bandeja
+
+La bandeja muestra la fecha del recordatorio de pago programado más próximo de cada conversación. La consulta reutiliza la relación persistida, filtra por negocio y por estado `SCHEDULED` y solo proyecta el identificador y la fecha. Al cancelarse el recordatorio, deja de aparecer en la lista. El perfil conserva el historial completo. No se requieren migraciones.
+
+**Verificación.** Pasaron los builds de API y consola, 10/10 E2E de recordatorios en Docker aislado y `git diff --check`. La regresión comprueba el indicador en la bandeja, el aislamiento entre negocios y su desaparición después de cancelar. La inspección visual en navegador queda pendiente.
+
+## Fase 8 · Filtro de seguimientos programados
+
+Mensajes añade «Con recordatorio» a los filtros combinables de la bandeja y lo conserva en la URL. La API autenticada limita la consulta a conversaciones del negocio con un recordatorio de pago en estado `SCHEDULED`. Aplica la condición antes del máximo de 100 resultados, también cuando se combinan filtros de oportunidad. Una cancelación retira el hilo del resultado. No requiere migración. Actualizar la API antes de la consola.
+
+**Verificación.** Pasaron los builds de API y consola, las 32 pruebas de Mensajes y los 10 E2E de recordatorios en Docker aislado. Las regresiones comprobaron restauración del filtro desde la URL, aislamiento entre negocios y salida del resultado tras cancelar. La inspección visual en navegador queda pendiente.
+
+## Fases 5 y 8 · Variación semanal de puntuación
+
+El panel de oportunidad y el perfil muestran la variación en puntos de los últimos siete días. La API reconstruye la referencia a partir de las señales registradas hasta esa fecha y aplica las mismas reglas y protección de pago vigentes a ambos cortes. Las oportunidades sin señales en el corte anterior carecen de referencia y omiten la variación. El dato se calcula dentro de la consulta autenticada existente y no requiere migración.
+
+**Verificación.** Pasaron los builds de API y consola, 32 pruebas de Mensajes y `git diff --check`. La regresión verifica la presentación de una variación negativa. Quedan pendientes la verificación HTTP específica del cálculo y la inspección visual en navegador.
+
+## Fase 8 · Conversaciones y seguimientos en Inicio
+
+Inicio muestra el número de conversaciones sin atender y con recordatorios programados, y enlaza a los filtros existentes de Mensajes. Cada recuento usa la consulta autenticada del negocio. Al alcanzar el límite de la bandeja se muestra «100+». Un fallo parcial conserva el recuento disponible y permite reintentar. No requiere cambios en la API.
+
+**Verificación.** Pasaron el build de consola y las 15 pruebas de Inicio. Se acotó el selector de la prueba de configuración a su sección para distinguir sus tarjetas del nuevo panel. Queda pendiente la validación específica de navegación en navegador.
+
+## Fase 8 · Oportunidades listas para comprar en Inicio
+
+Inicio muestra el recuento y enlaza a «Listas para comprar» en Mensajes. La consulta autenticada usa la puntuación persistida para preseleccionar y reproduce las señales con las reglas y la caducidad vigentes antes del límite de la bandeja. Solo considera conversaciones y oportunidades abiertas. El recuento indica «100+» al alcanzar el límite. No requiere migraciones.
+
+**Verificación.** Pasaron los builds de API y consola, 47 pruebas de Inicio y Mensajes y 11 E2E en Docker aislado. La regresión HTTP cubre una oportunidad elegible, una ganada, otra cuyo historial no alcanza el umbral y el aislamiento entre negocios. Queda pendiente verificar la navegación en navegador.
+
+## Fase 8 · Inventario por revisar en Inicio
+
+Inicio consulta el inventario autenticado del negocio y muestra cuántos productos o variantes coinciden con el criterio de stock bajo de Inventario. Ambas pantallas comparten la regla de tres unidades o menos para existencias limitadas. El enlace abre la lista filtrada, con las cantidades más bajas primero. El panel distingue carga, error recuperable e inventario sin alertas.
+
+**Verificación.** Pasaron el build de consola, las 33 pruebas de Inicio e Inventario y `git diff --check`. La regresión comprueba el umbral, la exclusión de stock ilimitado y el enlace filtrado. Queda pendiente la inspección visual en navegador.
+
+## Fase 8 · Integraciones comerciales por revisar en Inicio
+
+Inicio consulta las conexiones comerciales del negocio mediante la API autenticada. Cuenta una vez cada conexión en error, que requiere renovar autorización o que sigue conectada con una última sincronización fallida o parcial. Excluye las desconectadas y enlaza al módulo donde se revisan los detalles. El panel distingue carga, ausencia de incidencias y error recuperable.
+
+**Verificación.** Pasaron el build de consola y 17 pruebas de Inicio. La regresión verifica el recuento, la exclusión de conexiones desconectadas y el enlace al módulo. La inspección visual en navegador queda pendiente.
+
+## Fase 8 · Resultados comerciales de Ago en Inicio
+
+Inicio muestra los pedidos creados por Ago en chat durante los últimos siete días de Lima, cuántos de esos pedidos figuran pagados y su importe en la moneda del negocio. La API usa la clave de checkout de chat del propio negocio y conversación como evidencia y excluye borradores. El periodo parte de la fecha de creación del pedido. La proyección se añade al resumen autenticado de métricas y usa los estados de pago que aplica el resumen existente. No requiere migración. Desplegar la API antes de la consola.
+
+**Verificación.** Pasaron los builds de API y consola, las 18 pruebas de Inicio, el E2E de métricas en Docker aislado y `git diff --check`. La regresión comprueba atribución, separación entre negocios y totales generales. La inspección visual en navegador queda pendiente.
+
+## Fases 3 y 8 · Identidad verificada entre canales
+
+Un administrador inicia el vínculo desde el perfil en Mensajes con una conversación reciente del otro canal. El comprador confirma el código de quince minutos en ambos hilos. Solo las entregas firmadas de WhatsApp e Instagram pueden confirmar el vínculo. El comando de confirmación queda fuera del historial entrante y del procesamiento de Ago. Se registra el hash, el operador, las fechas de confirmación y la revocación. Cada conversación admite un vínculo activo o pendiente. El perfil muestra el estado y permite revocarlo. Los pedidos, preferencias y memoria conservan sus propietarios originales.
+
+Aplicar la migración aditiva `20261212010000_customer_identity_links` antes de desplegar la API y luego la consola. Para revertir, volver a las versiones anteriores y conservar la tabla. La selección en el perfil usa el listado reciente de hasta 100 conversaciones del canal opuesto. La API acepta cualquier par elegible del negocio.
+
+**Verificación.** Pasaron los builds de API y consola, las 32 pruebas de Mensajes, los 12 E2E en Docker aislado y `git diff --check`. La regresión cubre firmas, simulaciones, confirmación parcial y completa, intentos duplicados, aislamiento entre negocios y revocación. Queda pendiente validar la interacción en navegador y con cuentas reales.
+
+## Fases 3 y 8 · Preferencia explícita en el perfil de Mensajes
+
+**Corte del 12 de diciembre de 2026.** Sobre `d31d2ee1` con cambios locales previos, se confirmó en código el vínculo entre WhatsApp e Instagram y la observabilidad local del envío. La medición con réplicas y proveedores reales del roadmap requiere un entorno desplegado representativo. Se avanzó la brecha funcional de preferencias del perfil (§§47–48).
+
+El perfil muestra la última preferencia explícita vigente que Ago guardó para esa conversación. La API reutiliza la memoria durable de PostgreSQL, deriva la clave del canal y el hilo con el mismo método del runtime y comprueba el negocio de la sesión. La proyección devuelve el texto y la fecha de la preferencia. Respeta el vencimiento del registro y del hecho y mantiene separados los hilos vinculados. El perfil usa su carga bajo demanda y su reintento existentes.
+
+El cambio es aditivo en `GET /api/v1/conversations/:conversationId/customer-profile`. Reutiliza el esquema y la configuración existentes. No requiere migración, backfill, evento, trabajo asíncrono ni cambio de infraestructura. Desplegar la API antes de la consola para mostrar la sección de inmediato. Para revertir la presentación, desplegar la consola anterior.
+
+**Verificación.** Pasaron los builds de API y consola, 21 unitarias focalizadas de plantillas y memoria, las 33 pruebas de Mensajes y los 13 E2E de `payment-reminders` en Docker aislado con las 33 migraciones del árbol. El caso HTTP comprueba la proyección mínima, el aislamiento entre negocios e hilos y los dos vencimientos. La consola comprueba que la preferencia se muestra al recuperar la carga del perfil. Pasaron ESLint del servicio de memoria y `git diff --check`. El lint de los archivos de conversación y pruebas conserva fallos de formato, y el control de tipografía sigue señalando dos declaraciones previas en Productos. El build de consola conserva avisos de presupuesto. Queda pendiente la inspección visual en navegador.
+
+La siguiente unidad funcional es corregir o retirar una preferencia con trazabilidad y verificar que el cambio llegue al contexto reconstruido de Ago. La medición de envío con proveedores reales continúa como trabajo operativo.
+
+## Fases 3 y 8 · Corrección y retiro de preferencias
+
+El perfil ya mostraba la preferencia vigente. El directorio manual de Clientes presente en el árbol cubre un flujo independiente. Mensajes ahora permite que un administrador actualice el texto o retire la preferencia vigente. La API comprueba el negocio, el hilo y la fecha de la preferencia abierta. El bloqueo de conversación coordina la escritura con Ago. Una transacción actualiza la memoria durable, el estado y el resumen estructurado, y registra operador, acción y fecha sin copiar el texto al registro de auditoría. Al reconstruir, el runtime contrasta Redis con PostgreSQL. El retiro afecta la memoria estructurada. Los mensajes originales siguen sujetos a la política de historial del hilo.
+
+Aplicar la migración aditiva `20261212180000_customer_preference_changes`, luego desplegar API y consola. Se puede revertir el código conservando la tabla de auditoría y los cambios ya guardados. No requiere configuración nueva. La próxima unidad es mostrar la fuente de una preferencia cuando se pueda vincular con un mensaje del mismo hilo.
+
+**Verificación.** Pasaron los builds de API y consola, 12 unitarias de memoria, 33 pruebas de Mensajes y 14 E2E con las 35 migraciones en Docker aislado. La regresión cubre el rechazo del rol de agente, el aislamiento entre negocios, el conflicto al usar una fecha anterior, la auditoría y la recuperación desde PostgreSQL con una copia antigua en Redis. Queda pendiente verificar en navegador las acciones del administrador.
+
+## Fases 3 y 8 · Evidencia de preferencias en Mensajes
+
+La lectura del perfil ya mostraba la preferencia vigente y el runtime guardaba una referencia al mensaje o al turno. El perfil ahora muestra el fragmento de la declaración y su fecha cuando puede identificar un único mensaje entrante del comprador dentro del mismo negocio e hilo. Reutiliza la regla de extracción del runtime. Las referencias incompletas, ambiguas o de otro hilo y las correcciones del operador dejan el perfil sin cita.
+
+El contrato del perfil añade un campo opcional. Desplegar API y consola en ese orden. Para revertir la presentación, desplegar la consola anterior. La unidad no requiere migración ni configuración nueva. La próxima unidad funcional es validar el acceso consentido a preferencias entre hilos vinculados y definir cómo se resuelven los conflictos al consultar ambos.
+
+**Verificación.** Pasaron los builds de API y consola, 12 unitarias de memoria, 33 pruebas de Mensajes y 14 E2E en Docker aislado. La prueba HTTP comprueba el fragmento mínimo, la exclusión de referencias ajenas y la ausencia de cita tras una corrección del operador. Se corrigió un nombre de icono inválido en Clientes que impedía compilar la consola. El build conserva los avisos de presupuesto y queda pendiente la inspección visual en navegador.
+
+## Fases 3 y 8 · Preferencias compartidas con autorización entre canales
+
+La verificación de identidad ya existía. El administrador puede solicitar un vínculo con permiso adicional para compartir preferencias. El comprador lo autoriza enviando `COMPARTIR PREFERENCIAS` con el código en ambos hilos antes de que expire. Solo las entradas firmadas confirman el permiso. Los vínculos anteriores conservan el alcance de identidad y para ampliarlo se revocan y emiten de nuevo.
+
+La consulta autenticada muestra el valor, la fecha y el canal de la preferencia vigente del otro hilo. Revalida el vínculo después de consultar la memoria. Ambos valores permanecen visibles si difieren y la consola indica que la preferencia del hilo actual guía su atención. Las citas, el historial y las demás memorias quedan sujetos al alcance de cada hilo. La revocación corta las lecturas posteriores.
+
+Aplicar `20261212190000_identity_preference_consent` antes de actualizar API y consola. Para revertir, desplegar las versiones anteriores y conservar la columna con el permiso registrado. La próxima unidad funcional es ampliar la gestión de oportunidades en la bandeja.
+
+**Verificación.** Pasaron la migración y el build de API en Docker aislado, 14 E2E, el build de consola, 33 pruebas de Mensajes y `git diff --check`. Se comprobó la confirmación firmada en ambos canales, el rechazo del comando con alcance incorrecto, la separación de negocios, la presentación de preferencias discrepantes y el retiro del acceso al revocar. Queda pendiente la revisión visual en navegador y con cuentas reales de Meta.
+
+## Fase 8 · Gestionar la atención desde la bandeja
+
+La acción «Sin atender» ya existía en la conversación y su panel de oportunidad. Cada fila de Mensajes permite ahora marcar o retirar la atención mediante la actualización autenticada existente. La bandeja aplica el resultado después de confirmar el cambio en el servidor y se actualiza con los filtros vigentes. Al retirar la marca desde «Sin atender», la fila sale del listado. Un fallo conserva el estado anterior y permite reintentar.
+
+El cambio se despliega con la consola y se revierte desplegando su versión anterior. La siguiente unidad funcional es evaluar la asignación de oportunidades al equipo a partir de las membresías del negocio.
+
+**Verificación.** Pasaron el build de consola, las 34 pruebas de Mensajes y `git diff --check`. La regresión comprueba que la acción no abre la conversación, conserva el estado ante un fallo de guardado y retira la fila de la vista filtrada después del reintento y el cierre. El build mantiene avisos de presupuesto. El control de tipografía sigue señalando dos declaraciones previas de Productos. Queda pendiente la revisión visual en navegador.
+
+## Fase 8 · Reparto de oportunidades al equipo
+
+Mensajes permite a propietarios y administradores asignar, reasignar o liberar una conversación desde sus acciones. La bandeja y el encabezado muestran el responsable. Cada miembro encuentra su trabajo en «Asignadas a mí», un filtro combinable que usa el usuario de la sesión antes del límite de la bandeja y se conserva en la URL. El responsable puede consultar el contexto comercial, responder, quitar «Sin atender» y reactivar Ago mediante los controles existentes.
+
+La asignación apunta a una membresía del mismo negocio. Eliminar la membresía libera la conversación por integridad referencial. La API publica el cambio en el flujo existente de eventos de bandeja. El alcance de la asignación es organizar la atención. La pausa y la reactivación de Ago conservan sus controles.
+
+Aplicar `20261212200000_conversation_assignment` antes de actualizar API y consola. Para revertir, desplegar las versiones anteriores y conservar la columna y sus datos.
+
+**Verificación final.** Pasaron los cuatro builds, 701 unitarias de API y los nuevos casos HTTP y de consola de asignación. La corrida E2E aislada aprobó 211, omitió 3 y registró 9 fallos en invitaciones, envío y subdominios, las mismas suites con fallos del baseline registrado. Consola aprobó 445/449 en la corrida global. Métricas pasó al repetir, Vendedor volvió a fallar en la comprobación del aviso y quedan dos pruebas de Productos en fallo. Pasaron las suites de web (12), tienda (11), temas (14), runtime de temas (6) y Meta CAPI (3). Queda pendiente el recorrido con usuarios y proveedores reales.
+
+## Fases 7–9 · Confirmación de entrega de recordatorios de WhatsApp
+
+El perfil de Mensajes distingue aceptación de WhatsApp, entrega, lectura y fallo de entrega. El ingreso usa los webhooks firmados existentes y valida la asociación con el canal. La referencia del proveedor permite correlacionar un estado incluso si llega antes de que el recordatorio guarde el resultado del envío. La lectura prevalece sobre la entrega y ambas prevalecen sobre un fallo tardío. Los estados no disparan reintentos.
+
+El registro conserva el identificador de mensaje, el estado y la hora de recepción por canal. El worker elimina los comprobantes después de 30 días. Los recordatorios anteriores al cambio conservan su resultado original. Aplicar la migración `20261212210000_whatsapp_delivery_receipts` antes de actualizar API y consola. Para revertir, desplegar las versiones anteriores y conservar los datos.
+
+Quedan el envío programado con plantillas aprobadas fuera de ventana, la confirmación de entrega para las demás respuestas y la validación con Meta real. La medición de producción y los ensayos de restauración requieren un entorno representativo.
+
+**Verificación.** Pasaron el build de API, la migración y 24 E2E de recordatorios y WhatsApp manual en Docker aislado. La regresión comprueba la firma, la llegada del aviso antes de que el envío se guarde, el ocultamiento del identificador en el perfil y la precedencia frente a avisos tardíos. Pasaron el build de consola y las 35 pruebas de Mensajes. Queda pendiente confirmar la presentación en navegador y los estados con Meta real.
+
+## Fase 7 · Recordatorio de pago con plantilla fuera de ventana
+
+El comprador puede autorizar un recordatorio por siete días enviando «Autorizo un recordatorio de pago por WhatsApp en los próximos 7 días» desde el hilo del pedido. La API conserva el consentimiento corto de 24 horas, comprueba que el pedido existía al recibir el consentimiento y limita ambos plazos por el vencimiento del pedido. La hora elegida determina si se usa texto o plantilla. Un envío de texto que pierde su ventana vence.
+
+Para programar fuera de ventana, la cuenta de WhatsApp del negocio debe disponer de una plantilla `UTILITY` llamada `agopify_recordatorio_pago`, de idioma `es`, con un solo componente de cuerpo. Su texto debe coincidir con `REMINDER_TEXT` de `payment-reminder-policy.ts`, incluido el mecanismo de baja. El worker verifica la aprobación al enviar, luego revalida consentimiento, pedido, stock, canal e intervención del equipo. Una plantilla que pierde aprobación produce «Omitido» y un motivo en el perfil. El resultado de entrega se consulta con los avisos firmados ya incorporados.
+
+Desplegar API y consola. Se reutilizan almacenamiento, eventos y configuración del recordatorio existente. En una reversión, dejar que los recordatorios fuera de ventana se procesen o cancelarlos antes de volver a la API anterior. Pendiente de validación con una plantilla aprobada en Meta real.
+
+**Verificación.** Pasaron los builds de API y consola, 35 pruebas de Mensajes y 26 E2E de recordatorios y conexión manual en Docker aislado. Las pruebas rechazan el consentimiento que antecede al pedido, comprueban el envío con una plantilla aprobada y verifican la omisión cuando Meta la pausa. Pasó `git diff --check`.
+
+## Fases 8 y 9 · Estados de entrega en el historial de WhatsApp
+
+El historial muestra entrega, lectura o fallo en mensajes salientes de Ago y del equipo al consultar o actualizar la conversación. La API cruza las referencias de los mensajes visibles con los avisos firmados que guarda para el mismo canal y negocio. El estado aparece cuando hay un aviso disponible dentro de los 30 días de retención. Se reutiliza la migración de comprobantes de WhatsApp.
+
+El roadmap conserva la validación con Meta real, la revisión en navegador y la cobertura de estados para otros canales.
+
+Pasaron el build de consola, 35 pruebas de Mensajes y el build de API con 26 E2E en Docker aislado. La regresión comprueba que el mismo identificador en un mensaje entrante no proyecta el estado del saliente y que otro negocio recibe 404. En Windows la regeneración local de Prisma quedó bloqueada al reemplazar su DLL.
+
+## Fase 9 · Restauración atómica de PostgreSQL
+
+El procedimiento de recuperación restaura PostgreSQL dentro de una sola transacción y se detiene ante cualquier error de `pg_restore`. Un fallo revierte los cambios de base de datos y mantiene detenido el stack para investigar. El manual de operaciones refleja el comportamiento.
+
+Un ensayo aislado en PostgreSQL 16, sin red ni volumen persistente, verificó la recuperación de pedidos y sus referencias de pago sintéticos. Una dependencia de esquema provocó un error de restauración y la comprobación confirmó que los datos previos seguían disponibles. Al quitar la dependencia, la restauración recuperó los importes y la relación esperados.
+
+El ensayo valida la restauración de la base. La recuperación de archivos, el arranque de aplicaciones y las mediciones de RPO y RTO requieren un entorno con un respaldo representativo.
+
+## Fase 9 · Recuperación de la verificación global
+
+Los casos de invitaciones y subdominios usan el plan Crece vigente. La prueba de permisos comprueba la revocación inmediata de la sesión anterior, el acceso con un token nuevo del rol de agente y la pérdida de acceso al retirar la membresía. El caso de compra usa un producto activo publicado en WhatsApp, transmite el estado de Ago entre turnos y comprueba el importe y la tarifa de envío del pedido.
+
+En consola, el menú móvil del editor permite agregar productos con o sin enlace público. Las pruebas comprueban el límite vigente de descripción y el aviso de guardado de Vendedor mediante el servicio compartido. El caso de periodos de Métricas espera la respuesta simulada en lugar de consultar el estado mediante un temporizador.
+
+El build de API y la corrida integral E2E en Docker aprobaron 28 suites, con 223 casos aprobados y 3 omitidos. Pasaron los casos que bloqueaban el corte anterior en invitaciones, envío y subdominios. El build de consola también aprobó.
+
+La corrida completa de consola aprobó 450 pruebas en 56 archivos tras el ajuste de Métricas. Pasó `git diff --check`. Quedan las validaciones del roadmap con proveedores reales y el ensayo de restauración del servicio completo en un entorno representativo.
+
+## Fase 9 · Comprobaciones del procedimiento de restauración
+
+El script valida el archivo de medios antes de tocar el stack, exige que la detención de servicios se complete y espera las comprobaciones de salud al reiniciar Compose. La consola se detiene junto con el resto de las aplicaciones.
+
+Pasaron la comprobación de sintaxis y cinco recorridos del script con archivos de prueba y Docker simulado. Se comprobaron el éxito, el rechazo de un archivo de medios ilegible y la propagación de fallos de detención, restauración y salud. Queda por ejecutar el procedimiento completo en un entorno aislado con un respaldo representativo y medir RPO y RTO.
+
+## Fase 8 · Contexto reciente para la atención
+
+El historial de Mensajes conserva los 200 mensajes más recientes y los devuelve en orden cronológico. Esto corrige la pérdida de contexto de compra y traspaso al superar el límite. Se mantiene la proyección de entrega de WhatsApp dentro del canal y negocio.
+
+Pasaron el build de API, 18 E2E en Docker aislado y el entrenamiento determinista de Ago AI Core. La regresión comprueba que el último mensaje aparece aun cuando existen más de 200 registros y que otro negocio no puede consultar el hilo.

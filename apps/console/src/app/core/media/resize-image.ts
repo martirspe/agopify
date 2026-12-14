@@ -1,5 +1,5 @@
 /** Upload limit enforced by `POST catalog/media` (bytes after decoding). */
-export const MAX_UPLOAD_BYTES = 750 * 1024;
+export const MAX_UPLOAD_BYTES = 750_000;
 
 export type ResizedImage = { contentType: 'image/jpeg' | 'image/webp'; data: string };
 

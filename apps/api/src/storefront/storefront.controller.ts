@@ -109,6 +109,7 @@ export class StorefrontController {
   }
 
   @Patch()
+  @RateLimit('store-settings', 30)
   update(
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: UpdateStorefrontDto,

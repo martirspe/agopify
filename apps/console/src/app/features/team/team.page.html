@@ -52,7 +52,7 @@
     </div>
   } @else if (loadFailed()) {
       <ds-empty-state title="No pudimos cargar esta sección" body="Revisa tu conexión e inténtalo de nuevo.">
-        <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+        <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
       </ds-empty-state>
     } @else if (!active()) {
     <app-integration-gate key="team" />
@@ -149,7 +149,7 @@
                 <option value="ADMIN">Administrador: además gestiona la cuenta</option>
               </select></ds-select>
             </label>
-            <ds-button type="submit" [disabled]="saving() || seatsFull()">
+            <ds-button icon="plus" type="submit" [disabled]="saving() || seatsFull()">
               {{ saving() ? 'Creando…' : 'Crear invitación' }}
             </ds-button>
             @if (seatsFull()) {

@@ -94,16 +94,6 @@
   }
 }
 
-.agent-bar__select {
-  align-items: center;
-  gap: var(--ds-space-2);
-}
-
-.agent-bar__select span {
-  color: var(--ds-color-text-secondary);
-  font-size: var(--ds-type-caption);
-  font-weight: var(--ds-console-weight-medium);
-}
 
 
 .seller__layout.is-loading .seller__form {
@@ -259,7 +249,7 @@ textarea {
   font-size: var(--ds-type-sm);
 }
 
-.seller__form, .fields > label, .agent-bar__select, .block {
+.seller__form, .fields > label, .block {
   min-width: 0;
 }
 input:not([type='checkbox']):not([type='radio']), textarea, select {
@@ -272,10 +262,6 @@ input[aria-invalid='true'] {
   border-color: var(--ds-color-danger);
 }
 @media (max-width: 40rem) {
-  .agent-bar__select {
-    grid-template-columns: 1fr;
-    width: 100%;
-  }
   .fields {
     grid-template-columns: 1fr;
   }
@@ -418,20 +404,4 @@ input[aria-invalid='true'] {
 }
 .seller-channels-empty a {
   flex-shrink: 0;
-}
-.seller-identity__actions, .seller-menu-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-3);
-  min-width: 0;
-}
-.seller-identity__actions {
-  align-items: end;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.seller-identity__pending {
-  flex-basis: 100%;
-  border-top: var(--ds-border-width) solid var(--ds-color-divider);
-  padding-top: var(--ds-space-3);
 }

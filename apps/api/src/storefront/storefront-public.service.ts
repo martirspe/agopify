@@ -209,6 +209,7 @@ export class StorefrontPublicService {
       contactEmail: storefront.contactEmail,
       seoTitle: storefront.seoTitle,
       seoDescription: storefront.seoDescription,
+      seoImageUrl: storefront.seoImageUrl,
       country: tenant.country,
       currency: tenant.currency,
       categories,

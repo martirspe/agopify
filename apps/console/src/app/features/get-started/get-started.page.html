@@ -105,26 +105,34 @@
       </section>
     </section>
 
-    @let orderTasks = recentOrderTasks();
-    @if (orderTasks.length) {
-      <section class="home-orders tw:console-list-panel" aria-labelledby="home-orders-title">
-        <header class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-          <div class="tw:flex tw:items-start tw:gap-3">
-            <span class="home-icon" aria-hidden="true"><ds-icon name="shoppingBag" [size]="1" /></span>
-            <div>
-              <h2 id="home-orders-title" class="tw:m-0 tw:text-section tw:font-medium">Pedidos por atender</h2>
-            </div>
-          </div>
-          <a dsLink variant="secondary" routerLink="/orders" [queryParams]="{ pestana: 'todos' }">Ver pedidos <ds-icon name="arrowRight" [size]="0.9" /></a>
-        </header>
-        <p class="tw:m-0 tw:text-caption tw:text-muted">Entre los últimos 100 pedidos del negocio</p>
-        <ul class="home-orders__list">
-          @for (task of orderTasks; track task.status) {
-            <li><a class="home-task home-order" routerLink="/orders" [queryParams]="{ pestana: 'todos', estado: task.status }">
-              <strong class="home-order__count">{{ task.count }}</strong><span>{{ task.label }}</span><ds-icon name="chevronRight" [size]="0.9" />
-            </a></li>
+    @let pending = attentionItems();
+    @if (pending.length || attentionUnavailable()) {
+      <section class="tw:console-list-panel" aria-labelledby="home-attention-title">
+        <header class="tw:px-4 tw:py-3">
+          <h2 id="home-attention-title" class="tw:m-0 tw:text-section tw:font-semibold">Por revisar</h2>
+          @if (recentOrderTasks().length) {
+            <p class="tw:m-0 tw:text-caption tw:text-muted">Recuento sobre los últimos 100 pedidos.</p>
           }
-        </ul>
+        </header>
+        @if (pending.length) {
+          <ul class="home-pending__list">
+            @for (item of pending; track item.label) {
+              <li>
+                <a class="home-task home-task--pending home-attention-link" [routerLink]="item.link" [queryParams]="item.queryParams">
+                  <span>{{ item.label }}</span>
+                  <strong class="home-attention-count tw:font-semibold">{{ item.count }}</strong>
+                  <ds-icon name="chevronRight" [size]="0.9" class="tw:text-muted" />
+                </a>
+              </li>
+            }
+          </ul>
+        }
+        @if (attentionUnavailable()) {
+          <div class="home-task--pending tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:px-4 tw:py-2">
+            <p role="status" class="tw:m-0 tw:text-caption tw:text-muted">Algunos pendientes no se pudieron consultar.</p>
+            <ds-button variant="ghost" (click)="retryAttention()">Reintentar pendientes</ds-button>
+          </div>
+        }
       </section>
     }
 
@@ -192,7 +200,7 @@
 
         @if (managedOffer && businessSetup()?.offerKind === 'SERVICE' && !businessSetup()?.hasBookableService && hasSelectedOffer()) {
           <p class="tw:m-0 tw:text-body tw:text-muted">
-            Si atiendes con cita, agrega la duración al servicio y publícalo en WhatsApp desde <a routerLink="/products" [queryParams]="{ tipo: 'servicios' }">Productos</a>.
+            Si atiendes con cita, agrega la duración al servicio y publícalo en WhatsApp desde <a routerLink="/products" [queryParams]="{ kind: 'services' }">Productos</a>.
           </p>
         }
 
@@ -228,5 +236,32 @@
         </aside>
       }
     </div>
+
+    @let agoState = agoResults();
+    @if (agoState.summary; as results) {
+      @if (results.ago; as ago) {
+        @if (ago.ordersCreated) {
+          <section class="tw:grid tw:gap-2 tw:px-4 tw:py-2" aria-labelledby="home-ago-results-title">
+            <header class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-3">
+              <div>
+                <h2 id="home-ago-results-title" class="tw:m-0 tw:text-section tw:font-semibold">Resultados de Ago</h2>
+                <p class="tw:m-0 tw:text-caption tw:text-muted">Pedidos en chat · Últimos {{ results.periodDays }} días</p>
+              </div>
+              <a dsLink variant="ghost" routerLink="/metrics">Ver métricas <ds-icon name="arrowRight" [size]="0.9" /></a>
+            </header>
+            <dl class="tw:m-0 tw:flex tw:flex-wrap tw:gap-x-6 tw:gap-y-2">
+              <div><dt class="tw:text-caption tw:text-muted">Pedidos creados</dt><dd class="tw:m-0 tw:font-semibold">{{ ago.ordersCreated }}</dd></div>
+              <div><dt class="tw:text-caption tw:text-muted">Pedidos pagados</dt><dd class="tw:m-0 tw:font-semibold">{{ ago.paidOrders }}</dd></div>
+              <div><dt class="tw:text-caption tw:text-muted">Importe pagado en {{ results.currency }}</dt><dd class="tw:m-0 tw:font-semibold">{{ ago.revenueCents / 100 | currency:results.currency }}</dd></div>
+            </dl>
+          </section>
+        }
+      }
+    } @else if (agoState.status === 'error') {
+      <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:px-4">
+        <p role="status" class="tw:m-0 tw:text-caption tw:text-muted">No se pudieron consultar los resultados de Ago.</p>
+        <ds-button variant="ghost" (click)="loadAgoResults()">Reintentar resultados</ds-button>
+      </div>
+    }
   }
 </div>

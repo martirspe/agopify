@@ -1,3 +1,4 @@
+import { canonicalFilterUrl } from './core/routing/filter-url.guard';
 import { Route, Routes } from '@angular/router';
 import { platformGuard } from './core/api/platform-api.service';
 import { authGuard } from './core/auth/auth.guard';
@@ -59,9 +60,23 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./layout/console-shell.layout').then((m) => m.ConsoleShellLayout),
     children: [
-      { path: 'tiktok-live', title: 'TikTok LIVE — Agopify', loadComponent: () => import('./features/live/live.page').then((m) => m.LivePage) },
+      { path: 'tiktok-live', pathMatch: 'full', redirectTo: 'channels/tiktok-live' },
+      { path: 'channels/tiktok-live/active', title: 'TikTok LIVE — Agopify', data: { openActiveSession: true }, loadComponent: () => import('./features/live/live.page').then((m) => m.LivePage) },
+      { path: 'channels/tiktok-live', title: 'TikTok LIVE — Agopify', loadComponent: () => import('./features/live/live.page').then((m) => m.LivePage) },
       {
-        path: 'products/collections', title: 'Colecciones — Agopify',
+        path: 'customers', title: 'Clientes — Agopify',
+        loadComponent: () => import('./features/customers/customers.page').then(m => m.CustomersPage),
+      },
+      {
+        path: 'customers/:customerKey', title: 'Ficha del cliente — Agopify',
+        loadComponent: () => import('./features/customers/customer-detail.page').then(m => m.CustomerDetailPage),
+      },
+      {
+        path: 'marketing', title: 'Marketing — Agopify',
+        loadComponent: () => import('./features/marketing/marketing.page').then(m => m.MarketingPage),
+      },
+      {
+        path: 'products/collections', canActivate: [canonicalFilterUrl('collections')], runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Colecciones — Agopify',
         loadComponent: () => import('./features/catalog/collections.page').then(m => m.CollectionsPage),
       },
       {
@@ -110,7 +125,7 @@ export const routes: Routes = [
           import('./features/seller/seller.page').then((m) => m.SellerPage),
       },
       {
-        path: 'channels', title: 'Canales — Agopify',
+        path: 'channels', canActivate: [canonicalFilterUrl('channels')], runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Canales — Agopify',
         loadComponent: () =>
           import('./features/channels/channels.page').then(
             (m) => m.ChannelsPage,
@@ -129,11 +144,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
       },
       {
-        path: 'orders/drafts', title: 'Borradores — Agopify', data: { orderScope: 'drafts' },
+        path: 'orders/drafts', canActivate: [canonicalFilterUrl('orders')], runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Borradores — Agopify', data: { orderScope: 'drafts' },
         loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
       },
       {
-        path: 'orders/abandoned', title: 'Pedidos abandonados — Agopify', data: { orderScope: 'abandoned' },
+        path: 'orders/abandoned', canActivate: [canonicalFilterUrl('orders')], runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Pedidos abandonados — Agopify', data: { orderScope: 'abandoned' },
         loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
       },
       {
@@ -142,7 +157,7 @@ export const routes: Routes = [
         loadComponent: () => import('./features/orders/orders.page').then(m => m.OrdersPage),
       },
       {
-        path: 'orders', title: 'Pedidos — Agopify',
+        path: 'orders', canActivate: [canonicalFilterUrl('orders')], runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Pedidos — Agopify',
         loadComponent: () =>
           import('./features/orders/orders.page').then((m) => m.OrdersPage),
       },
@@ -156,7 +171,7 @@ export const routes: Routes = [
           import('./features/metrics/metrics.page').then((m) => m.MetricsPage),
       },
       {
-        path: 'inventory', title: 'Inventario — Agopify',
+        path: 'inventory', canActivate: [canonicalFilterUrl('inventory')], runGuardsAndResolvers: 'paramsOrQueryParamsChange', title: 'Inventario — Agopify',
         loadComponent: () =>
           import('./features/inventory/inventory.page').then((m) => m.InventoryPage),
       },

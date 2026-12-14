@@ -123,6 +123,12 @@ export function readSalesState(value: unknown): SalesState {
   return merged;
 }
 
+export function matchExplicitPreference(text: string) {
+  return text.match(
+    /\b(?:siempre prefiero|suelo comprar|mi preferencia es)\s+([^.!?\n]{3,120})/iu,
+  );
+}
+
 /** Conservative explicit extraction: never promote inferred demographics/preferences to facts. */
 export function observeBuyer(
   state: SalesState,
@@ -203,9 +209,7 @@ export function observeBuyer(
       name[1].split(/\s+(?:y|pero|quiero|busco|me|soy)\b/i)[0],
       'customer',
     );
-  const preference = text.match(
-    /\b(?:siempre prefiero|suelo comprar|mi preferencia es)\s+([^.!?\n]{3,120})/iu,
-  );
+  const preference = matchExplicitPreference(text);
   if (preference) remember('explicitPreference', preference[1], 'customer');
   {
     const place = matchDistrict(text).district;

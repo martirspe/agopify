@@ -1,0 +1,221 @@
+<ds-form-section title="Borradores de WhatsApp" icon="pencil" description="Prepara el contenido y la categoría solicitada de tus próximas plantillas.">
+  <div class="tw:grid tw:min-w-0 tw:gap-3">
+    @if (editing(); as current) {
+      <form [formGroup]="form" (ngSubmit)="save()" class="tw:grid tw:gap-3">
+        <fieldset [disabled]="!!operation()" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
+          <legend class="tw:mb-2 tw:text-body tw:font-semibold">{{ current === 'new' ? 'Nuevo borrador' : 'Editar borrador' }}</legend>
+          <div class="tw:grid tw:items-start tw:gap-3 tw:sm:grid-cols-3">
+            <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+              Nombre
+              <input formControlName="name" class="tw:console-field tw:w-full" maxlength="512"
+                [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+                aria-describedby="marketing-draft-name-help" />
+              <span id="marketing-draft-name-help" class="tw:text-muted">Usa minúsculas, números y guiones bajos.</span>
+            </label>
+            <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+              Idioma
+              <input formControlName="language" class="tw:console-field tw:w-full" maxlength="6"
+                [attr.aria-invalid]="form.controls.language.touched && form.controls.language.invalid"
+                aria-describedby="marketing-draft-language-help" />
+              <span id="marketing-draft-language-help" class="tw:text-muted">Por ejemplo, es o es_PE.</span>
+            </label>
+            <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+              Categoría solicitada
+              <ds-select><select formControlName="requestedCategory" class="tw:console-field tw:w-full">
+                <option value="MARKETING">Marketing</option>
+                <option value="UTILITY">Utilidad</option>
+                <option value="AUTHENTICATION">Autenticación</option>
+              </select></ds-select>
+            </label>
+          </div>
+          <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:lg:grid-cols-2">
+            <div class="tw:grid tw:min-w-0 tw:gap-3">
+              <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                Encabezado opcional
+                <input formControlName="header" class="tw:console-field tw:w-full" maxlength="60" />
+              </label>
+              <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                Mensaje
+                <textarea formControlName="body" class="tw:console-field tw:w-full" rows="4" maxlength="1024"></textarea>
+              </label>
+              <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                Pie opcional
+                <input formControlName="footer" class="tw:console-field tw:w-full" maxlength="60" />
+              </label>
+              <div formArrayName="buttons" class="tw:grid tw:min-w-0 tw:gap-2">
+                @for (button of form.controls.buttons.controls; track button; let i = $index) {
+                  <div [formGroupName]="i" class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-3">
+                    <label class="tw:grid tw:gap-1 tw:text-body">
+                      Tipo de botón {{ i + 1 }}
+                      <ds-select><select formControlName="type" class="tw:console-field tw:w-full">
+                        <option value="QUICK_REPLY">Respuesta rápida</option>
+                        <option value="URL">Enlace</option>
+                        <option value="PHONE_NUMBER">Llamada</option>
+                      </select></ds-select>
+                    </label>
+                    <label class="tw:grid tw:gap-1 tw:text-body">
+                      Etiqueta
+                      <input formControlName="text" class="tw:console-field tw:w-full" maxlength="25" required />
+                    </label>
+                    @if (preview().buttons?.[i]?.type !== 'QUICK_REPLY') {
+                      <label class="tw:grid tw:gap-1 tw:text-body">
+                        {{ preview().buttons?.[i]?.type === 'URL' ? 'URL HTTPS fija' : 'Teléfono internacional' }}
+                        <input formControlName="destination" class="tw:console-field tw:w-full" maxlength="2000" required />
+                      </label>
+                    }
+                    <div><ds-button variant="secondary" [label]="'Quitar botón ' + (i + 1)"
+                      (click)="form.controls.buttons.removeAt(i)">Quitar botón</ds-button></div>
+                  </div>
+                }
+                @if (form.controls.buttons.length < 3) {
+                  <div><ds-button icon="plus" variant="secondary" (click)="addButton()">Añadir botón</ds-button></div>
+                }
+              </div>
+              <div formArrayName="variableExamples" class="tw:grid tw:min-w-0 tw:gap-2">
+                @for (example of form.controls.variableExamples.controls; track example; let i = $index) {
+                  <div [formGroupName]="i" class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-3">
+                    <label class="tw:grid tw:gap-1 tw:text-body">
+                      Variable {{ i + 1 }}
+                      <input formControlName="variable" placeholder="1 o nombre" class="tw:console-field tw:w-full" maxlength="64" required />
+                    </label>
+                    <label class="tw:grid tw:gap-1 tw:text-body">
+                      Valor de ejemplo
+                      <input formControlName="value" class="tw:console-field tw:w-full" maxlength="128" required />
+                    </label>
+                    <div><ds-button variant="secondary" [label]="'Quitar ejemplo ' + (i + 1)"
+                      (click)="form.controls.variableExamples.removeAt(i)">Quitar ejemplo</ds-button></div>
+                  </div>
+                }
+                @if (form.controls.variableExamples.length < 50) {
+                  <div><ds-button icon="plus" variant="secondary" (click)="addExample()">Añadir ejemplo de variable</ds-button></div>
+                }
+              </div>
+              <ds-form-section title="Vínculos de variables" icon="layers" density="compact"
+                description="Elige el dato que corresponde a cada variable. La vista previa sigue usando los ejemplos de revisión.">
+                <div formArrayName="variableBindings" class="tw:grid tw:min-w-0 tw:gap-2">
+                  @for (binding of form.controls.variableBindings.controls; track binding; let i = $index) {
+                    <div [formGroupName]="i" class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-3">
+                      <label class="tw:grid tw:gap-1 tw:text-body">
+                        Variable vinculada {{ i + 1 }}
+                        <input formControlName="variable" placeholder="1 o nombre" class="tw:console-field tw:w-full" maxlength="64" required />
+                      </label>
+                      <label class="tw:grid tw:gap-1 tw:text-body">
+                        Fuente de datos
+                        <ds-select><select formControlName="source" class="tw:console-field tw:w-full">
+                          @for (option of bindingOptions; track option[0]) {
+                            <option [value]="option[0]">{{ option[1] }}</option>
+                          }
+                        </select></ds-select>
+                      </label>
+                      @if (preview().variableBindings?.[i]?.source === 'PRODUCT_METAFIELD') {
+                        <label class="tw:grid tw:gap-1 tw:text-body">
+                          Clave del metacampo
+                          <input formControlName="key" class="tw:console-field tw:w-full" maxlength="64" required />
+                        </label>
+                        <label class="tw:grid tw:gap-1 tw:text-body">
+                          Espacio de nombres opcional
+                          <input formControlName="namespace" class="tw:console-field tw:w-full" maxlength="64" />
+                        </label>
+                      }
+                      <div><ds-button variant="secondary" [label]="'Quitar vínculo ' + (i + 1)"
+                        (click)="form.controls.variableBindings.removeAt(i)">Quitar vínculo</ds-button></div>
+                    </div>
+                  }
+                  @if (form.controls.variableBindings.length < 50) {
+                    <div><ds-button icon="plus" variant="secondary" (click)="addBinding()">Añadir vínculo</ds-button></div>
+                  }
+                </div>
+              </ds-form-section>
+            </div>
+            <ds-form-section title="Vista previa" icon="message" density="compact">
+              @let message = preview();
+              <div class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-3 tw:text-body tw:[overflow-wrap:anywhere]">
+                @if (message.header) {
+                  <p class="tw:m-0 tw:whitespace-pre-wrap tw:font-semibold">{{ previewText(message.header, message.variableExamples) }}</p>
+                }
+                <p class="tw:m-0 tw:whitespace-pre-wrap" [class.tw:text-muted]="!message.body">
+                  {{ previewText(message.body, message.variableExamples) || 'Escribe el mensaje para verlo aquí.' }}
+                </p>
+                @if (message.footer) {
+                  <p class="tw:m-0 tw:whitespace-pre-wrap tw:text-muted">{{ message.footer }}</p>
+                }
+              </div>
+              @if (message.buttons?.length) {
+                <ul aria-label="Botones de ejemplo" class="tw:m-0 tw:grid tw:list-none tw:gap-2 tw:p-0 tw:text-body">
+                  @for (button of message.buttons; track $index) {
+                    <li class="tw:rounded-lg tw:border tw:border-border tw:p-2 tw:text-center tw:[overflow-wrap:anywhere]">{{ button.text || 'Etiqueta del botón' }}</li>
+                  }
+                </ul>
+              }
+            </ds-form-section>
+          </div>
+        </fieldset>
+        <div class="tw:flex tw:flex-wrap tw:gap-2">
+          <ds-button icon="check" type="submit" [disabled]="!!operation()">Guardar borrador</ds-button>
+          <ds-button variant="secondary" [disabled]="!!operation()" (click)="cancel()">Cancelar</ds-button>
+        </div>
+      </form>
+    } @else if (drafts(); as saved) {
+      <div class="tw:flex tw:flex-wrap tw:gap-2">
+        <ds-button icon="plus" [disabled]="!!operation()" (click)="edit()">Nuevo borrador</ds-button>
+        <ds-button icon="rotateCcw" variant="secondary" [disabled]="!!operation()" (click)="load()">Actualizar lista</ds-button>
+      </div>
+      @if (saved.length) {
+        <ul class="tw:m-0 tw:grid tw:list-none tw:divide-y tw:divide-border tw:p-0">
+          @for (draft of saved; track draft.id) {
+            <li class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-3 tw:text-body">
+              <span class="tw:min-w-0 tw:[overflow-wrap:anywhere]">{{ draft.name }} · {{ draft.language }}</span>
+              <div class="tw:flex tw:flex-wrap tw:gap-2">
+                <ds-button variant="secondary" [label]="'Editar ' + draft.name + ' (' + draft.language + ')'"
+                  [disabled]="!!operation()" (click)="edit(draft)">Editar</ds-button>
+                <ds-button variant="secondary" [label]="'Duplicar ' + draft.name + ' (' + draft.language + ')'"
+                  [disabled]="!!operation()" (click)="duplicate(draft)">Duplicar</ds-button>
+                <ds-button variant="secondary" [label]="'Validar ' + draft.name + ' (' + draft.language + ')'"
+                  [disabled]="!!operation()" (click)="validate(draft)">Validar</ds-button>
+                <ds-button variant="secondary" [label]="'Eliminar ' + draft.name + ' (' + draft.language + ')'"
+                  [disabled]="!!operation()" (click)="remove(draft)">Eliminar</ds-button>
+              </div>
+              @if (validation(); as checked) {
+                @if (checked.id === draft.id) {
+                  <div role="status" class="tw:grid tw:basis-full tw:gap-2">
+                    <ds-banner [tone]="checked.result.valid ? 'success' : 'critical'">
+                      {{ checked.result.valid ? 'Validación local sin errores bloqueantes.' : 'Corrige los errores antes de solicitar revisión.' }}
+                      Meta determina la aprobación.
+                    </ds-banner>
+                    @if (checked.result.issues.length) {
+                      <ul class="tw:m-0 tw:grid tw:gap-1 tw:ps-5">
+                        @for (issue of checked.result.issues; track issue.field + issue.code) {
+                          <li><strong>{{ issueSeverity[issue.severity] }} · {{ issueField[issue.field] }}.</strong> {{ issueMessage(issue.code) }}</li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                }
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <ds-empty-state icon="fileText" title="Aún no hay borradores" body="Crea un borrador para preparar el contenido de una plantilla." />
+      }
+    } @else {
+      <div><ds-button variant="secondary" [disabled]="!!operation()" (click)="load()">{{ error() ? 'Reintentar consulta' : 'Ver borradores' }}</ds-button></div>
+    }
+    @if (operation(); as pending) {
+      <p role="status" class="tw:m-0 tw:text-body">
+        @switch (pending) {
+          @case ('saving') { Guardando borrador… }
+          @case ('removing') { Eliminando borrador… }
+          @case ('loading') { Cargando borradores… }
+          @case ('validating') { Validando borrador… }
+        }
+      </p>
+    }
+    @if (feedback()) {
+      <ds-banner tone="success">{{ feedback() }}</ds-banner>
+    }
+    @if (error()) {
+      <ds-banner tone="critical">{{ error() }}</ds-banner>
+    }
+  </div>
+</ds-form-section>

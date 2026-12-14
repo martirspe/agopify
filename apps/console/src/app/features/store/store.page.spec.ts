@@ -32,8 +32,51 @@ async function setup(render = false) {
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
   return { page: fixture.componentInstance, fixture, params, navigate, update, publish };
 }
-afterEach(() => TestBed.resetTestingModule());
+afterEach(() => {
+  TestBed.resetTestingModule();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 describe('store settings sections', () => {
+  it('previews a selected social image and saves or discards it with the SEO settings', async () => {
+    const { page, update, fixture, params } = await setup(true);
+    params.next(convertToParamMap({ seccion: 'preferencias' }));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Añadir imagen');
+    const image = { contentType: 'image/webp' as const, data: 'dGVzdA==' };
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 1200, height: 628, close: vi.fn() }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(callback => {
+      callback(new Blob(['test'], { type: 'image/webp' }));
+    });
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    Object.defineProperty(picker, 'files', {
+      value: [new File(['test'], 'social.webp', { type: 'image/webp' })],
+    });
+
+    await page.chooseSeoImage(picker);
+    fixture.detectChanges();
+    expect(root.querySelector('figure img')?.getAttribute('src')).toBe(`data:image/webp;base64,${image.data}`);
+    expect(page.seoImagePreview()).toBe(`data:image/webp;base64,${image.data}`);
+    expect(page.hasChanges()).toBe(true);
+    expect(update).not.toHaveBeenCalled();
+    const url = 'https://media.example.test/social.webp';
+    update.mockResolvedValueOnce({ ...storeView, storefront: { ...storeView.storefront, seoImageUrl: url } });
+    await page.save();
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ seoImage: image }));
+    expect(page.seoImagePreview()).toBe(url);
+
+    page.removeSeoImage();
+    expect(page.seoImagePreview()).toBeNull();
+    page.discardChanges();
+    expect(page.seoImagePreview()).toBe(url);
+    page.removeSeoImage();
+    update.mockResolvedValueOnce(storeView);
+    await page.save();
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ seoImage: null }));
+  });
   it('offers Rosaline for a general business and sends its selection without changing industry', async () => {
     const {page, update}=await setup(true);
     update.mockResolvedValueOnce({

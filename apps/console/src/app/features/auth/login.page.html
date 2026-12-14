@@ -105,6 +105,7 @@
         </div>
       }
       <ds-button
+        [icon]="phase() === 'password' ? 'lockKeyhole' : 'send'"
         type="submit"
         [block]="true"
         [disabled]="

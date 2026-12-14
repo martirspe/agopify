@@ -86,6 +86,15 @@ describe('Integrations state and actions', () => {
     live.status.mockRejectedValueOnce(new Error('Offline')); await page.toggle(page.features().find(item => item.key === 'tiktok_live')!);
     expect(page.integrations.isActive('tiktok_live')).toBe(true); expect(page.actionSuccess()).toBeTruthy(); expect(page.actionError()).toBeNull(); expect(page.connectionError()).toBeTruthy();
   });
+  it('points the merchant to store analytics after activating tracking', async () => {
+    const tracking: IntegrationState = { ...state, key: 'tracking' };
+    const { page, api } = await setup([tracking]);
+    api.enable.mockResolvedValueOnce([{ ...tracking, enabled: true, active: true }]);
+
+    await page.toggle(page.features().find(item => item.key === 'tracking')!);
+
+    expect(page.actionSuccess()).toContain('«Analítica de la tienda»');
+  });
   it('guards non-managers and unavailable functions', async () => {
     const { page, api, live } = await setup([state], false); await page.toggle(page.features().find(item => item.key === 'store')!); await page.connectTikTok();
     expect(api.enable).not.toHaveBeenCalled(); expect(live.connect).not.toHaveBeenCalled();

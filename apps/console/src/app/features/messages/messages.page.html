@@ -2,76 +2,36 @@
 <section class="messages">
   <ds-page-header title="Mensajes" icon="message" />
   <div class="inbox">
-    <aside class="inbox__list tw:flex tw:flex-col" [class.tw:hidden]="openedConversationId()" [class.tw:inbox:flex]="openedConversationId()" aria-labelledby="inbox-title">
+    <aside class="inbox__list tw:flex tw:flex-col" [class.tw:hidden]="openedConversationId()" [class.tw:inbox:flex]="openedConversationId()" aria-labelledby="inbox-title" [attr.aria-busy]="loadingList()">
       <div class="inbox__toolbar">
         <div class="inbox__heading">
           <h2 id="inbox-title">Conversaciones</h2>
-          @if (!loadingList() && !listError()) {
+          @if (hasLoadedList() && !listError()) {
             <span class="inbox__count" aria-live="polite">
               {{ conversations().length }}<span class="tw:sr-only"> en esta vista</span>
             </span>
           }
         </div>
-        <label class="tw:console-filter-search inbox__search">
-          <ds-icon name="search" [size]="1" />
-          <span class="tw:sr-only">Buscar conversaciones</span>
-          <input #inboxSearch type="search" placeholder="Buscar conversaciones…" [value]="query()" (input)="onSearch(inboxSearch.value)" />
-        </label>
-        <div class="tw:grid tw:gap-2" role="group" aria-label="Canal y oportunidad">
-          <ds-select>
-            <select #inboxChannel aria-label="Canal" [value]="filterChannel()"
-              (change)="updateOpportunityFilters(inboxChannel.value, inboxStage.value, inboxOpportunity.value)">
-              <option value="">Todos los canales</option>
-              @for (channel of channelOptions; track channel) {
-                <option [value]="channel">{{ channelLabel(channel) }}</option>
-              }
-            </select>
-          </ds-select>
-          <div class="tw:grid tw:grid-cols-2 tw:gap-2">
-            <ds-select>
-              <select #inboxStage aria-label="Etapa de oportunidad" [value]="filterStage()"
-                (change)="updateOpportunityFilters(inboxChannel.value, inboxStage.value, inboxOpportunity.value)">
-                <option value="">Todas las etapas</option>
-                @for (stage of stageOptions; track stage) {
-                  <option [value]="stage">{{ scoringLabels[stage] }}</option>
-                }
-              </select>
-            </ds-select>
-            <ds-select>
-              <select #inboxOpportunity aria-label="Estado de oportunidad" [value]="filterOpportunity()"
-                (change)="updateOpportunityFilters(inboxChannel.value, inboxStage.value, inboxOpportunity.value)">
-                <option value="">Todos los estados</option>
-                @for (status of opportunityOptions; track status) {
-                  <option [value]="status">{{ scoringLabels[status] }}</option>
-                }
-              </select>
-            </ds-select>
+        <div dsCatalogIndex>
+          <div dsCatalogIndexToolbar class="catalog-index-filters catalog-index-filters--compact"
+            (focusout)="closeInboxFilterOnBlur($event)">
+            <ds-catalog-filter-search #inboxSearch queryId="messages-filter-query" panelId="inbox-filter-panel"
+              searchLabel="Buscar conversaciones" [query]="query()" [chips]="inboxFilterChips()"
+              [expanded]="inboxFilterPanel() !== 'closed'" [groupsExpanded]="inboxFilterPanel() === 'groups'"
+              [panelLabel]="inboxFilterTitle()" [options]="inboxFilterChoices()" [clearable]="hasFilters()"
+              (queryFocus)="inboxFilterPanel() === 'closed' && inboxFilterPanel.set('groups')"
+              (queryClick)="inboxFilterPanel() === 'closed' && inboxFilterPanel.set('groups')"
+              (queryChange)="onSearch($event)" (filterKeydown)="onInboxFilterKeydown($event, inboxSearch.inputElement)"
+              (removeFilter)="inboxSearch.inputElement.focus({ preventScroll: true }); applyInboxFilter($event)"
+              (addFilter)="inboxSearch.inputElement.focus({ preventScroll: true }); inboxFilterPanel.set('groups')"
+              (chooseFilter)="inboxSearch.inputElement.focus({ preventScroll: true }); chooseInboxFilter($event)"
+              (clearQuery)="onSearch(''); inboxSearch.inputElement.focus({ preventScroll: true })"
+              (clearFilters)="clearFilters(); inboxSearch.inputElement.focus({ preventScroll: true }); inboxFilterPanel.set('closed')" />
           </div>
-        </div>
-        <div class="inbox__filters" role="group" aria-label="Filtros de conversaciones">
-          <button
-            type="button"
-            class="tw:console-filter-chip"
-            [attr.aria-pressed]="filterUnattended()"
-            (click)="toggleUnattendedFilter()"
-          >
-            Sin atender
-          </button>
-          <button
-            type="button"
-            class="tw:console-filter-chip"
-            [attr.aria-pressed]="filterSales()"
-            (click)="toggleSalesFilter()"
-          >
-            Ventas
-          </button>
-          @if (hasFilters() && conversations().length) {
-            <button type="button" class="tw:console-filter-chip" (click)="clearFilters()">Limpiar filtros</button>
-          }
         </div>
       </div>
 
-      @if (loadingList()) {
+      @if (loadingList() && !hasLoadedList()) {
         <div class="tw:console-list-skeleton" role="status" aria-busy="true">
           <span class="tw:sr-only">Cargando conversaciones…
           </span>
@@ -88,14 +48,15 @@
         </div>
       } @else if (listError()) {
         <ds-empty-state title="No pudimos cargar las conversaciones" body="Revisa tu conexión e inténtalo de nuevo.">
-          <ds-button variant="secondary" (click)="loadList()">Reintentar</ds-button>
+          <ds-button icon="rotateCcw" variant="secondary" (click)="loadList()">Reintentar</ds-button>
         </ds-empty-state>
       } @else if (conversations().length === 0) {
         <ds-empty-state
+          [icon]="hasFilters() ? 'search' : 'message'"
           [title]="hasFilters() ? 'No hay coincidencias' : 'Sin conversaciones todavía'"
           [body]="hasFilters() ? 'Prueba otra búsqueda o cambia los filtros.' : 'Conecta un canal para recibir aquí los mensajes de tus clientes.'"
         >
-          @if (hasFilters()) { <ds-button variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a dsLink routerLink="/channels">Conectar un canal</a> }
+          @if (hasFilters()) { <ds-button icon="x" variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a icon="plug" dsLink routerLink="/channels">Conectar un canal</a> }
         </ds-empty-state>
       } @else {
         <ul class="thread-list">
@@ -103,7 +64,7 @@
             <li>
               <button
                 type="button"
-                class="thread-item" data-interactive-surface
+                class="thread-item tw:min-w-0" data-interactive-surface
                 [class.is-active]="openedConversationId() === item.id"
                 [attr.aria-current]="openedConversationId() === item.id ? true : null"
                 (click)="openConversation(item.id, true)"
@@ -118,21 +79,17 @@
                 <span class="thread-item__body">
                   <span class="thread-item__top">
                     <strong>{{ item.contactName || item.contactPhone || 'Cliente sin nombre' }}</strong>
-                    <time [attr.datetime]="item.updatedAt">{{ item.updatedAt | date: 'dd/MM · HH:mm' }}</time>
+                    @if (item.messages[0]; as lastMessage) {
+                      <time [attr.datetime]="lastMessage.createdAt">{{ lastMessage.createdAt | date: 'dd/MM · HH:mm' }}</time>
+                    }
                   </span>
                   <span class="thread-item__preview">{{ preview(item) }}</span>
-                  @if (item.markedUnattended || item.markedAsSale || !item.agentEnabled) {
-                    <span class="thread-item__flags">
-                      @if (item.markedUnattended) {
-                        <span class="flag flag--alert">Sin atender</span>
-                      }
-                      @if (item.markedAsSale) {
-                        <span class="flag flag--sale">Venta</span>
-                      }
-                      @if (!item.agentEnabled) {
-                        <span class="flag">Atención manual</span>
-                      }
+                  @if (item.markedUnattended) {
+                    <span class="flag flag--alert tw:mt-1 tw:justify-self-start">
+                      <ds-icon name="clock" [size]="0.75" aria-hidden="true" />Sin atender
                     </span>
+                  } @else if (item.paymentReminders?.[0]; as reminder) {
+                    <span class="flag tw:mt-1 tw:justify-self-start">Recordatorio · {{ reminder.scheduledAt | date: 'dd/MM · HH:mm' }}</span>
                   }
                 </span>
               </button>
@@ -181,7 +138,7 @@
       } @else if (threadError()) {
         <div class="thread-empty">
           <ds-empty-state title="No pudimos abrir la conversación" body="Revisa tu conexión y vuelve a intentarlo.">
-            <ds-button variant="secondary" (click)="openConversation(openedConversationId()!)">Reintentar</ds-button>
+            <ds-button icon="rotateCcw" variant="secondary" (click)="openConversation(openedConversationId()!)">Reintentar</ds-button>
           </ds-empty-state>
         </div>
       } @else if (selected(); as thread) {
@@ -192,87 +149,129 @@
             </span>
             <div class="thread-head__contact">
               <h2 #threadTitle tabindex="-1" [title]="thread.contactName || thread.contactPhone || 'Cliente sin nombre'">{{ thread.contactName || thread.contactPhone || 'Cliente sin nombre' }}</h2>
-              <p>
+              <div class="tw:mt-1 tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-caption tw:text-muted">
                 <span class="channel-identity">
-                  <ds-icon [name]="channelIcon(thread.channel.type)" [size]="1" />
+                  <ds-icon [name]="channelIcon(thread.channel.type)" [size]="0.9" aria-hidden="true" />
                   {{ channelLabel(thread.channel.type) }}
                 </span>
                 @if (thread.contactName && thread.contactPhone) {
-                  <span> · {{ thread.contactPhone }}</span>
+                  <span class="tw:tabular-nums">{{ thread.contactPhone }}</span>
                 }
-              </p>
-            </div>
-          </div>
-          <div class="thread-head__actions" role="group" aria-label="Acciones de la conversación">
-            <button #assistantTrigger type="button" class="tw:console-icon-button thread-head__assistant"
-              [attr.aria-expanded]="assistantOpen()"
-              [attr.aria-controls]="assistantOpen() ? 'console-assistant-panel' : null"
-              aria-haspopup="dialog"
-              (click)="toggleAssistant()">
-              <ds-icon name="sparkles" [size]="1" /> Ayuda de Ago
-            </button>
-            <ds-button variant="secondary" [disabled]="updatingThread()" (click)="toggleAgent()">
-              <ds-icon [name]="thread.agentEnabled ? 'pause' : 'play'" [size]="1" />
-              {{ thread.agentEnabled ? 'Pausar IA' : 'Reactivar IA' }}
-            </ds-button>
-            <ds-menu #conversationMenu class="thread-menu tw:[--ds-menu-width:13.5rem]" label="Gestionar conversación" menuId="conversation-actions" mode="panel" variant="icon" align="end">
-              <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
-              <div class="thread-menu__content">
-                <button type="button" class="thread-menu__action" (click)="conversationMenu.close(); openCreateOrder()">
-                  <ds-icon name="package" [size]="1" aria-hidden="true" />
-                  <span>Crear pedido</span>
-                </button>
-                <div class="thread-menu__flags">
-                  <ds-checkbox>
-                    <input type="checkbox" [checked]="thread.markedAsSale" [disabled]="updatingThread()" (change)="toggleSale($event)" />
-                    <span class="thread-menu__label"><ds-icon name="check" [size]="1" aria-hidden="true" />Marcar como venta</span>
-                  </ds-checkbox>
-                  <ds-checkbox>
-                    <input type="checkbox" [checked]="thread.markedUnattended" [disabled]="updatingThread()" (change)="toggleUnattended($event)" />
-                    <span class="thread-menu__label"><ds-icon name="clock" [size]="1" aria-hidden="true" />Marcar sin atender</span>
-                  </ds-checkbox>
-                </div>
+                <span class="flag" [class.flag--agent]="thread.agentEnabled" aria-live="polite">
+                  {{ thread.agentEnabled ? 'IA activa' : 'Atención manual' }}
+                </span>
               </div>
-            </ds-menu>
-          </div>
-          <div class="thread-head__status">
-            <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2" aria-live="polite">
-              <span class="flag" [class.flag--agent]="thread.agentEnabled">
-                <ds-icon [name]="thread.agentEnabled ? 'sparkles' : 'user'" [size]="0.8" />
-                {{ thread.agentEnabled ? 'IA activa' : 'Atención manual' }}
-              </span>
-              @if (thread.markedUnattended) { <span class="flag flag--alert">Sin atender</span> }
-              @if (thread.markedAsSale) { <span class="flag flag--sale">Venta</span> }
             </div>
-            <ng-template #opportunityDetail>
-              <section class="tw:grid tw:gap-3 tw:text-body" aria-label="Oportunidad comercial">
-                <h3 class="tw:m-0 tw:text-compact tw:font-semibold">Oportunidad comercial</h3>
-                @if (scoring(); as result) {
-                  @if (result.id === thread.id && result.error) {
-                    <p role="alert">No se pudo cargar la oportunidad.</p>
-                    <ds-button variant="secondary" (click)="loadScoring(thread.id)">Reintentar</ds-button>
-                  } @else if (result.id === thread.id && result.data; as score) {
-                    <div class="tw:grid tw:gap-1 tw:rounded-card tw:bg-canvas tw:p-3">
-                      <span class="tw:text-caption tw:text-muted">Puntuación vigente</span>
-                      <p class="tw:m-0 tw:text-section tw:font-semibold tw:tabular-nums">{{ score.currentScore }}/100 · {{ scoringLabels[score.currentTemperature] }}</p>
-                      @if (score.score !== score.currentScore) {
-                        <p class="tw:m-0 tw:text-caption tw:text-muted">La antigüedad de las señales ajustó la puntuación desde {{ score.score }}.</p>
-                      }
-                    </div>
-                    <dl class="tw:m-0 tw:grid tw:grid-cols-2 tw:gap-x-3 tw:gap-y-2 tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:break-words tw:[&_dd]:font-medium">
-                      <dt>Etapa</dt><dd>{{ scoringLabels[score.dimensions.stage] }}</dd>
-                      <dt>Oportunidad</dt><dd>{{ scoringLabels[score.dimensions.opportunityStatus] }}</dd>
-                      <dt>Cliente</dt><dd>{{ score.dimensions.customerLifecycle === 'NEW' ? 'Nuevo' : scoringLabels[score.dimensions.customerLifecycle] }}</dd>
-                      <dt>Sentimiento</dt><dd>{{ scoringLabels[score.dimensions.sentiment] }}</dd>
-                      <dt>Prioridad</dt><dd>{{ scoringLabels[score.dimensions.priority] }}</dd>
-                      <dt>Atención</dt><dd>{{ scoringLabels[score.dimensions.assignment] }}</dd>
-                    </dl>
-                    <p class="tw:text-caption tw:text-muted">Actualizado el {{ score.asOf | date:'dd/MM/yyyy HH:mm' }}. Las señales pierden peso en plazos distintos según su tipo.</p>
-                    @if (score.protectCheckout) { <p>La confirmación conserva su peso mientras el pedido espera el pago.</p> }
-                    @if (score.events.length) {
-                      <h4 class="tw:m-0 tw:border-t tw:border-divider tw:pt-3 tw:text-compact tw:font-semibold">Señales de compra</h4>
+          </div>
+          <div class="thread-head__details tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2" role="group" aria-label="Información de la conversación">
+            <ds-menu #scoringMenu label="Oportunidad" menuId="conversation-scoring" mode="panel" variant="button" align="start"
+              class="tw:[--ds-menu-width:20rem]"
+              [focusOnPointerOpen]="false" (opened)="loadScoring(thread.id)">
+              <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-2">
+                <ds-icon name="chartColumn" [size]="1" aria-hidden="true" />
+                Oportunidad
+                <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
+              </span>
+            <section class="ds-menu-section tw:p-2 tw:text-start tw:text-body" aria-label="Oportunidad comercial">
+              <ds-form-section variant="plain" density="compact" icon="chartColumn" title="Oportunidad comercial" />
+              @if (scoring(); as result) {
+                @if (result.id === thread.id && result.error) {
+                  <p role="alert">No se pudo cargar la oportunidad.</p>
+                  <ds-button variant="secondary" (click)="loadScoring(thread.id)">Reintentar</ds-button>
+                } @else if (result.id === thread.id && result.data; as score) {
+                  <div class="tw:grid tw:gap-1 tw:rounded-card tw:bg-canvas tw:p-3">
+                    <span class="tw:text-caption tw:text-muted">Puntuación vigente</span>
+                    <p class="tw:m-0 tw:text-section tw:font-semibold tw:tabular-nums">{{ score.currentScore }}/100 · {{ scoringLabels[score.currentTemperature] }}</p>
+                    @if (score.sevenDayScoreChange != null) {
+                      <p class="tw:m-0 tw:text-caption tw:text-muted">
+                        Últimos 7 días · {{ score.sevenDayScoreChange > 0 ? '+' : '' }}{{ score.sevenDayScoreChange }} puntos
+                      </p>
                     }
-                    <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                    @if (score.score !== score.currentScore) {
+                      <p class="tw:m-0 tw:text-caption tw:text-muted">La antigüedad de las señales ajustó la puntuación desde {{ score.score }}.</p>
+                    }
+                  </div>
+                  @if (score.nextBestAction && nextActionLabels[score.nextBestAction]; as nextAction) {
+                    <section class="tw:grid tw:gap-1" aria-label="Siguiente paso comercial">
+                      <h4 class="tw:m-0 tw:text-compact tw:font-semibold">Siguiente paso</h4>
+                      <p class="tw:m-0">{{ nextAction }}</p>
+                    </section>
+                  }
+                  <ds-disclosure title="Detalle de la oportunidad" group="conversation-scoring-sections">
+                    <div class="tw:grid tw:gap-3">
+                      <dl class="tw:m-0 tw:grid tw:grid-cols-2 tw:gap-x-3 tw:gap-y-2 tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:break-words tw:[&_dd]:font-medium">
+                        <dt>Etapa</dt><dd>{{ scoringLabels[score.dimensions.stage] }}</dd>
+                        <dt>Oportunidad</dt><dd>{{ scoringLabels[score.dimensions.opportunityStatus] }}</dd>
+                        <dt>Cliente</dt><dd>{{ score.dimensions.customerLifecycle === 'NEW' ? 'Nuevo' : scoringLabels[score.dimensions.customerLifecycle] }}</dd>
+                        <dt>Sentimiento</dt><dd>{{ scoringLabels[score.dimensions.sentiment] }}</dd>
+                        <dt>Prioridad</dt><dd>{{ scoringLabels[score.dimensions.priority] }}</dd>
+                        <dt>Atención</dt><dd>{{ scoringLabels[score.dimensions.assignment] }}</dd>
+                      </dl>
+                      @if (!thread.markedUnattended && score.dimensions.priority !== 'NORMAL') {
+                        <ds-button variant="secondary" [disabled]="updatingThread()" (click)="flagOpportunityForReview(thread.id)">
+                          Marcar sin atender
+                        </ds-button>
+                      } @else if (thread.markedUnattended) {
+                        <ds-button variant="secondary" [disabled]="updatingThread()" (click)="flagOpportunityForReview(thread.id)">
+                          Marcar como atendida
+                        </ds-button>
+                      }
+                      @if (score.handoffReason) {
+                        <section class="tw:grid tw:gap-1 tw:border-t tw:border-divider tw:pt-3" aria-label="Atención del equipo">
+                          <h4 class="tw:m-0 tw:text-compact tw:font-semibold">Atención del equipo</h4>
+                          <p class="tw:m-0">{{ handoffLabels[score.handoffReason] || 'Esta conversación requiere revisión del equipo.' }}</p>
+                        </section>
+                      }
+                      <p class="tw:m-0 tw:text-caption tw:text-muted">Actualizado el {{ score.asOf | date:'dd/MM/yyyy HH:mm' }}. Las señales pierden peso en plazos distintos según su tipo.</p>
+                      @if (score.protectCheckout) { <p class="tw:m-0">La confirmación conserva su peso mientras el pedido espera el pago.</p> }
+                    </div>
+                  </ds-disclosure>
+                  @if (canCorrectScore) {
+                    <ds-disclosure title="Reglas de puntuación del negocio" group="conversation-scoring-sections"
+                      (openChange)="$event && policyState() === 'idle' && loadPolicy()">
+                      <div class="tw:grid tw:gap-2">
+                        @if (policyState() === 'loading') {
+                          <p role="status">Cargando reglas…</p>
+                        } @else if (policyState() === 'error') {
+                          <p role="alert">No se pudieron cargar las reglas.</p>
+                          <ds-button variant="secondary" (click)="loadPolicy()">Reintentar</ds-button>
+                        } @else if (policyState() === 'ready' || policyState() === 'saving') {
+                          <form [formGroup]="policyForm" (ngSubmit)="savePolicy()" class="tw:grid tw:gap-2 tw:pt-3">
+                            <p class="tw:m-0 tw:text-caption tw:text-muted">Estos cambios recalculan las oportunidades de todo el negocio.</p>
+                            <fieldset class="tw:m-0 tw:grid tw:gap-2 tw:border-0 tw:p-0" [disabled]="policyState() === 'saving'">
+                              <label class="tw:grid tw:gap-1">Ventana de señales en días
+                                <input class="tw:console-field" type="number" min="1" max="365" step="1" formControlName="windowDays" />
+                              </label>
+                              @for (field of policyFields; track field.key) {
+                                <label class="tw:grid tw:gap-1">{{ field.label }}
+                                  <input class="tw:console-field" type="number" min="0" max="100" step="1" [formControlName]="field.key" />
+                                </label>
+                              }
+                            </fieldset>
+                            <ds-button icon="check" type="submit" variant="secondary" [disabled]="policyForm.invalid || policyState() === 'saving'">Guardar reglas</ds-button>
+                          </form>
+                        }
+                        @if (policyFeedback()) { <p role="status">{{ policyFeedback() }}</p> }
+                      </div>
+                    </ds-disclosure>
+                    <ds-disclosure title="Corregir puntuación" group="conversation-scoring-sections">
+                      <form class="tw:grid tw:gap-2" (submit)="correctScore($event, thread.id, scorePoints.value, scoreReason.value)">
+                        <label class="tw:grid tw:gap-1">Ajuste en puntos
+                          <input #scorePoints class="tw:console-field" type="number" min="-100" max="100" step="1" required [disabled]="scoreCorrectionBusy()" />
+                        </label>
+                        <label class="tw:grid tw:gap-1">Motivo
+                          <input #scoreReason class="tw:console-field" type="text" minlength="3" maxlength="160" required [disabled]="scoreCorrectionBusy()" />
+                        </label>
+                        <ds-button icon="check" type="submit" variant="secondary" [disabled]="scoreCorrectionBusy()">Guardar corrección</ds-button>
+                      </form>
+                    </ds-disclosure>
+                    @if (scoreCorrectionFeedback(); as feedback) {
+                      <p class="tw:m-0" [attr.role]="feedback.error ? 'alert' : 'status'">{{ feedback.text }}</p>
+                    }
+                  }
+                  @if (score.events.length) {
+                  <ds-disclosure title="Señales de compra" group="conversation-scoring-sections">
+                    <ul class="tw:p-0 tw:m-0 tw:list-none tw:divide-y tw:divide-divider">
                       @for (event of score.events; track event.id) {
                         <li class="tw:break-words tw:py-2">
                           <div class="tw:flex tw:flex-wrap tw:justify-between tw:gap-x-2">
@@ -288,86 +287,290 @@
                         </li>
                       }
                     </ul>
-                  } @else if (result.id === thread.id && result.data === null) {
-                    <p role="status">Todavía no hay señales para calificar esta oportunidad.</p>
-                  } @else {
-                    <p role="status">Cargando oportunidad…</p>
+                  </ds-disclosure>
                   }
+                } @else if (result.id === thread.id && result.data === null) {
+                  <p role="status">Todavía no hay señales para calificar esta oportunidad.</p>
                 } @else {
                   <p role="status">Cargando oportunidad…</p>
                 }
-              </section>
-            </ng-template>
-            <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-1">
-              <ds-menu #scoringMenu label="Oportunidad" menuId="conversation-scoring" mode="panel" variant="plain" align="end"
-                class="tw:[--ds-menu-width:20rem] tw:[--menu-trigger-radius:var(--ds-radius-pill)] tw:[--menu-trigger-hover:var(--ds-color-interactive-selected-subtle)]"
-                (opened)="loadScoring(thread.id)">
-                <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-2 tw:px-3 tw:text-compact tw:font-semibold">
-                  <ds-icon name="chartColumn" [size]="0.9" aria-hidden="true" />
-                  Oportunidad
-                  <ds-icon [name]="scoringMenu.open() ? 'chevronUp' : 'chevronDown'" [size]="0.75" aria-hidden="true" />
-                </span>
-                <div class="tw:p-3"><ng-container [ngTemplateOutlet]="opportunityDetail" /></div>
-              </ds-menu>
-              <ds-menu label="Perfil del cliente" menuId="conversation-customer-profile" mode="panel" variant="plain" align="end"
-                class="tw:[--ds-menu-width:24rem] tw:[--menu-trigger-radius:var(--ds-radius-pill)] tw:[--menu-trigger-hover:var(--ds-color-interactive-selected-subtle)]"
-                (opened)="loadCustomerProfile(thread.id); loadScoring(thread.id)">
-                <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-2 tw:px-3 tw:text-compact tw:font-semibold">
-                  <ds-icon name="user" [size]="0.9" aria-hidden="true" />
-                  Perfil del cliente
-                </span>
-                <div class="tw:grid tw:gap-4 tw:p-3 tw:text-body">
-                  <div>
-                    <h3 class="tw:m-0 tw:break-words tw:text-section tw:font-semibold">{{ thread.contactName || thread.contactPhone || 'Cliente sin nombre' }}</h3>
-                    <p class="tw:m-0 tw:text-caption tw:text-muted">Actividad de esta conversación · {{ channelLabel(thread.channel.type) }}</p>
+              } @else {
+                <p role="status">Cargando oportunidad…</p>
+              }
+            </section>
+            </ds-menu>
+            <ds-menu #profileMenu label="Perfil del cliente" menuId="conversation-customer-profile" mode="panel" variant="button" align="start"
+              class="tw:[--ds-menu-width:24rem]"
+              [focusOnPointerOpen]="false" (opened)="loadCustomerProfile(thread.id)">
+              <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-2">
+                <ds-icon name="user" [size]="1" aria-hidden="true" />
+                Perfil del cliente
+                <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
+              </span>
+              <div class="tw:grid tw:gap-2 tw:p-2 tw:text-start tw:text-body">
+                <div class="tw:grid tw:gap-3 tw:rounded-card tw:bg-surface-muted tw:p-3">
+                  <div class="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
+                    <span class="avatar tw:border tw:border-divider tw:bg-surface!" aria-hidden="true">{{ initials(thread) }}</span>
+                    <div class="tw:grid tw:min-w-0 tw:gap-1">
+                      <h3 class="tw:m-0 tw:wrap-anywhere tw:text-section tw:font-semibold">{{ thread.contactName || thread.contactPhone || 'Cliente sin nombre' }}</h3>
+                      <span class="channel-identity tw:text-caption tw:text-muted">
+                        <ds-icon [name]="channelIcon(thread.channel.type)" [size]="0.85" aria-hidden="true" />
+                        {{ channelLabel(thread.channel.type) }}
+                      </span>
+                    </div>
                   </div>
-                  @if (customerProfile()?.id === thread.id && customerProfile()?.data; as profile) {
-                    @if (profile.lastInboundAt) {
-                      <p class="tw:m-0 tw:text-caption tw:text-muted">Último mensaje del cliente · {{ profile.lastInboundAt | date:'dd/MM/yyyy HH:mm' }}</p>
-                    }
-                    <section class="tw:grid tw:gap-2" aria-label="Últimos pedidos">
-                      <h4 class="tw:m-0 tw:text-compact tw:font-semibold">Últimos pedidos</h4>
-                      <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
-                        @for (order of profile.orders; track order.id) {
-                          <li class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-2">
-                            <a dsLink variant="secondary" [routerLink]="['/orders', order.id]">Pedido {{ order.code }}</a>
-                            <div class="tw:grid tw:gap-1">
-                              <span>{{ formatMoney(order.totalCents, order.currency) }} · {{ orderStatusLabel(order.status) }}</span>
-                              <time class="tw:text-caption tw:text-muted" [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy' }}</time>
-                            </div>
-                          </li>
-                        } @empty {
-                          <li class="tw:text-muted">Esta conversación todavía no tiene pedidos confirmados.</li>
-                        }
-                      </ul>
-                    </section>
-                    <section class="tw:grid tw:gap-2" aria-label="Recordatorios de pago">
-                      <h4 class="tw:m-0 tw:text-compact tw:font-semibold">Recordatorios de pago</h4>
-                      @if (profile.paymentRemindersOptedOutAt) {
-                        <p class="tw:m-0">El cliente se dio de baja de los recordatorios.</p>
-                      }
-                      <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
-                        @for (reminder of profile.paymentReminders; track reminder.id) {
-                          <li class="tw:flex tw:flex-wrap tw:justify-between tw:gap-2 tw:py-2">
-                            <time [attr.datetime]="reminder.scheduledAt">{{ reminder.scheduledAt | date:'dd/MM/yyyy HH:mm' }}</time>
-                            <strong>{{ reminderLabels[reminder.status] || 'Sin determinar' }}</strong>
-                          </li>
-                        } @empty {
-                          <li class="tw:text-muted">Todavía no hay recordatorios en esta conversación.</li>
-                        }
-                      </ul>
-                    </section>
-                  } @else if (customerProfile()?.id === thread.id && customerProfile()?.error) {
-                    <p class="tw:m-0" role="alert">No se pudo cargar la actividad del cliente.</p>
-                    <ds-button variant="secondary" (click)="loadCustomerProfile(thread.id)">Reintentar actividad</ds-button>
-                  } @else {
-                    <p class="tw:m-0" role="status">Cargando actividad del cliente…</p>
-                  }
-                  <div class="tw:border-t tw:border-divider tw:pt-3"><ng-container [ngTemplateOutlet]="opportunityDetail" /></div>
+                  <a dsLink variant="secondary" class="tw:justify-self-start" [routerLink]="['/customers', 'conversation-' + thread.id]" (click)="profileMenu.close(false)">
+                    Ver ficha del cliente
+                  </a>
                 </div>
-              </ds-menu>
-            </div>
+                @if (customerProfile()?.id === thread.id && customerProfile()?.data; as profile) {
+                  @if (profile.lastInboundAt) {
+                    <p class="tw:m-0 tw:flex tw:flex-wrap tw:justify-between tw:gap-x-2 tw:px-2 tw:text-caption tw:text-muted">
+                      <span>Último mensaje</span>
+                      <time class="tw:tabular-nums" [attr.datetime]="profile.lastInboundAt">{{ profile.lastInboundAt | date:'dd/MM/yyyy · HH:mm' }}</time>
+                    </p>
+                  }
+                  @if (profile.lastOperatorAt) {
+                    <p class="tw:m-0 tw:text-caption tw:text-muted">Última respuesta del equipo · {{ profile.lastOperatorAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                  }
+                  @if (profile.linkedPreference; as linked) {
+                    <ds-form-section variant="plain" density="compact"
+                      [title]="'Preferencia compartida desde ' + (linked.channel === 'WHATSAPP' ? 'WhatsApp' : 'Instagram')">
+                      <p class="tw:m-0 tw:break-words">{{ linked.value }}</p>
+                      <time class="tw:text-caption tw:text-muted" [attr.datetime]="linked.statedAt">{{ linked.statedAt | date:'dd/MM/yyyy' }}</time>
+                      @if (profile.explicitPreference && profile.explicitPreference.value !== linked.value) {
+                        <p class="tw:m-0 tw:text-caption tw:text-muted">Las preferencias de los dos canales difieren. Para esta conversación, toma como referencia la preferencia declarada aquí.</p>
+                      }
+                    </ds-form-section>
+                  }
+                  @if (profile.explicitPreference !== undefined) {
+                    <ds-disclosure variant="menu" title="Preferencia declarada" group="conversation-profile-sections">
+                      <div class="tw:grid tw:gap-2">
+                      @if (profile.explicitPreference; as preference) {
+                        <p class="tw:m-0 tw:break-words">{{ preference.value }}</p>
+                        <time class="tw:text-caption tw:text-muted" [attr.datetime]="preference.statedAt">{{ preference.statedAt | date:'dd/MM/yyyy' }}</time>
+                        @if (preference.evidence; as evidence) {
+                          <figure class="tw:m-0 tw:grid tw:gap-1">
+                            <figcaption class="tw:text-caption tw:text-muted">
+                              Mensaje del cliente · {{ evidence.receivedAt | date:'dd/MM/yyyy HH:mm' }}
+                            </figcaption>
+                            <blockquote class="tw:m-0 tw:break-words">{{ evidence.excerpt }}</blockquote>
+                          </figure>
+                        }
+                        @if (canCorrectScore) {
+                          <form class="tw:grid tw:gap-2" (submit)="$event.preventDefault(); changePreference(thread.id, preference.statedAt, preferenceInput.value)">
+                            <label class="tw:grid tw:gap-1">
+                              Corregir preferencia
+                              <input #preferenceInput class="tw:console-field" [value]="preference.value"
+                                maxlength="120" required [disabled]="preferenceChange()?.busy" />
+                            </label>
+                            <div class="tw:flex tw:flex-wrap tw:gap-2">
+                              <ds-button icon="check" type="submit" variant="secondary" [disabled]="!!preferenceChange()?.busy">Guardar corrección</ds-button>
+                              <ds-button type="button" variant="secondary" [disabled]="!!preferenceChange()?.busy"
+                                (click)="changePreference(thread.id, preference.statedAt, null)">Retirar preferencia</ds-button>
+                            </div>
+                          </form>
+                          @if (preferenceChange()?.error; as error) {
+                            <p role="alert" class="tw:m-0">{{ error }}</p>
+                            <ds-button variant="secondary" (click)="preferenceChange.set(null); loadCustomerProfile(thread.id)">Actualizar perfil</ds-button>
+                          }
+                        }
+                      } @else {
+                        <p class="tw:m-0 tw:text-muted">Esta conversación no tiene una preferencia vigente registrada.</p>
+                      }
+                      </div>
+                    </ds-disclosure>
+                  }
+                  <ds-disclosure variant="menu" title="Últimos pedidos" [detail]="profile.orders.length ? '' : 'Sin pedidos confirmados'" group="conversation-profile-sections">
+                    <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                      @for (order of profile.orders; track order.id) {
+                        <li class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-2">
+                          <a dsLink variant="secondary" [routerLink]="['/orders', order.id]">Pedido {{ order.code }}</a>
+                          <div class="tw:grid tw:gap-1">
+                            <span>{{ formatMoney(order.totalCents, order.currency) }} · {{ orderStatusLabel(order.status) }}</span>
+                            <time class="tw:text-caption tw:text-muted" [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy' }}</time>
+                          </div>
+                        </li>
+                      } @empty {
+                        <li class="tw:text-muted">Esta conversación todavía no tiene pedidos confirmados.</li>
+                      }
+                    </ul>
+                  </ds-disclosure>
+                  <ds-disclosure variant="menu" title="Recordatorios de pago" group="conversation-profile-sections">
+                    <div class="tw:grid tw:gap-2">
+                    @if (profile.paymentRemindersOptedOutAt) {
+                      <p class="tw:m-0">El cliente se dio de baja de los recordatorios.</p>
+                    } @else if (thread.channel.type === 'WHATSAPP') {
+                      <p class="tw:m-0 tw:text-caption tw:text-muted">Si el cliente pidió dejar de recibir recordatorios de pago, registra su decisión aquí.</p>
+                      <ds-button variant="secondary" [disabled]="reminderBusy()" (click)="optOutReminders(thread.id)">Registrar baja de recordatorios</ds-button>
+                    }
+                    @if (profile.paymentReminderScheduling; as scheduling) {
+                      <form class="tw:grid tw:gap-2" (submit)="scheduleReminder($event, thread.id, reminderTime.value)">
+                        <label class="tw:grid tw:gap-1">
+                          Fecha y hora de envío
+                          <input #reminderTime class="tw:console-field" type="datetime-local"
+                            aria-describedby="payment-reminder-window" required [disabled]="reminderBusy()" />
+                        </label>
+                        <p id="payment-reminder-window" class="tw:m-0 tw:text-caption tw:text-muted">
+                          Hora local. Programa el envío antes del {{ scheduling.closesAt | date:'dd/MM/yyyy HH:mm' }}.
+                          @if (scheduling.templateAfter; as templateAfter) {
+                            A partir del {{ templateAfter | date:'dd/MM/yyyy HH:mm' }} se requiere la plantilla de pago aprobada por WhatsApp.
+                          }
+                        </p>
+                        <ds-button type="submit" variant="secondary" [disabled]="reminderBusy()">Programar recordatorio</ds-button>
+                      </form>
+                    } @else if (thread.channel.type === 'WHATSAPP' && thread.linkedOrder?.status === 'PENDING_PAYMENT' && !profile.paymentRemindersOptedOutAt) {
+                      <ds-disclosure title="Cómo obtener autorización para un recordatorio">
+                        <p class="tw:m-0 tw:text-caption tw:text-muted">Si el comprador quiere recibir un recordatorio en los próximos siete días, pídele que envíe desde este chat «Autorizo un recordatorio de pago por WhatsApp en los próximos 7 días». Después, vuelve a abrir el perfil para ver si se puede programar.</p>
+                      </ds-disclosure>
+                    }
+                    <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                      @for (reminder of profile.paymentReminders; track reminder.id) {
+                        <li class="tw:flex tw:flex-wrap tw:justify-between tw:gap-2 tw:py-2">
+                          <time [attr.datetime]="reminder.scheduledAt">{{ reminder.scheduledAt | date:'dd/MM/yyyy HH:mm' }}</time>
+                          <strong>{{ reminder.delivery ? whatsappDeliveryLabels[reminder.delivery] : (reminderLabels[reminder.status] || 'Sin determinar') }}</strong>
+                          @if (reminder.reason) {
+                            <p class="tw:m-0 tw:w-full tw:text-caption tw:text-muted">{{ reminderReasonLabels[reminder.reason] || 'El recordatorio requiere revisión del equipo.' }}</p>
+                          }
+                          @if (reminder.status === 'SCHEDULED') {
+                            <ds-button variant="secondary" [disabled]="reminderBusy()" (click)="cancelReminder(thread.id, reminder.id)">Cancelar recordatorio</ds-button>
+                          }
+                        </li>
+                      } @empty {
+                        <li class="tw:text-muted">Todavía no hay recordatorios en esta conversación.</li>
+                      }
+                    </ul>
+                    </div>
+                  </ds-disclosure>
+                } @else if (customerProfile()?.id === thread.id && customerProfile()?.error) {
+                  <p class="tw:m-0" role="alert">No se pudo cargar la actividad del cliente.</p>
+                  <ds-button variant="secondary" (click)="loadCustomerProfile(thread.id)">Reintentar actividad</ds-button>
+                } @else {
+                  <p class="tw:m-0" role="status">Cargando actividad del cliente…</p>
+                }
+                @if (thread.channel.type === 'WHATSAPP' || thread.channel.type === 'INSTAGRAM') {
+                  <ds-disclosure variant="menu" title="Identidad entre canales" group="conversation-profile-sections"
+                    (openChange)="$event && !identityStatus() && loadIdentity(thread.id, thread.channel.type)">
+                    <div class="tw:grid tw:gap-2">
+                      @if (identityError()) { <p role="alert" class="tw:m-0">{{ identityError() }}</p> }
+                      <ds-button variant="secondary" [disabled]="identityBusy()" (click)="loadIdentity(thread.id, thread.channel.type)">Actualizar verificación</ds-button>
+                      @if (identityStatus(); as identity) {
+                        @for (link of identity.links; track link.id) {
+                          <div class="tw:grid tw:gap-1">
+                            <span>{{ identityLinkStatus(link) }}</span>
+                            <a dsLink variant="secondary" routerLink="/messages"
+                              [queryParams]="{ conversation: link.whatsappId === thread.id ? link.instagramId : link.whatsappId }">Abrir la otra conversación</a>
+                            @if (canCorrectScore && !link.revokedAt && identityLinkStatus(link) !== 'Vencido') {
+                              <ds-button variant="secondary" [disabled]="identityBusy()" (click)="revokeIdentity(thread.id, link.id)">Revocar vínculo</ds-button>
+                            }
+                          </div>
+                        } @empty { <p class="tw:m-0">Esta conversación todavía no tiene vínculos de identidad.</p> }
+                        @if (canCorrectScore && identity.peers.length) {
+                          <label class="tw:grid tw:gap-1" for="profile-identity-peer">Conversación del otro canal</label>
+                          <ds-select>
+                            <select #identityPeer id="profile-identity-peer">
+                              <option value="">Selecciona una conversación</option>
+                              @for (peer of identity.peers; track peer.id) {
+                                <option [value]="peer.id">{{ peer.contactName || peer.contactPhone || 'Cliente sin nombre' }} · {{ peer.updatedAt | date:'dd/MM HH:mm' }} · {{ peer.id.slice(-6) }}</option>
+                              }
+                            </select>
+                          </ds-select>
+                          <ds-checkbox>
+                            <input #sharePreferences type="checkbox" />
+                            Solicitar permiso para compartir preferencias
+                          </ds-checkbox>
+                          <ds-button variant="secondary" [disabled]="identityBusy()" (click)="beginIdentity(thread.id, identityPeer.value, sharePreferences.checked)">Generar código</ds-button>
+                        }
+                      }
+                      @if (identityCommand(); as command) {
+                        <p class="tw:m-0">Pide al cliente que envíe este comando desde ambas conversaciones en los próximos 15 minutos si acepta {{ command.startsWith('COMPARTIR PREFERENCIAS') ? 'vincularlas y compartir sus preferencias declaradas entre ambos canales' : 'vincularlas' }}.</p>
+                        <code class="tw:break-all">{{ command }}</code>
+                      }
+                    </div>
+                  </ds-disclosure>
+                }
+                @if (reminderFeedback(); as feedback) {
+                  <p class="tw:m-0" [attr.role]="feedback.error ? 'alert' : 'status'">{{ feedback.text }}</p>
+                }
+              </div>
+            </ds-menu>
           </div>
+          <div class="thread-head__actions" role="group" aria-label="Acciones de la conversación">
+            <button #assistantTrigger #assistantTooltip="consoleRailTooltip" type="button" class="tw:console-icon-button thread-head__assistant"
+              aria-label="Ayuda de Ago" consoleRailTooltip="Ayuda de Ago" [consoleRailTooltipWhen]="!assistantOpen()"
+              [attr.aria-expanded]="assistantOpen()"
+              [attr.aria-controls]="assistantOpen() ? 'console-assistant-panel' : null"
+              aria-haspopup="dialog"
+              (click)="assistantTooltip.onLeave(); toggleAssistant()">
+              <ds-icon name="sparkles" [size]="1" aria-hidden="true" />
+            </button>
+            <ds-menu #conversationMenu #actionsTooltip="consoleRailTooltip"
+              class="thread-menu tw:[--ds-menu-width:17rem] tw:[--menu-trigger-hover:var(--ds-color-interactive-selected-subtle-hover)]"
+              label="Más acciones de la conversación" consoleRailTooltip="Más acciones"
+              [consoleRailTooltipWhen]="!conversationMenu.open()"
+              (focusin)="!conversationMenu.open() && actionsTooltip.onFocus()" (focusout)="actionsTooltip.onLeave()"
+              (opened)="actionsTooltip.onLeave(); loadAssignmentMembers()" menuId="conversation-actions" mode="panel" variant="icon" align="end" [focusOnPointerOpen]="false">
+              <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+              <div class="thread-menu__content tw:grid tw:gap-1 tw:p-1">
+                <button type="button" class="ds-menu-panel-action" (click)="conversationMenu.close(); openCreateOrder()">
+                  <ds-icon name="package" [size]="1" aria-hidden="true" />
+                  <span>Crear pedido</span>
+                </button>
+                <button type="button" class="ds-menu-panel-action" [disabled]="updatingThread()" (click)="toggleAgent()">
+                  <ds-icon [name]="thread.agentEnabled ? 'pause' : 'play'" [size]="1" aria-hidden="true" />
+                  <span>{{ thread.agentEnabled ? 'Pausar IA' : 'Reactivar IA' }}</span>
+                </button>
+                @if (canCorrectScore) {
+                  <ds-disclosure variant="menu" icon="user" title="Responsable">
+                    <div class="tw:p-2">
+                      @if (assignmentLoad() === 'loading') {
+                        <p role="status" class="tw:m-0">Cargando equipo…</p>
+                      } @else if (assignmentLoad() === 'error') {
+                        <ds-button variant="secondary" (click)="loadAssignmentMembers()">Reintentar carga del equipo</ds-button>
+                      } @else if (assignmentMembers(); as members) {
+                        <div class="tw:grid tw:gap-2">
+                          <label for="conversation-assignee" class="tw:sr-only">Responsable</label>
+                          <ds-select>
+                            <select id="conversation-assignee" #assigneeSelect [value]="thread.assignee?.id ?? ''" [disabled]="updatingThread()"
+                              (change)="saveAssignment(thread.id, assigneeSelect)">
+                              <option value="" [selected]="!thread.assignee">Sin responsable</option>
+                              @if (thread.assignee; as assignee) {
+                                <option [value]="assignee.id" [selected]="true">{{ assignee.name || ('Miembro ' + assignee.id.slice(-6)) }}</option>
+                              }
+                              @for (member of members; track member.id) {
+                                @if (member.id !== thread.assignee?.id) {
+                                  <option [value]="member.id">{{ member.name || ('Miembro ' + member.id.slice(-6)) }}</option>
+                                }
+                              }
+                            </select>
+                          </ds-select>
+                        </div>
+                      }
+                    </div>
+                  </ds-disclosure>
+                }
+                <div class="thread-menu__flags">
+                  <ds-checkbox>
+                    <input type="checkbox" [checked]="thread.markedAsSale" [disabled]="updatingThread()" (change)="toggleSale($event)" />
+                    <span class="thread-menu__label"><ds-icon name="check" [size]="1" aria-hidden="true" />Marcar como venta</span>
+                  </ds-checkbox>
+                  <ds-checkbox>
+                    <input type="checkbox" [checked]="thread.markedUnattended" [disabled]="updatingThread()" (change)="toggleUnattended($event)" />
+                    <span class="thread-menu__label"><ds-icon name="clock" [size]="1" aria-hidden="true" />Sin atender</span>
+                  </ds-checkbox>
+                </div>
+              </div>
+            </ds-menu>
+          </div>
+          @if (thread.assignee || thread.markedUnattended || thread.markedAsSale) {
+            <div class="thread-head__status tw:min-w-0" aria-live="polite">
+              @if (thread.markedUnattended) { <span class="flag flag--alert">Sin atender</span> }
+              @if (thread.markedAsSale) { <span class="flag flag--sale">Venta</span> }
+              @if (thread.assignee; as assignee) {
+                <span class="tw:min-w-0 tw:wrap-anywhere tw:text-caption tw:text-muted">Responsable · {{ assignee.name || ('Miembro ' + assignee.id.slice(-6)) }}</span>
+              }
+            </div>
+          }
         </header>
 
         @if (thread.linkedOrder; as order) {
@@ -394,66 +597,72 @@
         }
 
         <div class="thread-log" #messageList role="log" aria-label="Historial de mensajes" tabindex="0">
-          @if (!thread.messages.length) { <div class="thread-empty"><p>Aún no hay mensajes en esta conversación.</p></div> }
-          @for (entry of messageTimeline(); track entry.message.id) {
-            @let message = entry.message;
-            @if (entry.dateLabel) {
-              <div class="thread-log__day"><time [attr.datetime]="message.createdAt | date: 'yyyy-MM-dd'">{{ entry.dateLabel }}</time></div>
+          <div class="tw:flex tw:min-h-full tw:w-full tw:flex-col tw:gap-3">
+            @if (!thread.messages.length) { <div class="thread-empty"><p>Aún no hay mensajes en esta conversación.</p></div> }
+            @for (entry of messageTimeline(); track entry.message.id) {
+              @let message = entry.message;
+              @if (entry.dateLabel) {
+                <div class="thread-log__day"><time [attr.datetime]="message.createdAt | date: 'yyyy-MM-dd'">{{ entry.dateLabel }}</time></div>
+              }
+              <article
+                class="bubble"
+                [class.bubble--grouped]="entry.groupedWithPrevious"
+                [class.bubble--out]="message.direction === 'OUTBOUND'"
+                [class.bubble--human]="message.authorType === 'HUMAN_OPERATOR'"
+                [class.bubble--agent]="message.authorType === 'SALES_AGENT'"
+                [class.bubble--system]="message.authorType === 'SYSTEM'"
+              >
+                @if (messageImage(message); as imageUrl) {
+                  <img
+                    class="bubble__photo"
+                    [src]="imageUrl"
+                    [alt]="message.body"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                }
+                <p>{{ message.body }}</p>
+                @if (messagePaymentLink(message); as paymentUrl) {
+                  <a dsLink class="tw:mt-2" [href]="paymentUrl" target="_blank" rel="noopener">
+                    <ds-icon name="externalLink" [size]="0.85" /> Pagar pedido
+                  </a>
+                }
+                @if (
+                  message.authorType === 'SALES_AGENT' &&
+                  messageTools(message).length
+                ) {
+                  <details class="bubble__why tw:mt-3 tw:border-0 tw:border-t tw:border-dashed tw:border-border tw:pt-2">
+                    <summary class="tw:cursor-pointer tw:text-caption tw:font-semibold tw:text-muted">Datos consultados</summary>
+                    <ul class="tw:mt-2 tw:grid tw:gap-2">
+                      @for (tool of messageTools(message); track $index) {
+                        <li class="tw:grid tw:gap-1 tw:rounded-md tw:border tw:border-solid tw:border-border tw:bg-surface tw:px-3 tw:py-2 tw:text-caption" [attr.data-status]="tool.status">
+                          <strong>{{ toolLabel(tool.name) }}</strong>
+                          <span class="tw:text-muted">{{ tool.summary }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
+                <footer [class.tw:sr-only]="entry.groupedWithNext && !message.delivery">
+                  <span>
+                    {{
+                      message.authorType === 'BUYER'
+                        ? 'Cliente'
+                        : message.authorType === 'SALES_AGENT'
+                          ? 'Ago'
+                          : message.authorType === 'HUMAN_OPERATOR'
+                            ? 'Equipo'
+                            : 'Sistema'
+                    }}
+                  </span>
+                  <time [attr.datetime]="message.createdAt">{{ message.createdAt | date: 'HH:mm' }}</time>
+                  @if (message.delivery; as delivery) {
+                    <span>{{ whatsappDeliveryLabels[delivery] }}</span>
+                  }
+                </footer>
+              </article>
             }
-            <article
-              class="bubble"
-              [class.bubble--out]="message.direction === 'OUTBOUND'"
-              [class.bubble--human]="message.authorType === 'HUMAN_OPERATOR'"
-              [class.bubble--agent]="message.authorType === 'SALES_AGENT'"
-              [class.bubble--system]="message.authorType === 'SYSTEM'"
-            >
-              @if (messageImage(message); as imageUrl) {
-                <img
-                  class="bubble__photo"
-                  [src]="imageUrl"
-                  [alt]="message.body"
-                  loading="lazy"
-                  decoding="async"
-                />
-              }
-              <p>{{ message.body }}</p>
-              @if (messagePaymentLink(message); as paymentUrl) {
-                <a dsLink class="tw:mt-2" [href]="paymentUrl" target="_blank" rel="noopener">
-                  <ds-icon name="externalLink" [size]="0.85" /> Pagar pedido
-                </a>
-              }
-              @if (
-                message.authorType === 'SALES_AGENT' &&
-                messageTools(message).length
-              ) {
-                <details class="bubble__why tw:mt-3 tw:border-0 tw:border-t tw:border-dashed tw:border-border tw:pt-2">
-                  <summary class="tw:cursor-pointer tw:text-caption tw:font-semibold tw:text-muted">Datos consultados</summary>
-                  <ul class="tw:mt-2 tw:grid tw:gap-2">
-                    @for (tool of messageTools(message); track $index) {
-                      <li class="tw:grid tw:gap-1 tw:rounded-md tw:border tw:border-solid tw:border-border tw:bg-surface tw:px-3 tw:py-2 tw:text-caption" [attr.data-status]="tool.status">
-                        <strong>{{ toolLabel(tool.name) }}</strong>
-                        <span class="tw:text-muted">{{ tool.summary }}</span>
-                      </li>
-                    }
-                  </ul>
-                </details>
-              }
-              <footer>
-                <span>
-                  {{
-                    message.authorType === 'BUYER'
-                      ? 'Cliente'
-                      : message.authorType === 'SALES_AGENT'
-                        ? 'Ago'
-                        : message.authorType === 'HUMAN_OPERATOR'
-                          ? 'Equipo'
-                          : 'Sistema'
-                  }}
-                </span>
-                <time [attr.datetime]="message.createdAt">{{ message.createdAt | date: 'HH:mm' }}</time>
-              </footer>
-            </article>
-          }
+          </div>
         </div>
 
         @if (notice(); as info) {
@@ -462,21 +671,13 @@
         @if (!canSend()) {
           <div class="window-notice">
             @let supportsTemplates = thread.channel.type === 'WHATSAPP';
-            <ds-banner tone="warning" [title]="thread.messagingWindow.closesAt ? 'La ventana de 24 horas se cerró' : 'Mensajes directos no disponibles'">
+            @let windowTitle = thread.messagingWindow.closesAt ? 'Ventana de 24 horas cerrada' : 'Mensajes directos no disponibles';
+            <ds-banner variant="compact" tone="warning" icon="clock" [title]="windowTitle"
+              [description]="supportsTemplates ? 'Retoma el contacto con una plantilla aprobada de WhatsApp.' : 'Podrás responder cuando el cliente vuelva a escribirte.'"
+              [disclosureLabel]="supportsTemplates ? 'Elegir plantilla' : ''">
               @if (supportsTemplates) {
-                Puedes retomar el contacto con una plantilla aprobada. Cuando el cliente responda, podrás escribirle directamente.
-              } @else {
-                Podrás responder cuando el cliente vuelva a escribirte.
-              }
-            </ds-banner>
-            @if (supportsTemplates) {
-              <details class="tw:group tw:mt-2">
-                <summary class="tw:flex tw:min-h-touch tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:rounded-control tw:px-2 tw:text-body tw:font-semibold tw:hover:bg-surface-hover tw:[&::-webkit-details-marker]:hidden">
-                  <ds-icon name="chevronRight" class="tw:shrink-0 tw:group-open:rotate-90" [size]="1" aria-hidden="true" />
-                  Elegir plantilla de WhatsApp
-                </summary>
-              <p>Envía plantillas solo a clientes que aceptaron recibir tus mensajes.</p>
-              <div class="template-box" [attr.aria-busy]="loadingTemplates()">
+              <div dsBannerDetails class="template-box tw:p-3 tw:sm:p-4" [attr.aria-busy]="loadingTemplates()">
+                <p>Envía plantillas solo a clientes que aceptaron recibir tus mensajes.</p>
                 @if (loadingTemplates()) {
                   <p role="status">Consultando plantillas aprobadas…</p>
                 } @else if (templatesError()) {
@@ -484,19 +685,31 @@
                 } @else if (!templates().length) {
                   <p>Esta cuenta no tiene plantillas aprobadas. <a href="https://business.facebook.com/latest/whatsapp_manager/message_templates" target="_blank" rel="noopener noreferrer">Administrar plantillas en Meta</a></p>
                 } @else {
-                  <label>
-                    Plantilla
-                    <ds-select>
-                      <select #templateSelect [value]="selectedTemplateId()" [disabled]="sending()" (change)="onTemplateChange(templateSelect.value)">
-                        @for (template of templates(); track template.id) {
-                          <option [value]="template.id">{{ template.description }}</option>
-                        }
-                      </select>
-                    </ds-select>
-                  </label>
+                  <div class="tw:grid tw:gap-2">
+                    <span class="tw:text-caption tw:font-semibold tw:text-muted">Plantilla</span>
+                    <ds-menu menuId="conversation-whatsapp-templates" variant="field" [matchTrigger]="true"
+                      [label]="'Plantilla: ' + (selectedTemplate()?.description ?? 'Elige una plantilla')" [disabled]="sending()">
+                      <span dsMenuTrigger class="tw:flex tw:w-full tw:min-w-0 tw:items-center tw:gap-2">
+                        <span class="tw:min-w-0 tw:flex-1 tw:truncate">{{ selectedTemplate()?.description ?? 'Elige una plantilla' }}</span>
+                        <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
+                      </span>
+                      @for (template of templates(); track template.id) {
+                        <button type="button" role="menuitem" [attr.aria-current]="template.id === selectedTemplateId() ? 'true' : null"
+                          (click)="onTemplateChange(template.id)">
+                          <span class="tw:min-w-0 tw:flex-1">{{ template.description }}</span>
+                          @if (template.id === selectedTemplateId()) {
+                            <ds-icon name="check" [size]="0.9" aria-hidden="true" />
+                          }
+                        </button>
+                      }
+                    </ds-menu>
+                  </div>
                 }
                 @if (selectedTemplate(); as template) {
-                  <p class="template-box__preview">{{ template.body }}</p>
+                  <figure class="tw:m-0 tw:grid tw:gap-1 tw:rounded-control tw:bg-surface-muted tw:p-3">
+                    <figcaption class="tw:text-caption tw:font-semibold tw:text-muted">Vista previa del mensaje</figcaption>
+                    <p class="template-box__preview">{{ template.body }}</p>
+                  </figure>
                   @if (template.unsupportedReason) {
                     <p role="status">{{ template.unsupportedReason }}</p>
                   } @else {
@@ -507,17 +720,17 @@
                     }
                   }
                 }
-                <div class="template-box__actions">
-                  <ds-button variant="secondary" [disabled]="loadingTemplates() || sending()" (click)="loadTemplates()">Actualizar plantillas</ds-button>
+                <div class="template-box__actions tw:border-t tw:border-divider tw:pt-3">
+                  <ds-button variant="ghost" [disabled]="loadingTemplates() || sending()" (click)="loadTemplates()">Actualizar plantillas</ds-button>
                   @if (templates().length) {
-                    <ds-button [disabled]="sending() || !templateReady()" (click)="sendTemplate()">
+                    <ds-button icon="send" [disabled]="sending() || !templateReady()" (click)="sendTemplate()">
                       {{ sending() ? 'Enviando…' : 'Enviar plantilla' }}
                     </ds-button>
                   }
                 </div>
               </div>
-              </details>
-            }
+              }
+            </ds-banner>
           </div>
         } @else {
           <form class="composer" [formGroup]="composer" (ngSubmit)="send()">
@@ -533,7 +746,7 @@
                 [readOnly]="sending()"
               ></textarea>
               <div class="composer__footer">
-                <span id="composer-help">{{ thread.agentEnabled ? 'La IA sigue activa al enviar. Puedes usar «Pausar IA».' : 'Atención manual. Usa «Reactivar IA» para devolverle el chat a Ago.' }}</span>
+                <span id="composer-help">{{ thread.agentEnabled ? 'Ago sigue activo. Puedes usar «Pausar IA» en Más acciones.' : 'Puedes usar «Reactivar IA» en Más acciones.' }}</span>
                 <div class="composer__actions">
                   <ds-button type="submit" [disabled]="sending() || !composer.controls.text.value.trim()">
                     <ds-icon name="send" [size]="1" />
@@ -546,9 +759,8 @@
         }
       } @else {
         <div class="thread-empty">
-          <div class="thread-empty__icon"><ds-icon name="message" [size]="1.4" /></div>
-          <h2>Selecciona una conversación</h2>
-          <p>Abre un chat de la bandeja para ver el historial y responder.</p>
+          <ds-empty-state icon="message" title="Selecciona una conversación"
+            body="Abre un chat de la bandeja para ver el historial y responder." />
         </div>
       }
     </section>
@@ -580,7 +792,7 @@
                 @if (assistantDraftStale()) {
                   <p class="assistant-panel__text tw:text-muted">Hay mensajes nuevos. Genera otro borrador para responder al hilo actualizado.</p>
                 } @else if (result.draft && canSend()) {
-                  <ds-button variant="primary" [disabled]="sending()" (click)="insertAssistantDraft()">Añadir a la respuesta</ds-button>
+                  <ds-button icon="plus" variant="primary" [disabled]="sending()" (click)="insertAssistantDraft()">Añadir a la respuesta</ds-button>
                 }
               }
             </div>
@@ -640,7 +852,7 @@
             <ds-button type="button" variant="ghost" [disabled]="creatingOrder()" (click)="closeCreateOrder()">
               Cancelar
             </ds-button>
-            <ds-button
+            <ds-button icon="plus"
               type="submit"
               [disabled]="creatingOrder() || products().length === 0"
             >

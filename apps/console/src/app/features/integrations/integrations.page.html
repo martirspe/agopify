@@ -26,7 +26,7 @@
       </div>
     </div>
   } @else if (errorMessage()) {
-    <ds-empty-state title="No pudimos cargar las integraciones" body="No se ha cambiado la configuración de tus funciones. Reintenta para consultar su estado."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+    <ds-empty-state title="No pudimos cargar las integraciones" body="No se ha cambiado la configuración de tus funciones. Reintenta para consultar su estado."><ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else {
     <div class="tw:grid tw:gap-1"><p class="tw:m-0 tw:text-section tw:font-medium">Conecta las herramientas de tu negocio</p><p class="tw:m-0 tw:text-body tw:text-muted">Configura tus canales, cobros y catálogo desde un solo lugar.</p></div>
     @if (!canManage) { <div class="tw:feedback tw:feedback-info" role="status"><ds-icon name="info" /><span>Puedes consultar las integraciones. El propietario o un administrador puede activarlas y desactivarlas.</span></div> }
@@ -51,7 +51,7 @@
                     <ds-button variant="secondary" [label]="'Configurar ' + card.name" [disabled]="busyKey() !== null" (click)="open(card.path)">Configurar</ds-button>
                     @if (canManage) { <ds-button variant="ghost" [label]="'Desactivar ' + card.name" [disabled]="busyKey() !== null" (click)="toggle(card)">{{ busyKey() === card.key ? 'Desactivando…' : 'Desactivar' }}</ds-button> }
                   }
-                  @case ('available') { <ds-button [label]="'Activar ' + card.name" [disabled]="busyKey() !== null || !canManage" (click)="toggle(card)">{{ busyKey() === card.key ? 'Activando…' : 'Activar' }}</ds-button> }
+                  @case ('available') { <ds-button icon="plug" [label]="'Activar ' + card.name" [disabled]="busyKey() !== null || !canManage" (click)="toggle(card)">{{ busyKey() === card.key ? 'Activando…' : 'Activar' }}</ds-button> }
                   @case ('paused') { @if (canManage) { <ds-button variant="ghost" [label]="'Desactivar ' + card.name" [disabled]="busyKey() !== null" (click)="toggle(card)">Desactivar</ds-button> } }
                   @case ('locked') { <ds-button variant="secondary" (click)="open('/plans')">Ver planes</ds-button> }
                 }

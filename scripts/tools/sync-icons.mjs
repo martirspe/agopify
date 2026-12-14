@@ -54,6 +54,7 @@ const DS_ICONS = {
   rocket: 'LucideRocket',
   shoppingBag: 'LucideShoppingBag',
   chartColumn: 'LucideChartColumn',
+  megaphone: 'LucideMegaphone',
   plug: 'LucidePlug',
   creditCard: 'LucideCreditCard',
   settings: 'LucideSettings',

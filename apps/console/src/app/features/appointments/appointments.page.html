@@ -2,7 +2,7 @@
   <ds-page-header title="Reservas" icon="calendar">
     @if (canManage() && loaded() && (rows().length || statusFilter())) {
       <div dsPageActions>
-        <ds-button [disabled]="busy()" (click)="publishOpen.set(true)">Nuevo horario</ds-button>
+        <ds-button icon="calendar" [disabled]="busy()" (click)="publishOpen.set(true)">Nuevo horario</ds-button>
       </div>
     }
   </ds-page-header>
@@ -36,7 +36,7 @@
         </div>
       } @else if (!loaded() && loadError()) {
         <ds-empty-state title="No pudimos cargar la agenda" body="Revisa tu conexión y vuelve a intentarlo.">
-          <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+          <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
         </ds-empty-state>
       } @else {
         @if (loadError()) {
@@ -72,11 +72,11 @@
 
           @if (!rows().length && !statusFilter()) {
             <ds-empty-state title="Aún no tienes horarios publicados" body="Publica un horario para que Ago pueda ofrecerlo por WhatsApp.">
-              <ds-button (click)="publishOpen.set(true)" [disabled]="busy()">Publicar un horario</ds-button>
+              <ds-button icon="calendar" (click)="publishOpen.set(true)" [disabled]="busy()">Publicar un horario</ds-button>
             </ds-empty-state>
           } @else if (!visibleRows().length) {
             <ds-empty-state title="No hay horarios con este estado" body="Cambia el filtro para consultar el resto de la agenda.">
-              <ds-button variant="secondary" (click)="setStatus(null)">Ver todos los estados</ds-button>
+              <ds-button icon="list" variant="secondary" (click)="setStatus(null)">Ver todos los estados</ds-button>
             </ds-empty-state>
           } @else {
             @for (day of days(); track day[0]; let dayIndex = $index) {
@@ -159,7 +159,7 @@
                               <ds-button type="button" variant="secondary" [disabled]="busy()" (click)="openReschedule(slot)">Actualizar horarios</ds-button>
                             }
                             @if (rescheduleEditor.options?.length) {
-                              <ds-button type="submit" [disabled]="busy() || !selectedTarget()">{{ changingBooking() ? 'Guardando…' : 'Confirmar cambio' }}</ds-button>
+                              <ds-button icon="check" type="submit" [disabled]="busy() || !selectedTarget()">{{ changingBooking() ? 'Guardando…' : 'Confirmar cambio' }}</ds-button>
                             }
                           </div>
                         </form>
@@ -284,7 +284,7 @@
                   [readonly]="busy()" [attr.aria-invalid]="professionalError() ? 'true' : null"
                   [attr.aria-describedby]="professionalError() ? 'appointment-professional-error' : null" />
               </label>
-              <ds-button type="submit" variant="secondary" [disabled]="busy()">
+              <ds-button icon="plus" type="submit" variant="secondary" [disabled]="busy()">
                 {{ addingProfessional() ? 'Agregando…' : 'Agregar profesional' }}
               </ds-button>
             </div>
@@ -299,7 +299,7 @@
 
         <footer class="ds-dialog-actions">
           @if (options().channels.length && options().services.length) {
-            <ds-button type="submit" form="appointment-publish-form" [disabled]="busy()">
+            <ds-button icon="calendar" type="submit" form="appointment-publish-form" [disabled]="busy()">
               {{ publishing() ? 'Publicando…' : 'Publicar horario' }}
             </ds-button>
           } @else {

@@ -241,6 +241,11 @@
     background: transparent;
   }
 
+  &::-webkit-scrollbar-track:vertical,
+  & ::-webkit-scrollbar-track:vertical {
+    margin-block: var(--ds-space-2);
+  }
+
   & ::-webkit-scrollbar-thumb {
     background-color: var(--ds-console-scrollbar-thumb);
     border: 1px solid transparent;
@@ -991,36 +996,16 @@ app-console-workspace {
 }
 
 .thread-menu .thread-menu__content {
-  .thread-menu__action,
   .ds-checkbox-label {
     min-block-size: var(--ds-touch-target);
     padding: var(--ds-space-1) var(--ds-space-2);
     border-radius: var(--ds-radius-md);
   }
 
-  .thread-menu__action {
-    inline-size: 100%;
-    border: 0;
-    background: transparent;
-    color: var(--ds-color-text-primary);
-    font: inherit;
-    font-size: var(--ds-type-sm);
-    font-weight: var(--ds-console-weight-semibold);
-    text-align: start;
-    cursor: pointer;
-  }
-
-  .thread-menu__action:hover,
   .ds-checkbox-label:hover:not(:has(input:disabled)) {
     background: var(--ds-color-surface-hover);
   }
 
-  .thread-menu__action:focus-visible {
-    outline: 2px solid var(--ds-color-focus-ring);
-    outline-offset: -2px;
-  }
-
-  .thread-menu__action,
   .thread-menu__label,
   .ds-checkbox-label {
     display: flex;
@@ -1640,15 +1625,6 @@ nav[data-mobile] [class~='tw:console-rail-link'],
     min-block-size: var(--ds-touch-target);
   }
 
-  @media (hover: hover) {
-    &:hover:not(:has(button:hover)) {
-      background-color: var(--ds-color-surface-hover);
-    }
-  }
-
-  &:has(input:focus) {
-    background-color: var(--ds-color-surface-hover);
-  }
 }
 
 @utility console-search-input-feedback {
@@ -1747,6 +1723,14 @@ nav[data-mobile] [class~='tw:console-rail-link'],
 
 @utility console-table-scroll {
   @apply tw:min-w-0 tw:max-w-full tw:overflow-auto;
+}
+
+@utility console-detail-workspace {
+  @apply tw:box-border tw:mx-auto tw:w-full tw:min-w-0 tw:max-w-6xl tw:px-4 tw:sm:px-8;
+}
+
+@utility console-detail-columns {
+  @apply tw:grid tw:min-w-0 tw:grid-cols-[minmax(0,1fr)] tw:items-start tw:gap-4 tw:lg:grid-cols-[minmax(0,1fr)_minmax(14rem,17.5rem)] tw:lg:gap-6;
 }
 
 @utility console-table {
@@ -2056,8 +2040,9 @@ nav[data-mobile] [class~='tw:console-rail-link'],
 
 @utility console-icon-button {
   @apply tw:flex tw:size-touch tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-full tw:border-0 tw:bg-transparent tw:text-muted;
-  &:hover {
-    @apply tw:bg-canvas tw:text-foreground;
+  &:is(:hover, :focus-visible) {
+    background-color: var(--ds-color-interactive-selected-subtle-hover);
+    color: var(--ds-color-text-primary);
   }
   &[data-danger] {
     color: var(--ds-color-danger-text);

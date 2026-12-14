@@ -38,6 +38,10 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- Billing ofrece una prueba de 7 días de Inicia con sus mismos límites e integraciones, según `TRIAL_LIMITS` y `TRIAL_PLAN` en `apps/api/src/billing/plan-catalog.ts`. La constitución describe una prueba de Crece con cuota reducida.
+
+- La brecha de identidad de §§47–49 se actualizó tras confirmar el vínculo verificable y revocable en `CustomerIdentityService` y su proyección en Mensajes. La memoria sigue perteneciendo a cada hilo.
+
 - El apartado «Orders» de la constitución incluye Kanban. La consola usa una tabla en escritorio y una lista compacta en móvil.
 
 - La auditoría inicial de `AI-SALES-ENGINE.md` describe el ingreso de WhatsApp antes del soporte de voz. El flujo actual de audio está documentado en su sección «Mensajes de voz de WhatsApp».

@@ -216,11 +216,15 @@ export class ChannelsService {
         const value = change.value;
         const phoneNumberId = value?.metadata?.phone_number_id;
         if (connection && phoneNumberId !== connection.phoneNumberId) continue;
-        if (!phoneNumberId || !value?.messages?.length) {
+        if (!phoneNumberId) {
           continue;
         }
 
-        for (const message of value.messages) {
+        if (signatureVerified && value?.statuses?.length) {
+          await this.recordWhatsAppReceipts(phoneNumberId, value.statuses, connection);
+        }
+
+        for (const message of value?.messages ?? []) {
           const content = message.type === 'text' && message.text?.body
             ? { text: message.text.body }
             : message.type === 'audio' && typeof message.id === 'string' && message.id &&
@@ -249,11 +253,38 @@ export class ChannelsService {
     return { processed: results.length, results };
   }
 
-  assertInstagramSignature(rawBody: Buffer | undefined, signatureHeader?: string) {
-    this.assertMetaSignature(rawBody, signatureHeader, this.instagramAppSecret());
+  private async recordWhatsAppReceipts(
+    phoneNumberId: string,
+    statuses: Array<{ id?: string; status?: string }>,
+    connection?: { tenantId: string; channelId: string },
+  ) {
+    const channels = await this.prisma.channel.findMany({
+      where: {
+        type: 'WHATSAPP', externalId: phoneNumberId,
+        ...(connection && { id: connection.channelId, tenantId: connection.tenantId }),
+      },
+      select: { id: true },
+      take: 2,
+    });
+    if (channels.length !== 1) return;
+    for (const item of statuses) {
+      const rank = item.status === 'failed' ? 1 : item.status === 'delivered' ? 2 : item.status === 'read' ? 3 : 0;
+      if (!rank || typeof item.id !== 'string' || !item.id || item.id.length > 256) continue;
+      await this.prisma.$executeRaw`
+        INSERT INTO "WhatsAppDeliveryReceipt" ("channelId", "externalId", "rank")
+        VALUES (${channels[0].id}, ${item.id}, ${rank})
+        ON CONFLICT ("channelId", "externalId") DO UPDATE
+        SET "rank" = EXCLUDED."rank", "receivedAt" = CURRENT_TIMESTAMP
+        WHERE "WhatsAppDeliveryReceipt"."rank" < EXCLUDED."rank"
+      `;
+    }
   }
 
-  async handleInstagramWebhook(payload: InstagramWebhookPayload) {
+  assertInstagramSignature(rawBody: Buffer | undefined, signatureHeader?: string) {
+    return this.assertMetaSignature(rawBody, signatureHeader, this.instagramAppSecret());
+  }
+
+  async handleInstagramWebhook(payload: InstagramWebhookPayload, verifiedWebhook = false) {
     const results = [];
     for (const entry of payload.entry ?? []) {
       for (const event of entry.messaging ?? []) {
@@ -269,6 +300,7 @@ export class ChannelsService {
             senderId: String(senderId),
             text,
             externalMessageId: event.message?.mid,
+            verifiedWebhook,
           }),
         );
       }
@@ -323,6 +355,7 @@ type MetaWebhookPayload = {
       value?: {
         metadata?: { phone_number_id?: string };
         contacts?: Array<{ wa_id?: string; profile?: { name?: string } }>;
+        statuses?: Array<{ id?: string; status?: string }>;
         messages?: Array<{
           id?: string;
           timestamp?: string;

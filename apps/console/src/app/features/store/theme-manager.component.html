@@ -84,7 +84,7 @@
             </div>
             @if (!inEditor()) {
               <div class="theme-current__footer-actions">
-                <ds-button [disabled]="!canPublish() || busy()" (click)="publish()">
+                <ds-button icon="rocket" [disabled]="!canPublish() || busy()" (click)="publish()">
                   {{ busy() ? 'Publicando…' : 'Publicar diseño' }}
                 </ds-button>
                 <a routerLink="/store/editor" class="theme-current__link">Revisar</a>

@@ -155,7 +155,7 @@ describe('Plan billing (e2e)', () => {
       usage: { planTier: 'START', conversationQuota: 50, productQuota: 25, seatQuota: 1, integrations: ['instagram'] },
     });
     const checkout = await billing.createCheckout(trialOwner, { planTier: 'START' });
-    expect(checkout.amountCents).toBe(2_900);
+    expect(checkout.amountCents).toBe(3_900);
     await billing.simulatePayment(trialOwner, checkout.paymentId);
     const paid = await prisma.tenant.findUniqueOrThrow({ where: { id: tenant.id } });
     expect(paid).toMatchObject({ planTier: 'START', planTrial: false });
@@ -169,7 +169,7 @@ describe('Plan billing (e2e)', () => {
     expect(checkout).toMatchObject({
       simulated: true,
       publicKey: null,
-      amountCents: 7_900,
+      amountCents: 9_900,
       currency: 'PEN',
       payerEmail: owner.email,
     });
@@ -183,7 +183,7 @@ describe('Plan billing (e2e)', () => {
       flow: 'BILLING_SUBSCRIPTION',
       planTier: 'GROW',
       planMonths: 1,
-      amountCents: 7_900,
+      amountCents: 9_900,
       status: 'PENDING',
     });
     expect((await billing.createCheckout(owner, { planTier: 'GROW' })).paymentId).toBe(checkout.paymentId);
@@ -201,11 +201,11 @@ describe('Plan billing (e2e)', () => {
     expect(Math.abs((first.planExpiresAt?.getTime() ?? 0) - addPlanMonths(new Date(), 1).getTime())).toBeLessThan(60_000);
     expect(await limits.getUsage(owner.tenantId)).toMatchObject({
       planStatus: 'ACTIVE',
-      conversationQuota: 400,
-      aiReplyQuota: 6_000,
-      productQuota: 100,
-      couponQuota: 5,
-      seatQuota: 2,
+      conversationQuota: 350,
+      aiReplyQuota: 3_500,
+      productQuota: 150,
+      couponQuota: 10,
+      seatQuota: 3,
     });
 
     await expect(billing.simulatePayment(owner, checkout.paymentId)).resolves.toEqual({ status: 'active' });
@@ -222,7 +222,7 @@ describe('Plan billing (e2e)', () => {
     const before = await prisma.tenant.findUniqueOrThrow({ where: { id: owner.tenantId } });
     const renewal = await billing.createCheckout(owner, { planTier: 'GROW', months: 3 });
     const payment = await prisma.payment.findUniqueOrThrow({ where: { id: renewal.paymentId } });
-    expect(payment).toMatchObject({ planMonths: 3, amountCents: 22_500 });
+    expect(payment).toMatchObject({ planMonths: 3, amountCents: 28_200 });
     await billing.simulatePayment(owner, renewal.paymentId);
     const after = await prisma.tenant.findUniqueOrThrow({ where: { id: owner.tenantId } });
     expect(after.planExpiresAt).toEqual(addPlanMonths(before.planExpiresAt!, 3));
@@ -247,21 +247,21 @@ describe('Plan billing (e2e)', () => {
   it('adds paid chat packs to this month only, with their AI replies', async () => {
     const checkout = await billing.createCheckout(owner, { chatPackSize: 100 });
     const payment = await prisma.payment.findUniqueOrThrow({ where: { id: checkout.paymentId } });
-    expect(payment).toMatchObject({ planTier: null, chatPackSize: 100, amountCents: 1_500 });
+    expect(payment).toMatchObject({ planTier: null, chatPackSize: 100, amountCents: 1_900 });
     await billing.simulatePayment(owner, checkout.paymentId);
     await billing.simulatePayment(owner, checkout.paymentId);
     expect(await limits.getUsage(owner.tenantId)).toMatchObject({
       extraChats: 100,
-      conversationQuota: 500,
-      aiReplyQuota: 7_500,
+      conversationQuota: 450,
+      aiReplyQuota: 4_300,
     });
   });
 
   it('stops using AI once the month cap is reached', async () => {
     await prisma.aiUsageMonth.upsert({
       where: { tenantId_periodStart: { tenantId: owner.tenantId, periodStart: currentPeriodStart() } },
-      create: { tenantId: owner.tenantId, periodStart: currentPeriodStart(), replies: 7_499 },
-      update: { replies: 7_499 },
+      create: { tenantId: owner.tenantId, periodStart: currentPeriodStart(), replies: 4_299 },
+      update: { replies: 4_299 },
     });
     expect(await limits.canUseAi(owner.tenantId)).toBe(true);
     await limits.recordAiReply(owner.tenantId);
@@ -272,8 +272,8 @@ describe('Plan billing (e2e)', () => {
     const coupons = app.get(CouponsService);
     const coupon = (code: string, isActive = true) =>
       coupons.create(owner.tenantId, { code, label: code, kind: 'PERCENT', value: 10, isActive });
-    for (const code of ['UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO']) await coupon(`${code}${run}`);
-    await expect(coupon(`SEIS${run}`)).rejects.toThrow(ForbiddenException);
+    for (let index = 1; index <= 10; index++) await coupon(`CTA${index}${run}`);
+    await expect(coupon(`CTA11${run}`)).rejects.toThrow(ForbiddenException);
     const paused = await coupon(`PAUSA${run}`, false);
     await expect(coupons.update(owner.tenantId, paused.id, { isActive: true })).rejects.toThrow(
       ForbiddenException,
@@ -311,7 +311,7 @@ describe('Plan billing (e2e)', () => {
     const checkout = await billing.createCheckout(otherOwner, { planTier: 'SCALE' });
     await billing.simulatePayment(otherOwner, checkout.paymentId);
     const usage = await limits.getUsage(otherOwner.tenantId);
-    expect(usage).toMatchObject({ planTier: 'SCALE', planStatus: 'ACTIVE', productQuota: 300 });
+    expect(usage).toMatchObject({ planTier: 'SCALE', planStatus: 'ACTIVE', productQuota: 400 });
   });
 
   it('rejects plan webhooks without a valid platform signature', async () => {

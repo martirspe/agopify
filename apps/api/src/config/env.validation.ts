@@ -19,6 +19,16 @@ const AWS_REGION = /^[a-z]{2}(-[a-z]+)+-\d$/;
 const TURNSTILE_KEY = /^[\w-]{20,128}$/;
 
 class EnvironmentVariables {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  MARKETING_WHATSAPP_ENABLED?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(3650)
+  MARKETING_CONSENT_EVIDENCE_RETENTION_DAYS?: number;
+
   @IsOptional() @IsString() @Matches(/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/)
   GOOGLE_CLIENT_ID?: string;
   @IsOptional() @IsString() @MinLength(1)

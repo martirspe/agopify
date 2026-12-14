@@ -6,7 +6,7 @@ import type { SalesAgentSummaryDto } from '../../core/api/agents-api.service';
   selector: 'app-seller-identity',
   imports: [DsIconComponent],
   templateUrl: './seller-identity.component.html',
-  styleUrl: './seller-identity.component.scss',
+  host: { class: 'tw:block tw:min-w-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SellerIdentityComponent {

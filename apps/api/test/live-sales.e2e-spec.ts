@@ -411,6 +411,12 @@ describe('LIVE sales (isolated PostgreSQL)', () => {
     expect((await request(`live/sessions/${s.id}`, users[1])).statusCode).toBe(
       404,
     );
+    const ownActive = await request('live/sessions/active', users[0]);
+    expect(ownActive.statusCode).toBe(200);
+    expect(ownActive.json()).toEqual({ id: s.id });
+    const otherActive = await request('live/sessions/active', users[1]);
+    expect(otherActive.statusCode).toBe(200);
+    expect(otherActive.json()).toEqual({ id: null });
     const settings = {
       responseMode: 'HUMAN_APPROVAL',
       reservationSeconds: 300,

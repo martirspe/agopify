@@ -163,7 +163,7 @@ export class OrdersPage {
   readonly emailPreview = signal<{ subject: string; status: string; safeHtml: SafeHtml } | null>(null);
   private readonly sanitizer = inject(DomSanitizer);
 
-  readonly filterPanel = signal<'dimensions' | 'estado' | OrderFacet | null>(null);
+  readonly filterPanel = signal<'dimensions' | 'status' | OrderFacet | null>(null);
   readonly orderFacets = signal<OrderFacets>({});
   readonly hideArchived = signal(false);
   readonly statusOptions = computed(() => [
@@ -173,16 +173,16 @@ export class OrdersPage {
   readonly filterPanelLabel = computed(() => {
     const panel = this.filterPanel();
     if (!panel || panel === 'dimensions') return 'Filtrar pedidos';
-    return panel === 'estado' ? 'Estado del pedido' : ORDER_FACETS[panel].label;
+    return panel === 'status' ? 'Estado del pedido' : ORDER_FACETS[panel].label;
   });
   readonly filterOptions = computed(() => {
     const panel = this.filterPanel();
     if (!panel || panel === 'dimensions') return [
-      ...(!this.scope ? [{ value: 'estado', label: 'Estado del pedido', icon: 'shoppingBag' as const }] : []),
+      ...(!this.scope ? [{ value: 'status', label: 'Estado del pedido', icon: 'shoppingBag' as const }] : []),
       ...ORDER_FACET_KEYS.map(value => ({ value, label: ORDER_FACETS[value].label, icon: ORDER_FACETS[value].icon })),
     ];
     const back = { value: 'dimensions', label: 'Volver a los filtros', icon: 'chevronLeft' as const };
-    if (panel === 'estado') return [back, ...this.statusOptions()];
+    if (panel === 'status') return [back, ...this.statusOptions()];
     const selected = this.orderFacets()[panel];
     return [
       back,
@@ -193,13 +193,13 @@ export class OrdersPage {
   readonly hasFilters = computed(() => Boolean(this.query().trim() || this.filterChips().length));
   readonly filterChips = computed(() => {
     const status = this.statusFilter();
-    const chips = status === 'ALL' ? [] : [{ key: 'estado', label: 'Pedido: ' + this.statusLabel(status), removeLabel: 'Quitar filtro de estado' }];
+    const chips = status === 'ALL' ? [] : [{ key: 'status', label: 'Pedido: ' + this.statusLabel(status), removeLabel: 'Quitar filtro de estado' }];
     for (const key of ORDER_FACET_KEYS) {
       const facet = ORDER_FACETS[key];
       const option = facet.options.find(entry => entry.value === this.orderFacets()[key]);
       if (option) chips.push({ key, label: facet.label + ': ' + option.label, removeLabel: 'Quitar filtro: ' + facet.label + ' · ' + option.label });
     }
-    if (this.hideArchived()) chips.push({ key: 'ocultarArchivados', label: 'Sin archivados', removeLabel: 'Quitar filtro de archivados' });
+    if (this.hideArchived()) chips.push({ key: 'hideArchived', label: 'Sin archivados', removeLabel: 'Quitar filtro de archivados' });
     return chips;
   });
   readonly listTabs = [{ id: 'new', label: 'Pendientes' }, { id: 'all', label: 'Todos' }] as const;
@@ -524,13 +524,13 @@ export class OrdersPage {
 
   readonly filteredOrders = computed(() => {
     const status = this.statusFilter();
-    const { canal, pago, entrega } = this.orderFacets();
+    const { channel, payment, delivery } = this.orderFacets();
     return this.orders().filter(order =>
       (status === 'ALL' || order.status === status)
       && (!this.hideArchived() || !order.archivedAt)
-      && (!canal || order.channel === canal)
-      && (!pago || this.listPaymentFilterValue(order) === pago)
-      && (!entrega || (order.delivery?.mode ?? 'none') === entrega),
+      && (!channel || order.channel === channel)
+      && (!payment || this.listPaymentFilterValue(order) === payment)
+      && (!delivery || (order.delivery?.mode ?? 'none') === delivery),
     );
   });
 
@@ -689,7 +689,7 @@ export class OrdersPage {
       this.tab.set(state.tab);
       this.query.set(state.query);
       this.statusFilter.set(this.scope || state.status === 'DRAFT' ? 'ALL' : state.status);
-      this.hideArchived.set(params.get('ocultarArchivados') === '1');
+      this.hideArchived.set(params.get('hideArchived') === '1');
       const facets = readOrderFacets(params);
       if (JSON.stringify(facets) !== JSON.stringify(this.orderFacets())) {
         this.orderFacets.set(facets);
@@ -787,7 +787,7 @@ export class OrdersPage {
 
   setTab(tab: TabMode): void {
     this.cancelSearch();
-    this.updateList({ pestana: tab === 'all' ? 'todos' : null, estado: null, q: this.query() || null });
+    this.updateList({ tab: tab === 'all' ? 'all' : null, status: null, q: this.query() || null });
   }
 
   onSearch(value: string): void {
@@ -798,7 +798,7 @@ export class OrdersPage {
 
   onStatusFilter(value: string): void {
     this.cancelSearch();
-    this.updateList({ pestana: 'todos', estado: value === 'ALL' ? null : value, q: this.query() || null });
+    this.updateList({ tab: 'all', status: value === 'ALL' ? null : value, q: this.query() || null });
   }
 
   chooseListFilter(value: string, search: HTMLInputElement, field: HTMLElement): void {
@@ -807,7 +807,7 @@ export class OrdersPage {
     if (panel === 'dimensions' || value === 'dimensions') {
       const restoreFocus = field.ownerDocument.activeElement !== search;
       if (restoreFocus) search.focus();
-      this.filterPanel.set(value as 'dimensions' | 'estado' | OrderFacet);
+      this.filterPanel.set(value as 'dimensions' | 'status' | OrderFacet);
       if (restoreFocus) {
         afterNextRender(() => field.querySelector<HTMLButtonElement>('[data-filter-option]')?.focus(), { injector: this.injector });
       }
@@ -815,19 +815,19 @@ export class OrdersPage {
     }
     search.focus();
     this.filterPanel.set(null);
-    if (panel === 'estado') this.onStatusFilter(value);
+    if (panel === 'status') this.onStatusFilter(value);
     else this.setOrderFacet(panel, value === 'ALL' ? null : value);
   }
 
   removeListFilter(key: string): void {
-    if (key === 'estado') this.removeStatusFilter();
-    else if (key === 'ocultarArchivados') this.setHideArchived(false);
+    if (key === 'status') this.removeStatusFilter();
+    else if (key === 'hideArchived') this.setHideArchived(false);
     else this.setOrderFacet(key as OrderFacet, null);
   }
 
   setHideArchived(hide: boolean): void {
     this.cancelSearch();
-    this.updateList({ ocultarArchivados: hide ? '1' : null, q: this.query() || null });
+    this.updateList({ hideArchived: hide ? '1' : null, q: this.query() || null });
   }
 
   private setOrderFacet(key: OrderFacet, value: string | null): void {
@@ -870,12 +870,12 @@ export class OrdersPage {
 
   removeStatusFilter(): void {
     this.cancelSearch();
-    this.updateList({ estado: null, q: this.query() || null });
+    this.updateList({ status: null, q: this.query() || null });
   }
 
   clearFilters(): void {
     this.cancelSearch();
-    this.updateList({ q: null, estado: null, canal: null, pago: null, entrega: null, ocultarArchivados: null });
+    this.updateList({ q: null, status: null, channel: null, payment: null, delivery: null, hideArchived: null });
   }
 
   private cancelSearch(): void {

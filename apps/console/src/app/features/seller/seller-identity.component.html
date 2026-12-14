@@ -1,21 +1,21 @@
-    <section class="seller-identity" aria-label="Agente seleccionado" [attr.aria-busy]="busy()">
-      <div class="seller-identity__top">
-        <div class="seller-identity__main">
-          <div class="seller-identity__avatar" aria-hidden="true">
-            <ds-icon name="bot" [size]="1.75" />
-          </div>
-          <div class="seller-identity__copy">
-            <div class="seller-identity__eyebrow">
-              <span>{{ agent().isPrimary ? 'Agente principal' : 'Agente del equipo' }}</span>
-            </div>
-            <div class="seller-identity__title">
-              <h2>{{ agent().name }}</h2>
-              <span class="seller__status" [class.seller__status--on]="agent().isActive">
-                <span class="seller__status-dot" aria-hidden="true"></span>{{ agent().isActive ? 'Activo' : 'Pausado' }}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div class="seller-identity__controls"><ng-content /></div>
+<section class="tw:console-card tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-4 tw:p-4"
+  aria-label="Agente seleccionado" [attr.aria-busy]="busy()">
+  <div class="tw:flex tw:min-w-0 tw:flex-[1_1_14rem] tw:items-center tw:gap-3">
+    <span class="tw:grid tw:size-10 tw:shrink-0 tw:place-items-center tw:rounded-control tw:bg-surface-muted tw:text-foreground" aria-hidden="true">
+      <ds-icon name="bot" [size]="1.25" />
+    </span>
+    <div class="tw:grid tw:min-w-0 tw:gap-0.5">
+      <div class="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+        <h2 class="tw:m-0 tw:min-w-0 tw:wrap-anywhere tw:text-section tw:font-semibold">{{ agent().name }}</h2>
+        <span class="seller__status tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-full tw:px-2 tw:py-0.5 tw:text-caption tw:font-medium"
+          [class.tw:bg-success-bg]="agent().isActive" [class.tw:text-success-text]="agent().isActive"
+          [class.tw:bg-warning-bg]="!agent().isActive" [class.tw:text-warning-text]="!agent().isActive">
+          <span class="tw:size-1.5 tw:rounded-full tw:bg-current" aria-hidden="true"></span>
+          {{ agent().isActive ? 'Activo' : 'Pausado' }}
+        </span>
       </div>
-    </section>
+      <span class="tw:text-caption tw:text-muted">{{ agent().isPrimary ? 'Agente principal' : 'Agente del equipo' }}</span>
+    </div>
+  </div>
+  <div class="tw:grid tw:min-w-0 tw:flex-[1_1_18rem] tw:gap-2 tw:sm:max-w-80"><ng-content /></div>
+</section>

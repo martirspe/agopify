@@ -32,6 +32,7 @@ export type StorefrontView = {
   contactEmail: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  seoImageUrl?: string | null;
   country: string;
   currency: string;
   categories: string[];

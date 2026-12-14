@@ -3,7 +3,7 @@ import { ConversationsController } from './conversations.controller';
 describe('conversation scoring permissions', () => {
   const user = { userId: 'user-1', tenantId: 'tenant-1', email: 'member@example.test', membershipRole: 'AGENT' };
   const scoring = { configure: jest.fn(), correct: jest.fn(), get: jest.fn() };
-  const controller = new ConversationsController({} as never, {} as never, scoring as never);
+  const controller = new ConversationsController({} as never, {} as never, scoring as never, {} as never);
 
   it('keeps policy and manual corrections manager-only', () => {
     expect(() => controller.configureScoring(user, {

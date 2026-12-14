@@ -4,23 +4,23 @@
       <div dsPageActions>
         @switch (action) {
           @case ('verify-manual') {
-            <ds-button type="submit" form="whatsapp-manual-form" [disabled]="saving()">{{ saving() ? 'Verificando…' : 'Verificar credenciales' }}</ds-button>
+            <ds-button icon="shieldCheck" type="submit" form="whatsapp-manual-form" [disabled]="saving()">{{ saving() ? 'Verificando…' : 'Verificar credenciales' }}</ds-button>
           }
           @case ('activate-manual') {
-            <ds-button type="button" [disabled]="saving() || setupLoading() || !manualWebhook()" (click)="activateManual()">{{ saving() ? 'Verificando…' : 'Verificar y activar' }}</ds-button>
+            <ds-button icon="shieldCheck" type="button" [disabled]="saving() || setupLoading() || !manualWebhook()" (click)="activateManual()">{{ saving() ? 'Verificando…' : 'Verificar y activar' }}</ds-button>
           }
           @case ('confirm-phone') {
             <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="cancel()">Cancelar</ds-button>
-            <ds-button type="submit" form="whatsapp-activation-form" [disabled]="saving()">{{ saving() ? 'Conectando…' : 'Confirmar conexión' }}</ds-button>
+            <ds-button icon="plug" type="submit" form="whatsapp-activation-form" [disabled]="saving()">{{ saving() ? 'Conectando…' : 'Confirmar conexión' }}</ds-button>
           }
           @case ('connect-meta') {
             @if (operation() === 'authorize') {
               <ds-button type="button" variant="secondary" (click)="cancel()">Cancelar</ds-button>
             }
             @if (!ready() && !preparing()) {
-              <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="prepare()">Preparar conexión</ds-button>
+              <ds-button icon="plug" type="button" variant="secondary" [disabled]="saving()" (click)="prepare()">Preparar conexión</ds-button>
             }
-            <ds-button type="button" [disabled]="saving() || !ready() || preparing()" (click)="connect()">{{ whatsapp && whatsapp.healthStatus !== 'DISCONNECTED' ? 'Reconectar con Meta' : 'Conectar con Meta' }}</ds-button>
+            <ds-button icon="plug" type="button" [disabled]="saving() || !ready() || preparing()" (click)="connect()">{{ whatsapp && whatsapp.healthStatus !== 'DISCONNECTED' ? 'Reconectar con Meta' : 'Conectar con Meta' }}</ds-button>
           }
         }
       </div>
@@ -28,14 +28,15 @@
       @if (instagramPanel(); as ig) {
         @if (ig.canManage && ig.active() && !ig.loading() && !ig.loadFailed()) {
           <div dsPageActions>
-            <ds-button type="submit" form="instagram-connect-form" [disabled]="ig.saving()">{{ ig.operation() === 'connect' ? 'Conectando…' : ig.connected() ? 'Guardar y verificar' : 'Conectar Instagram' }}</ds-button>
+            <ds-button icon="plug" type="submit" form="instagram-connect-form" [disabled]="ig.saving()">{{ ig.operation() === 'connect' ? 'Conectando…' : ig.connected() ? 'Guardar y verificar' : 'Conectar Instagram' }}</ds-button>
           </div>
         }
       }
     }
   </ds-page-header>
   <div class="tw:mx-auto tw:grid tw:w-full tw:min-w-0 tw:max-w-form tw:gap-4">
-  <div class="tw:grid tw:gap-3 tw:sm:grid-cols-2" role="tablist" aria-label="Canales de venta por chat">
+  <div class="tw:grid tw:gap-3 tw:sm:grid-cols-3">
+    <div class="tw:contents" role="tablist" aria-label="Canales de mensajería">
     <button
       type="button"
       role="tab"
@@ -62,6 +63,14 @@
         <span class="tw:text-caption tw:font-normal tw:text-muted">{{ instagramActive() ? 'Activo en el plan' : 'Actívalo en Integraciones' }}</span>
       </span>
     </button>
+    </div>
+    <a class="tw:console-choice tw:no-underline" routerLink="/channels/tiktok-live">
+      <ds-icon name="radio" [size]="1.15" />
+      <span class="tw:min-w-0 tw:grid tw:gap-0.5">
+        <strong class="tw:text-compact tw:font-medium tw:leading-5">TikTok LIVE</strong>
+        <span class="tw:text-caption tw:font-normal tw:text-muted">Ventas en vivo</span>
+      </span>
+    </a>
   </div>
 
   @if (tab() === 'instagram') {
@@ -93,7 +102,7 @@
       </div>
     </div>
   } @else if (loadFailed()) {
-    <ds-empty-state title="No pudimos cargar WhatsApp" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+    <ds-empty-state title="No pudimos cargar WhatsApp" body="Revisa tu conexión e inténtalo de nuevo."><ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else {
     <ds-form-section title="WhatsApp" description="Número de tu negocio para vender por chat." icon="whatsapp">
       @if (whatsapp; as channel) {

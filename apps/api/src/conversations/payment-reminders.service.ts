@@ -12,10 +12,11 @@ import { asWhatsAppMetadata } from '../channels/whatsapp-metadata';
 import { PrismaService } from '../prisma/prisma.service';
 import { SchedulePaymentReminderDto } from './dto/payment-reminder.dto';
 import { InboxEventsService } from './inbox-events.service';
-import { readReminderConsent, REMINDER_TEXT, WHATSAPP_WINDOW_MS } from './payment-reminder-policy';
+import { EXTENDED_REMINDER_WINDOW_MS, readReminderConsent, REMINDER_TEXT, WHATSAPP_WINDOW_MS } from './payment-reminder-policy';
 
 const MIN_DELAY_MS = 60_000;
 const PROCESSING_TIMEOUT_MS = 120_000;
+const RECEIPT_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 const conversationInclude = {
   channel: true,
@@ -31,6 +32,7 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private busy = false;
   private stopped = false;
+  private nextReceiptCleanupAt = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -62,6 +64,35 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  async schedulingOption(tenantId: string, conversationId: string) {
+    const conversation = await this.conversation(this.prisma, tenantId, conversationId);
+    const { orderId } = readSalesState(conversation.salesState);
+    if (conversation.channel.type !== 'WHATSAPP' || !orderId ||
+        conversation.opportunity?.tenantId !== tenantId) return null;
+    const scope = { tenantId, conversationId };
+    const latest = await this.prisma.message.findFirst({
+      where: { conversationId, conversation: { tenantId }, direction: 'INBOUND' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+    if (!latest) return null;
+    const evidence = await this.evidence(this.prisma, conversation, latest.id);
+    const now = new Date();
+    if (!evidence || evidence.orderId !== orderId || this.ineligibility(conversation, evidence, now)) return null;
+    const [order, recent] = await Promise.all([
+      this.pendingOrder(this.prisma, scope, orderId),
+      this.recentReminder(this.prisma, scope, orderId, now),
+    ]);
+    if (!order || recent || evidence.consentAt.getTime() < Math.floor(order.createdAt.getTime() / 1000) * 1000) return null;
+    const closesAt = new Date(Math.min(
+      evidence.consentAt.getTime() + (evidence.extended ? EXTENDED_REMINDER_WINDOW_MS : WHATSAPP_WINDOW_MS),
+      order.expiresAt?.getTime() ?? Infinity,
+    ));
+    return closesAt.getTime() > now.getTime() + MIN_DELAY_MS
+      ? { consentMessageId: latest.id, closesAt, ...(evidence.extended && { templateAfter: new Date(evidence.consentAt.getTime() + WHATSAPP_WINDOW_MS) }) }
+      : null;
+  }
+
   async schedule(tenantId: string, conversationId: string, userId: string, dto: SchedulePaymentReminderDto) {
     const scheduledAt = new Date(dto.scheduledAt);
     const result = await this.locks.run(tenantId, conversationId, async () =>
@@ -87,23 +118,15 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
         const reason = this.ineligibility(conversation, evidence, now);
         if (reason || !Number.isFinite(scheduledAt.getTime()) ||
             scheduledAt.getTime() < now.getTime() + MIN_DELAY_MS ||
-            scheduledAt.getTime() >= evidence.consentAt.getTime() + WHATSAPP_WINDOW_MS) {
-          throw new BadRequestException('Elige una hora dentro de la ventana de WhatsApp para un recordatorio autorizado.');
+            scheduledAt.getTime() >= evidence.consentAt.getTime() + (evidence.extended ? EXTENDED_REMINDER_WINDOW_MS : WHATSAPP_WINDOW_MS)) {
+          throw new BadRequestException('Elige una hora dentro del plazo autorizado por el comprador.');
         }
         const order = await this.pendingOrder(tx, scope, evidence.orderId);
-        if (!order || (order.expiresAt && order.expiresAt <= scheduledAt)) {
+        if (!order || evidence.consentAt.getTime() < Math.floor(order.createdAt.getTime() / 1000) * 1000 ||
+            (order.expiresAt && order.expiresAt <= scheduledAt)) {
           throw new BadRequestException('El pedido debe seguir pendiente de pago a la hora del recordatorio.');
         }
-        const recent = await tx.paymentReminder.findFirst({
-          where: {
-            ...scope,
-            OR: [
-              { orderId: order.id },
-              { createdAt: { gte: new Date(now.getTime() - WHATSAPP_WINDOW_MS) } },
-            ],
-          },
-          select: { id: true },
-        });
+        const recent = await this.recentReminder(tx, scope, order.id, now);
         if (recent) throw new ConflictException('Ya existe un recordatorio para este pedido o se programó uno en las últimas 24 horas.');
         return tx.paymentReminder.create({
           data: {
@@ -166,6 +189,12 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
     this.busy = true;
     try {
       const now = new Date();
+      if (now.getTime() >= this.nextReceiptCleanupAt) {
+        this.nextReceiptCleanupAt = now.getTime() + 60 * 60_000;
+        await this.prisma.whatsAppDeliveryReceipt.deleteMany({
+          where: { receivedAt: { lt: new Date(now.getTime() - RECEIPT_RETENTION_MS) } },
+        }).catch(() => this.logger.warn('WhatsApp receipt cleanup unavailable'));
+      }
       // An interrupted provider request may already have been accepted. Never resend it.
       await this.prisma.paymentReminder.updateMany({
         where: { status: 'PROCESSING', updatedAt: { lt: new Date(now.getTime() - PROCESSING_TIMEOUT_MS) } },
@@ -210,6 +239,14 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
     });
     if (!claimed.count) return;
     const reminder = await this.prisma.paymentReminder.findFirstOrThrow({ where });
+    const freeFormEndsAt = reminder.consentAt.getTime() + WHATSAPP_WINDOW_MS;
+    const usesTemplate = reminder.scheduledAt.getTime() >= freeFormEndsAt;
+    const initialChannel = usesTemplate
+      ? (await this.conversation(this.prisma, where.tenantId, where.conversationId)).channel
+      : null;
+    const approved = initialChannel
+      ? await this.messenger.paymentReminderTemplate(initialChannel).catch(() => null)
+      : null;
     const authorization = await this.prisma.$transaction(async (tx) => {
       const conversation = await this.conversation(tx, where.tenantId, where.conversationId);
       const evidence = await this.evidence(tx, conversation, reminder.consentMessageId);
@@ -217,8 +254,12 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
       const now = new Date();
       const rejection = this.ineligibility(conversation, evidence, now);
       if (rejection) return rejection;
+      if (usesTemplate && !evidence?.extended) return 'WINDOW_CLOSED';
+      if (usesTemplate && (!approved || initialChannel?.id !== conversation.channel.id ||
+          initialChannel.updatedAt.getTime() !== conversation.channel.updatedAt.getTime())) return 'TEMPLATE_UNAVAILABLE';
       if (!order || evidence?.orderId !== reminder.orderId ||
           evidence.consentAt.getTime() !== reminder.consentAt.getTime() ||
+          evidence.consentAt.getTime() < Math.floor(order.createdAt.getTime() / 1000) * 1000 ||
           (order.expiresAt && order.expiresAt <= now) ||
           conversation.opportunity?.id !== reminder.opportunityId ||
           conversation.opportunity.tenantId !== where.tenantId ||
@@ -231,14 +272,15 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
         where: { ...where, status: 'PROCESSING' },
         data: {
           status: authorization === 'WINDOW_CLOSED' ? 'EXPIRED' :
-            ['CHANNEL_UNAVAILABLE', 'PLAN_UNAVAILABLE', 'ITEMS_UNAVAILABLE'].includes(authorization) ? 'SKIPPED' : 'CANCELLED',
+            ['CHANNEL_UNAVAILABLE', 'PLAN_UNAVAILABLE', 'ITEMS_UNAVAILABLE', 'TEMPLATE_UNAVAILABLE'].includes(authorization) ? 'SKIPPED' : 'CANCELLED',
           reason: authorization,
         },
       });
       return;
     }
     const recipient = this.messenger.recipientOf(authorization.channel, authorization);
-    if (!recipient || Date.now() >= reminder.consentAt.getTime() + WHATSAPP_WINDOW_MS) {
+    const endsAt = usesTemplate ? reminder.consentAt.getTime() + EXTENDED_REMINDER_WINDOW_MS : freeFormEndsAt;
+    if (!recipient || Date.now() >= endsAt) {
       await this.prisma.paymentReminder.updateMany({
         where: { ...where, status: 'PROCESSING' },
         data: { status: 'EXPIRED', reason: 'WINDOW_CLOSED' },
@@ -246,12 +288,14 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    const send = await this.messenger.sendText(authorization.channel, recipient, REMINDER_TEXT).catch(() => null);
+    const send = await (usesTemplate && approved
+      ? this.messenger.sendPaymentReminderTemplate(approved, recipient)
+      : this.messenger.sendText(authorization.channel, recipient, REMINDER_TEXT)).catch(() => null);
     const externalId = send?.ok ? send.messageId : undefined;
     await this.prisma.$transaction(async (tx) => {
       const result = await tx.paymentReminder.updateMany({
         where: { ...where, status: 'PROCESSING' },
-        data: externalId ? { status: 'SENT' } : { status: 'FAILED', reason: 'DELIVERY_UNCONFIRMED' },
+        data: externalId ? { status: 'SENT', externalMessageId: externalId } : { status: 'FAILED', reason: 'DELIVERY_UNCONFIRMED' },
       });
       if (result.count && externalId) {
         await tx.message.create({
@@ -295,7 +339,7 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
 
   private ineligibility(
     conversation: ReminderConversation,
-    evidence: { consentAt: Date; recordedAt: Date; responded: boolean } | null,
+    evidence: { consentAt: Date; recordedAt: Date; responded: boolean; extended: boolean } | null,
     now: Date,
   ): string | undefined {
     if (conversation.paymentRemindersOptedOutAt) return 'OPT_OUT';
@@ -305,7 +349,8 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
       return 'HUMAN_INTERVENTION';
     }
     if (!evidence || evidence.responded) return 'CONSENT_SUPERSEDED';
-    if (evidence.consentAt > now || now.getTime() >= evidence.consentAt.getTime() + WHATSAPP_WINDOW_MS) return 'WINDOW_CLOSED';
+    if (evidence.consentAt > now || now.getTime() >= evidence.consentAt.getTime() +
+        (evidence.extended ? EXTENDED_REMINDER_WINDOW_MS : WHATSAPP_WINDOW_MS)) return 'WINDOW_CLOSED';
     if (conversation.channel.type !== 'WHATSAPP' || conversation.channel.tenantId !== conversation.tenantId ||
         conversation.channel.healthStatus !== 'CONNECTED' || !conversation.contactPhone ||
         !asWhatsAppMetadata(conversation.channel.metadata)) return 'CHANNEL_UNAVAILABLE';
@@ -326,7 +371,22 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
         OR: [{ paymentState: null }, { paymentState: { notIn: ['processing', 'review'] } }],
         payments: { none: { tenantId: scope.tenantId, flow: 'COMMERCE_CHECKOUT', status: 'SUCCEEDED' } },
       },
-      select: { id: true, expiresAt: true },
+      select: { id: true, expiresAt: true, createdAt: true },
+    });
+  }
+
+  private recentReminder(
+    tx: Prisma.TransactionClient,
+    scope: { tenantId: string; conversationId: string },
+    orderId: string,
+    now: Date,
+  ) {
+    return tx.paymentReminder.findFirst({
+      where: {
+        ...scope,
+        OR: [{ orderId }, { createdAt: { gte: new Date(now.getTime() - WHATSAPP_WINDOW_MS) } }],
+      },
+      select: { id: true },
     });
   }
 

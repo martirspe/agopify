@@ -66,9 +66,9 @@
         }
       </div>
     } @else if (loadError() && !profile()) {
-      <ds-empty-state [title]="securityPage ? 'No pudimos cargar la seguridad de tu cuenta' : 'No pudimos cargar tu perfil'" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+      <ds-empty-state [title]="securityPage ? 'No pudimos cargar la seguridad de tu cuenta' : 'No pudimos cargar tu perfil'" body="Revisa tu conexión e inténtalo de nuevo."><ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
     } @else if (profile(); as p) {
-      @if (loadError()) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ securityPage ? 'No pudimos actualizar la seguridad de tu cuenta. Reintenta para continuar.' : 'No pudimos actualizar tu perfil. Reintenta antes de editar tus datos.' }}</span><ds-button variant="secondary" [disabled]="busy()" (click)="load()">Reintentar</ds-button></div> }
+      @if (loadError()) { <div class="tw:feedback tw:feedback-danger" role="alert"><ds-icon name="alert" /><span>{{ securityPage ? 'No pudimos actualizar la seguridad de tu cuenta. Reintenta para continuar.' : 'No pudimos actualizar tu perfil. Reintenta antes de editar tus datos.' }}</span><ds-button icon="rotateCcw" variant="secondary" [disabled]="busy()" (click)="load()">Reintentar</ds-button></div> }
       @if (securityPage) {
         <ds-form-section title="Métodos de acceso" icon="shieldCheck">
           <div class="tw:grid tw:min-w-0 tw:gap-4" [class.tw:@xl:grid-cols-2]="p.googleLinked || googleAvailable()">
@@ -90,9 +90,9 @@
               @if (!p.emailVerifiedAt) {
                 <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
                   @if (emailAvailable()) {
-                    <ds-button variant="secondary" [disabled]="busy() || loadError()" (click)="verifyEmail()">Enviar enlace de verificación</ds-button>
+                    <ds-button icon="send" variant="secondary" [disabled]="busy() || loadError()" (click)="verifyEmail()">Enviar enlace de verificación</ds-button>
                   }
-                  <a dsLink variant="secondary" routerLink="/auth/verify-email">Verificar con código</a>
+                  <a icon="shieldCheck" dsLink variant="secondary" routerLink="/auth/verify-email">Verificar con código</a>
                 </div>
               }
             </section>
@@ -115,7 +115,7 @@
                   </div>
                 </div>
                 @if (!p.googleLinked && googleAvailable()) {
-                  <div><ds-button variant="secondary" [disabled]="busy() || loadError()" (click)="linkGoogle()">Vincular Google</ds-button></div>
+                  <div><ds-button icon="plug" variant="secondary" [disabled]="busy() || loadError()" (click)="linkGoogle()">Vincular Google</ds-button></div>
                 }
               </section>
             }
@@ -137,7 +137,7 @@
                     <p class="tw:m-0 tw:text-body">Confirma tu identidad con un código enviado a <strong class="tw:wrap-anywhere">{{ p.email }}</strong>.</p>
                     @if (emailAvailable()) {
                       <div>
-                        <ds-button type="button" variant="secondary" [disabled]="busy() || resendSeconds() > 0" (click)="requestPasswordCode()">
+                        <ds-button icon="send" type="button" variant="secondary" [disabled]="busy() || resendSeconds() > 0" (click)="requestPasswordCode()">
                           {{ requestingCode() ? 'Enviando…' : resendSeconds() ? 'Reenviar en ' + resendSeconds() + ' s' : challengeId() ? 'Reenviar código' : 'Enviar código' }}
                         </ds-button>
                       </div>
@@ -195,7 +195,7 @@
                   Al guardar, se cierran las demás sesiones. Esta sesión seguirá abierta.
                   @if (emailAvailable()) { Podrás seguir entrando con código. }
                 </p>
-                <ds-button type="submit" class="tw:justify-self-end"
+                <ds-button icon="lockKeyhole" type="submit" class="tw:justify-self-end"
                   [disabled]="busy() || loadError() || passwordForm.invalid || mismatch() || (!p.passwordLoginEnabled && (!challengeId() || code().length !== 6))">
                   {{ savingPassword() ? 'Guardando…' : p.passwordLoginEnabled ? 'Cambiar contraseña' : 'Establecer contraseña' }}
                 </ds-button>
@@ -208,7 +208,7 @@
               @if (sessionsStale()) {
                 <ds-banner tone="warning" title="No pudimos actualizar las sesiones">
                   {{ orderedSessions().length ? 'Se muestra la última lista disponible.' : 'Reintenta para consultar las sesiones abiertas.' }}
-                  <ds-button dsBannerAction variant="secondary" [disabled]="busy() || loadError()" (click)="refreshSessions()">Reintentar</ds-button>
+                  <ds-button icon="rotateCcw" dsBannerAction variant="secondary" [disabled]="busy() || loadError()" (click)="refreshSessions()">Reintentar</ds-button>
                 </ds-banner>
               }
               @if (sessionNotice(); as notice) {
@@ -250,7 +250,7 @@
               }
               <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:border-0 tw:border-t tw:border-solid tw:border-divider tw:pt-3">
                 @if (otherSessions() > 0) {
-                  <ds-button variant="secondary" [disabled]="busy() || loadError()" (click)="revokeOtherSessions()">
+                  <ds-button icon="logOut" variant="secondary" [disabled]="busy() || loadError()" (click)="revokeOtherSessions()">
                     {{ revoking() ? 'Cerrando…' : 'Cerrar las demás sesiones' }}
                   </ds-button>
                 }
@@ -267,8 +267,8 @@
               </div>
               @if (isManager) {
                 <nav class="tw:flex tw:flex-wrap tw:gap-2" aria-label="Accesos del negocio">
-                  <a dsLink variant="secondary" routerLink="/settings">Ajustes del negocio</a>
-                  <a dsLink variant="secondary" routerLink="/team">Equipo</a>
+                  <a icon="settings" dsLink variant="secondary" routerLink="/settings">Ajustes del negocio</a>
+                  <a icon="users" dsLink variant="secondary" routerLink="/team">Equipo</a>
                 </nav>
               }
             </ds-form-section>
@@ -296,7 +296,7 @@
                 {{ p.emailVerifiedAt ? 'Correo confirmado' : 'Correo por confirmar' }}
               </span>
               @if (!p.emailVerifiedAt) {
-                <a dsLink variant="secondary" routerLink="/profile/security">Verificar correo</a>
+                <a icon="shieldCheck" dsLink variant="secondary" routerLink="/profile/security">Verificar correo</a>
               }
             </div>
           </div>

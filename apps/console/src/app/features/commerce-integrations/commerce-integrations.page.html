@@ -4,9 +4,9 @@
       <div dsPageActions>
         <ds-button variant="secondary" [disabled]="busy()" (click)="load()"><ds-icon name="rotateCcw" [size]="0.9" />Actualizar</ds-button>
         @if (selected()) {
-          <ds-button variant="secondary" [disabled]="busy()" (click)="openPanel('sync')">Sincronizar</ds-button>
+          <ds-button icon="rotateCcw" variant="secondary" [disabled]="busy()" (click)="openPanel('sync')">Sincronizar</ds-button>
         }
-        <ds-button [disabled]="busy()" (click)="openPanel('connect')">Nueva conexión</ds-button>
+        <ds-button icon="plug" [disabled]="busy()" (click)="openPanel('connect')">Nueva conexión</ds-button>
       </div>
     }
   </ds-page-header>
@@ -36,7 +36,7 @@
     </div>
   } @else if (loadFailed()) {
     <ds-empty-state title="No pudimos cargar el catálogo externo" body="Revisa tu conexión e inténtalo de nuevo.">
-      <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+      <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
     </ds-empty-state>
   } @else {
     <p class="tw:m-0 tw:text-caption tw:text-muted" role="status">
@@ -93,7 +93,7 @@
               title="Aún no hay tiendas conectadas"
               body="Conecta Magento o WooCommerce para importar tu catálogo sin cargarlo a mano."
             >
-              <ds-button (click)="openPanel('connect')">Conectar tienda</ds-button>
+              <ds-button icon="plug" (click)="openPanel('connect')">Conectar tienda</ds-button>
             </ds-empty-state>
           } @else {
             <ul class="tw:m-0 tw:grid tw:list-none tw:gap-2 tw:p-0">
@@ -198,7 +198,7 @@
               </fieldset>
 
               <div class="tw:flex tw:flex-wrap tw:gap-2">
-                <ds-button type="submit" [disabled]="!canManage() || busy() || !encryptionConfigured()">
+                <ds-button icon="shieldCheck" type="submit" [disabled]="!canManage() || busy() || !encryptionConfigured()">
                   {{ operation() === 'connect' ? 'Verificando…' : 'Conectar y validar' }}
                 </ds-button>
                 @if (selected()) {
@@ -284,7 +284,7 @@
                 <p class="tw:m-0 tw:wrap-anywhere tw:text-caption tw:text-muted">URL: {{ current.baseUrl }}</p>
               }
               <div class="tw:flex tw:flex-wrap tw:gap-2">
-                <ds-button [disabled]="!canManage() || busy()" (click)="openPanel('sync')">Sincronizar</ds-button>
+                <ds-button icon="rotateCcw" [disabled]="!canManage() || busy()" (click)="openPanel('sync')">Sincronizar</ds-button>
                 <ds-button variant="ghost" [disabled]="!canManage() || busy()" (click)="disconnectSelected()">Desconectar</ds-button>
               </div>
               @if (current.lastError) {
@@ -354,7 +354,7 @@
                     </select>
                   </ds-select>
                 </div>
-                <ds-button type="submit" [disabled]="!canManage() || busy() || settingsForm.pristine">
+                <ds-button icon="check" type="submit" [disabled]="!canManage() || busy() || settingsForm.pristine">
                   {{ operation() === 'settings' ? 'Guardando…' : 'Guardar preferencias' }}
                 </ds-button>
               </ds-form-section>
@@ -372,7 +372,7 @@
                     </select>
                   </ds-select>
                 </div>
-                <ds-button [disabled]="!canManage() || busy()" (click)="syncSelected()">
+                <ds-button icon="rotateCcw" [disabled]="!canManage() || busy()" (click)="syncSelected()">
                   {{ operation() === 'sync' ? 'Encolando…' : 'Iniciar' }}
                 </ds-button>
               </div>
@@ -388,7 +388,7 @@
             <ds-form-section title="Historial" description="Últimas ejecuciones de esta conexión.">
               @if (history().length === 0) {
                 <ds-empty-state title="Sin ejecuciones todavía" body="Lanza la primera sincronización para ver el progreso aquí.">
-                  <ds-button [disabled]="!canManage() || busy()" (click)="syncSelected()">Sincronizar ahora</ds-button>
+                  <ds-button icon="rotateCcw" [disabled]="!canManage() || busy()" (click)="syncSelected()">Sincronizar ahora</ds-button>
                 </ds-empty-state>
               } @else {
                 <ul class="tw:m-0 tw:grid tw:list-none tw:gap-2 tw:p-0">
@@ -424,7 +424,7 @@
             title="Elige o crea una conexión"
             body="Conecta Magento o WooCommerce para empezar a sincronizar tu catálogo."
           >
-            <ds-button (click)="openPanel('connect')">Conectar tienda</ds-button>
+            <ds-button icon="plug" (click)="openPanel('connect')">Conectar tienda</ds-button>
           </ds-empty-state>
         }
       </div>

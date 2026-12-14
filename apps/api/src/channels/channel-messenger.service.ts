@@ -3,6 +3,7 @@ import { Channel } from '@prisma/client';
 import { asInstagramMetadata, MetaInstagramClient } from './meta-instagram.client';
 import { MetaWhatsAppClient } from './meta-whatsapp.client';
 import { asWhatsAppMetadata } from './whatsapp-metadata';
+import { PAYMENT_REMINDER_TEMPLATE_NAME, REMINDER_TEXT } from '../conversations/payment-reminder-policy';
 
 export type ChannelSendResult = { ok: boolean; messageId?: string; error?: string };
 
@@ -27,6 +28,31 @@ export class ChannelMessengerService {
   }
 
   /** Null when the channel has no usable credentials. */
+  async paymentReminderTemplate(channel: Pick<Channel, 'type' | 'metadata'>) {
+    const metadata = channel.type === 'WHATSAPP' ? asWhatsAppMetadata(channel.metadata) : null;
+    if (!metadata?.wabaId || !/^\d+$/.test(metadata.wabaId)) return null;
+    const result = await this.metaWhatsApp.listMessageTemplates({ ...metadata, wabaId: metadata.wabaId });
+    const template = result.ok && result.templates?.find(item =>
+      item.name === PAYMENT_REMINDER_TEMPLATE_NAME && item.language === 'es' &&
+      item.category === 'UTILITY' && item.status === 'APPROVED' &&
+      item.components?.length === 1 && item.components[0].type === 'BODY' &&
+      item.components[0].text?.trim() === REMINDER_TEXT,
+    );
+    return template ? { metadata, template } : null;
+  }
+
+  async sendPaymentReminderTemplate(
+    approved: NonNullable<Awaited<ReturnType<ChannelMessengerService['paymentReminderTemplate']>>>,
+    recipient: string,
+  ): Promise<ChannelSendResult | null> {
+    const { metadata, template } = approved;
+    const result = await this.metaWhatsApp.sendTemplateMessage({
+      ...metadata, toPhone: recipient, templateName: template.name,
+      languageCode: template.language, bodyParameters: [],
+    });
+    return result.dryRun ? null : result;
+  }
+
   async sendText(
     channel: Pick<Channel, 'type' | 'metadata'>,
     recipient: string,

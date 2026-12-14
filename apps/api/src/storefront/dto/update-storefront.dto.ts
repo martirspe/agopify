@@ -1,9 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { SellerType } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUrl,
@@ -13,7 +15,9 @@ import {
   Min,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { MediaUploadDto } from '../../catalog/dto/inventory.dto';
 import { INDUSTRIES, TEMPLATES } from '../store-templates';
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -89,6 +93,13 @@ export class UpdateStorefrontDto {
   @IsString()
   @MaxLength(160)
   seoDescription?: string | null;
+
+  @ApiPropertyOptional({ type: MediaUploadDto, nullable: true, description: 'Image for social sharing. Null removes it.' })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MediaUploadDto)
+  seoImage?: MediaUploadDto | null;
 
   @ApiPropertyOptional({ enum: SELLER_TYPES, description: 'BUSINESS has RUC; INDIVIDUAL sells without RUC (DNI, kept private)' })
   @IsOptional()

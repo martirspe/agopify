@@ -11,7 +11,7 @@
             <ds-icon name="fileText" [size]="1" /> Exportar CSV
           </button>
         </ds-menu>
-        <ds-button [disabled]="busy()" (click)="open()">Agregar colección</ds-button>
+        <ds-button icon="plus" [disabled]="busy()" (click)="open()">Agregar colección</ds-button>
       }
     </div>
   </ds-page-header>
@@ -64,7 +64,7 @@
         <div role="alert" class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
           <span>Se eliminará la colección. Sus productos seguirán en el catálogo.</span>
           <ds-button type="button" variant="secondary" [disabled]="busy()" (click)="confirmingDelete.set(false)">Conservar colección</ds-button>
-          <ds-button type="button" [disabled]="busy()" (click)="deleteCollection()">Confirmar eliminación</ds-button>
+          <ds-button icon="trash" type="button" [disabled]="busy()" (click)="deleteCollection()">Confirmar eliminación</ds-button>
         </div>
       }
       <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
@@ -85,7 +85,7 @@
         <div dsCatalogIndexControls>
           <ds-menu #statusMenu (focusin)="filterPanelOpen.set(false)" class="console-filter-menu" label="Vista por estado" menuId="collections-index-status">
             <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
-              {{ filterLabel() }} <ds-icon name="chevronDown" [size]="0.85" />
+              {{ filterLabel() }} <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
             </span>
             @for (option of filterOptions(); track option.value) {
               <button type="button" role="menuitem" [attr.aria-current]="filter() === option.value ? 'true' : null"
@@ -112,7 +112,7 @@
               @if (filterPanelOpen()) {
                 <ds-catalog-filter-panel id="collections-filter-panel" label="Estado de publicación" [options]="filterOptions()" clearIcon="x"
                   [clearable]="!!query() || !!filterChips().length" (choose)="search.focus(); setStatus($event)"
-                  (clear)="search.focus(); setFilters({ q: null, estado: null }); filterPanelOpen.set(false)" />
+                  (clear)="search.focus(); setFilters({ q: null, status: null }); filterPanelOpen.set(false)" />
               }
             </div>
           </div>
@@ -168,7 +168,7 @@
                 </div>
               </th>
             } @else {
-              @if (!columnVisible('imagen')) {
+              @if (!columnVisible('image')) {
                 <th scope="col" class="tw:min-w-44" [attr.aria-sort]="descending() ? 'descending' : 'ascending'">
                   <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
                     [attr.aria-label]="descending() ? 'Título, orden descendente. Cambiar a ascendente' : 'Título, orden ascendente. Cambiar a descendente'"
@@ -177,7 +177,7 @@
               }
               @for (column of columns; track column.id) {
                 @switch (column.id) {
-                  @case ('imagen') {
+                  @case ('image') {
                     <th scope="col" class="tw:w-12"><span class="tw:sr-only">Imagen</span></th>
                     <th scope="col" class="tw:min-w-44" [attr.aria-sort]="descending() ? 'descending' : 'ascending'">
                       <button type="button" class="products-table__sort tw:flex tw:cursor-pointer tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-sm tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:underline"
@@ -185,9 +185,9 @@
                         (click)="toggleSort()">Título <ds-icon [name]="descending() ? 'chevronDown' : 'chevronUp'" [size]="0.75" /></button>
                     </th>
                   }
-                  @case ('productos') { <th scope="col" class="tw:console-index-number">{{ column.label }}</th> }
-                  @case ('condiciones') { <th scope="col">{{ column.label }}</th> }
-                  @case ('canales') { <th scope="col">{{ column.label }}</th> }
+                  @case ('products') { <th scope="col" class="tw:console-index-number">{{ column.label }}</th> }
+                  @case ('conditions') { <th scope="col">{{ column.label }}</th> }
+                  @case ('channels') { <th scope="col">{{ column.label }}</th> }
                 }
               }
             }
@@ -203,7 +203,7 @@
                   (change)="toggle(row.id, $any($event.target).checked)" />
               </label>
               </td>
-              @if (!columnVisible('imagen')) {
+              @if (!columnVisible('image')) {
                 <th scope="row">
                   <button type="button" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-md tw:border-0 tw:bg-transparent tw:p-0 tw:text-start tw:text-foreground tw:enabled:cursor-pointer tw:enabled:hover:underline"
                     [disabled]="busy()" (click)="open(row.id)" [attr.aria-label]="'Editar colección ' + row.title">
@@ -213,7 +213,7 @@
               }
               @for (column of columns; track column.id) {
                 @switch (column.id) {
-                  @case ('imagen') {
+                  @case ('image') {
                     <td><span dsCatalogIndexThumbnail [src]="row.imageUrl"></span></td>
                     <th scope="row">
                       <button type="button" class="tw:flex tw:min-w-0 tw:items-center tw:gap-2 tw:rounded-md tw:border-0 tw:bg-transparent tw:p-0 tw:text-start tw:text-foreground tw:enabled:cursor-pointer tw:enabled:hover:underline"
@@ -222,9 +222,9 @@
                       </button>
                     </th>
                   }
-                  @case ('productos') { <td class="tw:console-index-number">{{ row._count?.products ?? 0 }}</td> }
-                  @case ('condiciones') { <td>Selección manual</td> }
-                  @case ('canales') {
+                  @case ('products') { <td class="tw:console-index-number">{{ row._count?.products ?? 0 }}</td> }
+                  @case ('conditions') { <td>Selección manual</td> }
+                  @case ('channels') {
                     <td><span class="tw:console-status-badge" [attr.data-tone]="row.isPublished ? 'positive' : 'muted'">{{ row.isPublished ? 'Tienda online' : 'No publicada' }}</span></td>
                   }
                 }
@@ -238,9 +238,9 @@
         <ds-empty-state [title]="rows().length ? 'No hay coincidencias' : 'Aún no hay colecciones'"
           [body]="rows().length ? 'Prueba otra búsqueda o cambia el estado de publicación.' : 'Agrupa productos para mostrarlos juntos en tu tienda.'">
           @if (rows().length) {
-            <ds-button variant="secondary" (click)="setFilters({ q: null, estado: null })">Limpiar filtros</ds-button>
+            <ds-button icon="x" variant="secondary" (click)="setFilters({ q: null, status: null })">Limpiar filtros</ds-button>
           } @else {
-            <ds-button (click)="open()">Agregar colección</ds-button>
+            <ds-button icon="plus" (click)="open()">Agregar colección</ds-button>
           }
         </ds-empty-state>
       }
@@ -258,7 +258,7 @@
     </div>
   } @else {
     <ds-empty-state title="No pudimos cargar esta sección" body="Revisa tu conexión e inténtalo de nuevo.">
-      <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+      <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
     </ds-empty-state>
   }
   </div>

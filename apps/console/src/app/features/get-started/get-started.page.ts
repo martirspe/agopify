@@ -9,7 +9,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { isLowStock } from '../../core/api/inventory-stock';
+import { CommerceIntegrationsApiService } from '../../core/api/commerce-integrations-api.service';
 import { HttpErrorResponse } from '@angular/common/http';
+import { CurrencyPipe } from '@angular/common';
+import { MetricsApiService, type MetricsSummary } from '../../core/api/metrics-api.service';
 import { firstValueFrom } from 'rxjs';
 import { DsButtonComponent, DsIconComponent, DsLinkComponent, type DsIconName } from '@agopify/ui';
 import { AccountApiService } from '../../core/api/account-api.service';
@@ -48,7 +52,7 @@ type ChecklistItem = {
   done: boolean;
   cta: string;
   link: string;
-  queryParams?: { nuevo: string } | { tipo: string; estado: string };
+  queryParams?: { nuevo: string } | { kind: string; status: string };
   icon: DsIconName;
 };
 
@@ -56,19 +60,19 @@ const OFFER_PATHS = {
   PRODUCT: {
     label: 'Producto físico', title: 'Agrega tu primer producto físico',
     body: 'Crea la ficha y define si llevarás un control de stock.',
-    cta: 'Agregar producto', icon: 'package', kindParam: 'fisico', filter: 'productos',
+    cta: 'Agregar producto', icon: 'package', kindParam: 'fisico', filter: 'products',
     prompt: 'Ayúdame a preparar el borrador de mi primer producto físico. Pregúntame qué vendo y guíame con el precio, el stock y la entrega.',
   },
   DIGITAL: {
     label: 'Producto digital', title: 'Agrega tu primer producto digital',
     body: 'Define el precio y el enlace privado que recibirá el comprador después del pago.',
-    cta: 'Agregar producto digital', icon: 'fileText', kindParam: 'digital', filter: 'digitales',
+    cta: 'Agregar producto digital', icon: 'fileText', kindParam: 'digital', filter: 'digital',
     prompt: 'Ayúdame a preparar el borrador de mi primer producto digital. Guíame para configurar el acceso después del pago.',
   },
   SERVICE: {
     label: 'Servicio', title: 'Agrega tu primer servicio',
     body: 'Define qué incluye y su precio. Para recibir reservas, indica su duración y publícalo en WhatsApp.',
-    cta: 'Agregar servicio', icon: 'calendar', kindParam: 'servicio', filter: 'servicios',
+    cta: 'Agregar servicio', icon: 'calendar', kindParam: 'servicio', filter: 'services',
     prompt: 'Ayúdame a preparar el borrador de mi primer servicio. Pregúntame qué incluye y si atiendo con cita.',
   },
 } as const;
@@ -78,7 +82,7 @@ const PAID_ORDER_STATUSES = new Set<OrderDto['status']>(['PAID', 'FULFILLING', '
 @Component({
   selector: 'app-get-started-page',
   standalone: true,
-  imports: [RouterLink, DsButtonComponent, DsIconComponent, DsLinkComponent, AssistantComposer],
+  imports: [RouterLink, CurrencyPipe, DsButtonComponent, DsIconComponent, DsLinkComponent, AssistantComposer],
   templateUrl: './get-started.page.html',
   styleUrl: './get-started.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,6 +99,8 @@ export class GetStartedPage implements OnInit {
   );
   private readonly agents = inject(AgentsApiService);
   private readonly catalog = inject(CatalogApiService);
+  private readonly metrics = inject(MetricsApiService);
+  private readonly commerceIntegrations = inject(CommerceIntegrationsApiService);
   private readonly messaging = inject(MessagingApiService);
   private readonly orders = inject(OrdersApiService);
   private readonly account = inject(AccountApiService);
@@ -123,18 +129,47 @@ export class GetStartedPage implements OnInit {
 
   readonly onboardingUrl = environment.onboardingUrl;
   readonly loading = signal(true);
+  readonly inventoryAttention = signal<number | 'loading' | 'error'>('loading');
+  readonly integrationAttention = signal<number | 'loading' | 'error'>('loading');
+  readonly agoResults = signal<{ status: 'loading' | 'error' | 'ready'; summary?: MetricsSummary }>({ status: 'loading' });
   readonly errorMessage = signal<string | null>(null);
   readonly agentReady = signal(false);
   readonly hasProduct = signal(false);
   readonly businessSetup = signal<BusinessSetup | null>(null);
   private readonly products = signal<ProductDto[]>([]);
   private readonly ordersForSetup = signal<OrderDto[]>([]);
+  readonly conversationTasks = signal<{ unattended: number | null; readyToBuy: number | null } | null>(null);
   readonly recentOrderTasks = computed(() => [
     { status: 'PAID', label: 'Pagados por atender' },
     { status: 'PENDING_PAYMENT', label: 'Con pago pendiente' },
     { status: 'FULFILLING', label: 'En preparación o agendados' },
   ].map(task => ({ ...task, count: this.ordersForSetup().filter(order => order.status === task.status).length }))
     .filter(task => task.count > 0));
+  readonly attentionItems = computed(() => {
+    const conversations = this.conversationTasks();
+    return [
+      ...this.recentOrderTasks().map(task => ({
+        label: 'Pedidos · ' + task.label.toLowerCase(),
+        count: task.count,
+        link: '/orders',
+        queryParams: { tab: 'all', status: task.status },
+      })),
+      { label: 'Conversaciones sin atender', count: conversations?.unattended, link: '/messages', queryParams: { unattended: '1' } },
+      { label: 'Conversaciones listas para comprar', count: conversations?.readyToBuy, link: '/messages', queryParams: { readyToBuy: '1' } },
+      { label: 'Productos o variantes con stock bajo', count: this.inventoryAttention(), link: '/inventory', queryParams: { stock: 'low', sort: 'available' } },
+      { label: 'Integraciones comerciales por revisar', count: this.integrationAttention(), link: '/commerce-integrations', queryParams: {} },
+    ].filter(item => typeof item.count === 'number' && item.count > 0)
+      .map(item => ({ ...item, count: item.link === '/messages' && item.count === 100 ? '100+' : item.count }));
+  });
+  private readonly conversationCountsUnavailable = computed(() => {
+    const tasks = this.conversationTasks();
+    return tasks?.unattended === null || tasks?.readyToBuy === null;
+  });
+  readonly attentionUnavailable = computed(() =>
+    this.conversationCountsUnavailable() ||
+    this.inventoryAttention() === 'error' ||
+    this.integrationAttention() === 'error',
+  );
   readonly offerPath = computed(() => {
     const kind = this.businessSetup()?.offerKind;
     return kind ? OFFER_PATHS[kind] : null;
@@ -311,7 +346,7 @@ export class GetStartedPage implements OnInit {
       cta: hasDraft ? 'Ver borradores' : path.cta,
       icon: path.icon,
       done: this.hasSelectedOffer(),
-      queryParams: hasDraft ? { tipo: path.filter, estado: 'borrador' } : { nuevo: path.kindParam },
+      queryParams: hasDraft ? { kind: path.filter, status: 'draft' } : { nuevo: path.kindParam },
     };
   }).filter(item => {
     const usage = this.usage();
@@ -385,7 +420,65 @@ export class GetStartedPage implements OnInit {
   }
 
   ngOnInit(): void {
+    void this.loadAgoResults();
+    void this.loadIntegrationAttention();
+    void this.loadInventoryAttention();
+    void this.loadConversationTasks();
     void this.load();
+  }
+
+  async loadAgoResults(): Promise<void> {
+    this.agoResults.set({ status: 'loading' });
+    try {
+      const summary = await this.metrics.summary(7);
+      if (!this.destroyRef.destroyed) this.agoResults.set(summary.ago ? { status: 'ready', summary } : { status: 'error' });
+    } catch {
+      if (!this.destroyRef.destroyed) this.agoResults.set({ status: 'error' });
+    }
+  }
+
+  async loadIntegrationAttention(): Promise<void> {
+    this.integrationAttention.set('loading');
+    try {
+      const connections = await this.commerceIntegrations.list();
+      const count = connections.filter(connection =>
+        connection.status === 'ERROR' || connection.status === 'REAUTH_REQUIRED' ||
+        (connection.status === 'CONNECTED' &&
+          (connection.latestSync?.status === 'FAILED' || connection.latestSync?.status === 'PARTIAL')),
+      ).length;
+      if (!this.destroyRef.destroyed) this.integrationAttention.set(count);
+    } catch {
+      if (!this.destroyRef.destroyed) this.integrationAttention.set('error');
+    }
+  }
+
+  async loadInventoryAttention(): Promise<void> {
+    this.inventoryAttention.set('loading');
+    try {
+      const rows = await this.catalog.inventory();
+      if (!this.destroyRef.destroyed) this.inventoryAttention.set(rows.filter(isLowStock).length);
+    } catch {
+      if (!this.destroyRef.destroyed) this.inventoryAttention.set('error');
+    }
+  }
+
+  async loadConversationTasks(): Promise<void> {
+    this.conversationTasks.set(null);
+    const [unattended, readyToBuy] = await Promise.allSettled([
+      this.messaging.listConversations({ unattended: true }),
+      this.messaging.listConversations({ readyToBuy: true }),
+    ]);
+    if (this.destroyRef.destroyed) return;
+    this.conversationTasks.set({
+      unattended: unattended.status === 'fulfilled' ? unattended.value.length : null,
+      readyToBuy: readyToBuy.status === 'fulfilled' ? readyToBuy.value.length : null,
+    });
+  }
+
+  retryAttention(): void {
+    if (this.conversationCountsUnavailable()) void this.loadConversationTasks();
+    if (this.inventoryAttention() === 'error') void this.loadInventoryAttention();
+    if (this.integrationAttention() === 'error') void this.loadIntegrationAttention();
   }
 
   async load(): Promise<void> {

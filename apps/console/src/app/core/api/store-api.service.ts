@@ -36,6 +36,7 @@ export type StorefrontDto = {
   contactEmail: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  seoImageUrl?: string | null;
   publishedAt: string | null;
   sellerType: SellerType;
   legalName: string | null;
@@ -156,6 +157,7 @@ export type UpdateStorePayload = Partial<{
   contactEmail: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  seoImage: { contentType: 'image/jpeg' | 'image/webp'; data: string } | null;
   sellerType: SellerType;
   legalName: string | null;
   ruc: string | null;

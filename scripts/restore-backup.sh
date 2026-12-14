@@ -62,6 +62,10 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/agopify-restore.XXXXXX")"
 chmod 700 "$WORK"
 tar -xzf "$ARCHIVE" -C "$WORK"
 [[ -f "${WORK}/database.dump" ]] || { err "database.dump missing inside backup"; exit 1; }
+if [[ -f "${WORK}/uploads.tar.gz" ]] && ! tar -tzf "${WORK}/uploads.tar.gz" >/dev/null; then
+  err "The uploads archive is unreadable."
+  exit 1
+fi
 
 if [[ "$ASSUME_YES" != true ]]; then
   warn "This will REPLACE the current database and product photos."
@@ -88,8 +92,8 @@ POSTGRES_DB="$(env_get .env POSTGRES_DB)"
 POSTGRES_USER="${POSTGRES_USER:-agopify}"
 POSTGRES_DB="${POSTGRES_DB:-agopify}"
 
-log "Stopping nginx/store/web/api to avoid writes during restore..."
-"${COMPOSE[@]}" stop nginx store web api 2>/dev/null || true
+log "Stopping nginx, store, web, api and console to avoid writes during restore..."
+"${COMPOSE[@]}" stop nginx store web api console
 
 log "Ensuring Postgres is up..."
 "${COMPOSE[@]}" up -d postgres
@@ -102,17 +106,12 @@ for attempt in $(seq 1 60); do
 done
 
 log "Restoring database ${POSTGRES_DB}..."
-set +e
-"${COMPOSE[@]}" exec -T postgres \
+if ! "${COMPOSE[@]}" exec -T postgres \
   pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-acl \
-  <"${WORK}/database.dump"
-restore_rc=$?
-set -e
-if (( restore_rc > 1 )); then
-  err "pg_restore failed (exit ${restore_rc})"
+  --single-transaction --exit-on-error <"${WORK}/database.dump"; then
+  err "PostgreSQL restore failed; inspect the error before restarting the stack."
   exit 1
 fi
-(( restore_rc == 0 )) || warn "pg_restore finished with warnings (exit 1) — usually safe; verify the app."
 
 if [[ -f "${WORK}/uploads.tar.gz" ]]; then
   log "Restoring product photos into the uploads volume..."
@@ -121,7 +120,10 @@ if [[ -f "${WORK}/uploads.tar.gz" ]]; then
 fi
 
 log "Starting stack (the migrate service applies pending migrations)..."
-"${COMPOSE[@]}" up -d --remove-orphans
+if ! "${COMPOSE[@]}" up -d --remove-orphans --wait --wait-timeout 300; then
+  err "The restored stack did not become healthy. Inspect Compose status and logs."
+  exit 1
+fi
 
 log "Restore command finished. Verify the stack and data as described in docs/OPERATIONS.md."
 if [[ -f "${WORK}/manifest.json" ]]; then cat "${WORK}/manifest.json"; fi

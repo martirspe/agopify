@@ -189,9 +189,10 @@ export class ChannelsController {
     @Req() request: RawBodyRequest<FastifyRequest>,
     @Headers('x-hub-signature-256') signature?: string,
   ) {
-    this.channelsService.assertInstagramSignature(request.rawBody, signature);
+    const signatureVerified = this.channelsService.assertInstagramSignature(request.rawBody, signature);
     return this.channelsService.handleInstagramWebhook(
       body as Parameters<ChannelsService['handleInstagramWebhook']>[0],
+      signatureVerified,
     );
   }
 }

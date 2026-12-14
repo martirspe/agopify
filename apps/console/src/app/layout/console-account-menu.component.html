@@ -1,5 +1,5 @@
 <ds-menu
-  class="console-profile-menu"
+  class="console-profile-menu tw:[--ds-dropdown-chevron-color:var(--ds-console-nav-muted)]"
   label="Menú de cuenta"
   [menuId]="menuId()"
   tone="navigation"
@@ -11,7 +11,7 @@
     <span class="tw:grid tw:size-5 tw:shrink-0 tw:place-items-center tw:rounded-[0.35rem] tw:bg-primary tw:text-avatar tw:font-bold tw:text-ink" aria-hidden="true">{{ initials() || '·' }}</span>
     @if (!compact()) {
       <span class="tw:min-w-0 tw:flex-1 tw:truncate tw:text-compact tw:font-medium tw:text-[color:var(--ds-console-nav-text-active)]">{{ triggerText() }}</span>
-      <ds-icon class="console-profile-menu__chevron" name="chevronDown" [size]="0.85" />
+      <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
     }
   </span>
   <div class="tw:console-account-menu__profile" role="presentation">

@@ -6,11 +6,11 @@ import {
 import { PlanTier } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  AI_REPLIES_PER_CHAT,
   currentPeriodStart,
   getPlanDefinition,
   IntegrationKey,
   planAllows,
+  planIncludesMarketing,
   PlanState,
   PlanStatus,
   resolvePlanState,
@@ -87,7 +87,7 @@ export class PlanLimitsService {
         this.prisma.coupon.count({ where: { tenantId, isActive: true } }),
         this.prisma.chatPack.aggregate({
           where: { tenantId, periodStart },
-          _sum: { chats: true },
+          _sum: { chats: true, aiReplies: true },
         }),
         this.prisma.aiUsageMonth.findUnique({
           where: { tenantId_periodStart: { tenantId, periodStart } },
@@ -103,7 +103,7 @@ export class PlanLimitsService {
     const expired = state.status === 'EXPIRED';
     const extraChats = expired ? 0 : (packs._sum.chats ?? 0);
     const conversationQuota = plus(state.conversationQuota, extraChats);
-    const aiReplyQuota = plus(state.aiReplyQuota, extraChats * AI_REPLIES_PER_CHAT);
+    const aiReplyQuota = plus(state.aiReplyQuota, expired ? 0 : (packs._sum.aiReplies ?? 0));
     const aiRepliesUsed = aiUsage?.replies ?? 0;
     const aiTextsUsed = aiUsage?.editorTexts ?? 0;
     const aiImagesUsed = aiUsage?.editorImages ?? 0;
@@ -196,6 +196,11 @@ export class PlanLimitsService {
           : 'Tu plan no incluye esta integración. Cambia de plan en Planes para activarla.',
       );
     }
+  }
+
+  async canAccessMarketing(tenantId: string): Promise<boolean> {
+    const state = await this.getPlanState(tenantId);
+    return state.status === 'ACTIVE' && planIncludesMarketing(state.plan.id);
   }
 
   /** False once the month's AI replies are used: the agent then answers without OpenAI. */

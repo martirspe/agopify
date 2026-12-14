@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { Subject, firstValueFrom, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export type LiveSettings = {
@@ -110,6 +110,12 @@ export type LivePanel = {
 export class LiveApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiBaseUrl;
+  private readonly sessionChanges = new Subject<void>();
+  readonly sessionChanges$ = this.sessionChanges.asObservable();
+
+  activeSession() {
+    return this.http.get<{ id: string | null }>(`${this.base}/live/sessions/active`);
+  }
   status(): Promise<TikTokStatus> {
     return firstValueFrom(this.http.get<TikTokStatus>(`${this.base}/integrations/tiktok-live`));
   }
@@ -149,7 +155,8 @@ export class LiveApiService {
   }
   start(id: string): Promise<{ id: string }> {
     return firstValueFrom(
-      this.http.post<{ id: string }>(`${this.base}/live/campaigns/${id}/start`, {}),
+      this.http.post<{ id: string }>(`${this.base}/live/campaigns/${id}/start`, {})
+        .pipe(tap(() => this.sessionChanges.next())),
     );
   }
   panel(id: string): Promise<LivePanel> {
@@ -161,7 +168,8 @@ export class LiveApiService {
     );
   }
   end(id: string): Promise<LivePanel> {
-    return firstValueFrom(this.http.post<LivePanel>(`${this.base}/live/sessions/${id}/end`, {}));
+    return firstValueFrom(this.http.post<LivePanel>(`${this.base}/live/sessions/${id}/end`, {})
+      .pipe(tap(() => this.sessionChanges.next())));
   }
   message(
     id: string,

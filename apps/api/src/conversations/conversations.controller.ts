@@ -13,6 +13,8 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ChannelType } from '@prisma/client';
 import { Observable } from 'rxjs';
+import { IsBoolean, IsISO8601, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { CustomerIdentityService } from './customer-identity.service';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { ConversationsService } from './conversations.service';
@@ -29,6 +31,33 @@ import {
   ListTemplatesDto,
 } from './dto/conversations.dto';
 
+class ChangeCustomerPreferenceDto {
+  @IsISO8601({ strict: true })
+  statedAt!: string;
+
+  @ValidateIf((_object: object, value: unknown) => value !== null)
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(120)
+  value!: string | null;
+}
+
+class BeginCustomerIdentityDto {
+  @IsString() @Matches(/^[a-zA-Z0-9_-]+$/) @MaxLength(64)
+  peerConversationId!: string;
+
+  @ValidateIf((_object: object, value: unknown) => value !== undefined)
+  @IsBoolean()
+  sharePreferences?: boolean;
+}
+
+class AssignConversationDto {
+  @ValidateIf((_object: object, value: unknown) => value !== null)
+  @IsString()
+  @Matches(/^[a-zA-Z0-9_-]{1,64}$/)
+  assigneeId!: string | null;
+}
+
 @ApiTags('conversations')
 @ApiBearerAuth()
 @Controller('conversations')
@@ -37,7 +66,25 @@ export class ConversationsController {
     private readonly conversationsService: ConversationsService,
     private readonly inboxEvents: InboxEventsService,
     private readonly leadScoring: LeadScoringService,
+    private readonly identities: CustomerIdentityService,
   ) {}
+
+  @Get(':conversationId/identity-links')
+  listIdentityLinks(@CurrentUser() user: AuthUserPayload, @Param('conversationId') id: string) {
+    return this.identities.list(user.tenantId, id);
+  }
+
+  @Post(':conversationId/identity-links')
+  beginIdentityLink(@CurrentUser() user: AuthUserPayload, @Param('conversationId') id: string, @Body() dto: BeginCustomerIdentityDto) {
+    assertManager(user, 'Solo el administrador puede iniciar una verificación de identidad.');
+    return this.identities.begin(user.tenantId, user.userId, id, dto.peerConversationId, dto.sharePreferences);
+  }
+
+  @Post(':conversationId/identity-links/:linkId/revoke')
+  revokeIdentityLink(@CurrentUser() user: AuthUserPayload, @Param('conversationId') id: string, @Param('linkId') linkId: string) {
+    assertManager(user, 'Solo el administrador puede revocar un vínculo.');
+    return this.identities.revoke(user.tenantId, user.userId, id, linkId);
+  }
 
   @Get('scoring/policy')
   @ApiOperation({ summary: 'Get scoring rules for this business' })
@@ -74,6 +121,13 @@ export class ConversationsController {
     return this.leadScoring.correct(user.tenantId, conversationId, user.userId, dto.points, dto.reason, dto.correctionId);
   }
 
+  @Patch(':conversationId/customer-profile/preference')
+  @ApiOperation({ summary: 'Corregir o retirar la preferencia declarada del cliente' })
+  changeCustomerPreference(@CurrentUser() user: AuthUserPayload, @Param('conversationId') id: string, @Body() dto: ChangeCustomerPreferenceDto) {
+    assertManager(user, 'Solo el administrador puede cambiar la preferencia.');
+    return this.conversationsService.changeCustomerPreference(user.tenantId, id, user.userId, dto.statedAt, dto.value?.trim() ?? null);
+  }
+
   @Sse('stream')
   @ApiOperation({
     summary: 'Inbox change stream (Server-Sent Events): `inbox` events carry conversation ids only',
@@ -94,9 +148,12 @@ export class ConversationsController {
     @Query('channelType') channelType?: ChannelType,
     @Query('unattended') unattended?: string,
     @Query('salesOnly') salesOnly?: string,
+    @Query('scheduledReminder') scheduledReminder?: string,
+    @Query('readyToBuy') readyToBuy?: string,
     @Query('q') q?: string,
     @Query('stage') stage?: SalesStage,
     @Query('opportunityStatus') opportunityStatus?: OpportunityStatus,
+    @Query('assignedToMe') assignedToMe?: string,
   ) {
     if (stage !== undefined && !SALES_STAGES.includes(stage)) {
       throw new BadRequestException('La etapa de la oportunidad no es válida.');
@@ -108,10 +165,27 @@ export class ConversationsController {
       channelType,
       unattended: unattended === 'true',
       salesOnly: salesOnly === 'true',
+      scheduledReminder: scheduledReminder === 'true',
+      readyToBuy: readyToBuy === 'true',
       q,
       stage,
       opportunityStatus,
+      ...(assignedToMe === 'true' && { assignedUserId: user.userId }),
     });
+  }
+
+  @Get('assignment/members')
+  @ApiOperation({ summary: 'Consultar miembros disponibles para asignar conversaciones' })
+  assignmentMembers(@CurrentUser() user: AuthUserPayload) {
+    assertManager(user, 'Solo el administrador puede asignar conversaciones.');
+    return this.conversationsService.assignmentMembers(user.tenantId);
+  }
+
+  @Patch(':conversationId/assignment')
+  @ApiOperation({ summary: 'Asignar, reasignar o liberar una conversación' })
+  assignConversation(@CurrentUser() user: AuthUserPayload, @Param('conversationId') id: string, @Body() dto: AssignConversationDto) {
+    assertManager(user, 'Solo el administrador puede asignar conversaciones.');
+    return this.conversationsService.assignConversation(user.tenantId, id, dto.assigneeId);
   }
 
   @Get(':conversationId')

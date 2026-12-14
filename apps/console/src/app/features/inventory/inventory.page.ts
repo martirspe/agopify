@@ -15,14 +15,15 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { CatalogApiService, InventoryRow, InventoryUpdate } from '../../core/api/catalog-api.service';
+import { isLowStock } from '../../core/api/inventory-stock';
 
 import { CatalogColumnControlsComponent } from '../../shared/catalog-column-controls.component';
 import { moveCatalogColumn, orderCatalogColumns } from '../../shared/catalog-column-order';
 import { downloadCsv } from '../../shared/csv-download';
 
 type Draft = { unlimited: boolean; qty: string };
-type InventoryColumn = 'sku' | 'disponible' | 'limite';
-type InventorySort = 'producto' | 'sku' | 'disponible';
+type InventoryColumn = 'sku' | 'available' | 'unlimited';
+type InventorySort = 'product' | 'sku' | 'available';
 
 const rowKey = (row: Pick<InventoryRow, 'productId' | 'variantId'>) => `${row.productId}:${row.variantId ?? ''}`;
 const MAX_STOCK_QUANTITY = 100_000;
@@ -55,28 +56,28 @@ export class InventoryPage {
   readonly failedImages = signal<ReadonlySet<string>>(new Set());
   readonly drafts = signal<Record<string, Draft>>({});
   readonly query = computed(() => this.params().get('q') ?? '');
-  readonly lowOnly = computed(() => this.params().get('stock') === 'bajo');
+  readonly lowOnly = computed(() => this.params().get('stock') === 'low');
   readonly stockChips = [{ key: 'stock', label: 'Stock bajo', removeLabel: 'Quitar filtro de stock bajo' }];
   readonly hasFilters = computed(() => !!this.query().trim() || this.lowOnly());
-  readonly lowStockCount = computed(() => this.rows().filter(row => !row.stockUnlimited && (row.stockQty ?? 0) <= 3).length);
+  readonly lowStockCount = computed(() => this.rows().filter(isLowStock).length);
   readonly filterPanelOpen = signal(false);
   readonly stockOptions = computed(() => [
     { value: '', label: 'Todo el inventario', icon: 'list' as const, count: this.rows().length, selected: !this.lowOnly() },
-    { value: 'bajo', label: 'Stock bajo (3 unidades o menos)', icon: 'alert' as const, count: this.lowStockCount(), selected: this.lowOnly() },
+    { value: 'low', label: 'Stock bajo (3 unidades o menos)', icon: 'alert' as const, count: this.lowStockCount(), selected: this.lowOnly() },
   ]);
   readonly exportOpen = signal(false);
   readonly exportScope = signal<'filtered' | 'page' | 'selected'>('filtered');
   readonly columnOptions = [
-    { id: 'sku', label: 'SKU' }, { id: 'disponible', label: 'Disponible' }, { id: 'limite', label: 'Stock ilimitado' },
+    { id: 'sku', label: 'SKU' }, { id: 'available', label: 'Disponible' }, { id: 'unlimited', label: 'Stock ilimitado' },
   ] as const;
-  readonly sortOptions = [{ id: 'producto', label: 'Producto', icon: 'package' }, { id: 'sku', label: 'SKU', icon: 'fileText' }, { id: 'disponible', label: 'Disponible', icon: 'layers' }] as const;
+  readonly sortOptions = [{ id: 'product', label: 'Producto', icon: 'package' }, { id: 'sku', label: 'SKU', icon: 'fileText' }, { id: 'available', label: 'Disponible', icon: 'layers' }] as const;
   readonly sortBy = computed<InventorySort>(() => {
-    const value = this.params().get('orden');
-    return value === 'sku' || value === 'disponible' ? value : 'producto';
+    const value = this.params().get('sort');
+    return value === 'sku' || value === 'available' ? value : 'product';
   });
-  readonly descending = computed(() => this.params().get('direccion') === 'desc');
-  readonly hiddenColumns = computed(() => new Set((this.params().get('ocultar') ?? '').split(',').filter(value => this.columnOptions.some(column => column.id === value))));
-  readonly orderedColumns = computed(() => orderCatalogColumns(this.columnOptions, this.params().get('columnas')));
+  readonly descending = computed(() => this.params().get('direction') === 'desc');
+  readonly hiddenColumns = computed(() => new Set((this.params().get('hideColumns') ?? '').split(',').filter(value => this.columnOptions.some(column => column.id === value))));
+  readonly orderedColumns = computed(() => orderCatalogColumns(this.columnOptions, this.params().get('columns')));
   readonly columnControls = computed(() => this.orderedColumns().map(column => ({
     ...column,
     shown: this.columnVisible(column.id),
@@ -89,13 +90,13 @@ export class InventoryPage {
   readonly visible = computed(() => {
     const q = this.query().trim().toLowerCase();
     return this.rows().filter((row) => {
-      if (this.lowOnly() && (row.stockUnlimited || (row.stockQty ?? 0) > 3)) return false;
+      if (this.lowOnly() && !isLowStock(row)) return false;
       if (!q) return true;
       return [row.name, row.option, row.sku].some((text) => text?.toLowerCase().includes(q));
     }).sort((a, b) => {
       const key = this.sortBy();
-      const left = key === 'sku' ? a.sku || null : key === 'disponible' ? a.stockUnlimited ? null : a.stockQty ?? 0 : a.name;
-      const right = key === 'sku' ? b.sku || null : key === 'disponible' ? b.stockUnlimited ? null : b.stockQty ?? 0 : b.name;
+      const left = key === 'sku' ? a.sku || null : key === 'available' ? a.stockUnlimited ? null : a.stockQty ?? 0 : a.name;
+      const right = key === 'sku' ? b.sku || null : key === 'available' ? b.stockUnlimited ? null : b.stockQty ?? 0 : b.name;
       if (left === null && right !== null) return 1;
       if (right === null && left !== null) return -1;
       const comparison = typeof left === 'number' && typeof right === 'number' ? left - right : this.collator.compare(String(left ?? ''), String(right ?? ''));
@@ -104,12 +105,12 @@ export class InventoryPage {
     });
   });
   readonly pageSize = computed(() => {
-    const size = Number(this.params().get('porPagina'));
+    const size = Number(this.params().get('pageSize'));
     return [25, 50, 100].includes(size) ? size : 25;
   });
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.visible().length / this.pageSize())));
   readonly currentPage = computed(() => {
-    const page = Number(this.params().get('pagina'));
+    const page = Number(this.params().get('page'));
     return Number.isSafeInteger(page) && page > 0 ? Math.min(page, this.totalPages()) : 1;
   });
   readonly pageStart = computed(() => this.visible().length ? (this.currentPage() - 1) * this.pageSize() + 1 : 0);
@@ -223,11 +224,11 @@ export class InventoryPage {
   }
 
   setFilter(key: 'q' | 'stock', value: string): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { [key]: value || null, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { [key]: value || null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   clearFilters(): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { q: null, stock: null, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { q: null, stock: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   columnVisible(column: InventoryColumn): boolean {
@@ -238,23 +239,23 @@ export class InventoryPage {
     const hidden = new Set(this.hiddenColumns());
     if (hidden.has(column)) hidden.delete(column); else hidden.add(column);
     const value = this.columnOptions.filter(option => hidden.has(option.id)).map(option => option.id).join(',');
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { ocultar: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { hideColumns: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   moveColumn(move: { source: string; target: string }): void {
     const columns = moveCatalogColumn(this.orderedColumns(), this.columnOptions, move);
     if (columns === undefined) return;
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { columnas: columns }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { columns: columns }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   setSort(value: string): void {
     if (!this.sortOptions.some(option => option.id === value)) return;
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { orden: value === 'producto' ? null : value, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { sort: value === 'product' ? null : value, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   setDirection(value: string): void {
     if (value !== 'asc' && value !== 'desc') return;
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { direccion: value === 'asc' ? null : value, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { direction: value === 'asc' ? null : value, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   toggleColumnSort(column: InventorySort): void {
@@ -262,9 +263,9 @@ export class InventoryPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        orden: column === 'producto' ? null : column,
-        direccion: direction === 'asc' ? null : direction,
-        pagina: null,
+        sort: column === 'product' ? null : column,
+        direction: direction === 'asc' ? null : direction,
+        page: null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
@@ -300,18 +301,18 @@ export class InventoryPage {
   }
 
   resetView(): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { orden: null, direccion: null, ocultar: null, columnas: null, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { sort: null, direction: null, hideColumns: null, columns: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   setPage(page: number): void {
     if (!Number.isSafeInteger(page) || page < 1 || page > this.totalPages()) return;
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { pagina: page === 1 ? null : page }, queryParamsHandling: 'merge' });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { page: page === 1 ? null : page }, queryParamsHandling: 'merge' });
   }
 
   setPageSize(value: string): void {
     const size = Number(value);
     if (![25, 50, 100].includes(size)) return;
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { porPagina: size === 25 ? null : size, pagina: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { pageSize: size === 25 ? null : size, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   showInvalidRow(): void {
@@ -321,8 +322,8 @@ export class InventoryPage {
     const ordered = [...this.rows()].sort((a, b) => this.collator.compare(a.name, b.name) || this.collator.compare(a.option ?? '', b.option ?? '') || this.collator.compare(rowKey(a), rowKey(b)));
     const index = ordered.indexOf(firstError);
     if (index < 0) return;
-    const hidden = this.columnOptions.filter(column => column.id !== 'disponible' && this.hiddenColumns().has(column.id)).map(column => column.id).join(',');
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { q: null, stock: null, orden: null, direccion: null, ocultar: hidden || null, pagina: Math.floor(index / this.pageSize()) + 1 }, queryParamsHandling: 'merge' });
+    const hidden = this.columnOptions.filter(column => column.id !== 'available' && this.hiddenColumns().has(column.id)).map(column => column.id).join(',');
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { q: null, stock: null, sort: null, direction: null, hideColumns: hidden || null, page: Math.floor(index / this.pageSize()) + 1 }, queryParamsHandling: 'merge' });
   }
 
   discard(): void {

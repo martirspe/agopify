@@ -16,7 +16,7 @@
       </div>
     </div>
   } @else if (loadFailed()) {
-    <ds-empty-state title="No pudimos cargar Instagram" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+    <ds-empty-state title="No pudimos cargar Instagram" body="Revisa tu conexión e inténtalo de nuevo."><ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else if (!active()) {
     <app-integration-gate key="instagram" />
   } @else if (status(); as s) {

@@ -164,24 +164,8 @@
     padding-inline: var(--ds-space-2) 0;
     overflow: visible;
 
-    @media (hover: hover) {
-      &:hover:not(:has(button:hover)) {
-        background: var(--products-filter-hover);
-      }
-    }
-
     .console-catalog-filter-field > input[type='search'] {
       min-block-size: var(--products-filter-control-size);
-      box-shadow: none;
-
-      &:focus-visible {
-        background: color-mix(in srgb, var(--ds-color-text-primary) 8%, var(--ds-color-surface));
-
-        @media (forced-colors: active) {
-          outline: var(--ds-border-width) solid Highlight;
-          outline-offset: calc(-1 * var(--ds-border-width));
-        }
-      }
     }
 
     .console-catalog-filter-chips > button {
@@ -348,6 +332,10 @@
   color: var(--ds-color-text-secondary);
 }
 
+.console-catalog-filter-field > input:focus-visible {
+  outline: var(--ds-border-width) solid var(--ds-color-focus-ring);
+  outline-offset: calc(-1 * var(--ds-border-width));
+}
 
 .console-catalog-filter-field > input::-webkit-search-cancel-button,
 .console-catalog-filter-field > input::-webkit-search-decoration {
@@ -710,7 +698,7 @@
   }
 }
 
-:is(.console-catalog-table, .products-table) {
+.console-catalog-table {
   --products-heading-height: calc(var(--ds-space-8) - var(--ds-border-width));
   --ds-index-selection-size: var(--ds-space-8);
   --catalog-row-divider: color-mix(in srgb, var(--ds-color-divider) 65%, var(--ds-color-surface));

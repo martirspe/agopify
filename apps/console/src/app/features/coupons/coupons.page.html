@@ -22,7 +22,7 @@
   >
     <div dsPageActions>
       @if (editing() === null && !loading() && !loadFailed() && active() && coupons().length) {
-        <ds-button [disabled]="!!busyId()" (click)="openCreatePicker()">Crear descuento</ds-button>
+        <ds-button icon="plus" [disabled]="!!busyId()" (click)="openCreatePicker()">Crear descuento</ds-button>
       }
     </div>
   </ds-page-header>
@@ -34,13 +34,18 @@
   @if (selectingType()) {
     <dialog dsModal class="ds-dialog-surface ds-dialog-surface--native discount-picker" aria-labelledby="discount-picker-title" (dsModalClose)="selectingType.set(false)">
       <ds-toast class="console-dialog-toast" />
-      <header class="discount-picker__header"><div><h2 id="discount-picker-title">Crear descuento</h2></div><button type="button" class="icon-button" aria-label="Cerrar" autofocus (click)="selectingType.set(false)"><ds-icon name="x" /></button></header>
+      <header class="discount-picker__header tw:flex tw:items-center tw:justify-between tw:gap-3">
+        <h2 id="discount-picker-title" class="tw:m-0 tw:text-section tw:font-semibold">Elige el tipo de descuento</h2>
+        <button type="button" class="console-window-control" aria-label="Cerrar selector de descuentos" autofocus
+          (click)="selectingType.set(false)">
+          <ds-icon name="x" [size]="1" aria-hidden="true" />
+        </button>
+      </header>
       <div class="discount-picker__list">
         @for (option of creationOptions; track option.kind) {
           <ds-choice-card [title]="option.title" [description]="option.description" [icon]="option.icon" (activate)="startCreate(option.kind)" />
         }
       </div>
-      <footer class="discount-picker__footer"><ds-button variant="ghost" (click)="selectingType.set(false)">Cancelar</ds-button></footer>
     </dialog>
   }
 
@@ -131,15 +136,16 @@
       </div>
     </div>
   } @else if (loadFailed()) {
-    <ds-empty-state title="No pudimos cargar los descuentos" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+    <ds-empty-state title="No pudimos cargar los descuentos" body="Revisa tu conexión e inténtalo de nuevo."><ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else if (!active()) {
     <app-integration-gate key="store" />
   } @else if (!coupons().length) {
     <ds-empty-state
       title="Crea tu primer descuento"
       body="Elige el beneficio y los productos a los que se aplica."
+      icon="ticketPercent"
     >
-      <ds-button type="button" [disabled]="!!busyId()" (click)="openCreatePicker()">
+      <ds-button icon="plus" type="button" [disabled]="!!busyId()" (click)="openCreatePicker()">
         Crear descuento
       </ds-button>
     </ds-empty-state>
@@ -152,7 +158,7 @@
           <input #discountSearch type="search" aria-label="Nombre o código" placeholder="Buscar por nombre o código"
             [value]="search()" maxlength="120" />
         </label>
-        <ds-button type="submit" variant="secondary">Buscar</ds-button>
+        <ds-button icon="search" type="submit" variant="secondary">Buscar</ds-button>
         <ds-select>
           <select aria-label="Filtrar por método" [value]="methodFilter()" (change)="setListFilters(discountSearch.value, $any($event.target).value)">
             <option value="" [selected]="!methodFilter()">Todos los métodos</option>

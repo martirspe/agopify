@@ -10,6 +10,7 @@ import { CheckoutService } from '../src/checkout/checkout.service';
 import { OrdersService } from '../src/orders/orders.service';
 import { MerchantAccountsService } from '../src/payments/merchant-accounts.service';
 import { CatalogService } from '../src/catalog/catalog.service';
+import { MediaService } from '../src/catalog/media.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createPreviewToken } from '../src/storefront/storefront-preview';
 import { StorefrontService } from '../src/storefront/storefront.service';
@@ -131,6 +132,24 @@ describe('Storefront tenant isolation (e2e)', () => {
     const list = (await get(`/storefront/${slugA}/products`)).json();
     expect(list.items.map((item: { handle: string }) => item.handle)).toEqual(['a-visible']);
     expect(list.total).toBe(1);
+  });
+
+  it('publishes and removes the social image only for the store that owns the settings', async () => {
+    const service = app.get(StorefrontService);
+    const url = 'https://media.example.test/social.webp';
+    const upload = jest.spyOn(app.get(MediaService), 'upload').mockResolvedValue({ url });
+    const image = { contentType: 'image/webp' as const, data: 'dGVzdA==' };
+    try {
+      await service.update(tenantAId, { seoImage: image });
+      expect(upload).toHaveBeenCalledWith(tenantAId, image);
+      await service.update(tenantAId, { seoTitle: 'Novedades' });
+      expect((await get(`/storefront/${slugA}`)).json().seoImageUrl).toBe(url);
+      expect((await get(`/storefront/${slugB}`)).json().seoImageUrl).toBeNull();
+      await service.update(tenantAId, { seoImage: null, seoTitle: null });
+      expect((await get(`/storefront/${slugA}`)).json().seoImageUrl).toBeNull();
+    } finally {
+      upload.mockRestore();
+    }
   });
 
   it('allocates order numbers per tenant across channels and rolls back unused numbers', async () => {

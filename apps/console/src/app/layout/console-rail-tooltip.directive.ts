@@ -10,6 +10,7 @@ import {
 /** Console hints for navigation and contextual controls. */
 @Directive({
   selector: '[consoleRailTooltip]',
+  exportAs: 'consoleRailTooltip',
   standalone: true,
 })
 export class ConsoleRailTooltipDirective implements OnDestroy {

@@ -4,6 +4,202 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago integra la identidad y el selector del agente en una tarjeta de la consola con estados de actividad y controles compartidos.
+
+- Marketing permite vincular variables de WhatsApp con datos del comercio y comprobar si se resuelven para una revisión y un contexto concretos.
+
+- Los menús, selectores y secciones desplegables de la consola comparten el indicador de expansión del sistema de diseño.
+
+- Perfil del cliente en Mensajes destaca la ficha y la actividad reciente y usa filas desplegables compactas del sistema de diseño.
+
+- Marketing permite validar los borradores guardados de WhatsApp y corregir errores de texto y variables antes de solicitar revisión.
+
+- Oportunidad y Perfil del cliente comparten la jerarquía visual y las secciones desplegables del sistema de diseño.
+
+- Mensajes adapta los accesos de la cabecera al ancho del panel de conversación y alinea los márgenes del historial, el pedido y la respuesta.
+
+- La cabecera de Mensajes separa los accesos a Oportunidad y Perfil del cliente de la fila de estado. El selector de responsable muestra la asignación guardada al abrirse.
+
+- Mensajes agrupa intervenciones consecutivas, destaca las conversaciones pendientes y añade ayudas a las acciones de icono.
+
+- Mensajes comparte el aviso de ventana cerrada entre canales y vuelve a distribuir las burbujas en todo el ancho del historial.
+
+- Mensajes centra el historial para acercar las burbujas y muestra en la bandeja la fecha y hora del mensaje que acompaña el extracto.
+
+- Mensajes reduce las etiquetas de la bandeja y reúne el aviso de WhatsApp con la selección de plantillas en una sola barra.
+
+- Mensajes guarda el responsable de la conversación al seleccionarlo.
+
+- La cabecera de Mensajes agrupa la identidad y el estado de atención. Perfil del cliente reutiliza los controles y secciones desplegables del sistema de diseño.
+
+- TikTok LIVE se abre desde Canales. Durante una sesión operativa activa, el menú lateral muestra un acceso directo al panel de la sesión.
+
+- Mensajes despeja la cabecera y organiza las opciones del cliente, la oportunidad y la conversación en paneles con secciones desplegables.
+
+- Mensajes mejora los paneles de oportunidad y perfil, agrupa las acciones de conversación e incorpora un selector de plantillas de WhatsApp con vista previa. «Sin atender» se gestiona desde las acciones y aparece como etiqueta en la lista cuando está activo.
+
+- Preferencias permite añadir, cambiar y quitar la imagen que aparece al compartir el enlace de inicio de la tienda.
+
+- Los borradores de WhatsApp admiten botones y ejemplos de variables que se reflejan en la vista previa.
+
+- El editor de borradores de WhatsApp permite añadir encabezado y pie de texto y previsualizar el mensaje mientras se edita.
+
+- Marketing permite duplicar borradores de WhatsApp y eliminarlos con confirmación.
+
+- Marketing adopta los paneles, selectores y avisos del sistema de diseño de la consola.
+
+- Al guardar un producto publicado, el encabezado conserva la acción «Ver en tienda» mientras se actualiza la información de la tienda.
+
+- Tienda web muestra solo Preferencias en su rama del menú principal. Identidad, datos legales, automatizaciones, dominio y analítica se encuentran en Preferencias, en el menú de acciones de la tienda y en el buscador.
+- Preferencias muestra la visibilidad y una vista previa del enlace público que se actualiza al editar su título y descripción.
+
+- Marketing permite crear y editar borradores locales de plantillas de WhatsApp con categoría solicitada y protección frente a ediciones simultáneas.
+
+- El catálogo de plantillas de WhatsApp permite buscar por nombre, filtrar por estado y categoría y ordenar alfabéticamente.
+
+- La consola de Marketing permite consultar y sincronizar las plantillas de WhatsApp de un emisor. Muestra el estado de revisión, la calidad disponible y la última actualización del catálogo.
+
+- Marketing incorpora una API de sincronización manual del catálogo de plantillas de WhatsApp por comercio y cuenta.
+
+- Agopify incorpora la lectura interna del catálogo de plantillas de WhatsApp con estados de revisión, categoría efectiva y calidad disponible.
+
+- Marketing permite a dueños y administradores borrar las referencias de evidencia de consentimiento de un destinatario y admite retención automática configurable. Las bajas conservan su efecto.
+
+- WhatsApp recupera bajas promocionales históricas cuando una reentrega firmada coincide con el mensaje original.
+
+- Activar Píxel y Analytics mantiene un solo acceso a la analítica de la tienda. Métricas usa el ícono de gráfica de línea.
+
+- Las acciones principales de la consola muestran íconos según su función con el estándar del sistema de diseño.
+
+- El acceso a Marketing se habilita automáticamente con un plan activo compatible.
+
+- Tu plan muestra un resumen de la suscripción. Cambiar plan abre la selección y la comparativa en una vista aparte.
+
+- Planes destaca el total a pagar y mantiene visible la columna de conceptos al desplazar la comparativa.
+
+- Las barras de desplazamiento verticales de la consola conservan un margen en ambos extremos del recorrido.
+
+- WhatsApp conserva las bajas promocionales verificadas cuando la captura de altas de Marketing está desactivada.
+
+- Marketing requiere un plan activo desde Crece para consultar emisores y administrar sus pausas de WhatsApp. La tabla de Planes muestra esta disponibilidad.
+
+- Planes usa el encabezado y el menú de acciones compartidos con Productos, el selector de período de la consola y una comparativa directa de precios, cuotas e integraciones.
+
+- Planes presenta la cotización a medida debajo de los planes de compra directa.
+
+- Marketing permite consultar y gestionar desde la consola las pausas del comercio y de los emisores de WhatsApp.
+
+- Marketing usa el marco de contenido y la sección compartida de la consola para su resumen de WhatsApp.
+
+- Agopify actualiza los precios y packs de chats para nuevas compras y ajusta las cuotas de los planes superiores para el piloto. Los planes activos aplican el catálogo vigente y los packs ya acreditados conservan sus saldos. Planes aclara los cargos de WhatsApp Business y dominio propio.
+
+- La consola permite comparar las funciones y los límites de cada plan, incluidas las integraciones y las cuotas de IA para la tienda.
+
+- Marketing permite registrar y auditar pausas por comercio y emisor de WhatsApp desde la API. Ambos controles comienzan en pausa y los envíos siguen desactivados.
+
+- El inicio de la consola reúne los pendientes en una sola lista y muestra los resultados de Ago cuando hay pedidos atribuidos.
+
+- Mensajes carga los 200 mensajes más recientes de una conversación y los muestra en orden cronológico.
+
+- Marketing registra la autorización y la baja explícitas de promociones por WhatsApp cuando se habilita la función. Los administradores pueden consultar el estado y registrar una baja desde la API.
+
+- El menú móvil del editor de Productos permite agregar otro producto aunque el actual aún no tenga enlace público.
+
+- Los administradores pueden consultar el estado de WhatsApp desde la nueva sección de Marketing cuando se habilita la vista. Los envíos de Marketing permanecen desactivados.
+
+- Los mensajes salientes de WhatsApp muestran entrega, lectura o fallo en el historial de la conversación cuando hay confirmación del proveedor.
+
+- El equipo puede programar un recordatorio de pago fuera de la ventana de 24 horas si el comprador autoriza el plazo y WhatsApp mantiene aprobada la plantilla de utilidad del negocio.
+
+- El perfil de Mensajes distingue la aceptación del recordatorio por WhatsApp de su entrega, lectura o fallo de entrega.
+
+- Los administradores pueden asignar, reasignar o liberar conversaciones de Mensajes. Cada miembro puede filtrar la bandeja por las conversaciones a su cargo.
+
+- En Mensajes se puede marcar o quitar «Sin atender» desde la bandeja sin abrir la conversación.
+
+- Mensajes puede mostrar la preferencia de otro canal cuando el comprador autoriza compartirla desde ambos hilos vinculados.
+
+- El detalle de cliente destaca la última compra y sus artículos, reúne las acciones de contacto y conserva el historial de pedidos y conversaciones.
+
+- El perfil de Mensajes muestra el fragmento y la fecha del mensaje que sustenta una preferencia cuando Ago puede identificar su origen en ese hilo.
+
+- Los administradores pueden corregir o retirar una preferencia del cliente desde Mensajes. Ago incorpora el cambio a la memoria de ese hilo.
+
+- «Limpiar filtros» usa el mismo tamaño de texto que las opciones del menú de filtros.
+
+- Las barras de desplazamiento de los menús y filtros de la consola dejan espacio en los extremos del panel.
+
+- El buscador de Clientes comparte el panel de vista de Productos para ordenar y configurar las columnas del directorio.
+
+- La cabecera de Clientes permite agregar fichas manuales, exportar la página actual y actualizar el listado.
+
+- La tabla de Clientes permite seleccionar registros de varias páginas, revisar la selección y exportarla a CSV desde el encabezado de acciones masivas.
+
+- La ficha de Clientes comparte el layout de Borradores y reúne el resumen de compras, el contacto y una cronología con enlaces a pedidos y conversaciones.
+
+- Clientes incorpora filtros de canal y orden por nombre, actividad o pedidos. El nombre del cliente abre su ficha.
+
+- Clientes comparte con Productos la tabla de ancho completo, las filas y la paginación de la consola.
+
+- Clientes reúne las conversaciones verificadas y los pedidos vinculados en fichas consultables desde Mensajes y Pedidos. El directorio permite buscar por contacto y filtrar por actividad de compra.
+
+- Mensajes muestra el seguimiento comercial en Oportunidad. El perfil del cliente reúne su actividad, identidad, pedidos y recordatorios de pago.
+
+- El selector de Descuentos muestra los cuatro beneficios en una cuadrícula de dos columnas en pantallas amplias y en una columna en móvil.
+
+- El perfil del cliente en Mensajes muestra la preferencia explícita vigente que Ago registró en esa conversación y su fecha.
+
+- En Productos, el acceso compacto para abrir un producto publicado en la tienda aparece al pasar el cursor por su fila o al navegar con el teclado. Usa el estado interactivo compartido de la consola y muestra el tooltip «Ver en la tienda online».
+- El estado vacío de Descuentos usa el mismo icono que la cabecera de la sección.
+
+- La consola usa claves y valores en inglés para los filtros y convierte los enlaces anteriores al abrirlos. Las etiquetas siguen en español.
+
+- Mensajes conserva la lista visible mientras actualiza los resultados al aplicar filtros.
+
+- Los estados vacíos de la consola comparten un icono superior compacto. Pedidos y Mensajes reutilizan el patrón del sistema de diseño.
+
+- Mensajes reutiliza el buscador, el panel y los filtros removibles de Productos para buscar y filtrar conversaciones.
+
+- Mensajes permite verificar y revocar vínculos de identidad entre conversaciones de WhatsApp e Instagram.
+
+- Inicio muestra los pedidos creados por Ago en chat, cuántos están pagados y su importe en la moneda del negocio.
+
+- Inicio muestra las conexiones comerciales que requieren atención y enlaza a Integraciones.
+
+- Inicio muestra cuántos productos o variantes tienen stock bajo y abre Inventario con el filtro aplicado.
+
+- Inicio muestra las oportunidades abiertas listas para comprar y enlaza a su filtro en Mensajes.
+
+- Inicio muestra conversaciones sin atender y con recordatorios programados, con acceso directo a la bandeja filtrada.
+
+- El panel de oportunidad muestra cuánto cambió la puntuación en los últimos siete días cuando existe historial comparable.
+
+- La bandeja de Mensajes permite filtrar conversaciones con un recordatorio de pago programado.
+
+- La bandeja de Mensajes muestra el próximo recordatorio de pago programado de cada conversación.
+
+- Mensajes permite cerrar la marca «Sin atender» desde el panel de oportunidad al terminar la atención.
+
+- Las oportunidades prioritarias en Mensajes pueden marcarse sin atender directamente desde su panel.
+
+- El perfil del cliente muestra cuándo respondió por última vez el equipo en esa conversación.
+
+- Los administradores pueden configurar las ponderaciones y la ventana de señales del negocio desde la oportunidad en Mensajes.
+
+- La oportunidad en Mensajes muestra el siguiente paso comercial registrado por Ago para continuar la atención.
+
+- El perfil del cliente explica por qué un recordatorio de pago se canceló, venció o requiere revisión.
+
+- Los administradores pueden corregir la puntuación de una oportunidad desde Mensajes y registrar el motivo del ajuste.
+
+- Mensajes muestra al equipo el motivo disponible cuando Ago deriva una oportunidad para atención humana.
+
+- Mensajes permite registrar la baja solicitada por el cliente de los recordatorios de pago y cancela los recordatorios pendientes.
+
+- Mensajes permite programar recordatorios de pago acordados por WhatsApp y cancelar los que siguen pendientes desde el perfil del cliente.
+
+- La API operativa de Ago mide la latencia del envío principal y distingue aceptación, confirmación incierta y canal no disponible en WhatsApp e Instagram.
+
 - La API operativa de Ago distingue la espera de las conversaciones listas para procesar de la latencia del agente e informa sus percentiles y número de muestras.
 
 - Mensajes permite combinar la etapa y el estado de la oportunidad con el canal, la búsqueda y los filtros de atención y ventas.

@@ -24,7 +24,7 @@ import { PlanLimitsService } from '../billing/plan-limits.service';
 import { derivedIsAvailable, listingPublished } from '../catalog/product-visibility';
 import { assertManager } from '../common/roles';
 import { AuthUserPayload } from '../common/types/auth-user';
-import { activeCustomDomain } from '../integrations/integration-state';
+import { activeCustomDomain, isIntegrationActive } from '../integrations/integration-state';
 import { reserveStock, withAllocations } from '../orders/stock';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -70,6 +70,16 @@ export class LiveService {
     private readonly limits: PlanLimitsService,
     private readonly storefront: StorefrontPublicService,
   ) {}
+
+  async activeSession(tenantId: string) {
+    if (!(await isIntegrationActive(this.prisma, tenantId, 'tiktok_live'))) return { id: null };
+    const session = await this.prisma.liveSession.findFirst({
+      where: { tenantId, status: 'ACTIVE' },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+    return { id: session?.id ?? null };
+  }
 
   async campaigns(tenantId: string) {
     await this.integration.requireActive(tenantId);

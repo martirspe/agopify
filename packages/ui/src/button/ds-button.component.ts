@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { DsIconComponent, type DsIconName } from "../icon/ds-icon.component";
 
 export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-icon" | "option";
 
 @Component({
   selector: "ds-button",
   standalone: true,
+  imports: [DsIconComponent],
   template: `
     <button
       class="ds-button"
@@ -21,6 +23,9 @@ export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "da
       [attr.aria-label]="label()"
       [attr.aria-pressed]="pressed()"
     >
+      @if (icon(); as name) {
+        <ds-icon [name]="name" [size]="0.9" />
+      }
       <ng-content />
     </button>
   `,
@@ -30,6 +35,7 @@ export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "da
 })
 export class DsButtonComponent {
   readonly variant = input<DsButtonVariant>("primary");
+  readonly icon = input<DsIconName | null>(null);
   readonly disabled = input(false);
   /** Stretches the button to the width of its container. */
   readonly block = input(false);

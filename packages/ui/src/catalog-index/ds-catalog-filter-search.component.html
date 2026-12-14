@@ -1,0 +1,21 @@
+<div dsCatalogIndexSearch class="products-filter-search">
+  @if (chips().length) {
+    <ds-catalog-filter-chips [chips]="chips()" [panelExpanded]="groupsExpanded()"
+      (remove)="removeFilter.emit($event)" (add)="addFilter.emit()" />
+  }
+  <div class="console-catalog-filter-field" (keydown)="filterKeydown.emit($event)">
+    <label [attr.for]="queryId()" class="tw:sr-only">{{ searchLabel() }}</label>
+    <input #search dsCatalogIndexQuery [id]="queryId()" [attr.aria-label]="searchLabel()" placeholder="Buscar y filtrar"
+      [attr.aria-expanded]="expanded()" [attr.aria-controls]="panelId()"
+      [attr.aria-haspopup]="multiple() ? 'dialog' : 'listbox'" [value]="query()"
+      (focus)="queryFocus.emit()" (click)="queryClick.emit()" (input)="queryChange.emit(search.value)" />
+    @if (query()) {
+      <button type="button" class="products-filter-icon tw:console-icon-button" aria-label="Borrar búsqueda"
+        (click)="clearQuery.emit()"><ds-icon name="x" [size]="0.85" /></button>
+    }
+    @if (expanded()) {
+      <ds-catalog-filter-panel [id]="panelId()" [label]="panelLabel()" [options]="options()"
+        [multiple]="multiple()" [clearable]="clearable()" (choose)="chooseFilter.emit($event)" (clear)="clearFilters.emit()" />
+    }
+  </div>
+</div>

@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { randomBytes } from 'node:crypto';
 import { buildAgentContext } from '../src/agent-runtime/conversation-context';
 import { SalesAgentRuntimeService } from '../src/agent-runtime/sales-agent-runtime.service';
+import { initialSalesState } from '../src/agent-runtime/sales-state';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ShippingService } from '../src/shipping/shipping.service';
@@ -35,7 +36,10 @@ describe('Shipping without the store (e2e)', () => {
         planTrial: false,
         planExpiresAt: new Date(Date.now() + 30 * 86_400_000),
         salesAgents: { create: { name: 'Sofía', companyName: 'Casa Prueba' } },
-        products: { create: { handle: `zentro-${run}`, name: 'Zentro', basePriceCents: 12000 } },
+        products: { create: {
+          handle: `zentro-${run}`, name: 'Zentro', basePriceCents: 12000, status: 'ACTIVE',
+          channelListings: { create: { channel: 'WHATSAPP', isPublished: true } },
+        } },
       },
     });
     tenantId = tenant.id;
@@ -67,21 +71,38 @@ describe('Shipping without the store (e2e)', () => {
   });
 
   it('asks for the district, then quotes shipping into the order and its payment link', async () => {
-    const buy = 'Quiero comprar el Zentro';
-    const first = await runtime.generateReply({ tenantId, inboundText: buy, mode: 'production', allowAi: false });
+    const buy = 'Quiero comprar 1 unidad de Zentro';
+    const first = await runtime.generateReply({
+      tenantId, inboundText: buy, mode: 'production', allowAi: false, salesState: initialSalesState(),
+    });
     expect(first.checkoutUrl).toBeUndefined();
     expect(first.orderId).toBeUndefined();
-    expect(first.replyText).toContain('distrito');
-    expect(first.replyText).toContain('Av. Larco 123, Miraflores');
+    expect(first.replyText).toContain('Zentro');
+
+    const confirmed = await runtime.generateReply({
+      tenantId,
+      inboundText: 'Lo quiero, pásame el link',
+      history: buildAgentContext([
+        { authorType: 'BUYER', body: buy },
+        { authorType: 'SALES_AGENT', body: first.replyText, metadata: { tools: first.tools } },
+      ]).history,
+      salesState: first.salesState,
+      mode: 'production',
+      allowAi: false,
+    });
+    expect(confirmed.orderId).toBeUndefined();
+    expect(confirmed.replyText).toContain('distrito');
+    expect(confirmed.replyText).toContain('Av. Larco 123, Miraflores');
 
     const { history } = buildAgentContext([
-      { authorType: 'BUYER', body: buy },
-      { authorType: 'SALES_AGENT', body: first.replyText, metadata: { tools: first.tools } },
+      { authorType: 'BUYER', body: 'Lo quiero, pásame el link' },
+      { authorType: 'SALES_AGENT', body: confirmed.replyText, metadata: { tools: confirmed.tools } },
     ]);
     const second = await runtime.generateReply({
       tenantId,
       inboundText: 'San Juan de Lurigancho',
       history,
+      salesState: confirmed.salesState,
       mode: 'production',
       allowAi: false,
     });

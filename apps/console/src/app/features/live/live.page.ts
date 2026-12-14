@@ -8,14 +8,15 @@ import {
 } from '@angular/core';
 import { CurrencyPipe, DatePipe, PercentPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Subscription, firstValueFrom } from 'rxjs';
 import {
   DsQuantityComponent, DsNotifyDirective,
   DsButtonComponent,
   DsConfirmService,
   DsEmptyStateComponent,
   DsIconComponent,
+  DsLinkComponent,
   DsPageHeaderComponent,
   DsSelectComponent,
 } from '@agopify/ui';
@@ -86,6 +87,7 @@ export function parseLiveUpdate(block: string): InboxStreamEvent | null {
     DsButtonComponent,
     DsEmptyStateComponent,
     DsIconComponent,
+    DsLinkComponent,
     DsPageHeaderComponent,
     DsSelectComponent,
     IntegrationGateComponent,
@@ -96,6 +98,7 @@ export function parseLiveUpdate(block: string): InboxStreamEvent | null {
 })
 export class LivePage {
   private readonly api = inject(LiveApiService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly catalog = inject(CatalogApiService);
   private readonly agentsApi = inject(AgentsApiService);
   private readonly fb = inject(FormBuilder);
@@ -116,6 +119,7 @@ export class LivePage {
   readonly editingId = signal<string | null>(null);
   readonly showCampaign = signal(false);
   readonly active = computed(() => this.integrations.isActive('tiktok_live'));
+  readonly openActiveSession = inject(ActivatedRoute).snapshot.data['openActiveSession'] === true;
   readonly current = computed(
     () => this.panel()?.products.find((p) => p.id === this.panel()?.currentOfferId) ?? null,
   );
@@ -164,7 +168,7 @@ export class LivePage {
     quantity: [1, [Validators.required, Validators.min(1), Validators.max(20)]],
   });
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.subscription?.unsubscribe());
+    this.destroyRef.onDestroy(() => this.subscription?.unsubscribe());
     void this.load();
   }
   private offerForm() {
@@ -262,6 +266,10 @@ export class LivePage {
         ),
       );
       this.agents.set(agents.filter((a) => a.isActive));
+      if (this.openActiveSession && !this.panel() && !this.destroyRef.destroyed) {
+        const session = await firstValueFrom(this.api.activeSession());
+        if (session.id && !this.destroyRef.destroyed) await this.openPanel(session.id);
+      }
     } catch (error) {
       this.error.set(messageFrom(error, 'No pudimos cargar TikTok LIVE. Inténtalo de nuevo.'));
     } finally {
@@ -358,7 +366,9 @@ export class LivePage {
   async openPanel(id: string): Promise<void> {
     this.subscription?.unsubscribe();
     this.checkoutUrl.set(null);
-    this.panel.set(await this.api.panel(id));
+    const panel = await this.api.panel(id);
+    if (this.destroyRef.destroyed) return;
+    this.panel.set(panel);
     this.subscription = this.stream
       .events(`live/sessions/${id}/stream`, parseLiveUpdate)
       .subscribe(() => void this.refreshPanel());

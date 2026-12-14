@@ -16,7 +16,7 @@ const overview: BillingOverview = {
   plans: [plan], chatPacks: [{ chats: 100, priceCents: 1000, aiReplies: 1000 }], chatPacksAvailable: true, includedInAllPlans: ['Catálogo'], notes: ['Sin renovación automática'], checkoutEnabled: true, checkoutSimulated: false, checkoutHint: 'Paga tu suscripción.',
 };
 const checkout: PlanCheckout = { paymentId: 'test-payment', title: 'Plan de prueba', amountCents: 10000, currency: 'PEN', simulated: false, publicKey: null, payerEmail: 'payer@example.test', estimatedPeriodEnd: '2027-01-03T03:00:00Z' };
-async function setup(data = overview, isManager = true) {
+async function setup(data = overview, isManager = true, view?: string) {
   const api = {
     getPlans: vi.fn<() => Promise<BillingOverview>>().mockResolvedValue(data),
     createCheckout: vi.fn<(purchase: PlanPurchase) => Promise<PlanCheckout>>().mockResolvedValue(checkout),
@@ -24,12 +24,34 @@ async function setup(data = overview, isManager = true) {
     paymentStatus: vi.fn<(id: string) => Promise<PlanPaymentResult>>(),
   };
   TestBed.configureTestingModule({ imports: [PlansPage], providers: [provideRouter([]), { provide: BillingApiService, useValue: api }, { provide: AuthApiService, useValue: { isManager: () => isManager } }] });
-  const fixture = TestBed.createComponent(PlansPage); fixture.detectChanges(); await fixture.whenStable();
+  const fixture = TestBed.createComponent(PlansPage); fixture.componentRef.setInput('view', view); fixture.detectChanges(); await fixture.whenStable();
   await vi.waitFor(() => expect(fixture.componentInstance.loading()).toBe(false)); fixture.detectChanges();
   return { page: fixture.componentInstance, fixture, api };
 }
 
 describe('Plan comparison and checkout recovery', () => {
+  it('compares catalog limits and included integrations even when the subscription is expired', async () => {
+    const lead: PlanDefinition = { ...plan, id: 'LEAD', name: 'Lidera', couponQuota: null, integrations: ['store'] };
+    const custom: PlanDefinition = { ...lead, id: 'ENTERPRISE', name: 'A medida', priceCents: null, prepay: [] };
+    const { fixture, api } = await setup({ ...overview, planStatus: 'EXPIRED', plans: [plan, lead, custom] }, false, 'change');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.plan-grid')?.textContent).not.toContain(custom.name);
+    expect(root.querySelector('[aria-labelledby="custom-plan-title"] a')?.getAttribute('href')).toBe('/help');
+    const comparison = root.querySelector('[aria-labelledby="plan-comparison-title"]')!;
+    expect(comparison.querySelector('table')).not.toBeNull();
+    expect(Array.from(comparison.querySelectorAll('thead th'), cell =>
+      cell.querySelector('span')?.textContent?.trim() ?? cell.textContent?.trim()))
+      .toEqual(['Función o límite', plan.name, 'Lidera', 'A medida']);
+    const cellsFor = (label: string) => {
+      const row = Array.from(comparison.querySelectorAll('tbody tr')).find(item => item.querySelector('th')?.textContent?.trim() === label);
+      return Array.from(row?.querySelectorAll('td') ?? [], cell => cell.textContent?.trim());
+    };
+    expect(cellsFor('3 meses')).toEqual([fixture.componentInstance.money(27000), fixture.componentInstance.money(27000), 'Según cotización']);
+    expect(cellsFor('Cupones activos en la tienda')).toEqual(['No incluido', 'Sin límite fijo', 'Según cotización']);
+    expect(cellsFor('Tienda web')).toEqual(['No incluido', 'Incluido', 'Incluido']);
+    expect(api.createCheckout).not.toHaveBeenCalled();
+  });
+
   it('keeps plan details accessible behind one contextual help action', async () => {
     const { fixture, page } = await setup();
     expect(fixture.nativeElement.textContent).not.toContain('Sin renovación automática');
@@ -48,10 +70,16 @@ describe('Plan comparison and checkout recovery', () => {
     Reflect.deleteProperty(data.currentPlan, 'prepay');
     const { page, fixture } = await setup(data);
     expect(fixture.nativeElement.textContent).toContain('Información del plan');
+    expect(fixture.nativeElement.querySelector('.plan-grid')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/plans?view=change"]')?.textContent).toContain('Cambiar plan');
     expect(page.priceFor(data.currentPlan)?.totalCents).toBe(10000);
   });
   it('shows the total and monthly equivalent for the selected period', async () => {
-    const { page, fixture } = await setup(); page.setMonths(3); fixture.detectChanges();
+    const { page, fixture } = await setup(overview, true, 'change');
+    const period = fixture.nativeElement.querySelector('#plan-payment-period') as HTMLSelectElement;
+    period.value = '3';
+    period.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
     expect(page.priceFor(plan)?.totalCents).toBe(27000); expect(fixture.nativeElement.textContent).toContain('Total a pagar:'); expect(fixture.nativeElement.textContent).toContain('/mes equivalente');
     page.setMonths(99); expect(page.months()).toBe(3); expect(page.canSelect({ ...plan, prepay: [] }, overview)).toBe(false);
   });
@@ -90,9 +118,9 @@ describe('subscription reactivation', () => {
   const alternative: PlanDefinition = { ...plan, name: 'Inicia', id: 'START' };
 
   it('places the last plan first and starts checkout for the selected period', async () => {
-    const { fixture, page, api } = await setup({ ...expired, plans: [alternative, plan] });
+    const { fixture, page, api } = await setup({ ...expired, plans: [alternative, plan] }, true, 'change');
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('h1')?.textContent).toContain('Reactiva tu suscripción');
+    expect(element.querySelector('h1')?.textContent).toContain('Seleccionar plan');
     expect(element.querySelector('.plan-card h3')?.textContent).toContain(plan.name);
     expect(element.querySelector('.plan-card button')?.textContent).toContain('Renovar');
     expect(element.textContent).not.toContain('Chats extra');
@@ -102,7 +130,7 @@ describe('subscription reactivation', () => {
   });
 
   it('labels an expired trial as activation while keeping the purchase disabled for agents', async () => {
-    const { fixture, page, api } = await setup({ ...expired, planTrial: true }, false);
+    const { fixture, page, api } = await setup({ ...expired, planTrial: true }, false, 'change');
     const button = fixture.nativeElement.querySelector('.plan-card button') as HTMLButtonElement;
     expect(button.textContent).toContain('Activar');
     expect(button.disabled).toBe(true);

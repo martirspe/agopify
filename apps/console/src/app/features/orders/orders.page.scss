@@ -20,32 +20,6 @@
   }
 }
 
-.order-workspace {
-  box-sizing: border-box;
-  inline-size: 100%;
-  max-inline-size: 72rem;
-  min-inline-size: 0;
-  margin-inline: auto;
-  padding-inline: var(--ds-space-4);
-
-  @media (width >= 40rem) {
-    padding-inline: var(--ds-space-8);
-  }
-}
-
-.order-workspace__columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  min-inline-size: 0;
-  gap: var(--ds-space-4);
-
-  @media (width >= 64rem) {
-    grid-template-columns: minmax(0, 1fr) minmax(14rem, 17.5rem);
-    gap: var(--ds-space-6);
-  }
-}
-
 .order-detail {
   container-type: inline-size;
 }

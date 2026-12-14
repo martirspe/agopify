@@ -17,7 +17,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import { STORE_SECTIONS } from '../../layout/console-context';
+import { STORE_NAV_ITEMS, STORE_SECTIONS } from '../../layout/console-context';
 import type { StoreTemplate } from '@agopify/contracts';
 import {
   DsQuantityComponent, DsNotifyDirective,
@@ -40,6 +40,7 @@ import {
   UpdateStorePayload,
 } from '../../core/api/store-api.service';
 import { IntegrationsStateService } from '../../core/integrations/integrations-state.service';
+import { resizeImage, type ResizedImage } from '../../core/media/resize-image';
 import { IntegrationGateComponent } from '../integrations/integration-gate.component';
 
 /** Mirrors `CHOOSABLE_SLUG` in `apps/api/src/storefront/storefront-host.ts`. */
@@ -77,6 +78,7 @@ export class StorePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly section = toSignal(this.route.queryParamMap.pipe(map(params => STORE_SECTIONS.find(item => item.section === params.get('seccion'))?.section ?? 'temas')), { initialValue: 'temas' });
+  readonly relatedSettings = STORE_NAV_ITEMS.filter(item => item.section !== 'temas' && item.section !== 'preferencias');
   readonly sectionTitle = computed(() =>
     this.section() === 'temas' ? 'Tienda web' : STORE_SECTIONS.find(item => item.section === this.section())!.label,
   );
@@ -153,6 +155,14 @@ export class StorePage {
     industry: ['general' as StoreIndustry],
     template: ['classic' as StoreTemplate],
   });
+  private readonly pendingSeoImage = signal<ResizedImage | null | undefined>(undefined);
+  readonly preparingSeoImage = signal(false);
+  readonly seoImageError = signal<string | null>(null);
+  readonly seoImagePreview = computed(() => {
+    const image = this.pendingSeoImage();
+    if (image === undefined) return this.view()?.storefront.seoImageUrl ?? null;
+    return image ? `data:${image.contentType};base64,${image.data}` : null;
+  });
 
   readonly industries = INDUSTRY_OPTIONS;
   private readonly industry = signal<StoreIndustry>('general');
@@ -166,7 +176,34 @@ export class StorePage {
   );
   private readonly formEvents = toSignal(this.form.events, { initialValue: null });
   readonly hasChanges = computed(() => { this.formEvents(); return this.form.dirty; });
-  readonly mutationBusy = computed(() => this.saving() || this.savingSubdomain() || this.busyAction() !== null);
+  readonly mutationBusy = computed(() => this.saving() || this.savingSubdomain() || this.preparingSeoImage() || this.busyAction() !== null);
+
+  async chooseSeoImage(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.mutationBusy()) return;
+    this.seoImageError.set(null);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000) {
+      this.seoImageError.set('Elige una imagen JPG, PNG o WebP de hasta 10 MB.');
+      return;
+    }
+    this.preparingSeoImage.set(true);
+    try {
+      this.pendingSeoImage.set(await resizeImage(file));
+      this.form.markAsDirty();
+    } catch {
+      this.seoImageError.set('No pudimos preparar la imagen. Prueba con otro archivo.');
+    } finally {
+      this.preparingSeoImage.set(false);
+    }
+  }
+
+  removeSeoImage(): void {
+    if (this.mutationBusy()) return;
+    this.pendingSeoImage.set(null);
+    this.seoImageError.set(null);
+    this.form.markAsDirty();
+  }
 
   fieldError(field: keyof StorePage['form']['controls']): string | null {
     const control = this.form.controls[field];
@@ -248,6 +285,7 @@ export class StorePage {
       contactEmail: values.contactEmail.trim() || null,
       seoTitle: values.seoTitle.trim() || null,
       seoDescription: values.seoDescription.trim() || null,
+      seoImage: this.pendingSeoImage(),
       sellerType: values.sellerType,
       legalName: values.legalName.trim() || null,
       ruc: values.ruc.trim() || null,
@@ -420,6 +458,8 @@ export class StorePage {
   private apply(view: StoreSettingsView): void {
     const store = view.storefront;
     this.view.set(view);
+    this.pendingSeoImage.set(undefined);
+    this.seoImageError.set(null);
     this.industry.set(store.industry);
     this.sellerType.set(store.sellerType);
     this.form.reset({

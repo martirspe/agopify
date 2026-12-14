@@ -5,6 +5,27 @@ import { createHmac } from 'node:crypto';
 import type { MetaTemplate } from '../conversations/message-templates';
 import { AudioHttpError, retryAudioRequest } from '../common/audio-request-retry';
 
+type TemplateConnection = {
+  wabaId: string;
+  accessToken: string;
+  appSecretEnc?: string;
+};
+
+export type MetaTemplateCatalogEntry = MetaTemplate & {
+  quality_score?: { score?: string };
+  rejected_reason?: string;
+  last_updated_time?: string;
+};
+
+type TemplateListResult<T> =
+  | { ok: true; templates: T[]; error?: never }
+  | { ok: false; error: string; templates?: never };
+
+const TEMPLATE_FIELDS =
+  'id,name,language,category,status,components,parameter_format';
+const INCOMPLETE_TEMPLATE_CATALOG =
+  'No pudimos completar la consulta de plantillas. Inténtalo de nuevo.';
+
 function metaSendError(code: number | undefined, status: number): string {
   const reasons: Record<number, string> = {
     190: 'La autorización de Meta venció. Vuelve a conectar WhatsApp.',
@@ -283,37 +304,128 @@ export class MetaWhatsAppClient {
     }
   }
 
-  async listMessageTemplates(params: {
-    wabaId: string; accessToken: string; appSecretEnc?: string;
-  }): Promise<{ ok: boolean; templates?: MetaTemplate[]; error?: string }> {
-    if (isPlaceholderToken(params.accessToken)) return { ok: false, error: 'Conecta una cuenta de WhatsApp válida para consultar sus plantillas aprobadas.' };
-    const templates: MetaTemplate[] = [];
+  listMessageTemplates(
+    params: TemplateConnection,
+  ): Promise<TemplateListResult<MetaTemplate>> {
+    return this.readMessageTemplates(params, 'approved');
+  }
+
+  /** Management catalog for the WABA. This operation only reads Graph API data. */
+  listMessageTemplateCatalog(
+    params: TemplateConnection,
+  ): Promise<TemplateListResult<MetaTemplateCatalogEntry>> {
+    return this.readMessageTemplates(params, 'catalog');
+  }
+
+  private async readMessageTemplates(
+    params: TemplateConnection,
+    scope: 'approved' | 'catalog',
+  ): Promise<TemplateListResult<MetaTemplateCatalogEntry>> {
+    const catalog = scope === 'catalog';
+    if (
+      !/^\d+$/.test(params.wabaId) ||
+      isPlaceholderToken(params.accessToken)
+    ) {
+      return {
+        ok: false,
+        error:
+          'Conecta una cuenta de WhatsApp válida para consultar sus plantillas.',
+      };
+    }
+    const templates: MetaTemplateCatalogEntry[] = [];
+    const catalogDeadline = catalog ? AbortSignal.timeout(60_000) : undefined;
     let after: string | undefined;
     const cursors = new Set<string>();
     try {
       do {
-        const url = new URL(this.authenticatedUrl(`${params.wabaId}/message_templates`, params));
-        url.searchParams.set('fields', 'id,name,language,category,status,components,parameter_format');
+        const url = new URL(
+          this.authenticatedUrl(`${params.wabaId}/message_templates`, params),
+        );
+        url.searchParams.set(
+          'fields',
+          catalog
+            ? `${TEMPLATE_FIELDS},quality_score,rejected_reason,last_updated_time`
+            : TEMPLATE_FIELDS,
+        );
         url.searchParams.set('limit', '100');
         if (after) url.searchParams.set('after', after);
+        const requestDeadline = AbortSignal.timeout(15_000);
         const response = await fetch(url, {
-          headers: { Authorization: `Bearer ${this.token(params.accessToken)}` },
-          signal: AbortSignal.timeout(15_000),
+          headers: {
+            Authorization: `Bearer ${this.token(params.accessToken)}`,
+          },
+          redirect: 'error',
+          signal: catalogDeadline
+            ? AbortSignal.any([catalogDeadline, requestDeadline])
+            : requestDeadline,
         });
-        const payload = await response.json() as {
-          data?: MetaTemplate[]; error?: { code?: number };
+        const payload = (await response.json()) as {
+          data?: MetaTemplateCatalogEntry[];
+          error?: { code?: number };
           paging?: { next?: string; cursors?: { after?: string } };
         };
-        if (!response.ok || !Array.isArray(payload.data)) return { ok: false, error: metaSendError(payload.error?.code, response.status) };
-        templates.push(...payload.data.filter(item => item.status === 'APPROVED'));
+        if (!response.ok) {
+          return {
+            ok: false,
+            error: metaSendError(payload.error?.code, response.status),
+          };
+        }
+        if (!Array.isArray(payload.data)) {
+          return { ok: false, error: INCOMPLETE_TEMPLATE_CATALOG };
+        }
+        if (
+          catalog &&
+          payload.data.some(
+            (item) =>
+              !item ||
+              [
+                item.id,
+                item.name,
+                item.language,
+                item.category,
+                item.status,
+              ].some((value) => typeof value !== 'string' || !value.trim()) ||
+              (item.components !== undefined &&
+                !Array.isArray(item.components)),
+          )
+        ) {
+          return { ok: false, error: INCOMPLETE_TEMPLATE_CATALOG };
+        }
+        templates.push(
+          ...(catalog
+            ? payload.data
+            : payload.data.filter((item) => item.status === 'APPROVED')),
+        );
         // Rebuild URLs ourselves; never follow a vendor-supplied URL with credentials.
-        after = payload.paging?.next ? payload.paging.cursors?.after : undefined;
-        if (after && cursors.has(after)) return { ok: false, error: 'No pudimos completar la consulta de plantillas. Inténtalo de nuevo.' };
+        after = payload.paging?.next
+          ? payload.paging.cursors?.after
+          : undefined;
+        if (
+          (catalog &&
+            payload.paging?.next &&
+            (typeof after !== 'string' || !after.trim())) ||
+          (after && cursors.has(after))
+        ) {
+          return { ok: false, error: INCOMPLETE_TEMPLATE_CATALOG };
+        }
         if (after) cursors.add(after);
       } while (after);
-      return { ok: true, templates };
+      return {
+        ok: true,
+        templates: catalog
+          ? [
+              ...new Map(
+                templates.map((template) => [template.id, template]),
+              ).values(),
+            ]
+          : templates,
+      };
     } catch {
-      return { ok: false, error: 'No pudimos consultar las plantillas de WhatsApp. Inténtalo de nuevo.' };
+      return {
+        ok: false,
+        error:
+          'No pudimos consultar las plantillas de WhatsApp. Inténtalo de nuevo.',
+      };
     }
   }
 

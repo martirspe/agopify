@@ -34,14 +34,14 @@
       </div>
     </div>
   } @else if (loadFailed()) {
-    <ds-empty-state title="No pudimos cargar tus cobros" body="Revisa tu conexión e inténtalo de nuevo."><ds-button variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
+    <ds-empty-state title="No pudimos cargar tus cobros" body="Revisa tu conexión e inténtalo de nuevo."><ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button></ds-empty-state>
   } @else if (view(); as v) {
     @for (section of ((v.checkoutEnabled || configureMercadoPago()) ? ['automatic', 'manual'] : ['manual']); track section) {
       @if (section === 'manual') {
         <app-manual-payment-settings [canManage]="canManage()" />
       } @else {
         <ds-form-section title="Mercado Pago" icon="wallet" description="Actívalo para cobrar en tu tienda con confirmación automática.">
-          <a dsLink variant="secondary" dsSectionActions routerLink="/integrations" [queryParams]="{ category: 'Payments' }">Ir a Integraciones</a>
+          <a icon="plug" dsLink variant="secondary" dsSectionActions routerLink="/integrations" [queryParams]="{ category: 'Payments' }">Ir a Integraciones</a>
           <dl class="tw:m-0 tw:grid tw:gap-4 tw:text-body tw:sm:grid-cols-3">
             <div><dt class="tw:text-caption tw:text-muted">Cuenta</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ v.connected ? 'Conectada' : 'Sin conectar' }}</dd></div>
             <div><dt class="tw:text-caption tw:text-muted">Entorno guardado</dt><dd class="tw:m-0 tw:mt-1 tw:font-semibold">{{ v.connected ? (v.liveMode ? 'Producción' : 'Pruebas') : 'Sin configurar' }}</dd></div>

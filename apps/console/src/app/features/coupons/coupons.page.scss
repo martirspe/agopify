@@ -1,14 +1,5 @@
 
 
-.discount-picker__header,
-.discount-picker__footer {
-  display: flex;
-  gap: var(--ds-space-4);
-  align-items: center;
-  justify-content: space-between;
-}
-
-.discount-picker p,
 .help-copy,
 .discount-row__meta,
 .field small {
@@ -17,24 +8,34 @@
 }
 
 .discount-picker {
-  width: min(100% - 2rem, 40rem);
-  max-height: min(35rem, calc(100dvh - 2rem));
+  inline-size: min(calc(100% - 2 * var(--ds-dialog-padding)), 40rem);
+  max-block-size: calc(100dvh - 2 * var(--ds-dialog-padding));
   padding: 0;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
-  border: 0;
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-color-surface);
-  box-shadow: var(--ds-shadow-lg);
 }
 
-.discount-picker__header { padding: var(--ds-space-5) var(--ds-space-6) var(--ds-space-4); }
-.discount-picker h2 { margin: 0; font-size: var(--ds-type-lg); }
-.discount-picker__footer { justify-content: flex-end; padding: var(--ds-space-3) var(--ds-space-5); border-top: 1px solid var(--ds-color-border); }
+.discount-picker[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
 
-.icon-button,
+.discount-picker__header {
+  padding: var(--ds-dialog-padding) var(--ds-dialog-padding) var(--ds-space-2);
+}
+
+.discount-picker__list {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-dialog-padding) var(--ds-dialog-padding);
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (width >= 40rem) {
+  .discount-picker__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .inline-link {
   display: inline-flex;
   gap: var(--ds-space-2);
@@ -46,17 +47,6 @@
   font-weight: var(--ds-console-weight-semibold);
   cursor: pointer;
 }
-
-.icon-button {
-  width: var(--ds-touch-target);
-  min-width: var(--ds-touch-target);
-  min-height: var(--ds-touch-target);
-  justify-content: center;
-  border: 1px solid var(--ds-color-border);
-  border-radius: 999px;
-}
-
-.discount-picker__list { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-5); min-height: 0; overflow-y: auto; border-top: 1px solid var(--ds-color-border); }
 
 .discount-list {
   border: 1px solid var(--ds-color-border);

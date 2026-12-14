@@ -14,6 +14,8 @@ export type ChannelDto = {
   metadata: { phoneNumberId?: string; hasAccessToken?: boolean; wabaId?: string; onboarding?: 'MANUAL' | 'EMBEDDED_SIGNUP' | 'LEGACY' } | null;
 };
 
+export type ConversationAssignee = { id: string; name: string | null };
+
 export type ConversationListItem = {
   id: string;
   contactName: string | null;
@@ -22,6 +24,7 @@ export type ConversationListItem = {
   agentEnabled: boolean;
   markedAsSale: boolean;
   markedUnattended: boolean;
+  assignee?: ConversationAssignee | null;
   updatedAt: string;
   channel: {
     id: string;
@@ -30,6 +33,7 @@ export type ConversationListItem = {
     displayName: string | null;
   };
   messages: Array<{ body: string; createdAt: string; authorType: string }>;
+  paymentReminders?: Array<{ id: string; scheduledAt: string }>;
 };
 
 export type AgentToolTrace = {
@@ -70,6 +74,7 @@ export type ConversationDetail = ConversationListItem & {
     createdAt: string;
     direction: string;
     authorType: string;
+    delivery?: 'FAILED' | 'DELIVERED' | 'READ';
     metadata?: MessageMetadata | null;
   }>;
   messagingWindow: {
@@ -91,20 +96,45 @@ export type ConversationDetail = ConversationListItem & {
 
 export interface ConversationScoring {
   currentScore: number;
+  sevenDayScoreChange?: number | null;
   currentTemperature: string;
   score: number;
   asOf: string;
   windowDays: number;
   protectCheckout: boolean;
+  handoffReason?: string | null;
+  nextBestAction?: string | null;
   dimensions: Record<'stage' | 'opportunityStatus' | 'customerLifecycle' | 'sentiment' | 'priority' | 'assignment', string>;
   events: { id: string; signal: string; reason: string | null; points: number; currentPoints: number; createdAt: string; previousScore?: number; score?: number }[];
 }
 
 export interface ConversationCustomerProfile {
   lastInboundAt: string | null;
+  lastOperatorAt?: string | null;
+  linkedPreference?: { value: string; statedAt: string; channel: 'WHATSAPP' | 'INSTAGRAM' };
+  explicitPreference?: {
+    value: string;
+    statedAt: string;
+    evidence?: { excerpt: string; receivedAt: string };
+  } | null;
   paymentRemindersOptedOutAt: string | null;
   orders: { id: string; code: string; status: string; totalCents: number; currency: string; createdAt: string }[];
-  paymentReminders: { id: string; scheduledAt: string; status: string }[];
+  paymentReminders: {
+    id: string; scheduledAt: string; status: string; reason?: string | null;
+    delivery?: 'FAILED' | 'DELIVERED' | 'READ';
+  }[];
+  paymentReminderScheduling?: { consentMessageId: string; closesAt: string; templateAfter?: string } | null;
+}
+
+export interface CustomerIdentityLink {
+  id: string;
+  sharePreferences?: boolean;
+  whatsappId: string;
+  instagramId: string;
+  expiresAt: string;
+  whatsappConfirmedAt: string | null;
+  instagramConfirmedAt: string | null;
+  revokedAt: string | null;
 }
 
 export type ChannelDiagnostics = {
@@ -199,18 +229,36 @@ export class MessagingApiService {
     );
   }
 
+  assignmentMembers() {
+    return firstValueFrom(this.http.get<ConversationAssignee[]>(
+      `${environment.apiBaseUrl}/conversations/assignment/members`,
+    ));
+  }
+
+  assignConversation(id: string, assigneeId: string | null) {
+    return firstValueFrom(this.http.patch<{ updated: boolean }>(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/assignment`, { assigneeId },
+    ));
+  }
+
   listConversations(filters?: {
     q?: string;
     unattended?: boolean;
+    assignedToMe?: boolean;
     salesOnly?: boolean;
+    scheduledReminder?: boolean;
+    readyToBuy?: boolean;
     channelType?: string;
     stage?: string;
     opportunityStatus?: string;
   }) {
     let params = new HttpParams();
     if (filters?.q) params = params.set('q', filters.q);
+    if (filters?.assignedToMe) params = params.set('assignedToMe', 'true');
     if (filters?.unattended) params = params.set('unattended', 'true');
     if (filters?.salesOnly) params = params.set('salesOnly', 'true');
+    if (filters?.scheduledReminder) params = params.set('scheduledReminder', 'true');
+    if (filters?.readyToBuy) params = params.set('readyToBuy', 'true');
     if (filters?.channelType)
       params = params.set('channelType', filters.channelType);
     if (filters?.stage) params = params.set('stage', filters.stage);
@@ -237,9 +285,73 @@ export class MessagingApiService {
     ));
   }
 
+  changeCustomerPreference(id: string, statedAt: string, value: string | null) {
+    return firstValueFrom(this.http.patch<{ updated: boolean }>(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/customer-profile/preference`,
+      { statedAt, value },
+    ));
+  }
+
+  identityLinks(id: string) {
+    return firstValueFrom(this.http.get<CustomerIdentityLink[]>(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/identity-links`,
+    ));
+  }
+
+  beginIdentityLink(id: string, peerConversationId: string, sharePreferences: boolean) {
+    return firstValueFrom(this.http.post<CustomerIdentityLink & { command: string }>(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/identity-links`, { peerConversationId, sharePreferences },
+    ));
+  }
+
+  revokeIdentityLink(id: string, linkId: string) {
+    return firstValueFrom(this.http.post(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/identity-links/${encodeURIComponent(linkId)}/revoke`, {},
+    ));
+  }
+
   getScoring(id: string) {
     return firstValueFrom(this.http.get<ConversationScoring | null>(
       `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/scoring`,
+    ));
+  }
+
+  correctScoring(id: string, payload: { correctionId: string; points: number; reason: string }) {
+    return firstValueFrom(this.http.post(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/scoring/corrections`, payload,
+    ));
+  }
+
+  getScoringPolicy() {
+    return firstValueFrom(this.http.get<{ weights: Record<string, number>; windowDays: number; version: number }>(
+      `${environment.apiBaseUrl}/conversations/scoring/policy`,
+    ));
+  }
+
+  updateScoringPolicy(payload: Record<string, number>) {
+    return firstValueFrom(this.http.patch(
+      `${environment.apiBaseUrl}/conversations/scoring/policy`, payload,
+    ));
+  }
+
+  schedulePaymentReminder(id: string, consentMessageId: string, scheduledAt: string) {
+    return firstValueFrom(this.http.post(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/payment-reminders`,
+      { consentMessageId, scheduledAt },
+    ));
+  }
+
+  cancelPaymentReminder(id: string, reminderId: string) {
+    return firstValueFrom(this.http.post<{ status: string }>(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/payment-reminders/${encodeURIComponent(reminderId)}/cancel`,
+      {},
+    ));
+  }
+
+  optOutPaymentReminders(id: string) {
+    return firstValueFrom(this.http.post<{ optedOut: boolean }>(
+      `${environment.apiBaseUrl}/conversations/${encodeURIComponent(id)}/payment-reminders/opt-out`,
+      {},
     ));
   }
 

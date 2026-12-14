@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { DsNotifyDirective, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { AuthorizedWhatsAppPhone, ChannelDto, ChannelDiagnostics, MessagingApiService, WhatsAppSignupConfiguration, WhatsAppSignupSession, WhatsAppManualWebhook } from '../../core/api/messaging-api.service';
@@ -16,7 +16,7 @@ export type WhatsAppHeaderAction = 'verify-manual' | 'activate-manual' | 'confir
 
 @Component({
   selector: 'app-channels-page', standalone: true,
-  imports: [DsNotifyDirective, ReactiveFormsModule, InstagramChannelPanel, DsSelectComponent, DsButtonComponent, DsEmptyStateComponent, DsIconComponent, DsDisclosureComponent, DsFormSectionComponent, DsPageHeaderComponent],
+  imports: [RouterLink, DsNotifyDirective, ReactiveFormsModule, InstagramChannelPanel, DsSelectComponent, DsButtonComponent, DsEmptyStateComponent, DsIconComponent, DsDisclosureComponent, DsFormSectionComponent, DsPageHeaderComponent],
   templateUrl: './channels.page.html', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelsPage implements OnDestroy {
@@ -58,8 +58,8 @@ export class ChannelsPage implements OnDestroy {
   });
 
   private readonly canalQuery = toSignal(
-    this.route.queryParamMap.pipe(map((params) => params.get('canal'))),
-    { initialValue: this.route.snapshot.queryParamMap.get('canal') },
+    this.route.queryParamMap.pipe(map((params) => params.get('channel'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('channel') },
   );
   readonly tab = computed<SalesChannelTab>(() =>
     this.canalQuery() === 'instagram' ? 'instagram' : 'whatsapp',
@@ -88,7 +88,7 @@ export class ChannelsPage implements OnDestroy {
   selectTab(tab: SalesChannelTab): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { canal: tab === 'whatsapp' ? null : tab },
+      queryParams: { channel: tab === 'whatsapp' ? null : tab },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

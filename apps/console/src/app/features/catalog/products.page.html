@@ -31,7 +31,7 @@
             {{ exportingPackage() ? 'Exportando…' : 'Exportar paquete' }}
           </button>
         </ds-menu>
-        <ds-button type="button" [disabled]="bulkSaving()" (click)="openCreate()">Agregar producto</ds-button>
+        <ds-button icon="plus" type="button" [disabled]="bulkSaving()" (click)="openCreate()">Agregar producto</ds-button>
       </div>
     </ds-page-header>
 
@@ -69,14 +69,14 @@
       </div>
     } @else if (loadFailed()) {
       <ds-empty-state title="No pudimos cargar esta sección" body="Revisa tu conexión e inténtalo de nuevo.">
-        <ds-button variant="secondary" (click)="load()">Reintentar</ds-button>
+        <ds-button icon="rotateCcw" variant="secondary" (click)="load()">Reintentar</ds-button>
       </ds-empty-state>
     } @else if (products().length === 0) {
       <ds-empty-state
         title="Aún no hay productos"
         body="Publica el primero: nombre corto, descripción para chat, precio y una foto. ¿Ya tienes tu catálogo en un archivo? Impórtalo completo."
       >
-        <ds-button type="button" (click)="openCreate()">Publicar producto</ds-button>
+        <ds-button icon="rocket" type="button" (click)="openCreate()">Publicar producto</ds-button>
         <a dsLink variant="secondary" routerLink="/products/import">
           <ds-icon name="upload" [size]="0.95" /> Importar catálogo
         </a>
@@ -92,7 +92,7 @@
                 <span class="products-view-name tw:truncate" [attr.title]="activeSavedView()?.name">
                   {{ activeSavedView()?.name ?? currentStatusView().label }}
                 </span>
-                <ds-icon name="chevronDown" [size]="0.85" class="tw:shrink-0" />
+                <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
               </span>
               @for (view of statusViews; track view.id) {
                 <button type="button" role="menuitem" [attr.aria-current]="!activeSavedView() && currentStatusView().id === view.id ? 'true' : null"
@@ -108,36 +108,18 @@
                 }
               }
             </ds-menu>
-            <div dsCatalogIndexSearch class="products-filter-search">
-              @if (activeListFilters().length) {
-                <ds-catalog-filter-chips [chips]="activeListFilters()" [panelExpanded]="filterPanel() === 'dimensions' && showFilterPanel()"
-                  (remove)="setListFilter($event, '')" (add)="query.focus(); openFilterPanel('dimensions')" />
-              }
-              <div class="console-catalog-filter-field" (keydown)="onFilterKeydown($event, query)">
-                <label for="products-filter-query" class="tw:sr-only">Buscar y filtrar</label>
-                <input #query
-                  dsCatalogIndexQuery
-                  id="products-filter-query" aria-label="Buscar y filtrar"
-                  placeholder="Buscar y filtrar"
-                  [attr.aria-expanded]="showFilterPanel()"
-                  aria-controls="catalog-filter-panel"
-                  [attr.aria-haspopup]="activeFacet() ? 'dialog' : 'listbox'"
-                  [value]="listState().query"
-                  (focus)="statusMenu.close(false); viewMenu.close(false); openFilterPanel('dimensions')"
-                  (click)="filterPanel() === 'closed' && openFilterPanel('dimensions')"
-                  (input)="onFilterQueryInput($any($event.target).value)"
-                />
-                @if (listState().query) {
-                  <button type="button" class="products-filter-icon tw:console-icon-button" aria-label="Borrar búsqueda"
-                    (click)="setListFilter('q', ''); query.focus(); openFilterPanel()"><ds-icon name="x" [size]="0.85" /></button>
-                }
-                @if (showFilterPanel()) {
-                  <ds-catalog-filter-panel id="catalog-filter-panel" [label]="filterPanelTitle()" [options]="filterChoices()"
-                    [multiple]="!!activeFacet()" [clearable]="hasListFilters()"
-                    (choose)="chooseFilterFromPanel($event, query)" (clear)="query.focus(); clearListFilters()" />
-                }
-              </div>
-            </div>
+            <ds-catalog-filter-search #catalogSearch queryId="products-filter-query" panelId="catalog-filter-panel"
+              [query]="listState().query" [chips]="activeListFilters()" [expanded]="showFilterPanel()"
+              [groupsExpanded]="filterPanel() === 'dimensions' && showFilterPanel()"
+              [panelLabel]="filterPanelTitle()" [options]="filterChoices()" [multiple]="!!activeFacet()"
+              [clearable]="hasListFilters()" (queryChange)="onFilterQueryInput($event)"
+              (queryFocus)="statusMenu.close(false); viewMenu.close(false); openFilterPanel('dimensions')"
+              (queryClick)="filterPanel() === 'closed' && openFilterPanel('dimensions')"
+              (filterKeydown)="onFilterKeydown($event, catalogSearch.inputElement)"
+              (removeFilter)="setListFilter($event, '')" (addFilter)="catalogSearch.inputElement.focus(); openFilterPanel('dimensions')"
+              (chooseFilter)="chooseFilterFromPanel($event, catalogSearch.inputElement)"
+              (clearQuery)="setListFilter('q', ''); catalogSearch.inputElement.focus(); openFilterPanel()"
+              (clearFilters)="catalogSearch.inputElement.focus(); clearListFilters()" />
             <ds-menu #viewMenu class="console-filter-menu console-filter-menu--icon" label="Ordenar y configurar columnas" menuId="products-index-sort" mode="panel" align="end" [focusOnPointerOpen]="false" (focusin)="closeFilterPanel()" (click)="closeFilterPanel()">
               <span dsMenuTrigger class="console-catalog-filter-trigger">
                 <ds-icon name="columns" [size]="1" />
@@ -150,7 +132,7 @@
                   <ds-menu mode="panel" variant="button" align="end" label="Ordenar por" menuId="products-sort-choices" class="console-catalog-view__select" [focusOnPointerOpen]="false">
                     <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">
                       <span class="tw:min-w-0 tw:truncate" [attr.title]="sortCriterion().label">{{ sortCriterion().label }}</span>
-                      <ds-icon class="tw:shrink-0" name="chevronDown" [size]="0.75" />
+                      <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                     </span>
                     <div class="products-sort-group" role="group" aria-label="Criterio">
                       @for (criterion of sortCriteria; track criterion.id) {
@@ -172,8 +154,8 @@
                   </ds-menu>
                 </div>
                 <ds-checkbox class="console-catalog-view__stock">
-                  <input type="checkbox" [checked]="!!listState().hideArchived && listState().status !== 'archivado'" [disabled]="listState().status === 'archivado'"
-                    (change)="setListFilter('ocultarArchivados', $any($event.target).checked ? '1' : '')" />
+                  <input type="checkbox" [checked]="!!listState().hideArchived && listState().status !== 'archived'" [disabled]="listState().status === 'archived'"
+                    (change)="setListFilter('hideArchived', $any($event.target).checked ? '1' : '')" />
                   <span class="tw:inline-flex tw:items-center tw:gap-2"><ds-icon name="package" [size]="0.95" aria-hidden="true" />Ocultar archivados</span>
                 </ds-checkbox>
                 <app-catalog-column-controls idPrefix="products" [columns]="listColumnControls()"
@@ -188,7 +170,7 @@
                 <ds-menu #saveViewMenu class="console-filter-menu products-view-menu" align="end" label="Acciones de vista" menuId="products-save-view"
                   (keydown)="onSaveViewMenuKeydown($event, saveViewMenu)">
                   <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1">
-                    <span class="products-view-save-label tw:flex tw:items-center tw:gap-1">Guardar <ds-icon name="chevronDown" [size]="0.75" /></span>
+                    <span class="products-view-save-label tw:flex tw:items-center tw:gap-1">Guardar <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" /></span>
                     <ds-icon class="products-view-more-icon" name="moreHorizontal" [size]="1" />
                   </span>
                   <button type="button" role="menuitem" class="products-view-reset-option" (click)="resetCatalogView()">Restablecer vista</button>
@@ -212,11 +194,11 @@
         </div>
         <div class="tw:flow-root tw:min-w-0">
       @if (!visibleProducts().length) {
-        <ds-empty-state title="No hay coincidencias" body="Prueba otro nombre, SKU o combinación de filtros."><ds-button variant="secondary" (click)="clearListFilters()">Ver todo el catálogo</ds-button></ds-empty-state>
+        <ds-empty-state title="No hay coincidencias" body="Prueba otro nombre, SKU o combinación de filtros."><ds-button icon="list" variant="secondary" (click)="clearListFilters()">Ver todo el catálogo</ds-button></ds-empty-state>
       } @else {
       @let hasPreview = hasListStorePreview();
       <div class="tw:console-table-scroll products-table-scroll" tabindex="0" role="region" aria-label="Tabla de productos">
-      <table class="tw:console-table products-table">
+      <table class="tw:console-table console-catalog-table products-table">
         <thead>
         <tr>
         <th scope="col" class="products-table__selection">
@@ -281,8 +263,8 @@
           </div>
           </th>
         } @else {
-          <th scope="col" class="products-table__product products-table__product-heading" [attr.aria-sort]="columnSort('producto')">
-            <ng-container [ngTemplateOutlet]="columnSortButton" [ngTemplateOutletContext]="{ $implicit: 'producto', label: 'Producto' }" />
+          <th scope="col" class="products-table__product products-table__product-heading" [attr.aria-sort]="columnSort('product')">
+            <ng-container [ngTemplateOutlet]="columnSortButton" [ngTemplateOutletContext]="{ $implicit: 'product', label: 'Producto' }" />
           </th>
           @for (column of shownListColumns(); track column.id) {
             <th scope="col" [attr.aria-sort]="columnSort(column.id)">
@@ -300,7 +282,7 @@
         </thead>
         <tbody>
         @for (product of visibleProducts(); track product.id) {
-          <tr
+          <tr class="tw:group/product-row"
             [attr.data-index-selected]="isProductSelected(product.id) ? '' : null">
             <td class="products-table__selection">
             <label dsCatalogIndexSelector class="tw:justify-items-center">
@@ -321,20 +303,20 @@
             @for (column of shownListColumns(); track column.id) {
               <td>
               @switch (column.id) {
-              @case ('estado') {
+              @case ('status') {
                 <span class="tw:console-status-badge"
                   [attr.data-tone]="productStatus(product) === 'ACTIVE' ? 'positive' : productStatus(product) === 'ARCHIVED' ? 'muted' : null"
                 >{{ statusLabel(product) }}</span>
               }
-              @case ('inventario') { <span class="tw:whitespace-nowrap tw:tabular-nums" [class.products-table__sold-out]="catalogStockForList(product) === 0">{{ stockLabel(product) }}</span> }
-              @case ('categoria') { <span class="products-table__metadata tw:block tw:wrap-anywhere">{{ productCategoryLabel(product) }}</span> }
-              @case ('canales') {
+              @case ('inventory') { <span class="tw:whitespace-nowrap tw:tabular-nums" [class.products-table__sold-out]="catalogStockForList(product) === 0">{{ stockLabel(product) }}</span> }
+              @case ('category') { <span class="products-table__metadata tw:block tw:wrap-anywhere">{{ productCategoryLabel(product) }}</span> }
+              @case ('channels') {
                 @let channels = publishedListChannels(product);
                 @if (channels.length) {
                   <ds-menu class="console-filter-menu" mode="panel" [label]="'Canales de ' + product.name"
                     [menuId]="'product-channels-' + product.id">
                     <span dsMenuTrigger class="tw:flex tw:items-center tw:gap-1 tw:tabular-nums">
-                      {{ channels.length }} <ds-icon name="chevronDown" [size]="0.75" />
+                      {{ channels.length }} <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                     </span>
                     <ul class="tw:grid tw:list-none tw:gap-2 tw:p-2 tw:text-body" aria-label="Canales publicados">
                       @for (channel of channels; track channel.id) {
@@ -346,10 +328,10 @@
                   <span class="tw:whitespace-nowrap tw:text-muted">Sin publicar</span>
                 }
               }
-              @case ('tipo') { <span class="tw:whitespace-nowrap">{{ kindLabel(product.kind) }}</span> }
-              @case ('proveedor') { <span class="products-table__metadata tw:block tw:wrap-anywhere">{{ product.vendor || '—' }}</span> }
-              @case ('creado') { <span class="tw:whitespace-nowrap">{{ product.createdAt | date:'dd/MM/yyyy' }}</span> }
-              @case ('actualizado') { <span class="tw:whitespace-nowrap">{{ product.updatedAt | date:'dd/MM/yyyy' }}</span> }
+              @case ('kind') { <span class="tw:whitespace-nowrap">{{ kindLabel(product.kind) }}</span> }
+              @case ('vendor') { <span class="products-table__metadata tw:block tw:wrap-anywhere">{{ product.vendor || '—' }}</span> }
+              @case ('created') { <span class="tw:whitespace-nowrap">{{ product.createdAt | date:'dd/MM/yyyy' }}</span> }
+              @case ('updated') { <span class="tw:whitespace-nowrap">{{ product.updatedAt | date:'dd/MM/yyyy' }}</span> }
               }
               </td>
             }
@@ -357,8 +339,15 @@
             @if (hasPreview) {
               <td class="products-table__preview">
                 @if (productStoreLink(product); as url) {
-                  <a class="tw:console-icon-button" [href]="url" target="_blank" rel="noopener"
-                    [attr.aria-label]="'Ver ' + product.name + ' en la tienda (nueva pestaña)'"><ds-icon name="eye" [size]="1" /></a>
+                  <a class="tw:console-icon-button
+                    tw:pointer-fine:size-8
+                    tw:[@media(hover:hover)_and_(pointer:fine)]:group-[:not(:hover,:focus-within)]/product-row:opacity-0
+                    tw:[@media(hover:hover)_and_(pointer:fine)]:group-[:not(:hover,:focus-within)]/product-row:pointer-events-none"
+                    [href]="url" target="_blank" rel="noopener"
+                    consoleRailTooltip="Ver en la tienda online" [consoleRailTooltipContext]="true"
+                    [attr.aria-label]="'Ver ' + product.name + ' en la tienda online (nueva pestaña)'">
+                    <ds-icon name="eye" [size]="1" aria-hidden="true" />
+                  </a>
                 }
               </td>
             }
@@ -377,7 +366,7 @@
       <nav aria-label="Páginas del catálogo" class="tw:console-index-pagination console-catalog-pagination tw:border-t-0">
         <span role="status">{{ listStart() }}–{{ listEnd() }} de {{ filteredProducts().length }}</span>
         <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <label class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">Por página<ds-select><select [value]="listState().pageSize" (change)="setListFilter('porPagina', $any($event.target).value)"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></ds-select></label>
+          <label class="tw:flex tw:items-center tw:gap-2 tw:whitespace-nowrap">Por página<ds-select><select [value]="listState().pageSize" (change)="setListFilter('pageSize', $any($event.target).value)"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></ds-select></label>
           <ds-button class="console-cta-icon" type="button" variant="secondary" [label]="'Página anterior'" [disabled]="currentPage() <= 1" (click)="setListPage(currentPage() - 1)"><ds-icon name="chevronLeft" [size]="0.9" /></ds-button>
           <span>Página {{ currentPage() }} de {{ totalPages() }}</span>
           <ds-button class="console-cta-icon" type="button" variant="secondary" [label]="'Página siguiente'" [disabled]="currentPage() >= totalPages()" (click)="setListPage(currentPage() + 1)"><ds-icon name="chevronRight" [size]="0.9" /></ds-button>
@@ -445,10 +434,10 @@
             }
             <ds-menu #productEditorActions variant="icon" label="Más acciones" menuId="product-editor-more" align="end" class="console-header-action-icon-mobile" [disabled]="saving() || deleting() || uploading()">
               <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+              <button type="button" role="menuitem" (click)="$event.stopPropagation(); productEditorActions.close(); createAfterEditing()">
+                <ds-icon name="plus" [size]="0.9" aria-hidden="true" /> Agregar producto
+              </button>
               @if (editedProductUrl()) {
-                <button type="button" role="menuitem" (click)="$event.stopPropagation(); productEditorActions.close(); createAfterEditing()">
-                  <ds-icon name="plus" [size]="0.9" aria-hidden="true" /> Agregar producto
-                </button>
                 <button type="button" role="menuitem" (click)="copyEditedProductLink()">
                   <ds-icon name="richLink" [size]="0.9" aria-hidden="true" /> Copiar enlace
                 </button>
@@ -474,11 +463,11 @@
               </button>
             </ds-menu>
             @if (editedProductUrl(); as url) {
-              <a dsLink variant="primary" [href]="url" target="_blank" rel="noopener" aria-label="Ver en tienda (abre otra pestaña)">
+              <a icon="externalLink" dsLink variant="primary" [href]="url" target="_blank" rel="noopener" aria-label="Ver en tienda (abre otra pestaña)">
                 Ver en tienda
               </a>
             } @else {
-              <ds-button variant="primary" label="Agregar producto" [disabled]="saving() || deleting() || uploading()" (click)="createAfterEditing()">
+              <ds-button icon="plus" variant="primary" label="Agregar producto" [disabled]="saving() || deleting() || uploading()" (click)="createAfterEditing()">
                 Agregar<span class="tw:hidden tw:sm:inline"> producto</span>
               </ds-button>
             }
@@ -579,7 +568,7 @@
                     <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
                       <button class="description-assistant__generate" type="button" [disabled]="!descriptionInstruction().trim() || descriptionGenerating() || saving()"
                         (click)="generateDescription(descriptionInstruction(), 'claro y profesional')">{{ descriptionSuggestion() ? 'Volver a generar' : 'Generar' }}</button>
-                      @if (descriptionSuggestion()) { <ds-button type="button" [disabled]="saving()" (click)="useDescriptionSuggestion()">Usar texto</ds-button> }
+                      @if (descriptionSuggestion()) { <ds-button icon="sparkles" type="button" [disabled]="saving()" (click)="useDescriptionSuggestion()">Usar texto</ds-button> }
                     </div>
                   </div>
                 </div>
@@ -727,7 +716,7 @@
               [label]="'Categoría: ' + (selectedCategory()?.name ?? 'Seleccionar')" (opened)="openCategoryPicker(); categoryResults.scrollTop = 0">
               <span dsMenuTrigger class="tw:flex tw:w-full tw:min-w-0 tw:items-center tw:justify-between tw:gap-2">
                 <span class="tw:truncate">{{ selectedCategory()?.name ?? 'Elige una categoría de producto' }}</span>
-                <ds-icon name="chevronDown" class="ds-menu-field-chevron" [size]="0.85" aria-hidden="true" />
+                <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
               </span>
               <div class="organization-picker__panel">
                 <div class="category-picker-search">
@@ -805,7 +794,7 @@
               <details class="tw:console-card-disclosure" [open]="productForm.controls.compareAtPrice.invalid || productForm.controls.cost.invalid">
                 <summary class="tw:console-card-disclosure-trigger">
                   Precios adicionales
-                  <ds-icon name="chevronDown" [size]="0.85" aria-hidden="true" />
+                  <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                 </summary>
                 <div class="tw:console-card-disclosure-body tw:grid tw:gap-3">
                   <label class="field tw:w-full tw:max-w-60 tw:text-compact tw:font-label">
@@ -922,7 +911,7 @@
               <details class="tw:console-card-disclosure" [open]="setEnabled()">
                 <summary class="tw:console-card-disclosure-trigger">
                   SKU y opciones
-                  <ds-icon name="chevronDown" [size]="0.85" aria-hidden="true" />
+                  <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                 </summary>
                 <div class="tw:console-card-disclosure-body tw:grid tw:gap-3">
                   <label class="field tw:w-full tw:max-w-96 tw:text-compact tw:font-label">
@@ -993,7 +982,7 @@
                         @if (selectedShippingPackage(); as selected) { {{ selected.name }} · {{ packageDescription(selected) }} }
                         @else { Predeterminado de la tienda@if (defaultShippingPackage(); as fallback) { · {{ fallback.name }} · {{ packageDescription(fallback) }} } }
                       </span>
-                      <ds-icon name="chevronDown" class="ds-menu-field-chevron" [size]="0.85" aria-hidden="true" />
+                      <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                     </span>
                     @let packageId = productForm.controls.shippingPackageId.value;
                     <div class="console-picker-results tw:grid tw:gap-0.5 tw:max-h-56 tw:overflow-y-auto" role="group" aria-label="Embalajes disponibles">
@@ -1092,7 +1081,7 @@
               <details class="tw:console-card-disclosure">
                 <summary class="tw:console-card-disclosure-trigger">
                   País de origen
-                  <ds-icon name="chevronDown" [size]="0.875" aria-hidden="true" />
+                  <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                 </summary>
                 <div class="tw:console-card-disclosure-body tw:grid tw:gap-2">
                   <label for="product-origin-country" class="tw:text-compact">País/Región de origen</label>
@@ -1183,7 +1172,7 @@
                         <ds-button variant="danger" type="button" (click)="removeAxis(axisIndex)">
                           <ds-icon name="trash" [size]="0.875" aria-hidden="true" /> Eliminar
                         </ds-button>
-                        <ds-button variant="primary" type="button" [disabled]="!axis.name.trim() || !axis.values.trim()"
+                        <ds-button icon="check" variant="primary" type="button" [disabled]="!axis.name.trim() || !axis.values.trim()"
                           (click)="finishVariantOption(axisEditor, axisSummary)">Listo</ds-button>
                       </div>
                     </div>
@@ -1337,7 +1326,7 @@
                           <button type="button" class="tw:console-icon-button tw:col-span-2 tw:justify-self-end tw:@min-[40rem]/variant-table:size-8"
                             [attr.aria-label]="'Variantes del grupo ' + group.key" [attr.aria-expanded]="variantGroupsOpen().has(group.key)"
                             [attr.aria-controls]="'variant-group-' + groupIndex" (click)="toggleVariantGroup(group.key)">
-                            <ds-icon [name]="variantGroupsOpen().has(group.key) ? 'chevronUp' : 'chevronDown'" [size]="0.85" aria-hidden="true" />
+                            <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                           </button>
                           <label class="tw:col-span-5 tw:grid tw:min-w-0 tw:gap-1 tw:text-caption tw:@min-[40rem]/variant-table:col-span-6">
                             <span class="tw:text-muted tw:@min-[40rem]/variant-table:hidden">Precio</span>
@@ -1391,8 +1380,7 @@
                                       [attr.aria-expanded]="detailsOpen" [attr.aria-controls]="detailsId"
                                       (click)="toggleVariantDetails(row.key)">
                                       {{ detailsOpen ? 'Ocultar' : 'Detalles' }}
-                                      <ds-icon name="chevronDown" [size]="0.75" class="tw:motion-safe:transition-transform"
-                                        [class.tw:rotate-180]="detailsOpen" aria-hidden="true" />
+                                      <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                                     </button>
                                   </div>
                                   <ng-container *ngTemplateOutlet="variantEditableCells; context: { $implicit: row }" />
@@ -1471,7 +1459,7 @@
                       <strong>Metacampos de categoría</strong>
                       <span class="cat-meta__path">{{ categoryPath(category) }}</span>
                     </span>
-                    <ds-icon [name]="categoryMetafieldsOpen() ? 'chevronUp' : 'chevronDown'" [size]="0.9" />
+                    <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
                   </button>
                 </header>
                 @if (categoryMetafieldsOpen()) {
@@ -1785,7 +1773,7 @@
       (opened)="query.set(''); results.scrollTop = 0">
       <span dsMenuTrigger class="classification-picker__trigger">
         <span class="tw:min-w-0 tw:truncate">{{ name }}</span>
-        <ds-icon name="chevronDown" class="ds-menu-field-chevron" [size]="0.85" aria-hidden="true" />
+        <ds-icon class="ds-dropdown-chevron" name="chevronDown" [size]="0.85" aria-hidden="true" />
       </span>
       <div class="organization-picker__panel" (keydown)="navigateOrganizationResults($event, results)">
         <div class="category-picker-search">
@@ -1878,7 +1866,7 @@
       </label>
       <div class="ds-dialog-actions">
         <ds-button variant="secondary" type="button" (click)="namingView.set(false)">Cancelar</ds-button>
-        <ds-button type="submit">Guardar vista</ds-button>
+        <ds-button icon="check" type="submit">Guardar vista</ds-button>
       </div>
     </form>
   </dialog>
@@ -1914,7 +1902,7 @@
       <footer class="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
         <span class="tw:me-auto tw:text-caption tw:text-muted" aria-live="polite">{{ selection.size }}/{{ maxMedia - media().length }} seleccionadas</span>
         <ds-button type="button" variant="secondary" (click)="mediaLibrarySelection.set(null)">Cancelar</ds-button>
-        <ds-button type="button" [disabled]="!selection.size" (click)="applyLibraryPhotos()">Agregar fotos</ds-button>
+        <ds-button icon="plus" type="button" [disabled]="!selection.size" (click)="applyLibraryPhotos()">Agregar fotos</ds-button>
       </footer>
     </div>
   </dialog>
@@ -1954,7 +1942,7 @@
       </fieldset>
       <div class="ds-dialog-actions">
         <ds-button type="button" variant="secondary" (click)="editorPublicationDraft.set(null)">Cancelar</ds-button>
-        <ds-button type="button" [disabled]="!editorPublicationChanged()" (click)="applyEditorPublication()">Aplicar</ds-button>
+        <ds-button icon="check" type="button" [disabled]="!editorPublicationChanged()" (click)="applyEditorPublication()">Aplicar</ds-button>
       </div>
     </div>
   </dialog>
@@ -1983,7 +1971,7 @@
       </fieldset>
       <div class="ds-dialog-actions">
         <ds-button type="button" variant="secondary" (click)="bulkPublicationOpen.set(false)">Cancelar</ds-button>
-        <ds-button type="button" [disabled]="!bulkPublicationChannels().size" (click)="publishSelectedProducts()">{{ bulkPublicationRemoving() ? 'Retirar' : 'Publicar' }}</ds-button>
+        <ds-button [icon]="bulkPublicationRemoving() ? 'minus' : 'rocket'" type="button" [disabled]="!bulkPublicationChannels().size" (click)="publishSelectedProducts()">{{ bulkPublicationRemoving() ? 'Retirar' : 'Publicar' }}</ds-button>
       </div>
     </div>
   </dialog>
@@ -2015,7 +2003,7 @@
       </label>
       <div class="ds-dialog-actions">
         <ds-button type="button" variant="secondary" (click)="bulkOrganization.set(null)">Cancelar</ds-button>
-        <ds-button type="submit" [disabled]="!bulkOrganizationValue().trim()">{{ operation.action === 'add' ? 'Agregar' : 'Quitar' }}</ds-button>
+        <ds-button [icon]="operation.action === 'add' ? 'plus' : 'minus'" type="submit" [disabled]="!bulkOrganizationValue().trim()">{{ operation.action === 'add' ? 'Agregar' : 'Quitar' }}</ds-button>
       </div>
     </form>
   </dialog>
@@ -2133,7 +2121,7 @@
       }
       <div class="ds-dialog-actions">
         <ds-button type="button" variant="secondary" (click)="closeProductMetafieldDialog()">Cancelar</ds-button>
-        <ds-button type="submit" variant="primary">Agregar</ds-button>
+        <ds-button icon="plus" type="submit" variant="primary">Agregar</ds-button>
       </div>
     </form>
   </dialog>
@@ -2205,7 +2193,7 @@
           </div>
           <ds-checkbox variant="inline"><input type="checkbox" formControlName="isDefault" /><span>Usar como embalaje predeterminado de la tienda</span></ds-checkbox>
           @if (shippingPackageForm.touched && shippingPackageForm.invalid) { <p role="alert" class="tw:m-0 tw:text-caption tw:text-danger-text">Introduce un nombre y dimensiones mayores que cero.</p> }
-          <div class="ds-dialog-actions"><ds-button type="button" variant="secondary" [disabled]="shippingPackageBusy()" (click)="shippingPackageDialog.set(null)">Cancelar</ds-button><ds-button type="submit" [disabled]="shippingPackageForm.invalid || shippingPackageBusy()">{{ shippingPackageBusy() ? 'Guardando…' : editingShippingPackage() ? 'Guardar' : 'Agregar' }}</ds-button></div>
+          <div class="ds-dialog-actions"><ds-button type="button" variant="secondary" [disabled]="shippingPackageBusy()" (click)="shippingPackageDialog.set(null)">Cancelar</ds-button><ds-button icon="plus" type="submit" [disabled]="shippingPackageForm.invalid || shippingPackageBusy()">{{ shippingPackageBusy() ? 'Guardando…' : editingShippingPackage() ? 'Guardar' : 'Agregar' }}</ds-button></div>
         </form>
       }
     </div>

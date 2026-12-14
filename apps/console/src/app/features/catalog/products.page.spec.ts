@@ -141,7 +141,7 @@ describe('set editor round trip', () => {
 describe('catalog management', () => {
   beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })));
   afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
-  const state: CatalogListState = { kind: 'todos', query: '', status: 'todos', publication: 'todos', sort: 'nombre', page: 1, pageSize: 25 };
+  const state: CatalogListState = { kind: 'all', query: '', status: 'all', publication: 'all', sort: 'name', page: 1, pageSize: 25 };
 
   it('filters organization values from the catalog and stages additions and removals', async () => {
     const { page, fixture, api } = await setup();
@@ -216,18 +216,18 @@ describe('catalog management', () => {
   it('limits new or revised short descriptions while allowing the unchanged legacy value', async () => {
     const { page, fixture } = await setup();
     await vi.waitFor(() => expect(page.loading()).toBe(false));
-    const legacy = 'a'.repeat(240);
+    const legacy = 'a'.repeat(340);
     page.openEdit({ ...product('legacy'), descriptionShort: legacy });
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
     const brief = root.querySelector<HTMLTextAreaElement>('[formControlName="descriptionShort"]')!;
     expect(root.querySelector('[formControlName="name"]')?.closest('label')?.nextElementSibling).toBe(brief.closest('label'));
-    expect(brief.maxLength).toBe(160);
+    expect(brief.maxLength).toBe(300);
     const description = page.productForm.controls.descriptionShort;
     expect(description.valid).toBe(true);
-    description.setValue('b'.repeat(161));
+    description.setValue('b'.repeat(301));
     expect(description.hasError('maxlength')).toBe(true);
-    description.setValue('b'.repeat(160));
+    description.setValue('b'.repeat(300));
     expect(description.valid).toBe(true);
     page.openCreate();
     description.setValue(legacy);
@@ -275,12 +275,12 @@ describe('catalog management', () => {
     panel()!.querySelector<HTMLButtonElement>('[role="option"]')!.click();
     fixture.detectChanges();
     expect(panel()?.getAttribute('aria-label')).toBe('Categoría');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, pagina: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null, page: null } }));
 
     type('SKU-123');
     expect(search.getAttribute('aria-expanded')).toBe('false');
     expect(panel()).toBeNull();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'SKU-123', pagina: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'SKU-123', page: null } }));
 
     type('prove');
     panel()!.querySelector<HTMLButtonElement>('[role="option"]')!.click();
@@ -291,19 +291,19 @@ describe('catalog management', () => {
     const label = checkbox.closest('label')!;
     expect(label.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false);
     label.click();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { proveedor: ['Taller Norte'], pagina: null } }));
-    params.next(convertToParamMap({ proveedor: ['Taller Norte'] }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { vendor: ['Taller Norte'], page: null } }));
+    params.next(convertToParamMap({ vendor: ['Taller Norte'] }));
     fixture.detectChanges();
     expect(checkbox.checked).toBe(true);
     checkbox.click();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { proveedor: null, pagina: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { vendor: null, page: null } }));
   });
 
   it('hides archived products and optional columns from the view options', async () => {
     const { page, params, navigate, fixture } = await setup();
     await vi.waitFor(() => expect(page.loading()).toBe(false));
     page.products.set([product('active'), { ...product('archived'), status: 'ARCHIVED' }]);
-    params.next(convertToParamMap({ ocultarArchivados: '1', ocultarColumnas: 'canales', columnas: 'categoria,estado' }));
+    params.next(convertToParamMap({ hideArchived: '1', hideColumns: 'channels', columns: 'categoria,estado' }));
     fixture.detectChanges();
 
     const view = fixture.nativeElement as HTMLElement;
@@ -317,15 +317,34 @@ describe('catalog management', () => {
     view.querySelector<HTMLButtonElement>('button[aria-label="Mover Categoría"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-      queryParams: { columnas: 'estado,categoria,inventario,canales,tipo,proveedor,creado,actualizado' },
+      queryParams: { columns: 'status,category,inventory,channels,kind,vendor,created,updated' },
     }));
     const visibility = view.querySelector<HTMLButtonElement>('button[aria-label="Mostrar columna Canales"]')!;
     expect(visibility.getAttribute('aria-pressed')).toBe('false');
     visibility.click();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { ocultarColumnas: null, mostrarColumnas: null } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { hideColumns: null, showColumns: null } }));
 
-    params.next(convertToParamMap({ estado: 'archivado', ocultarArchivados: '1' }));
+    params.next(convertToParamMap({ status: 'archived', hideArchived: '1' }));
     expect(page.visibleProducts().map(item => item.id)).toEqual(['archived']);
+  });
+
+  it('rewrites saved product views with English filter keys and values', async () => {
+    const key = 'agopify.catalog.views.filter-migration-test';
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (name: string) => storage.get(name) ?? null,
+      setItem: (name: string, value: string) => storage.set(name, value),
+    });
+    localStorage.setItem(key, JSON.stringify([{ id: 'view-1', name: 'Mi catálogo', params: {
+      tipo: 'servicios', estado: 'borrador', etiqueta: ['Citas', 'Online'],
+    } }]));
+    try {
+      const { page } = await setup();
+      expect(page.savedViews()[0]?.params).toEqual({ kind: 'services', status: 'draft', tag: ['Citas', 'Online'] });
+      expect(JSON.parse(localStorage.getItem(key)!)[0].params).toEqual(page.savedViews()[0].params);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('combines brand, counted stock and absence of channel publications from URL filters', async () => {
@@ -340,9 +359,9 @@ describe('catalog management', () => {
       { ...stocked, id: 'instagram', channelListings: [{ channel: 'INSTAGRAM', isPublished: true }] },
       { ...stocked, id: 'other', brand: 'Otra' },
     ]);
-    params.next(convertToParamMap({ marca: 'Andina', inventario: 'con-stock', tienda: 'sin-canales' }));
+    params.next(convertToParamMap({ brand: 'Andina', inventory: 'in-stock', publication: 'no-channels' }));
     expect(page.visibleProducts().map(item => item.id)).toEqual(['available']);
-    expect(page.activeListFilters().map(filter => filter.key)).toEqual(['inventario', 'tienda', 'marca']);
+    expect(page.activeListFilters().map(filter => filter.key)).toEqual(['inventory', 'publication', 'brand']);
   });
 
   it('finds sold-out physical items from their enabled variants without misclassifying services or sets', () => {
@@ -356,21 +375,21 @@ describe('catalog management', () => {
     expect(catalogStock(variantProduct)).toBe(3);
     expect(catalogStock(set)).toBeNull();
     expect(catalogStock(service)).toBeNull();
-    expect(filterCatalog([soldOut, variantProduct, set, service], { ...state, inventory: 'agotados' }).map(item => item.id)).toEqual(['empty']);
+    expect(filterCatalog([soldOut, variantProduct, set, service], { ...state, inventory: 'sold-out' }).map(item => item.id)).toEqual(['empty']);
   });
 
   it('opens the sold-out quick view and clears inventory filters without retaining a stale page or query', async () => {
     const { page, params, navigate, fixture } = await setup();
     page.products.set([{ ...product('empty'), stockUnlimited: false, stockQty: 0 }, product('unlimited')]);
-    page.showCatalogAttention('inventario', 'agotados');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ inventario: 'agotados', pagina: null, q: null, tipo: null }) }));
-    params.next(convertToParamMap({ inventario: 'agotados', pagina: '99' }));
+    page.showCatalogAttention('inventory', 'sold-out');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ inventory: 'sold-out', page: null, q: null, kind: null }) }));
+    params.next(convertToParamMap({ inventory: 'sold-out', page: '99' }));
     fixture.detectChanges();
     expect(page.visibleProducts().map(item => item.id)).toEqual(['empty']);
     expect(page.stockLabel(page.visibleProducts()[0])).toBe('Agotado');
     expect(page.availabilityLabel(page.visibleProducts()[0])).toBe('Sin stock');
     page.clearListFilters();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ inventario: null, pagina: null }) }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ inventory: null, page: null }) }));
   });
 
   it('searches accented names and variant SKUs across the complete catalog, then combines filters and ordering', () => {
@@ -378,7 +397,7 @@ describe('catalog management', () => {
     const second = { ...product('b'), name: 'Botín 2', isAvailable: false, variants: [{ sku: 'TALLA-38', priceCents: 10000, isAvailable: true, stockQty: 1 }] };
     expect(filterCatalog([first, second], { ...state, query: 'botin cuero' }).map(p => p.id)).toEqual(['a']);
     expect(filterCatalog([first, second], { ...state, query: 'talla-38' }).map(p => p.id)).toEqual(['b']);
-    expect(filterCatalog([first, second], { ...state, status: 'disponibles', publication: 'visibles' }).map(p => p.id)).toEqual(['a']);
+    expect(filterCatalog([first, second], { ...state, status: 'available', publication: 'published' }).map(p => p.id)).toEqual(['a']);
     expect(filterCatalog([first, second], state).map(p => p.id)).toEqual(['b', 'a']);
   });
 
@@ -388,7 +407,7 @@ describe('catalog management', () => {
     const third = { ...product('c'), vendor: 'Taller Sur', tags: ['Accesorios'], stockUnlimited: false, stockQty: 5 };
     const untracked = { ...product('d'), vendor: 'Taller Sur', tags: ['Hogar'], stockUnlimited: true };
     const facetState: CatalogListState = {
-      ...state, sort: 'stock-desc', facets: { proveedor: ['Taller Norte', 'Taller Sur'], etiqueta: ['Hogar'] },
+      ...state, sort: 'stock-desc', facets: { vendor: ['Taller Norte', 'Taller Sur'], tag: ['Hogar'] },
     };
     expect(filterCatalog([second, untracked, third, first], facetState).map(item => item.id)).toEqual(['a', 'b', 'd']);
   });
@@ -404,7 +423,7 @@ describe('catalog management', () => {
 
   async function setup(reply = vi.fn(async () => ({ text: '', status: '' }))) {
     const store = { get: vi.fn<() => Promise<StoreSettingsView>>().mockRejectedValue(new Error('Tienda no disponible')) };
-    const params = new BehaviorSubject(convertToParamMap({ pagina: '99', porPagina: '25' }));
+    const params = new BehaviorSubject(convertToParamMap({ page: '99', pageSize: '25' }));
     const navigate = vi.fn(async () => true);
     const api = {
       list: async () => [],
@@ -421,7 +440,7 @@ describe('catalog management', () => {
       { provide: CatalogApiService, useValue: api },
       { provide: StoreApiService, useValue: store },
       { provide: ConsoleAssistantApiService, useValue: { reply } },
-      { provide: AuthApiService, useValue: { isManager: () => true } },
+      { provide: AuthApiService, useValue: { isManager: () => true, getTenantId: () => 'filter-migration-test' } },
       { provide: IntegrationsStateService, useValue: { isActive: () => true } },
       { provide: DsConfirmService, useValue: { confirm: async () => true } },
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
@@ -447,6 +466,35 @@ describe('catalog management', () => {
       fixture.detectChanges();
       expect(page.editedProductUrl()).toBe(visible ? url + '/producto/visible' : null);
     }
+  });
+
+  it('keeps the storefront action visible while refreshing the store after saving a product', async () => {
+    const { page, fixture, api, store } = await setup();
+    const item = { ...product('visible'), isPublishedOnStore: true };
+    const url = 'https://demo.example.test';
+    const settings = { url, storefront: { status: 'PUBLISHED' }, availability: { public: true } } as StoreSettingsView;
+    store.get.mockResolvedValue(settings);
+    page.openEdit(item);
+    await flushFocus();
+    page.products.set([item]);
+    fixture.detectChanges();
+    expect(page.editedProductUrl()).toBe(url + '/producto/visible');
+
+    let resolveStore!: (settings: StoreSettingsView) => void;
+    store.get.mockImplementationOnce(() => new Promise(resolve => { resolveStore = resolve; }));
+    api.update.mockResolvedValueOnce({ ...item, handle: 'nuevo-enlace' });
+    page.productForm.controls.handle.setValue('nuevo-enlace');
+    await page.saveProduct();
+    fixture.detectChanges();
+
+    const header = fixture.nativeElement.querySelector('.publish-header') as HTMLElement;
+    expect(api.update).toHaveBeenCalledOnce();
+    expect(page.editedProductUrl()).toBe(url + '/producto/nuevo-enlace');
+    expect(header.querySelector('a[aria-label^="Ver en tienda"]')?.getAttribute('href')).toBe(url + '/producto/nuevo-enlace');
+    expect(header.querySelector('ds-button[label="Agregar producto"]')).toBeNull();
+    resolveStore(settings);
+    await flushFocus();
+    expect(page.editedProductUrl()).toBe(url + '/producto/nuevo-enlace');
   });
 
   it('applies the last external value only after pending product edits are resolved', async () => {
@@ -1185,8 +1233,8 @@ describe('catalog management', () => {
     page.products.set([product('only')]);
     expect(page.currentPage()).toBe(1); expect(page.listStart()).toBe(1); expect(page.listEnd()).toBe(1);
     page.setListFilter('q', 'no existe');
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'no existe', pagina: null }, replaceUrl: true }));
-    params.next(convertToParamMap({ q: 'no existe', pagina: '99' }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'no existe', page: null }, replaceUrl: true }));
+    params.next(convertToParamMap({ q: 'no existe', page: '99' }));
     expect(page.visibleProducts()).toEqual([]); expect(page.listStart()).toBe(0);
   });
 
