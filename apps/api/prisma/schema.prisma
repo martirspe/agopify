@@ -241,6 +241,7 @@ model Tenant {
   marketingTemplateCatalogs MarketingTemplateCatalog[]
   marketingTemplateDrafts MarketingTemplateDraft[]
   manualCustomers ManualCustomer[]
+  customerOrderLinks CustomerOrderLink[]
   salesOpportunities SalesOpportunity[]
   leadScoreEvents    LeadScoreEvent[]
   salesScoringPolicy SalesScoringPolicy?
@@ -1166,6 +1167,18 @@ model CustomerPreferenceChange {
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, conversationId, createdAt])
+}
+
+model CustomerOrderLink {
+  tenantId     String
+  firstOrderId String
+  secondOrderId String
+  decision     String
+  decidedBy    String
+  decidedAt    DateTime @default(now())
+  tenant       Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, firstOrderId, secondOrderId])
 }
 
 model ManualCustomer {

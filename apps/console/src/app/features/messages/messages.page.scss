@@ -42,6 +42,10 @@
   --thread-gutter: var(--ds-space-5);
 }
 
+.inbox__thread:has(.composer, .window-notice) {
+  padding-block-end: var(--ds-console-mobile-dock-clearance, 0px);
+}
+
 .inbox__toolbar {
   display: grid;
   flex-shrink: 0;
@@ -92,6 +96,8 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
   list-style: none;
+  padding-block-end: calc(var(--ds-space-2) + var(--ds-console-mobile-dock-clearance, 0px));
+  scroll-padding-block-end: var(--ds-console-mobile-dock-clearance, 0px);
 }
 
 .thread-list li + li {

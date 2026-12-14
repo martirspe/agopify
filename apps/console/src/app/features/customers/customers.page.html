@@ -203,6 +203,9 @@
                           </span>
                           <span class="tw:grid tw:gap-0.5 tw:wrap-anywhere">
                             <span class="tw:font-semibold">{{ customer.name || 'Cliente sin nombre' }}</span>
+                            @if (customer.possibleDuplicate) {
+                              <span class="tw:text-caption tw:text-warning-text">Posible duplicado</span>
+                            }
                             @if (customer.phones[0] || customer.emails[0]; as contact) {
                               <span class="tw:text-caption tw:font-normal tw:text-muted">{{ contact }}</span>
                             }

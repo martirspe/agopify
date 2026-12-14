@@ -1,8 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type OrderStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-export const CUSTOMER_SEGMENTS = ['all', 'no_purchase', 'pending_payment', 'first_purchase', 'returning', 'inactive'] as const;
+export const CUSTOMER_SEGMENTS = ['all', 'no_purchase', 'pending_payment', 'first_purchase', 'returning', 'inactive', 'duplicates'] as const;
 export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number];
 export const CUSTOMER_CHANNELS = ['WHATSAPP', 'INSTAGRAM', 'TIKTOK_LIVE', 'WEB', 'MANUAL'] as const;
 export const CUSTOMER_SORTS = ['name', 'activity', 'orders'] as const;
@@ -28,6 +28,73 @@ const orderSelect = {
 } satisfies Prisma.OrderSelect;
 type CustomerConversation = Prisma.ConversationGetPayload<{ select: typeof conversationSelect }>;
 type CustomerOrder = Prisma.OrderGetPayload<{ select: typeof orderSelect }>;
+export const ORDER_LINK_DECISIONS = ['LINKED', 'DISMISSED', 'REVOKED'] as const;
+type OrderLinkDecision = (typeof ORDER_LINK_DECISIONS)[number];
+const orderLinkSelect = { firstOrderId: true, secondOrderId: true, decision: true } as const;
+type OrderLink = Prisma.CustomerOrderLinkGetPayload<{ select: typeof orderLinkSelect }>;
+const webOrderWhere = { channel: 'WEB', conversationId: null, status: { not: 'DRAFT' } } satisfies Prisma.OrderWhereInput;
+
+function contactKeys(order: CustomerOrder) {
+  const phone = order.customerPhone?.replace(/\D/g, '');
+  const email = order.customerEmail?.trim().toLowerCase();
+  return [
+    ...(phone && phone.length >= 8 ? [`phone:${phone}`] : []),
+    ...(email ? [`email:${email}`] : []),
+  ];
+}
+
+function webOrderProfiles(orders: CustomerOrder[], links: OrderLink[]) {
+  const byId = new Map(orders.map(order => [order.id, order]));
+  const byContact = new Map<string, CustomerOrder[]>();
+  const neighbors = new Map<string, string[]>();
+  const decisions = new Map(links.map(link => [JSON.stringify([link.firstOrderId, link.secondOrderId]), link.decision]));
+  for (const order of orders) {
+    for (const key of contactKeys(order)) {
+      const matches = byContact.get(key) ?? [];
+      matches.push(order);
+      byContact.set(key, matches);
+    }
+  }
+  for (const link of links) {
+    if (link.decision !== 'LINKED' || !byId.has(link.firstOrderId) || !byId.has(link.secondOrderId)) continue;
+    for (const [id, peer] of [[link.firstOrderId, link.secondOrderId], [link.secondOrderId, link.firstOrderId]]) {
+      const adjacent = neighbors.get(id) ?? [];
+      adjacent.push(peer);
+      neighbors.set(id, adjacent);
+    }
+  }
+  const groups = new Map<string, CustomerOrder[]>();
+  for (const order of orders) {
+    if (groups.has(order.id)) continue;
+    const group = [order];
+    groups.set(order.id, group);
+    for (const member of group) {
+      for (const peer of neighbors.get(member.id) ?? []) {
+        if (groups.has(peer)) continue;
+        groups.set(peer, group);
+        group.push(byId.get(peer)!);
+      }
+    }
+    group.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
+  }
+  function* candidates(group: CustomerOrder[]) {
+    const seen = new Set<CustomerOrder[]>();
+    for (const order of group) {
+      const keys = contactKeys(order);
+      for (const key of keys) {
+        for (const match of byContact.get(key) ?? []) {
+          const other = groups.get(match.id)!;
+          if (other === group || seen.has(other)) continue;
+          const decision = decisions.get(JSON.stringify([order.id, match.id].sort()));
+          if (decision === 'DISMISSED' || decision === 'REVOKED') continue;
+          seen.add(other);
+          yield { order, match, other, evidence: contactKeys(match).filter(value => keys.includes(value)).map(value => value.startsWith('phone:') ? 'phone' : 'email') };
+        }
+      }
+    }
+  }
+  return { groups, candidates };
+}
 const manualCustomerSelect = { id: true, name: true, phone: true, email: true, createdAt: true } satisfies Prisma.ManualCustomerSelect;
 
 function manualSummary(customer: Prisma.ManualCustomerGetPayload<{ select: typeof manualCustomerSelect }>) {
@@ -81,6 +148,7 @@ function matchesSegment(customer: ReturnType<typeof summarize>, segment: Custome
     case 'returning': return customer.paidOrderCount >= 2;
     case 'inactive': return customer.lastPaidOrderAt !== null && customer.lastPaidOrderAt <= cutoff;
     case 'all': return true;
+    case 'duplicates': return false;
   }
 }
 
@@ -109,7 +177,7 @@ export class CustomersService {
   }
 
   async list(tenantId: string, query: CustomerListQuery) {
-    const [threads, links, orders, manualCustomers] = await this.prisma.$transaction([
+    const [threads, links, orders, manualCustomers, webLinks] = await this.prisma.$transaction([
       this.prisma.conversation.findMany({
         where: { tenantId, channel: { tenantId } }, select: conversationSelect,
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -122,6 +190,7 @@ export class CustomersService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
       this.prisma.manualCustomer.findMany({ where: { tenantId }, select: manualCustomerSelect }),
+      this.prisma.customerOrderLink.findMany({ where: { tenantId }, select: orderLinkSelect }),
     ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
     const anchorByThread = new Map(threads.map(thread => [thread.id, thread.id]));
@@ -133,12 +202,20 @@ export class CustomersService {
       group.threads.push(thread);
       groups.set(anchor, group);
     }
-    const profiles: ReturnType<typeof summarize>[] = manualCustomers.map(manualSummary);
+    const profiles: Array<ReturnType<typeof summarize> & { possibleDuplicate?: boolean }> = manualCustomers.map(manualSummary);
+    const standaloneWebOrders: CustomerOrder[] = [];
     for (const order of orders) {
       const anchor = order.conversationId && anchorByThread.get(order.conversationId);
       const group = anchor ? groups.get(anchor) : undefined;
       if (group) group.orders.push(order);
-      else if (order.customerName || order.customerPhone || order.customerEmail) profiles.push(summarize([], [order]));
+      else if (order.customerName || order.customerPhone || order.customerEmail) {
+        if (order.channel === 'WEB' && !order.conversationId) standaloneWebOrders.push(order);
+        else profiles.push(summarize([], [order]));
+      }
+    }
+    const web = webOrderProfiles(standaloneWebOrders, webLinks);
+    for (const group of new Set(web.groups.values())) {
+      profiles.push({ ...summarize([], group), possibleDuplicate: !web.candidates(group).next().done });
     }
     for (const group of groups.values()) profiles.push(summarize(group.threads, group.orders));
 
@@ -149,7 +226,7 @@ export class CustomersService {
       const searchable = normalizeSearch([profile.name, ...profile.phones, ...profile.emails].join(' '));
       return tokens.every(token => searchable.includes(token) ||
         (/^\+?\d{3,}$/.test(token) && profile.phones.some(phone => phone.replace(/\D/g, '').includes(token.replace(/\D/g, ''))))) &&
-        matchesSegment(profile, query.segment ?? 'all', cutoff) &&
+        (query.segment === 'duplicates' ? profile.possibleDuplicate : matchesSegment(profile, query.segment ?? 'all', cutoff)) &&
         (!query.channel || profile.channels.includes(query.channel));
     });
     const direction = query.direction === 'asc' ? 1 : -1;
@@ -193,7 +270,33 @@ export class CustomersService {
         if (!order || !(order.customerName || order.customerPhone || order.customerEmail)) {
           throw new NotFoundException('Cliente no encontrado.');
         }
-        return { ...summarize([], [order]), conversations: [], orders: [this.orderSummary(order)] };
+        if (order.channel !== 'WEB' || order.conversationId) {
+          return { ...summarize([], [order]), conversations: [], orders: [this.orderSummary(order)] };
+        }
+        const [webOrders, links] = await Promise.all([
+          tx.order.findMany({ where: { tenantId, ...webOrderWhere }, select: orderSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
+          tx.customerOrderLink.findMany({ where: { tenantId }, select: orderLinkSelect }),
+        ]);
+        const web = webOrderProfiles(webOrders, links);
+        const group = web.groups.get(order.id)!;
+        const groupIds = new Set(group.map(member => member.id));
+        const candidates = [];
+        for (const { order: source, match, other, evidence } of web.candidates(group)) {
+          candidates.push({ source: this.orderSummary(source), match: this.orderSummary(match),
+            profile: summarize([], other), evidence });
+          if (candidates.length === pageSize) break;
+        }
+        return {
+          ...summarize([], group), conversations: [], orders: group.slice(0, 25).map(item => this.orderSummary(item)),
+          duplicateReview: {
+            candidates,
+            links: links.filter(link => link.decision === 'LINKED' && groupIds.has(link.firstOrderId) && groupIds.has(link.secondOrderId))
+              .map(link => ({
+                source: this.orderSummary(group.find(item => item.id === link.firstOrderId)!),
+                match: this.orderSummary(group.find(item => item.id === link.secondOrderId)!),
+              })),
+          },
+        };
       }
 
       const link = await tx.customerIdentityLink.findFirst({
@@ -214,6 +317,39 @@ export class CustomersService {
         orders: orders.slice(0, 25).map(item => this.orderSummary(item)),
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  async decideOrderLink(tenantId: string, userId: string, orderIds: [string, string], decision: OrderLinkDecision) {
+    const [firstOrderId, secondOrderId] = [...orderIds].sort();
+    if (firstOrderId === secondOrderId) throw new BadRequestException('Selecciona dos pedidos distintos.');
+    await this.prisma.$transaction(async tx => {
+      const orders = await tx.order.findMany({
+        where: { tenantId, ...webOrderWhere, id: { in: orderIds } }, select: orderSelect,
+      });
+      if (orders.length !== 2) throw new NotFoundException('Pedidos no encontrados.');
+      const key = { tenantId, firstOrderId, secondOrderId };
+      if (decision === 'REVOKED') {
+        await tx.customerOrderLink.updateMany({
+          where: { ...key, decision: 'LINKED' }, data: { decision, decidedBy: userId, decidedAt: new Date() },
+        });
+        return;
+      }
+      if (!contactKeys(orders[0]).some(value => contactKeys(orders[1]).includes(value))) {
+        throw new BadRequestException('Los pedidos ya no tienen datos de contacto en común.');
+      }
+      const data = { decision, decidedBy: userId, decidedAt: new Date() };
+      if (decision === 'DISMISSED') {
+        await tx.customerOrderLink.createMany({ data: [{ ...key, ...data }], skipDuplicates: true });
+        await tx.customerOrderLink.updateMany({ where: { ...key, decision: { not: 'LINKED' } }, data });
+        return;
+      }
+      await tx.customerOrderLink.upsert({
+        where: { tenantId_firstOrderId_secondOrderId: key },
+        create: { ...key, ...data },
+        update: data,
+      });
+    });
+    return { updated: true };
   }
 
   private orderSummary(order: CustomerOrder) {

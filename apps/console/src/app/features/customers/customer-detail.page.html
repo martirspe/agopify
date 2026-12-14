@@ -18,6 +18,9 @@
     }
   </ds-page-header>
   <div class="tw:console-detail-workspace tw:grid tw:content-start tw:gap-6 tw:pt-5 tw:pb-8">
+    @if (duplicateFeedback(); as feedback) {
+      <p class="tw:m-0 tw:text-body" [class.tw:text-danger-text]="feedback.error" [attr.role]="feedback.error ? 'alert' : 'status'">{{ feedback.text }}</p>
+    }
     @if (error(); as failure) {
       @if (failure === 'missing') {
         <ds-empty-state icon="users" title="Cliente no encontrado" body="Vuelve al listado para buscar otra ficha.">
@@ -32,6 +35,49 @@
       <div class="tw:console-detail-columns">
         <div class="tw:grid tw:min-w-0 tw:content-start tw:gap-6">
           <p class="tw:m-0 tw:wrap-anywhere tw:text-detail tw:font-semibold" aria-hidden="true">{{ profile.name || 'Ficha del cliente' }}</p>
+          @if (profile.duplicateReview; as review) {
+            @if (review.candidates.length || review.links.length) {
+              <ds-form-section title="Coincidencias de clientes" density="compact">
+                @if (review.candidates.length) {
+                  <p class="tw:m-0 tw:text-muted">Estos pedidos web comparten datos de contacto. Compara las fichas antes de vincularlas.</p>
+                  <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                    @for (candidate of review.candidates; track candidate.profile.key) {
+                      <li class="tw:grid tw:min-w-0 tw:gap-2 tw:py-3">
+                        <a dsLink variant="ghost" class="tw:w-fit" [routerLink]="['/customers', candidate.profile.key]">{{ candidate.profile.name || 'Cliente sin nombre' }}</a>
+                        <p class="tw:m-0 tw:text-caption tw:text-muted">
+                          Coincide {{ candidate.evidence.length > 1 ? 'el teléfono y el correo' : candidate.evidence[0] === 'phone' ? 'el teléfono' : 'el correo' }}.
+                          Pedidos {{ candidate.source.code }} y {{ candidate.match.code }} · {{ candidate.profile.orderCount }} en la otra ficha.
+                        </p>
+                        <p class="tw:m-0 tw:text-caption tw:text-muted">
+                          Pedido {{ candidate.match.code }} del {{ candidate.match.createdAt | date:'dd/MM/yyyy' }} · {{ formatMoney(candidate.match.totalCents, candidate.match.currency) }}
+                        </p>
+                        @if (canReviewDuplicates) {
+                          <div class="tw:flex tw:flex-wrap tw:gap-2">
+                            <ds-button variant="secondary" [disabled]="reviewingDuplicate()" (click)="reviewDuplicate(candidate, 'LINKED')">Vincular pedidos</ds-button>
+                            <ds-button variant="ghost" [disabled]="reviewingDuplicate()" (click)="reviewDuplicate(candidate, 'DISMISSED')">Descartar coincidencia</ds-button>
+                          </div>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (review.links.length) {
+                  <ds-disclosure title="Vínculos confirmados">
+                    <ul class="tw:m-0 tw:list-none tw:divide-y tw:divide-divider tw:p-0">
+                      @for (link of review.links; track link.source.id + ':' + link.match.id) {
+                        <li class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-2">
+                          <span>Pedidos {{ link.source.code }} y {{ link.match.code }}</span>
+                          @if (canReviewDuplicates) {
+                            <ds-button variant="ghost" [disabled]="reviewingDuplicate()" (click)="reviewDuplicate(link, 'REVOKED')">Desvincular</ds-button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                  </ds-disclosure>
+                }
+              </ds-form-section>
+            }
+          }
             <dl aria-label="Resumen de compras" class="tw:console-list-panel tw:m-0 tw:grid tw:grid-cols-2 tw:gap-3 tw:p-4 tw:text-body tw:sm:grid-cols-3 tw:[&_dt]:text-muted tw:[&_dd]:m-0 tw:[&_dd]:font-semibold">
               <div>
                 <dt>Total pagado</dt>

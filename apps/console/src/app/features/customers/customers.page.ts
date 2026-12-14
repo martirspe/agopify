@@ -21,6 +21,7 @@ const segments = [
   { value: 'pending_payment', label: 'Con pago pendiente' },
   { value: 'first_purchase', label: 'Primera compra' },
   { value: 'returning', label: 'Compradores recurrentes' },
+  { value: 'duplicates', label: 'Posibles duplicados' },
   { value: 'inactive', label: '90 días sin comprar' },
 ] as const;
 const columns = [

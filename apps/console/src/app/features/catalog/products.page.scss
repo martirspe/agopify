@@ -210,6 +210,58 @@
   margin: 0;
 }
 
+.publish-frame__mobile-save {
+  display: none;
+}
+
+@media (width >= 56.25rem) {
+  .publish-header__mobile-menu-item[role='menuitem'] {
+    display: none;
+  }
+}
+
+@media (width < 56.25rem) {
+  .publish-frame__overlay,
+  .publish-frame__scroll > .publish-header--pending {
+    display: none;
+  }
+
+  .publish-frame__mobile-save {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: calc(var(--ds-z-sticky) + 2);
+    display: flex;
+    min-block-size: var(--ds-page-header-height);
+    padding-inline: var(--ds-gutter);
+    background: var(--ds-console-workspace-bg, var(--ds-color-surface));
+    --ds-touch-target: var(--ds-console-touch-button-height);
+    --ds-button-padding-inline: calc((var(--ds-touch-target) - 0.9rem) / 2);
+  }
+
+  .publish-frame__save-glyph {
+    display: grid;
+    place-items: center;
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+  }
+
+  .publish-frame__save-progress {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .publish-frame__save-progress {
+      animation: product-save-progress 800ms linear infinite;
+    }
+  }
+}
+
+@keyframes product-save-progress {
+  to { transform: rotate(1turn); }
+}
+
 .publish-frame__scroll > .publish {
   padding-inline: var(--ds-space-4);
   padding-block-start: var(--ds-space-2);

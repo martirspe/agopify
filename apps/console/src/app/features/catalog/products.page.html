@@ -407,8 +407,31 @@
         }
       </div>
       <div class="publish-frame__scroll" (scroll)="updateEditorHeader(editorHeading, $event)">
+      @if (editorPending() || saving()) {
+        <div class="publish-frame__mobile-save tw:items-center tw:justify-between"
+          role="group" aria-label="Cambios del producto" [attr.aria-busy]="saving()">
+          <ds-button variant="secondary" icon="x" label="Descartar cambios"
+            [disabled]="saving() || deleting() || uploading()" (click)="discardEditorChanges()" />
+          <span class="tw:sr-only" role="status">{{ saving() ? 'Guardando cambios…' : 'Cambios sin guardar' }}</span>
+          <ds-button type="submit" form="product-form" [variant]="saving() ? 'secondary' : 'primary'"
+            [label]="saving() ? 'Guardando cambios' : 'Guardar cambios'"
+            [disabled]="saving() || deleting() || uploading() || !editorPending()">
+            <span class="publish-frame__save-glyph" aria-hidden="true">
+              @if (saving()) {
+                <svg class="publish-frame__save-progress" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.75" opacity=".2" />
+                  <path d="M10 2.5a7.5 7.5 0 0 1 7.5 7.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+                </svg>
+              } @else {
+                <ds-icon name="check" [size]="0.9" />
+              }
+            </span>
+          </ds-button>
+        </div>
+      }
       <ds-page-header class="publish-header"
         [class.publish-header--scrolled]="editorHeaderScrolled()"
+        [class.publish-header--pending]="editorPending() || saving()"
         [title]="isEditing() ? editorTitle() : 'Agregar producto'"
         icon="package"
         surface="transparent"
@@ -434,10 +457,26 @@
             }
             <ds-menu #productEditorActions variant="icon" label="Más acciones" menuId="product-editor-more" align="end" class="console-header-action-icon-mobile" [disabled]="saving() || deleting() || uploading()">
               <ds-icon dsMenuTrigger name="moreHorizontal" [size]="1" />
+              @if (adjacentProducts(); as adjacent) {
+                @if (adjacent.previous) {
+                  <button class="publish-header__mobile-menu-item" type="button" role="menuitem" (click)="openAdjacentProduct(adjacent.previous)">
+                    <ds-icon name="chevronUp" [size]="0.9" aria-hidden="true" /> Producto anterior
+                  </button>
+                }
+                @if (adjacent.next) {
+                  <button class="publish-header__mobile-menu-item" type="button" role="menuitem" (click)="openAdjacentProduct(adjacent.next)">
+                    <ds-icon name="chevronDown" [size]="0.9" aria-hidden="true" /> Producto siguiente
+                  </button>
+                }
+              }
               <button type="button" role="menuitem" (click)="$event.stopPropagation(); productEditorActions.close(); createAfterEditing()">
                 <ds-icon name="plus" [size]="0.9" aria-hidden="true" /> Agregar producto
               </button>
               @if (editedProductUrl()) {
+                <a class="publish-header__mobile-menu-item" role="menuitem" [href]="editedProductUrl()" target="_blank"
+                  rel="noopener" aria-label="Ver en tienda (abre otra pestaña)">
+                  <ds-icon name="externalLink" [size]="0.9" aria-hidden="true" /> Ver en tienda
+                </a>
                 <button type="button" role="menuitem" (click)="copyEditedProductLink()">
                   <ds-icon name="richLink" [size]="0.9" aria-hidden="true" /> Copiar enlace
                 </button>

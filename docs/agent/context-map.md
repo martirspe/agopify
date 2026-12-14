@@ -41,6 +41,7 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 - Billing ofrece una prueba de 7 días de Inicia con sus mismos límites e integraciones, según `TRIAL_LIMITS` y `TRIAL_PLAN` en `apps/api/src/billing/plan-catalog.ts`. La constitución describe una prueba de Crece con cuota reducida.
 
 - La brecha de identidad de §§47–49 se actualizó tras confirmar el vínculo verificable y revocable en `CustomerIdentityService` y su proyección en Mensajes. La memoria sigue perteneciendo a cada hilo.
+- Clientes proyecta los pedidos web sin conversación como fichas independientes hasta que un administrador confirma un vínculo en `CustomersService`. Las coincidencias exactas de contacto solo generan sugerencias. Las decisiones se registran por negocio y par de pedidos.
 
 - El apartado «Orders» de la constitución incluye Kanban. La consola usa una tabla en escritorio y una lista compacta en móvil.
 

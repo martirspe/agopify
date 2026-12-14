@@ -3,16 +3,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, forkJoin, from, map, of, startWith, Subject, switchMap } from 'rxjs';
-import { DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsIconComponent, DsLinkComponent, DsMenuComponent, DsPageFrameComponent, DsPageHeaderComponent } from '@agopify/ui';
-import { CustomersApiService, type CustomerDetail } from '../../core/api/customers-api.service';
+import { catchError, firstValueFrom, forkJoin, from, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
+import { DsButtonComponent, DsConfirmService, DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent, DsLinkComponent, DsMenuComponent, DsPageFrameComponent, DsPageHeaderComponent } from '@agopify/ui';
+import { CustomersApiService, type CustomerDetail, type CustomerOrderDecision, type CustomerOrderPair } from '../../core/api/customers-api.service';
+import { AuthApiService } from '../../core/auth/auth-api.service';
 import { MessagingApiService, type ConversationCustomerProfile } from '../../core/api/messaging-api.service';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { customerChannelLabels, formatCustomerMoney } from './customer-display';
 
 @Component({
   selector: 'app-customer-detail',
-  imports: [DatePipe, RouterLink, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsIconComponent, DsLinkComponent, DsMenuComponent, DsPageFrameComponent, DsPageHeaderComponent],
+  imports: [DatePipe, RouterLink, DsButtonComponent, DsDisclosureComponent, DsEmptyStateComponent, DsFormSectionComponent, DsIconComponent, DsLinkComponent, DsMenuComponent, DsPageFrameComponent, DsPageHeaderComponent],
   templateUrl: './customer-detail.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -22,6 +23,10 @@ export class CustomerDetailPage {
   private readonly orders = inject(OrdersApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly refresh = new Subject<void>();
+  private readonly confirm = inject(DsConfirmService);
+  protected readonly canReviewDuplicates = inject(AuthApiService).isManager();
+  protected readonly reviewingDuplicate = signal(false);
+  protected readonly duplicateFeedback = signal<{ error: boolean; text: string } | null>(null);
   protected readonly customer = signal<CustomerDetail | null>(null);
   protected readonly error = signal<'missing' | 'failed' | null>(null);
   protected readonly activity = signal<ReadonlyMap<string, ConversationCustomerProfile | null> | null>(null);
@@ -67,6 +72,7 @@ export class CustomerDetailPage {
 
   constructor() {
     this.route.paramMap.pipe(
+      tap(() => this.duplicateFeedback.set(null)),
       switchMap(params => this.refresh.pipe(
         startWith(undefined),
         switchMap(() => {
@@ -95,5 +101,36 @@ export class CustomerDetailPage {
 
   protected retry() {
     this.refresh.next();
+  }
+
+  protected async reviewDuplicate(pair: CustomerOrderPair, decision: CustomerOrderDecision) {
+    if (!this.canReviewDuplicates || this.reviewingDuplicate()) return;
+    const routeKey = this.route.snapshot.paramMap.get('customerKey');
+    this.reviewingDuplicate.set(true);
+    this.duplicateFeedback.set(null);
+    try {
+      if (decision !== 'DISMISSED') {
+        const link = decision === 'LINKED';
+        const confirmed = await this.confirm.confirm({
+          title: link ? 'Vincular pedidos' : 'Desvincular pedidos',
+          message: link
+            ? 'Confirma que los pedidos pertenecen a la misma persona. Sus compras se mostrarán en una sola ficha.'
+            : 'Se retirará este vínculo. Si los pedidos tienen otros vínculos confirmados entre sí, seguirán en la misma ficha.',
+          confirmLabel: link ? 'Vincular' : 'Desvincular',
+        });
+        if (!confirmed || routeKey !== this.route.snapshot.paramMap.get('customerKey')) return;
+      }
+      await firstValueFrom(this.api.reviewOrderLink(pair, decision));
+      if (routeKey !== this.route.snapshot.paramMap.get('customerKey')) return;
+      const text = { LINKED: 'Pedidos vinculados.', DISMISSED: 'Coincidencia descartada.', REVOKED: 'Vínculo retirado.' }[decision];
+      this.duplicateFeedback.set({ error: false, text });
+      this.retry();
+    } catch {
+      if (routeKey === this.route.snapshot.paramMap.get('customerKey')) {
+        this.duplicateFeedback.set({ error: true, text: 'No se pudo guardar la decisión. Inténtalo de nuevo.' });
+      }
+    } finally {
+      this.reviewingDuplicate.set(false);
+    }
   }
 }

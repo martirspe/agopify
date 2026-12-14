@@ -5,49 +5,53 @@
 @media (width < 56.25rem) {
   .console-mobile-dock {
     display: flex;
-    flex: 0 0 auto;
+    position: absolute;
+    inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    inset-block-end: calc(env(safe-area-inset-bottom) + var(--ds-console-mobile-dock-offset));
+    z-index: var(--ds-z-sticky);
     align-items: center;
     justify-content: space-between;
     gap: var(--ds-space-2);
     min-inline-size: 0;
     padding-block: var(--ds-console-mobile-dock-padding);
     padding-inline: var(--ds-space-3);
+    background: transparent;
     pointer-events: none;
   }
 
-  // Scroll content behind the controls, with clearance for the last focusable row.
-  // Form frames and the inbox keep their existing independent scroll and sticky actions.
-  [class~='tw:console-frame']:not(:has(.catalog--editing, ds-page-frame, app-messages-page)) {
-    &:has(> .console-mobile-dock) {
-      .console-workspace-scroll {
-        --ds-console-mobile-dock-size: calc(var(--ds-console-mobile-dock-item-size) + 2 * (var(--ds-console-mobile-dock-padding) + var(--ds-border-width)));
-        padding-block-end: calc(var(--ds-space-10) + var(--ds-console-mobile-dock-size));
-        scroll-padding-block-end: var(--ds-console-mobile-dock-size);
-      }
+  [class~='tw:console-frame']:has(> .console-mobile-dock) {
+    --ds-console-mobile-dock-clearance: calc(
+      var(--ds-console-mobile-dock-item-size) + 2 * var(--ds-console-mobile-dock-padding) +
+      var(--ds-console-mobile-dock-offset)
+    );
+    --ds-workspace-scroll-end: calc(var(--ds-space-10) + var(--ds-console-mobile-dock-clearance));
+  }
 
-      > .console-mobile-dock {
-        position: absolute;
-        inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-        inset-block-end: calc(env(safe-area-inset-bottom) + var(--ds-console-mobile-dock-offset));
-        z-index: var(--ds-z-sticky);
-      }
+  [class~='tw:console-frame']:has(> .console-mobile-dock):has(.catalog--editing) {
+    --ds-console-mobile-dock-clearance: 0px;
+
+    > .console-mobile-dock {
+      display: none;
+    }
+
+    .console-frame-toast {
+      --ds-context-capsule-offset: var(--ds-page-header-height);
     }
   }
 
-  // The framed product editor owns its scroll; float the shared dock above it
-  // without painting a footer strip behind the controls.
-  [class~='tw:console-frame']:has(.catalog--editing) {
-    > .console-mobile-dock {
-      position: absolute;
-      inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-      inset-block-end: calc(env(safe-area-inset-bottom) + var(--ds-console-mobile-dock-offset));
-      z-index: var(--ds-z-sticky);
-      background: transparent;
+  .publish-header {
+    :is(.ds-page-header__crumbs, .ds-page-header__crumb-divider),
+    .ds-page-header__actions [dsPageActions] > :not(.console-header-action-icon-mobile) {
+      display: none;
     }
 
-    .catalog--editing .publish-frame__scroll {
-      padding-block-end: calc(var(--ds-space-10) + var(--ds-console-mobile-dock-item-size) + 2 * var(--ds-console-mobile-dock-padding));
-      scroll-padding-block-end: calc(var(--ds-console-mobile-dock-item-size) + 2 * var(--ds-console-mobile-dock-padding));
+    &.publish-header:not(.publish-header--scrolled) .ds-page-header__title {
+      opacity: 1;
+      transform: none;
+    }
+
+    .console-header-action-icon-mobile {
+      --ds-header-action-width: var(--ds-header-action-height);
     }
   }
 }

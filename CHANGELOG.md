@@ -4,6 +4,12 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- El editor móvil de productos usa la cabecera para navegar, descartar y guardar cambios. La navegación inferior vuelve al salir del editor.
+
+- La navegación inferior flotante usa el mismo tratamiento en las vistas móviles de la consola.
+
+- Clientes detecta posibles duplicados entre compras web por coincidencia de contacto y permite confirmar, descartar o retirar vínculos.
+
 - Ago integra la identidad y el selector del agente en una tarjeta de la consola con estados de actividad y controles compartidos.
 
 - Marketing permite vincular variables de WhatsApp con datos del comercio y comprobar si se resuelven para una revisión y un contexto concretos.

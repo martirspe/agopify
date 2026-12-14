@@ -4,7 +4,22 @@ import { Transform, Type } from 'class-transformer';
 import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
-import { CUSTOMER_CHANNELS, CUSTOMER_SEGMENTS, CUSTOMER_SORTS, CustomersService, type CustomerListQuery, type CustomerSegment } from './customers.service';
+import { assertManager } from '../common/roles';
+import { CUSTOMER_CHANNELS, CUSTOMER_SEGMENTS, CUSTOMER_SORTS, ORDER_LINK_DECISIONS, CustomersService, type CustomerListQuery, type CustomerSegment } from './customers.service';
+
+class ReviewOrderLinkDto {
+  @ApiProperty()
+  @IsString() @Matches(/^[\w-]{1,64}$/)
+  sourceId!: string;
+
+  @ApiProperty()
+  @IsString() @Matches(/^[\w-]{1,64}$/)
+  matchId!: string;
+
+  @ApiProperty({ enum: ORDER_LINK_DECISIONS })
+  @IsIn(ORDER_LINK_DECISIONS)
+  decision!: (typeof ORDER_LINK_DECISIONS)[number];
+}
 
 class ListCustomersQuery {
   @ApiPropertyOptional({ maxLength: 120 })
@@ -69,5 +84,12 @@ export class CustomersController {
   @ApiOperation({ summary: 'Get a customer by a conversation or order reference' })
   get(@CurrentUser() user: AuthUserPayload, @Param('key') key: string) {
     return this.customers.get(user.tenantId, key);
+  }
+
+  @Post('order-links')
+  @ApiOperation({ summary: 'Confirm, dismiss or revoke a suggested link between web orders' })
+  reviewOrderLink(@CurrentUser() user: AuthUserPayload, @Body() input: ReviewOrderLinkDto) {
+    assertManager(user, 'Solo un administrador puede revisar coincidencias de clientes.');
+    return this.customers.decideOrderLink(user.tenantId, user.userId, [input.sourceId, input.matchId], input.decision);
   }
 }

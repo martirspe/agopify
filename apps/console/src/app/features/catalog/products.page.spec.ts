@@ -1146,6 +1146,37 @@ describe('catalog management', () => {
     expect(fixture.nativeElement.querySelector('.publish-frame__overlay')).toBeTruthy();
   });
 
+  it('connects the mobile save controls to the product form and disables them while saving', async () => {
+    const { page, fixture } = await setup();
+    const original = product('mobile');
+    page.products.set([original]);
+    page.openEdit(original);
+    page.productForm.controls.name.setValue('Nombre editado');
+    page.productForm.controls.name.markAsDirty();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const actions = root.querySelector<HTMLElement>('.publish-frame__mobile-save')!;
+    const discard = actions.querySelector<HTMLButtonElement>('button[aria-label="Descartar cambios"]')!;
+    const save = actions.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(save.form?.id).toBe('product-form');
+    expect(save.disabled).toBe(false);
+
+    page.saving.set(true);
+    fixture.detectChanges();
+    expect(actions.getAttribute('aria-busy')).toBe('true');
+    expect(save.getAttribute('aria-label')).toBe('Guardando cambios');
+    expect(save.disabled).toBe(true);
+    expect(discard.disabled).toBe(true);
+
+    page.saving.set(false);
+    fixture.detectChanges();
+    discard.click();
+    fixture.detectChanges();
+    expect(page.productForm.controls.name.value).toBe(original.name);
+    expect(root.querySelector('.publish-frame__mobile-save')).toBeNull();
+  });
+
   it('keeps the editor open after saving and uses the saved version for the next update', async () => {
     const { page, fixture, api } = await setup();
     const original = product('p-1');

@@ -14,6 +14,7 @@ import { MediaService } from '../src/catalog/media.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createPreviewToken } from '../src/storefront/storefront-preview';
 import { StorefrontService } from '../src/storefront/storefront.service';
+import { CustomersService } from '../src/customers/customers.service';
 
 /**
  * Runs against the development database. Every row is created under
@@ -122,6 +123,34 @@ describe('Storefront tenant isolation (e2e)', () => {
     expect(ok.json()).toEqual({ slug: slugA, moved: false, primaryHost: null });
     expect((await get(`/storefront/resolve?host=${slugA}.evil.pe`)).statusCode).toBe(404);
     expect((await get(`/storefront/resolve?host=x.${slugA}.localhost`)).statusCode).toBe(404);
+  });
+
+  it('reviews web customer duplicates reversibly within the current tenant', async () => {
+    const customers = app.get(CustomersService);
+    const testTenants = await Promise.all(['review-a', 'review-b'].map(suffix =>
+      prisma.tenant.create({ data: { name: suffix, slug: `${suffix}-${run}` } })));
+    const [ownerId, foreignId] = testTenants.map(tenant => tenant.id);
+    tenantIds.push(ownerId, foreignId);
+    const data = { channel: 'WEB', status: 'PAID', customerEmail: 'duplicate@example.test' } as const;
+    const [first, second, foreign] = await Promise.all([
+      prisma.order.create({ data: { ...data, tenantId: ownerId } }),
+      prisma.order.create({ data: { ...data, tenantId: ownerId } }),
+      prisma.order.create({ data: { ...data, tenantId: foreignId } }),
+    ]);
+    const key = 'order-' + first.id;
+    const pair: [string, string] = [first.id, second.id];
+    await expect(customers.list(ownerId, { page: 1, segment: 'duplicates' })).resolves.toMatchObject({ total: 2 });
+    await expect(customers.get(ownerId, key)).resolves.toMatchObject({
+      orderCount: 1,
+      duplicateReview: { candidates: [{ evidence: ['email'], match: { id: second.id } }], links: [] },
+    });
+    await expect(customers.decideOrderLink(ownerId, 'operator', [first.id, foreign.id], 'LINKED')).rejects.toBeInstanceOf(NotFoundException);
+    await customers.decideOrderLink(ownerId, 'operator', pair, 'LINKED');
+    await customers.decideOrderLink(ownerId, 'operator', [second.id, first.id], 'LINKED');
+    await expect(customers.get(ownerId, key)).resolves.toMatchObject({ orderCount: 2, duplicateReview: { links: [expect.any(Object)] } });
+    await expect(customers.get(ownerId, 'order-' + second.id)).resolves.toMatchObject({ orderCount: 2 });
+    await customers.decideOrderLink(ownerId, 'operator', pair, 'REVOKED');
+    await expect(customers.get(ownerId, key)).resolves.toMatchObject({ orderCount: 1, duplicateReview: { candidates: [], links: [] } });
   });
 
   it('lists only the published products and categories of the requested store', async () => {

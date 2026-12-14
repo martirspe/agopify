@@ -2,6 +2,50 @@ import type { PrismaService } from '../prisma/prisma.service';
 import { CustomersService } from './customers.service';
 
 describe('CustomersService', () => {
+  it('suggests matching web purchases and only aggregates confirmed links', async () => {
+    const createdAt = new Date('2026-12-01T00:00:00Z');
+    const order = (id: string, customerEmail: string | null) => ({
+      id, customerEmail, conversationId: null, currency: 'PEN', status: 'PAID', channel: 'WEB',
+      createdAt, totalCents: 1500, customerName: 'Mismo nombre', customerPhone: null,
+    });
+    const records = [order('b', 'email@example.test'), order('a', 'EMAIL@example.test'), order('c', null)];
+    const decisions = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      manualCustomer: { findMany: jest.fn().mockResolvedValue([]) },
+      conversation: { findMany: jest.fn().mockResolvedValue([]) },
+      customerIdentityLink: { findMany: jest.fn().mockResolvedValue([]) },
+      customerOrderLink: { findMany: decisions },
+      order: { findMany: jest.fn().mockResolvedValue(records) },
+      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    };
+    const service = new CustomersService(prisma as unknown as PrismaService);
+    const links = [{ firstOrderId: 'a', secondOrderId: 'b', decision: 'LINKED' }];
+    const suggested = await service.list('tenant', { page: 1, segment: 'duplicates' });
+    expect(suggested.items.map(item => item.key)).toEqual(['order-a', 'order-b']);
+    expect((await service.list('tenant', { page: 1 })).total).toBe(3);
+    decisions.mockResolvedValue(links);
+    const confirmed = await service.list('tenant', { page: 1, segment: 'returning' });
+    expect(confirmed.items).toEqual([expect.objectContaining({ orderCount: 2, paidOrderCount: 2 })]);
+    expect((await service.list('tenant', { page: 1, segment: 'duplicates' })).total).toBe(0);
+    decisions.mockResolvedValue([{ ...links[0], decision: 'REVOKED' }]);
+    expect((await service.list('tenant', { page: 1 })).total).toBe(3);
+    expect((await service.list('tenant', { page: 1, segment: 'duplicates' })).total).toBe(0);
+  });
+
+  it('requires two eligible orders from the same tenant before saving a decision', async () => {
+    const tx = {
+      order: { findMany: jest.fn().mockResolvedValue([{ id: 'a' }]) },
+      customerOrderLink: { upsert: jest.fn() },
+    };
+    const prisma = { $transaction: (action: (client: typeof tx) => unknown) => action(tx) };
+    const service = new CustomersService(prisma as unknown as PrismaService);
+    await expect(service.decideOrderLink('tenant', 'operator', ['a', 'b'], 'LINKED')).rejects.toThrow('Pedidos no encontrados.');
+    expect(tx.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ tenantId: 'tenant', channel: 'WEB', conversationId: null }),
+    }));
+    expect(tx.customerOrderLink.upsert).not.toHaveBeenCalled();
+  });
+
   it('creates manual customers for the current tenant and scopes access to the new profile', async () => {
     const customer = { id: 'profile', name: 'Cliente de prueba', phone: null, email: null, createdAt: new Date() };
     const prisma = { manualCustomer: {
@@ -34,6 +78,7 @@ describe('CustomersService', () => {
       manualCustomer: { findMany: jest.fn().mockResolvedValue([]) },
       conversation: { findMany: jest.fn().mockResolvedValue([thread('wa', 'WHATSAPP'), thread('ig', 'INSTAGRAM')]) },
       customerIdentityLink: { findMany: jest.fn().mockResolvedValue([{ whatsappId: 'wa', instagramId: 'ig' }]) },
+      customerOrderLink: { findMany: jest.fn().mockResolvedValue([]) },
       order: { findMany: jest.fn().mockResolvedValue([order('1', 'wa', 'PEN'), order('2', 'ig', 'USD'), order('3', null, 'PEN')]) },
       $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
     };

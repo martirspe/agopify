@@ -14,11 +14,20 @@ export interface CustomerSummary {
   orderCount: number;
   paidOrderCount: number;
   totals: { currency: string; totalCents: number }[];
+  possibleDuplicate?: boolean;
 }
+
+export type CustomerOrderSummary = { id: string; code: string; status: string; totalCents: number; currency: string; createdAt: string };
+export type CustomerOrderPair = { source: CustomerOrderSummary; match: CustomerOrderSummary };
+export type CustomerOrderDecision = 'LINKED' | 'DISMISSED' | 'REVOKED';
 
 export interface CustomerDetail extends CustomerSummary {
   conversations: { id: string; channel: string; lastInboundAt: string | null }[];
-  orders: { id: string; code: string; status: string; totalCents: number; currency: string; createdAt: string }[];
+  orders: CustomerOrderSummary[];
+  duplicateReview?: {
+    candidates: Array<CustomerOrderPair & { profile: CustomerSummary; evidence: Array<'phone' | 'email'> }>;
+    links: CustomerOrderPair[];
+  };
 }
 
 export interface CustomersPageResult {
@@ -46,5 +55,9 @@ export class CustomersApiService {
 
   create(input: { name: string; phone?: string; email?: string }) {
     return this.http.post<CustomerSummary>(this.base, input);
+  }
+
+  reviewOrderLink(pair: CustomerOrderPair, decision: CustomerOrderDecision) {
+    return this.http.post(`${this.base}/order-links`, { sourceId: pair.source.id, matchId: pair.match.id, decision });
   }
 }

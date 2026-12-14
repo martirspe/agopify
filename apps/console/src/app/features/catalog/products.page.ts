@@ -1688,7 +1688,11 @@ export class ProductsPage {
     const pending = this.productForm.dirty || this.editorPending();
     if (!pending && !this.saving() && !this.uploading() && !this.deleting()) return true;
 
-    const capsule = this.host.nativeElement.querySelector<HTMLElement>('.publish-frame__save .ds-action-bar');
+    const host = this.host.nativeElement;
+    const compact = host.ownerDocument.defaultView?.matchMedia?.('(width < 56.25rem)').matches;
+    const capsule = host.querySelector<HTMLElement>(
+      compact ? '.publish-frame__mobile-save' : '.publish-frame__save .ds-action-bar',
+    );
     if (capsule) {
       const action = capsule.querySelector<HTMLButtonElement>('button[type="submit"]:enabled')
         ?? capsule.querySelector<HTMLButtonElement>('button:enabled');
