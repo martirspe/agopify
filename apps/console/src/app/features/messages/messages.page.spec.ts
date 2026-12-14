@@ -449,6 +449,17 @@ describe('inbox recovery and selection', () => {
     expect(page.initials({ ...thread('qa'), contactName: null, contactPhone: '+51 900 000 042' })).toBe('42');
   });
 
+  it('orders the inbox by the last message regardless of conversation updates', async () => {
+    const { page, api } = await setup();
+    api.listConversations.mockResolvedValueOnce([
+      { ...thread('empty'), updatedAt: '2026-10-10T08:34:00Z' },
+      { ...thread('older'), updatedAt: '2026-10-09T08:34:00Z', messages: [customerMessage] },
+      { ...thread('newer'), messages: [{ ...customerMessage, createdAt: '2026-10-07T00:00:00Z' }] },
+    ]);
+    await page.loadList();
+    expect(page.conversations().map(item => item.id)).toEqual(['newer', 'older', 'empty']);
+  });
+
   it('shows the latest message in 24-hour format in the inbox and history', async () => {
     const { page, fixture, api } = await setup();
     const createdAt = new Date(2026, 9, 6, 20, 15).toISOString();

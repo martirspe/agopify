@@ -25,7 +25,7 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   readonly consoleRailTooltipContext = input(false);
 
   private tip: HTMLElement | null = null;
-  private railObserver: ResizeObserver | null = null;
+  private layoutObserver: ResizeObserver | null = null;
   private showTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly delayMs = 100;
 
@@ -119,10 +119,19 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
     document.body.appendChild(tip);
     this.tip = tip;
     const rail = this.host.nativeElement.closest('#console-navigation');
-    this.position(tip, rail);
-    if (rail && typeof ResizeObserver !== 'undefined') {
-      this.railObserver = new ResizeObserver(() => this.position(tip, rail));
-      this.railObserver.observe(rail);
+    const context = this.consoleRailTooltipContext();
+    const updateLayout = () => {
+      if (context) {
+        const lineHeight = Number.parseFloat(window.getComputedStyle(text).lineHeight);
+        tip.classList.toggle('console-rail-tooltip--multiline', text.getBoundingClientRect().height > lineHeight + 0.5);
+      }
+      this.position(tip, rail);
+    };
+    updateLayout();
+    if ((rail || context) && typeof ResizeObserver !== 'undefined') {
+      this.layoutObserver = new ResizeObserver(updateLayout);
+      if (rail) this.layoutObserver.observe(rail);
+      if (context) this.layoutObserver.observe(text);
     }
   }
 
@@ -155,8 +164,8 @@ export class ConsoleRailTooltipDirective implements OnDestroy {
   }
 
   private hide(): void {
-    this.railObserver?.disconnect();
-    this.railObserver = null;
+    this.layoutObserver?.disconnect();
+    this.layoutObserver = null;
     this.tip?.remove();
     this.tip = null;
   }

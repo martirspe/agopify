@@ -276,12 +276,15 @@ export class ConsoleShellLayout {
     }
   }
 
+  private readonly planTier = signal<PlanUsage['planTier'] | null>(null);
+
   readonly navGroups = computed<ConsoleNavGroup[]>(() =>
     this.baseNavGroups.map((group) => ({
       ...group,
       items: [
         ...group.items.filter(
           (item) => (!item.managerOnly || this.auth.isManager()) &&
+            (item.path !== '/marketing' || (this.planTier() !== null && this.planTier() !== 'GROW')) &&
             this.isOperationalLinkVisible(item.path) &&
             (!item.integration || this.integrations.isActive(item.integration)),
         ),
@@ -728,6 +731,7 @@ export class ConsoleShellLayout {
   }
 
   private applyPlanUsage(usage: PlanUsage): void {
+    this.planTier.set(usage.planTier);
     const daysLeft = usage.planExpiresAt
       ? Math.ceil((new Date(usage.planExpiresAt).getTime() - Date.now()) / 86_400_000)
       : null;

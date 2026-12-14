@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject } from 'rxjs';
 import { AccountApiService } from '../core/api/account-api.service';
-import { BillingApiService, type PlanStatus } from '../core/api/billing-api.service';
+import { BillingApiService, type PlanStatus, type PlanUsage } from '../core/api/billing-api.service';
 import { OrdersApiService } from '../core/api/orders-api.service';
 import { LiveApiService } from '../core/api/live-api.service';
 import { ConsoleAssistantApiService } from '../core/api/console-assistant-api.service';
@@ -35,9 +35,9 @@ const assistantStore = {
   reply: vi.fn(async () => ({ text: 'Esta es la respuesta de Ago.', status: '' })),
 };
 
-async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry = '/products') {
-  const getUsage = vi.fn(async () => ({ planStatus }));
-  const planUsageUpdates = new Subject<{ planStatus: PlanStatus }>();
+async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry = '/products', planTier: PlanUsage['planTier'] = 'SCALE') {
+  const getUsage = vi.fn(async () => ({ planStatus, planTier }));
+  const planUsageUpdates = new Subject<Pick<PlanUsage, 'planStatus' | 'planTier'>>();
   const setupChanges = new Subject<void>();
   const orderChanges = new Subject<void>();
   const countNew = vi.fn(() => of({ count: 0 }));
@@ -65,6 +65,7 @@ async function setup(planStatus: PlanStatus = 'ACTIVE', isManager = true, entry 
   const fixture = TestBed.createComponent(ConsoleShellLayout);
   fixture.detectChanges();
   await fixture.whenStable();
+  fixture.detectChanges();
   return { fixture, router, planUsageUpdates, setupChanges, businessSetup, countNew, orderChanges, activeStoreIntegration, activeSession, sessionChanges$ };
 }
 
@@ -452,7 +453,7 @@ describe('console navigation', () => {
     await vi.waitFor(() => expect(router.url).toBe('/plans'));
     expect(fixture.componentInstance.subscriptionNotice()).toBeNull();
     expect(fixture.componentInstance.quotaWarning()).toBeNull();
-    planUsageUpdates.next({ planStatus: 'ACTIVE' });
+    planUsageUpdates.next({ planStatus: 'ACTIVE', planTier: 'SCALE' });
     expect(fixture.componentInstance.canReactivate()).toBe(false);
     await router.navigateByUrl('/');
     expect(router.url).toBe('/');
@@ -549,6 +550,16 @@ describe('console navigation', () => {
     await fixture.whenStable();
     expect(nav.querySelector('ul ul a[href="/inventory"]')?.getAttribute('aria-current')).toBe('page');
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Contraer navegación');
+  });
+
+  it('hides Marketing in Crece and shows it when the plan switches to Escala', async () => {
+    const { fixture, planUsageUpdates } = await setup('ACTIVE', true, '/products', 'GROW');
+    const marketingLink = () => fixture.nativeElement.querySelector('#console-navigation a[href="/marketing"]');
+    expect(marketingLink()).toBeNull();
+
+    planUsageUpdates.next({ planStatus: 'ACTIVE', planTier: 'SCALE' });
+    fixture.detectChanges();
+    expect(marketingLink()).not.toBeNull();
   });
 
   it('places daily operations and results before configuration and uses dividers in the rail', async () => {

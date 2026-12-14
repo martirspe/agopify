@@ -691,6 +691,10 @@ button {
   }
 }
 
+.console-rail-tooltip--multiline {
+  border-radius: var(--ds-radius-md);
+}
+
 .console-rail-tooltip__keys {
   display: inline-flex;
   flex-shrink: 0;

@@ -4,6 +4,12 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- La bandeja de Mensajes ordena las conversaciones por la hora de su último mensaje, de más reciente a más antiguo.
+
+- El menú lateral oculta Marketing en el plan Crece.
+
+- Los tooltips de la consola usan forma de cápsula en una línea y esquinas redondeadas cuando el texto ocupa varias.
+
 - El editor móvil de productos usa la cabecera para navegar, descartar y guardar cambios. La navegación inferior vuelve al salir del editor.
 
 - La navegación inferior flotante usa el mismo tratamiento en las vistas móviles de la consola.

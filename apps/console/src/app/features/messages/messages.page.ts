@@ -742,7 +742,12 @@ export class MessagesPage {
         opportunityStatus: this.filterOpportunity() || undefined,
       });
       if (request !== this.listRequest || this.destroyRef.destroyed) return;
-      this.conversations.set(data);
+      this.conversations.set([...data].sort((left, right) => {
+        const leftMessage = left.messages[0];
+        const rightMessage = right.messages[0];
+        if (!leftMessage || !rightMessage) return Number(Boolean(rightMessage)) - Number(Boolean(leftMessage));
+        return Date.parse(rightMessage.createdAt) - Date.parse(leftMessage.createdAt);
+      }));
       this.hasLoadedList.set(true);
       this.listError.set(false);
     } catch {
