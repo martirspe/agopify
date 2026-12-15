@@ -5,6 +5,59 @@ import { DsConfirmService } from '@agopify/ui';
 import { MarketingApiService } from '../../core/api/marketing-api.service';
 import { MarketingTemplateDraftsComponent } from './marketing-template-drafts.component';
 
+it('previews a commercial model and saves an editable copy only after explicit submit', async () => {
+  const saveTemplateDraft = vi.fn(async content => ({ ...content, id: 'draft-1', revision: 1 }));
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: MarketingApiService, useValue: { templateDrafts: async () => [], saveTemplateDraft } },
+      { provide: DsConfirmService, useValue: {} },
+    ],
+  });
+  const fixture = TestBed.createComponent(MarketingTemplateDraftsComponent);
+  const host: HTMLElement = fixture.nativeElement;
+  const button = (label: string) => [...host.querySelectorAll('button')]
+    .find(item => item.textContent?.trim() === label);
+  const render = async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  fixture.detectChanges();
+  button('Ver borradores')!.click();
+  await render();
+  button('Explorar biblioteca')!.click();
+  await render();
+  expect(host.textContent).toContain('Recibimos tu pedido PED-1042');
+  const select = host.querySelector('select')!;
+  expect(select.options).toHaveLength(16);
+  select.value = 'codigo_verificacion';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await render();
+  expect(host.textContent).toContain('Requiere el formato de autenticación de WhatsApp');
+  expect(button('Usar modelo')).toBeUndefined();
+
+  select.value = 'recuperacion_carrito';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await render();
+  expect(host.textContent).toContain('Dejaste 2 unidades en tu carrito de Casa Lima');
+  expect(host.textContent).toContain('Requiere consentimiento promocional vigente');
+  button('Usar modelo')!.click();
+  await render();
+  expect(saveTemplateDraft).not.toHaveBeenCalled();
+  const name = host.querySelector<HTMLInputElement>('[formControlName="name"]')!;
+  expect(name.value).toBe('recuperacion_carrito');
+  name.value = 'carrito_personalizado';
+  name.dispatchEvent(new Event('input', { bubbles: true }));
+  button('Guardar borrador')!.click();
+  await render();
+  expect(saveTemplateDraft).toHaveBeenCalledWith(expect.objectContaining({
+    name: 'carrito_personalizado',
+    requestedCategory: 'MARKETING',
+    variableExamples: [{ variable: 'unidades', value: '2' }, { variable: 'comercio', value: 'Casa Lima' }],
+    variableBindings: [{ variable: 'unidades', source: 'CART_QUANTITY' }, { variable: 'comercio', source: 'STORE_NAME' }],
+  }), undefined);
+});
+
 it('creates a local draft, preserves a rejected edit and sends the saved revision', async () => {
   const draft = {
     id: 'draft-1', revision: 1, name: 'oferta', language: 'es', requestedCategory: 'MARKETING',

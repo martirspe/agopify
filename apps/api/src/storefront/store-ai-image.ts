@@ -19,7 +19,6 @@ const ART_DIRECTION: Record<string, string> = {
   classic: 'Clean, versatile editorial photography. Balanced framing, soft natural light, restrained neutral palette and clear negative space for the store copy.',
   selecta: 'Refined boutique editorial photography. Tactile materials, diffused light, delicate tonal layers and generous breathing room; sophisticated without looking like a stock photo.',
   stride: 'Energetic contemporary editorial photography. Directional light, confident geometry, subtle motion cues and crisp contrast; keep the composition clear for overlaid copy.',
-  rosaline: 'Bold modern editorial photography. Sculptural shapes, rich but controlled color, expressive shadows and a deliberate focal point; avoid clutter and leave space for copy.',
 };
 
 const RULES = [

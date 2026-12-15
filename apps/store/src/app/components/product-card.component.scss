@@ -75,6 +75,7 @@
 }
 
 .card__name {
+  overflow-wrap: anywhere;
   font-family: var(--ds-font-ui);
   font-size: var(--store-type-product);
   font-weight: 600;
@@ -256,8 +257,8 @@
   text-decoration: underline;
 }
 :is(a, button, select):focus-visible {
-  outline: 2px solid var(--store-brand);
-  outline-offset: var(--ds-space-1);
+  outline: var(--store-focus-width) solid var(--store-text);
+  outline-offset: var(--store-focus-offset);
 }
 @media (prefers-reduced-motion: reduce) {
   .card__media img {

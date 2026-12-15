@@ -10,7 +10,7 @@
 
 .checkout__heading {
   display: grid;
-  gap: var(--ds-space-2);
+  gap: var(--ds-space-3);
   max-width: var(--store-reading-width);
 }
 
@@ -43,6 +43,16 @@ h1 {
 .checkout__main {
   display: grid;
   gap: var(--ds-space-5);
+}
+
+@media (min-width: 901px) {
+  .checkout__payment {
+    grid-column: 1;
+  }
+  .checkout__layout > .summary {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 
 .panel {
@@ -85,6 +95,7 @@ h1 {
 .field input,
 .field select,
 .coupon input {
+  min-width: 0;
   min-height: var(--ds-touch-target);
   padding: 0 var(--ds-space-4);
   border: 1px solid var(--store-border);
@@ -306,8 +317,6 @@ h1 {
   }
 }
 
-.checkout__heading { display: grid; gap: var(--ds-space-3); }
-.checkout__heading > p:last-child { color: var(--store-muted); max-width: var(--store-reading-width); }
 .checkout__consent { display: grid; gap: var(--ds-space-3); margin: 0; padding: var(--ds-space-4) 0; border: 0; min-width: 0; }
 .coupon { margin: 0; padding: 0; border: 0; min-width: 0; }
 .checkout__layout > * { min-width: 0; }
@@ -317,7 +326,6 @@ h1 {
 .summary__items li > span:last-child { flex: 0 0 auto; white-space: nowrap; }
 .summary__items img { flex: 0 0 auto; }
 .summary__total { font-size: var(--store-type-price); }
-@media (max-width: 900px) { .summary { grid-row: 1; } }
 @media (max-width: 400px) {
   .option {
     flex-wrap: wrap;

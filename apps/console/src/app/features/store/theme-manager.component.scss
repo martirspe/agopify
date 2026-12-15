@@ -84,6 +84,12 @@
   }
 }
 
+.theme-console:not(.theme-console--editor) .theme-current__meta {
+  gap: var(--ds-space-1);
+
+  h2 { font-size: var(--ds-type-lg); }
+}
+
 .theme-current__ok,
 .theme-current__warn {
   display: inline-flex;
@@ -272,15 +278,10 @@
   gap: var(--ds-space-2);
 }
 
-.theme-console__busy {
-  color: var(--ds-color-text-secondary);
-  font-size: var(--ds-type-sm);
-}
-
 .theme-console--editor .theme-current__preview { aspect-ratio: 16 / 7; }
 
 @media (min-width: 48rem) {
-  .theme-console:not(.theme-console--editor) .theme-current__preview { aspect-ratio: 9 / 4; }
+  .theme-console:not(.theme-console--editor) .theme-current__preview { aspect-ratio: 2 / 1; }
 }
 
 @media (max-width: 760px) {

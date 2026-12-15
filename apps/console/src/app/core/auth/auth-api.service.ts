@@ -29,6 +29,7 @@ const ACCESS_KEY = 'agopify.accessToken';
 const REFRESH_KEY = 'agopify.refreshToken';
 const SIGNED_OUT_KEY = 'agopify.signedOut';
 const TURNSTILE_HEADER = 'X-Turnstile-Token';
+const SESSION_REFRESH_TIMEOUT_MS = 12_000;
 
 @Injectable({ providedIn: 'root' })
 export class AuthApiService {
@@ -149,14 +150,18 @@ export class AuthApiService {
     }
 
     const generation = this.generation;
+    const deadline = Date.now() + SESSION_REFRESH_TIMEOUT_MS;
+    const lockWait = new AbortController();
     const rotate = () => {
       if (generation !== this.generation) throw new Error('Session changed');
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error('Session refresh timed out');
       return firstValueFrom(
         this.http.post<AuthTokensResponse>(
           `${environment.apiBaseUrl}/auth/refresh`,
           { refreshToken: this.getRefreshToken() ?? undefined },
           this.options,
-        ),
+        ).pipe(timeout(remaining)),
       ).then((response) => {
         if (generation !== this.generation) throw new Error('Session changed');
         this.persist(response);
@@ -164,11 +169,12 @@ export class AuthApiService {
       });
     };
     // Cookies are shared across tabs: serialize rotations across the entire console origin.
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    const lockTimer = locks ? setTimeout(() => lockWait.abort(), SESSION_REFRESH_TIMEOUT_MS) : undefined;
     this.refreshInFlight = (
-      typeof navigator !== 'undefined' && navigator.locks
-        ? navigator.locks.request('agopify.refresh', rotate)
-        : rotate()
+      locks ? locks.request('agopify.refresh', { signal: lockWait.signal }, rotate) : rotate()
     ).finally(() => {
+      clearTimeout(lockTimer);
       this.refreshInFlight = null;
     });
 

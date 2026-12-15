@@ -158,8 +158,51 @@
     } @else if (drafts(); as saved) {
       <div class="tw:flex tw:flex-wrap tw:gap-2">
         <ds-button icon="plus" [disabled]="!!operation()" (click)="edit()">Nuevo borrador</ds-button>
+        <ds-button icon="fileText" variant="secondary" [disabled]="!!operation()"
+          (click)="librarySelection.set(librarySelection() ? null : library[0])">
+          {{ librarySelection() ? 'Cerrar biblioteca' : 'Explorar biblioteca' }}
+        </ds-button>
         <ds-button icon="rotateCcw" variant="secondary" [disabled]="!!operation()" (click)="load()">Actualizar lista</ds-button>
       </div>
+      @if (librarySelection(); as selected) {
+        <ds-form-section title="Biblioteca de plantillas" icon="fileText" density="compact"
+          description="Elige un modelo, personalízalo y guárdalo como borrador. La aprobación corresponde a Meta.">
+          <div class="tw:grid tw:min-w-0 tw:gap-3 tw:text-body">
+            <label class="tw:grid tw:min-w-0 tw:gap-1">
+              Caso de uso
+              <ds-select><select #libraryUseCase class="tw:console-field tw:w-full"
+                (change)="selectLibraryTemplate(libraryUseCase.value)">
+                @for (item of library; track item.draft.name) {
+                  <option [value]="item.draft.name" [selected]="item === selected">{{ item.title }}</option>
+                }
+              </select></ds-select>
+            </label>
+            <dl class="tw:m-0 tw:grid tw:min-w-0 tw:gap-2 tw:sm:grid-cols-2">
+              <div>
+                <dt class="tw:text-muted">Nombre sugerido</dt>
+                <dd class="tw:m-0 tw:[overflow-wrap:anywhere]">{{ selected.draft.name }}</dd>
+              </div>
+              <div>
+                <dt class="tw:text-muted">Categoría sugerida</dt>
+                <dd class="tw:m-0">{{ categoryLabels[selected.draft.requestedCategory] }}</dd>
+              </div>
+            </dl>
+            @if (selected.draft.body) {
+              <div class="tw:grid tw:gap-1 tw:rounded-lg tw:border tw:border-border tw:p-3">
+                <p class="tw:m-0 tw:font-semibold">Vista previa con ejemplos</p>
+                <p class="tw:m-0">{{ previewText(selected.draft.body, selected.draft.variableExamples) }}</p>
+              </div>
+            }
+            <p class="tw:m-0">{{ selected.recommendation }}</p>
+            <p class="tw:m-0 tw:text-muted">{{ selected.restriction }}</p>
+            @if (selected.draft.requestedCategory !== 'AUTHENTICATION') {
+              <div>
+                <ds-button [disabled]="!!operation()" (click)="useLibraryTemplate(selected.draft)">Usar modelo</ds-button>
+              </div>
+            }
+          </div>
+        </ds-form-section>
+      }
       @if (saved.length) {
         <ul class="tw:m-0 tw:grid tw:list-none tw:divide-y tw:divide-border tw:p-0">
           @for (draft of saved; track draft.id) {

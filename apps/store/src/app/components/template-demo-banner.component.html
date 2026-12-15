@@ -14,6 +14,9 @@
       >
         Ver pago
       </button>
+      @if (demo.template === 'stride') {
+        <button type="button" (click)="previewConfirmation()">Ver confirmación</button>
+      }
     </nav>
   </aside>
 }

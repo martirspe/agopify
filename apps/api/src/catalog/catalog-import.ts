@@ -786,12 +786,12 @@ function planStore(
   const current = ctx.store;
   const industry = store.industry ?? current.industry;
   let template = store.template ?? current.template;
-  if (!templateAllowed(template, industry)) {
+  if (!templateAllowed(template)) {
     if (store.template) {
       issues.push({
         level: 'warning',
         handle: null,
-        message: `La plantilla "${store.template}" no está disponible para el rubro de la tienda; se usa la Clásica.`,
+        message: `La plantilla "${store.template}" no está disponible; se usa Clásica.`,
       });
     }
     template = 'classic';

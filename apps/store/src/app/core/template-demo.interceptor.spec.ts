@@ -1,10 +1,11 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
-import type { PublicProductList } from '@agopify/contracts';
+import type { PublicCollection, PublicCollectionDetail, PublicOrder, PublicProductList } from '@agopify/contracts';
 import { STORE_PROXY_PREFIX } from './store-context';
 import { TemplateDemo } from './template-demo';
 import { templateDemoInterceptor } from './template-demo.interceptor';
+import { STRIDE_DEMO_ORDER } from '../demos/template-demo-data';
 
 describe('Template demo catalog queries', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [
@@ -26,5 +27,34 @@ describe('Template demo catalog queries', () => {
     }));
     expect(result.total).toBe(4);
     expect(result.items.map(p => p.handle)).toEqual(['locion-icono']);
+  });
+
+  it('resolves collection links with their matching demo products', async () => {
+    const http = TestBed.inject(HttpClient);
+    const url = `${STORE_PROXY_PREFIX}/collections`;
+    const collections = await firstValueFrom(http.get<PublicCollection[]>(url));
+    expect(collections.map(({ handle }) => handle)).toContain('fragancias');
+
+    const collection = await firstValueFrom(http.get<PublicCollectionDetail>(`${url}/fragancias`));
+    expect(collection.items).toHaveLength(3);
+    await expect(firstValueFrom(http.get(`${url}/otra-tienda`))).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('Impulso demo order confirmation', () => {
+  it('serves only the read-only sample with its demo capability', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideHttpClient(withInterceptors([templateDemoInterceptor])),
+      { provide: TemplateDemo, useValue: { template: 'stride', origin: 'http://localhost' } },
+    ] });
+    const http = TestBed.inject(HttpClient);
+    const url = `${STORE_PROXY_PREFIX}/orders/${STRIDE_DEMO_ORDER.id}`;
+    const params = { token: STRIDE_DEMO_ORDER.token };
+
+    await expect(firstValueFrom(http.get(url))).rejects.toMatchObject({ status: 404 });
+    const order = await firstValueFrom(http.get<PublicOrder>(url, { params }));
+    expect(order.status).toBe('PAID');
+    expect(order.totalCents).toBe(order.items[0].totalCents);
+    await expect(firstValueFrom(http.post(`${url}/pay`, params))).rejects.toMatchObject({ status: 405 });
   });
 });

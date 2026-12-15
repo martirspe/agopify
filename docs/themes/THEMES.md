@@ -23,13 +23,13 @@ flowchart LR
 | Theme | Identidad y release, elección de renderer compatible, controles expuestos, tokens default, composición/presets y assets locales declarados |
 | Merchant | Catálogo, pedidos/clientes, identidad legal, SEO, branding, fotos/textos propios, FAQ, layouts y configuración comercial |
 
-Un theme v1 es un paquete **declarativo**, integrado al build y revisado en Git. Puede crear una identidad visual y composición sobre `classic@1`, `selecta@1`, `stride@1` o `rosaline@1` sin cambiar el editor ni el comercio. El renderer es un adaptador de plataforma compilado; sus imports internos no son API del SDK. Una presentación con markup nuevo requiere desarrollar y revisar otro renderer de plataforma. No se ejecuta Angular, JavaScript, PHP, Liquid, HTML o CSS suministrado por un merchant.
+Un theme v1 es un paquete **declarativo**, integrado al build y revisado en Git. Puede crear una identidad visual y composición sobre `classic@1`, `selecta@1` o `stride@1` sin cambiar el editor ni el comercio. El renderer es un adaptador de plataforma compilado; sus imports internos no son API del SDK. Una presentación con markup nuevo requiere desarrollar y revisar otro renderer de plataforma. No se ejecuta Angular, JavaScript, PHP, Liquid, HTML o CSS suministrado por un merchant.
 
-La separación evita copias del negocio. Las presentaciones usan el mismo catálogo autoritativo, CartService, reserva/checkout, pagos, consentimiento y contratos. Selecta conserva markup propio y hereda lógica de páginas compartidas; Impulso y Rosaline reutilizan gran parte de las páginas clásicas bajo su chrome (inicio y catálogo propios en Rosaline). La duplicación visual deliberada no implica duplicar reglas de dinero.
+La separación evita copias del negocio. Las presentaciones usan el mismo catálogo autoritativo, CartService, reserva/checkout, pagos, consentimiento y contratos. Selecta conserva markup propio y hereda lógica de páginas compartidas; Impulso reutiliza las páginas comerciales compartidas y presenta un inicio propio. La duplicación visual deliberada no implica duplicar reglas de dinero.
 
 ## 2. Definición de theme compatible
 
-Para distribuir un paquete deben pasar: JSON/schema cerrado → identidad/versiones → registro de renderer y secciones → contratos ABI → capacidades → rubro → composición/campos/tokens → assets locales → integridad del release → migraciones → builds/tests → revisión visual, SEO, a11y y performance. El panel solo selecciona releases ya incluidos en ese catálogo.
+Para distribuir un paquete deben pasar: JSON/schema cerrado → identidad/versiones → registro de renderer y secciones → contratos ABI → capacidades → composición/campos/tokens → assets locales → integridad del release → migraciones → builds/tests → revisión visual, SEO, a11y y performance. El panel solo selecciona releases ya incluidos en ese catálogo.
 
 `theme:check` automatiza las comprobaciones declarativas y de archivos. No acredita accesibilidad ni rendimiento de un renderer nuevo: la revisión humana y las pruebas de navegador son una condición de aceptación de plataforma. No hay descarga, instalación ni ejecución de ZIP desde el panel.
 
@@ -74,7 +74,7 @@ Todas las propiedades siguientes son obligatorias, aunque algunas admiten arrays
 | `renderer` | Presentación y ABI, por ejemplo `classic@1`; debe estar registrada en el ambiente |
 | `contracts` | Enteros positivos `engine`, `editor`, `storefront`, `content`; todos `1` en esta entrega |
 | `capabilities` | Arrays únicos `requires`, `supports`, `optional`, hasta 40 por lista; identificadores camelCase |
-| `industries` | `all` o array no vacío de rubros admitidos; validado al preparar y publicar |
+| `industries` | `all` o array no vacío de rubros recomendados para la muestra editorial |
 | `sections` | IDs únicos de controles registrados para el renderer; hasta 40; conserva todos sus built-ins |
 | `settings` | Opciones de branding admitidas y efectivamente implementadas; lista de hasta 30 |
 | `tokens` | Defaults semánticos tipados, solo keys que el theme declara en `settings`; no CSS/URLs libres |
@@ -91,7 +91,7 @@ No se añaden `minCoreVersion`, `maxCoreVersion`, dependencias npm, routes o scr
 
 ## 5. Identidad, versiones y duplicados
 
-`agopify/stride` identifica Impulso y `agopify/rosaline` identifica Rosaline (Bold Modern) en todas sus versiones. `slug` es técnico; `displayName` es comercial; `version` identifica un release; `namespace` distingue autor. La tienda guarda slug y versión instalada; el catálogo resuelve su ID completo.
+`agopify/stride` identifica Impulso en todas sus versiones. `slug` es técnico; `displayName` es comercial; `version` identifica un release; `namespace` distingue autor. La tienda guarda slug y versión instalada; el catálogo resuelve su ID completo.
 
 Fork: crea namespace **y slug nuevos**; no reutilices un slug registrado. Clonar para crear un preset no crea otra identidad: añade otro preset al próximo release. Renombrar la identidad/comercial de un theme instalado no es un cambio de metadata permitido; exige un proceso explícito de migración de plataforma y comunicación. Nunca cambies un manifest sellado.
 
@@ -106,7 +106,7 @@ SemVer: patch corrige un preset sin incompatibilidad, minor agrega opciones comp
 | `compatible` | Contratos exactos, renderer y requerimientos disponibles; permite preparar/publicar |
 | `warnings` | Falta una función opcional o soportada; sigue utilizable, con aviso |
 | `update_required` | La plataforma ofrece una ABI posterior a la requerida; preparar release compatible antes de publicar |
-| `incompatible` | Manifest inválido, release/renderer ausente, ABI futura, requerimiento faltante o rubro no permitido; bloquear publicación y ofrecer recuperación |
+| `incompatible` | Manifest inválido, release/renderer ausente, ABI futura, o requerimiento faltante; bloquear publicación y ofrecer recuperación |
 
 La comprobación de ABIs es exacta. Un cambio interno compatible conserva ABI. Una breaking change incrementa la ABI correspondiente y debe venir con adaptador antiguo o migración. El diagnóstico enumera versión requerida/ofrecida y acción. La existencia de un release posterior compatible produce actualización opcional; si el activo está bloqueado, se marca requerida.
 
@@ -172,7 +172,7 @@ El panel muestra activo/en edición, versión, autor, funciones, compatibilidad 
 
 Preview/editor conserva HMAC por tenant, expiración, cookie httpOnly y aislamiento del host. `StoreEditorHostMessage`/`StoreEditorFrameMessage`, `StoreEditorSnapshot` y controles están en `packages/contracts/index.d.ts`; el bridge valida source/origin y versión `1`. Es transporte de edición, no una API para que un theme ejecute código o consultas.
 
-El comprador recibe `StoreThemeRelease` reducido: ID, slug, versión, renderer, tokens, composición default y `safeMode`. No recibe todo el catálogo, migraciones o configuración del editor. Renderer ausente/release incompatible/rubro inválido → Clásica 1.0.0 como presentación de recuperación. Se conserva la identidad original y el JSON en DB. La composición del fallback prevalece durante safe mode; no se sobreescribe el layout guardado de la plantilla rota.
+El comprador recibe `StoreThemeRelease` reducido: ID, slug, versión, renderer, tokens, composición default y `safeMode`. No recibe todo el catálogo, migraciones o configuración del editor. Renderer ausente/release incompatible → Clásica 1.0.0 como presentación de recuperación. Se conserva la identidad original y el JSON en DB. La composición del fallback prevalece durante safe mode; no se sobreescribe el layout guardado de la plantilla rota.
 
 El merchant puede preparar un release válido del mismo ID o Clásica y publicarlo. Safe mode cubre incompatibilidad declarativa; no es una frontera que capture cualquier excepción de JavaScript, caída de DB o error arbitrario de SSR. Los renderers compilados deben pasar pruebas antes de distribución; monitoreo de errores SSR pertenece al despliegue de plataforma.
 
@@ -277,7 +277,7 @@ npm run theme:check -- theme-starters/estudio-tienda-local/manifest.json
 1. Abre `manifest.json`. Define author/licencia/nombre/description propios; conserva `estudio/tienda-local` y slug único. El starter clona la definición de Clásica compatible; versión inicial `1.0.0`, sin migraciones.
 2. Cambia tokens, por ejemplo `primary: "#203040"`, `font: "editorial"`, `container: "compact"`. Deben aparecer en `settings`. No añadas tokens inventados o URLs de fuentes.
 3. Personaliza `presets[0].sections.hero` con copy neutral propio. Ordena entradas del layout conservando todos los built-ins. Para ocultar hero usa `hidden: true`; no ocultes una sección `canHide: false`. Añade presets con IDs únicos si ofrecen otra composición/copy, dentro del mismo theme.
-4. Si prefieres Selecta/Impulso/Rosaline, empieza de su manifest y conserva sus secciones/preset/styles/rubro. No basta cambiar `renderer` sobre un layout de otra familia. Usa schema/controles de esa familia; no necesitas estudiar servicios de commerce.
+4. Si prefieres Selecta o Impulso, empieza de su manifest y conserva sus secciones/preset/styles/rubro. No basta cambiar `renderer` sobre un layout de otra familia. Usa schema/controles de esa familia; no necesitas estudiar servicios de commerce.
 5. Valida el archivo. El check standalone verifica manifest/compatibilidad/assets; la comprobación de conflictos globales/ancestros sucede al integrarlo en catálogo. Aporta portada local en `apps/web/public/template-previews` si cambias `assets.cover`.
 6. Packaging v1: `manifest.json` + README/licencia y portada local, en PR de integración. Agrega **el objeto** al array `packages/themes/catalog.json`, mantén releases anteriores. No se publica un paquete npm remoto ni se sube ZIP al panel.
 
@@ -295,7 +295,7 @@ npm run test:docker
 
 Si trabajas Docker-first, ejecuta los scripts desde `/app`, por ejemplo `docker compose -f docker-compose.dev.yml exec -T -w /app store npm run theme:test:store`. `test:docker` usa la DB aislada y requiere el stack activo; no apuntar fixtures a la base de datos comercial. El warning Node de detección de módulos de las pruebas strip-types es informativo, no un fallo de theme.
 
-7. Verifica `http://localhost:4300/_templates/tienda-local/` y las rutas de compra como demo. En consola, una tienda del rubro permitido podrá seleccionar el nuevo slug porque picker/API/registro usan el catálogo común. Importa la muestra, edita copy/layout/tokens, prueba preview y publicación sobre fixture desechable.
+7. Verifica `http://localhost:4300/_templates/tienda-local/` y las rutas de compra como demo. En consola, cualquier tienda podrá seleccionar el nuevo slug porque picker/API/registro usan el catálogo común. Importa la muestra, edita copy/layout/tokens, prueba preview y publicación sobre fixture desechable.
 8. Documenta resultados de teclado/contraste/responsive/SEO/bundle y revisión de seguridad. No aceptes nueva presentación con errores graves. El lint del root tiene `--fix`; no usarlo a ciegas para reformatear todo el repo. Los paquetes JSON se validan con `theme:check`; builds comprueban TypeScript/template/style.
 9. Para el siguiente release, duplica el objeto, cambia solo `version`/mejoras/notas y agrega migración explícita desde el release previo (`renameFields: []` si no cambia contenido). Repite sellado/validación/tests. El merchant decide cuándo aplicarlo.
 

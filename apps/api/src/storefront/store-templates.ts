@@ -39,12 +39,11 @@ export function sectionsFor(slug: string, version?: string): StoreEditorSection[
   return RENDERER_SECTIONS[theme.renderer.split('@')[0]].filter(section => theme.sections.includes(section.id))
     .sort((a, b) => (order.get(a.id) ?? 100) - (order.get(b.id) ?? 100));
 }
-export function templateAllowed(template: string, industry: string): template is StoreTemplate {
-  const theme = getTheme(template);
-  return Boolean(theme && (theme.industries === 'all' || theme.industries.includes(industry)));
+export function templateAllowed(template: string): template is StoreTemplate {
+  return Boolean(getTheme(template));
 }
-export function effectiveTemplate(template: string, industry: string): StoreTemplate {
-  return templateAllowed(template, industry) ? template : 'classic';
+export function effectiveTemplate(template: string): StoreTemplate {
+  return templateAllowed(template) ? template : 'classic';
 }
 export const MAX_TEMPLATE_FAQ = 12;
 export const MAX_LAYOUT_BLOCKS = 8;

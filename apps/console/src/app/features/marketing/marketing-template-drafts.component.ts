@@ -12,6 +12,7 @@ import {
   type WhatsAppTemplateDraftContent,
   type WhatsAppTemplateValidation,
 } from '../../core/api/marketing-api.service';
+import { commercialTemplateLibrary } from './marketing-template-library';
 
 const emptyDraft: WhatsAppTemplateDraftContent = {
   name: '', language: 'es', requestedCategory: 'MARKETING', body: '', header: '', footer: '',
@@ -64,6 +65,9 @@ export class MarketingTemplateDraftsComponent {
   protected readonly error = signal('');
   protected readonly feedback = signal('');
   protected readonly bindingOptions = Object.entries(bindingSources);
+  protected readonly library = commercialTemplateLibrary;
+  protected readonly librarySelection = signal<(typeof commercialTemplateLibrary)[number] | null>(null);
+  protected readonly categoryLabels = { MARKETING: 'Marketing', UTILITY: 'Utilidad', AUTHENTICATION: 'Autenticación' };
   protected readonly editing = signal<WhatsAppTemplateDraft | 'new' | null>(null);
   protected readonly form = this.forms.group({
     name: [emptyDraft.name, [Validators.required, Validators.pattern(/^[a-z0-9_]{1,512}$/)]],
@@ -96,6 +100,7 @@ export class MarketingTemplateDraftsComponent {
   }
 
   protected edit(draft?: WhatsAppTemplateDraft) {
+    this.librarySelection.set(null);
     this.validation.set(null);
     this.error.set('');
     this.feedback.set('');
@@ -111,6 +116,16 @@ export class MarketingTemplateDraftsComponent {
   protected duplicate(draft: WhatsAppTemplateDraft) {
     this.edit();
     this.resetForm({ ...draft, name: `${draft.name.slice(0, 506)}_copia` });
+  }
+
+  protected selectLibraryTemplate(name: string) {
+    this.librarySelection.set(this.library.find(item => item.draft.name === name) ?? null);
+  }
+
+  protected useLibraryTemplate(content: WhatsAppTemplateDraftContent) {
+    if (this.operation() || content.requestedCategory === 'AUTHENTICATION') return;
+    this.edit();
+    this.resetForm(content);
   }
 
   protected issueMessage(code: string) {

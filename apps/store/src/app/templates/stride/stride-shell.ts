@@ -31,6 +31,10 @@ import { ThemeSocialLinksComponent } from '../../components/theme-social-links.c
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StrideShell extends StoreShellLayout {
+  readonly showHeaderSearch = computed(
+    () => !this.inCheckout() && this.currentUrl().split(/[?#]/)[0] !== '/tienda',
+  );
+
   readonly strideFooterCopy = computed(() => {
     const store = this.store();
     return { ...this.footerCopy(), closing: store?.templateContent.sections['footer']?.['closing'] ?? (store?.tagline || 'Tu estilo. Tu siguiente paso.') };

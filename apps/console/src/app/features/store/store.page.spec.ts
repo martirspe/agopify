@@ -11,7 +11,7 @@ const storeView: StoreSettingsView = {
   availability: { public: false, previewAllowed: true, reason: 'draft' }, url: 'https://prueba.example.test', templateDemoBaseUrl: 'https://prueba.example.test/_templates/', totalProducts: 0, publishedProducts: 0, availableProducts: 0, checklist: [], canPublish: true,
   storefront: { id: 'store', status: 'DRAFT', displayName: 'Mi tienda', tagline: null, logoUrl: null, heroImageUrl: null, brandColor: '#CCFF00', accentColor: '#0B0D12', whatsappPhone: null, contactEmail: null, seoTitle: null, seoDescription: null, publishedAt: null, sellerType: 'BUSINESS', legalName: null, ruc: null, legalAddress: null, dni: null, legalDistrict: null, complaintsBookUrl: null, dataBankCode: null, exchangeDays: 0, industry: 'general', template: 'classic' },
 };
-async function setup(render = false) {
+async function setup(render = false, view = storeView) {
   const params = new BehaviorSubject(convertToParamMap(render ? { seccion: 'identidad' } : {}));
   const navigate = vi.fn().mockResolvedValue(true);
   const update = vi.fn<(payload: UpdateStorePayload) => Promise<StoreSettingsView>>().mockRejectedValue(new Error('Offline'));
@@ -20,7 +20,7 @@ async function setup(render = false) {
     { provide: ActivatedRoute, useValue: { queryParamMap: params } },
     { provide: Router, useValue: { navigate } },
     { provide: StoreApiService, useValue: {
-      get: async () => { if (render) return storeView; throw new Error('Offline'); },
+      get: async () => { if (render) return view; throw new Error('Offline'); },
       update,
       publish,
       themes: async () => ({ status: storeView.themeStatus, savedAt: '2026-10-08T12:00:00Z', themes: [] }),
@@ -77,23 +77,24 @@ describe('store settings sections', () => {
     await page.save();
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ seoImage: null }));
   });
-  it('offers Rosaline for a general business and sends its selection without changing industry', async () => {
-    const {page, update}=await setup(true);
+  it('allows a business in any industry to choose Impulso and keeps it selected when the industry changes', async () => {
+    const { page, update } = await setup(true);
     update.mockResolvedValueOnce({
       ...storeView,
       themeStatus: {
         ...storeView.themeStatus,
-        editing: { template: 'rosaline', version: '1.1.0' },
+        editing: { template: 'stride', version: '1.2.0' },
       },
-      storefront: { ...storeView.storefront, template: 'classic' },
+      storefront: { ...storeView.storefront, industry: 'belleza' },
     });
-    expect(page.templates().find(option=>option.value==='rosaline')?.available).toBe(true);
-    page.pickTemplate('rosaline');
-    expect(page.form.controls.template.value).toBe('rosaline');
+    page.pickTemplate('stride');
+    page.form.controls.industry.setValue('belleza');
+    expect(page.form.controls.template.value).toBe('stride');
+    expect(page.form.controls.template.value).toBe('stride');
     expect(page.hasChanges()).toBe(true);
-    expect(page.templatePreviewUrl('rosaline')).toBe('https://prueba.example.test/_templates/rosaline/');
+    expect(page.templatePreviewUrl('stride')).toBe('https://prueba.example.test/_templates/stride/');
     await page.save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({template:'rosaline',industry:'general'}));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({template:'stride',industry:'belleza'}));
     expect(page.successMessage()).toContain('Publícalo');
   });
   it('keeps an unsaved identity when navigating between subsections and falls back to themes', async () => {
@@ -117,10 +118,17 @@ describe('store settings sections', () => {
     update.mockImplementationOnce(() => new Promise((_resolve, failure) => { reject = failure; }));
     const saving = page.save(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[formControlName="displayName"]').matches(':disabled')).toBe(true);
+    const submit = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('ds-save-bar button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+    expect(submit.getAttribute('aria-busy')).toBe('true');
+    expect(submit.textContent?.trim()).toBe('Guardar');
+    expect(submit.querySelector('.ds-button__spinner')?.getAttribute('aria-hidden')).toBe('true');
     page.discardChanges(); await page.save(); expect(update).toHaveBeenCalledTimes(1);
     reject(new Error('Offline')); await saving; fixture.detectChanges();
     expect(page.form.controls.displayName.value).toBe('Nombre editado'); expect(page.hasChanges()).toBe(true);
     expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeTruthy();
+    expect(submit.disabled).toBe(false);
+    expect(submit.hasAttribute('aria-busy')).toBe(false);
     expect(fixture.nativeElement.querySelector('[formControlName="displayName"]').matches(':disabled')).toBe(false);
   });
   it('requires saving or discarding settings before publishing and restores saved configuration', async () => {

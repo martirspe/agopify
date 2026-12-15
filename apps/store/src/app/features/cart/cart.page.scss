@@ -13,12 +13,13 @@
 
 .cart__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22rem;
+  grid-template-columns: minmax(0, 1fr) var(--store-summary-width);
   gap: var(--ds-space-8);
   align-items: start;
 }
 
 .lines {
+  container-type: inline-size;
   display: grid;
   margin: 0;
   padding: 0;
@@ -135,7 +136,7 @@
 
 .summary {
   position: sticky;
-  top: 5.5rem;
+  top: var(--store-sticky-offset);
   display: grid;
   gap: var(--ds-space-4);
   padding: var(--ds-space-6);
@@ -144,7 +145,7 @@
 }
 
 .summary h2 {
-  font-size: 1.2rem;
+  font-size: var(--store-type-subheading);
 }
 
 .summary dl {
@@ -230,6 +231,22 @@
   color: var(--store-danger);
 }
 
+.summary__links :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ds-touch-target);
+}
+
+@media (min-width: 861px) {
+  .cart__layout > .summary {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .cart__recommendations {
+    grid-column: 1;
+  }
+}
+
 @media (max-width: 860px) {
   .cart__layout {
     grid-template-columns: 1fr;
@@ -238,7 +255,9 @@
   .summary {
     position: static;
   }
+}
 
+@container (max-width: 34rem) {
   .line {
     grid-template-columns: 4.5rem minmax(0, 1fr);
   }
@@ -266,7 +285,7 @@
   }
 }
 
-@media (max-width: 360px) {
+@container (max-width: 20rem) {
   .line__controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

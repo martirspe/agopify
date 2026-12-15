@@ -3,12 +3,11 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  NotFoundException,
 } from '@nestjs/common';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { MetaWhatsAppClient } from '../channels/meta-whatsapp.client';
-import { asWhatsAppMetadata } from '../channels/whatsapp-metadata';
 import { PrismaService } from '../prisma/prisma.service';
+import { resolveMarketingWhatsAppConnection } from './marketing-whatsapp-connection';
 
 @Injectable()
 export class MarketingTemplateCatalogService {
@@ -20,13 +19,21 @@ export class MarketingTemplateCatalogService {
 
   async inspect(tenantId: string, channelId: string) {
     await this.assertPlan(tenantId);
-    const { wabaId } = await this.resolveConnection(tenantId, channelId);
+    const { wabaId } = await resolveMarketingWhatsAppConnection(
+      this.prisma,
+      tenantId,
+      channelId,
+    );
     return this.readCatalog(tenantId, wabaId);
   }
 
   async sync(tenantId: string, channelId: string) {
     await this.assertPlan(tenantId);
-    const connection = await this.resolveConnection(tenantId, channelId);
+    const connection = await resolveMarketingWhatsAppConnection(
+      this.prisma,
+      tenantId,
+      channelId,
+    );
     const [{ startedAt }] = await this.prisma.$queryRaw<
       { startedAt: string }[]
     >`
@@ -39,7 +46,11 @@ export class MarketingTemplateCatalogService {
       await tx.$executeRaw`
         SELECT pg_advisory_xact_lock(hashtextextended(${`wa:tenant:${tenantId}`}, 0))
       `;
-      const current = await this.resolveConnection(tenantId, channelId, tx);
+      const current = await resolveMarketingWhatsAppConnection(
+        tx,
+        tenantId,
+        channelId,
+      );
       if (
         current.wabaId !== connection.wabaId ||
         current.phoneNumberId !== connection.phoneNumberId ||
@@ -88,38 +99,5 @@ export class MarketingTemplateCatalogService {
         'Marketing requiere un plan activo desde Crece.',
       );
     }
-  }
-
-  private async resolveConnection(
-    tenantId: string,
-    channelId: string,
-    db: Pick<PrismaService, 'channel'> = this.prisma,
-  ) {
-    const channel = await db.channel.findFirst({
-      where: { id: channelId, tenantId, type: 'WHATSAPP' },
-      select: {
-        metadata: true,
-        externalId: true,
-        healthStatus: true,
-        tenant: { select: { suspendedAt: true } },
-      },
-    });
-    if (!channel)
-      throw new NotFoundException('Emisor de WhatsApp no encontrado.');
-    if (channel.tenant.suspendedAt)
-      throw new ForbiddenException('El comercio está suspendido.');
-    const metadata = asWhatsAppMetadata(channel.metadata);
-    if (
-      !metadata?.wabaId ||
-      !/^\d+$/.test(metadata.wabaId) ||
-      !channel.externalId ||
-      channel.healthStatus !== 'CONNECTED' ||
-      channel.externalId !== metadata.phoneNumberId
-    ) {
-      throw new ConflictException(
-        'Conecta un emisor de WhatsApp con una cuenta válida para consultar sus plantillas.',
-      );
-    }
-    return { ...metadata, wabaId: metadata.wabaId };
   }
 }

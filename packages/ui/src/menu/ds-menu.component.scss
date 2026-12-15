@@ -220,7 +220,7 @@ ds-menu.ds-menu-host[data-tone='navigation'][data-compact],
   min-height: var(--ds-console-control-height);
   padding: var(--ds-space-2) var(--ds-space-3);
   border: var(--ds-border-width) solid var(--ds-color-border);
-  border-radius: var(--ds-radius-md);
+  border-radius: var(--menu-trigger-radius);
   background: var(--ds-color-surface);
   font: inherit;
   font-size: var(--ds-type-sm);

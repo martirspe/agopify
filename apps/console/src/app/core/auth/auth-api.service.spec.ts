@@ -55,6 +55,44 @@ describe('Browser auth persistence and rotation', () => {
     expect(auth.getAccessToken()).toBeNull();
   });
 
+  it('bounds session restoration when the server stalls and allows another attempt', async () => {
+    vi.useFakeTimers();
+    try {
+      const restoring = auth.ensureSession();
+      const stalled = http.expectOne(`${environment.apiBaseUrl}/auth/refresh`);
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(await restoring).toBe(false);
+      expect(stalled.cancelled).toBe(true);
+      expect(localStorage.getItem('agopify.signedOut')).toBeNull();
+
+      const retry = auth.ensureSession();
+      http.expectOne(`${environment.apiBaseUrl}/auth/refresh`).flush(response);
+      expect(await retry).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('releases a queued refresh when another tab holds the lock past the deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('navigator', {
+        locks: {
+          request: (_name: string, { signal }: { signal: AbortSignal }) =>
+            new Promise((_resolve, reject) => {
+              signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+            }),
+        },
+      });
+      const restoring = auth.ensureSession();
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(await restoring).toBe(false);
+      http.expectNone(`${environment.apiBaseUrl}/auth/refresh`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps an offline logout from silently restoring the cookie session on reload', async () => {
     const logout = auth.logout();
     http.expectOne(`${environment.apiBaseUrl}/auth/logout`).error(new ProgressEvent('offline'));

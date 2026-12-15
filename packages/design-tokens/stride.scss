@@ -12,7 +12,7 @@
   --store-radius-card: 0;
   --store-radius-control: 0;
   --store-max-width: 1440px;
-  --store-type-hero: clamp(2.75rem, 7.5vw, 7.5rem);
+  --store-type-hero: clamp(2.25rem, 5.5vw, 6rem);
   --store-type-title: clamp(2.25rem, 4.5vw, 4rem);
   --store-type-section: clamp(1.5rem, 2.5vw, 2.25rem);
   --store-type-product: 1.125rem;
@@ -20,9 +20,10 @@
   --store-section-space: clamp(2.5rem, 5vw, 4.5rem);
   --store-media-ratio: 4 / 5;
   --store-media-fit: cover;
-  --store-hero-media-ratio: 16 / 9;
+  --store-hero-media-ratio: 4 / 3;
   --store-hero-media-fit: cover;
   --store-gallery-ratio: 4 / 5;
+  --store-stride-gallery-mobile-ratio: 4 / 3;
   --store-card-media-radius: 0;
   --store-price-tracking: -0.02em;
   --store-stride-campaign: #c5410d;
@@ -31,22 +32,17 @@
   --store-stride-paper: #fff;
   --store-stride-lime: #c8f542;
   --store-stride-light-line: rgb(255 255 255 / 32%);
-  --store-stride-hero-scrim: linear-gradient(
-    90deg,
-    rgb(0 0 0 / 72%),
-    rgb(0 0 0 / 35%)
-  );
   --store-stride-story-scrim: linear-gradient(
     0deg,
     rgb(0 0 0 / 85%),
     rgb(0 0 0 / 8%)
   );
-  --store-stride-hero-height: clamp(32rem, 47vw, 44rem);
+  --store-stride-hero-padding: clamp(var(--ds-space-6), 5vw, var(--ds-space-12));
+  --store-stride-hero-height: clamp(24rem, 40vw, 38rem);
   --store-stride-editorial-height: clamp(23rem, 34vw, 32rem);
   --store-stride-hero-width: 15ch;
   --store-stride-copy-width: 42ch;
   --store-stride-hero-copy-width: 52rem;
-  --store-stride-hero-image-width: 58%;
   --store-stride-campaign-title: clamp(2.25rem, 4.8vw, 4.75rem);
   --store-stride-display-weight: 900;
   --store-stride-display-tracking: -0.055em;
@@ -60,6 +56,4 @@
   --store-stride-sticky-layer: 20;
   --store-stride-skip-layer: 30;
   --store-stride-rule: 1px;
-  --store-stride-focus-width: 3px;
-  --store-stride-focus-offset: 4px;
 }

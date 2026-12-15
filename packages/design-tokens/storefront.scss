@@ -30,6 +30,7 @@
   --store-border: #e4e7ec;
   --store-border-width: 1px;
   --store-focus-width: 2px;
+  --store-focus-offset: var(--ds-space-1);
   --store-success: #12805c;
   --store-danger: #c9353a;
   --store-whatsapp: #128c4a;
@@ -37,6 +38,7 @@
 
   --store-max-width: 1200px;
   --store-product-max-width: 80rem;
+  --store-grid-item-min: 13.75rem;
   --store-commerce-max-width: 75rem;
   --store-radius-card: var(--ds-radius-lg);
   --store-radius-control: var(--ds-radius-md);

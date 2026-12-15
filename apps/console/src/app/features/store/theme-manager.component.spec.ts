@@ -7,24 +7,24 @@ import { StoreApiService, type StoreThemeCatalog } from '../../core/api/store-ap
 
 const themes = latestThemes();
 const classic = themes.find(theme => theme.slug === 'classic')!;
-const rosaline = themes.find(theme => theme.slug === 'rosaline')!;
+const stride = themes.find(theme => theme.slug === 'stride')!;
 
 const catalog: StoreThemeCatalog = {
   savedAt: '2026-10-08T12:00:00Z',
   status: {
     active: { template: 'classic', version: classic.version },
-    editing: { template: 'rosaline', version: rosaline.version },
+    editing: { template: 'stride', version: stride.version },
     activeCompatibility: { status: 'compatible', issues: [] },
     compatibility: { status: 'compatible', issues: [] },
     update: null,
   },
-  themes: [classic, rosaline],
+  themes: [classic, stride],
 };
 
 async function setup() {
   const publishDraft = vi.fn(async () => ({
-    template: 'rosaline',
-    themeVersion: rosaline.version,
+    template: 'stride',
+    themeVersion: stride.version,
     content: { version: 1, sections: {} },
     hasUnpublishedChanges: false,
     scheduledAt: null,
@@ -36,8 +36,8 @@ async function setup() {
       ...catalog,
       status: {
         ...catalog.status,
-        active: { template: 'rosaline', version: rosaline.version },
-        editing: { template: 'rosaline', version: rosaline.version },
+        active: { template: 'stride', version: stride.version },
+        editing: { template: 'stride', version: stride.version },
       },
       savedAt: '2026-10-08T12:01:00Z',
     });
@@ -68,6 +68,6 @@ describe('theme manager publish', () => {
     expect(page.pending()).toBe(false);
     expect(page.notice()).toContain('Diseño publicado');
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Rosaline');
+    expect(fixture.nativeElement.textContent).toContain('Impulso');
   });
 });

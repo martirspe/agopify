@@ -79,16 +79,16 @@ export class StorefrontService {
     const current = await this.ensure(tenantId);
     const industry = dto.industry ?? current.industry;
     let template = dto.template ?? current.themeDraftTemplate ?? current.template;
-    if (!templateAllowed(template, industry)) {
+    if (!templateAllowed(template)) {
       if (dto.template !== undefined) {
-        throw new BadRequestException('Esa plantilla no está disponible para el rubro de tu negocio.');
+        throw new BadRequestException('Esa plantilla no está disponible.');
       }
       template = 'classic';
     }
     const version = template === current.themeDraftTemplate && current.themeDraftVersion
       ? current.themeDraftVersion
       : template === current.template ? current.themeVersion : getTheme(template)!.version;
-    assertTheme(template, version, industry);
+    assertTheme(template, version);
     const stageSelection = dto.template !== undefined || template !== (current.themeDraftTemplate ?? current.template);
     const seoImageUrl = dto.seoImage ? (await this.media.upload(tenantId, dto.seoImage)).url : dto.seoImage;
     const storefront = await this.prisma.storefront.update({

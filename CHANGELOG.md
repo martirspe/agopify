@@ -4,6 +4,24 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- La consola limita a 12 segundos la restauración de sesión, incluida la espera entre pestañas, para que una renovación detenida no bloquee el arranque.
+
+- Todos los temas de Tienda web se pueden elegir y publicar con cualquier rubro. La cabecera usa acciones en cápsula y menús con iconos. El nombre del tema encabeza la vista previa y la biblioteca distingue la selección del acceso a la demo.
+
+- «Ver tienda» es la acción principal de la cabecera de Temas. Los botones de guardado y las acciones de Tienda web muestran un indicador circular mientras se completan.
+
+- Tienda web destaca la vista previa del diseño, da acceso a la configuración de su dirección y adapta las columnas de la biblioteca al espacio disponible. El rubro del negocio se configura en Preferencias.
+
+- Se retiró Rosaline del catálogo, el editor y las demos. Si una tienda conserva una selección de ese tema, se muestra con el modo de recuperación de Clásica.
+
+- Impulso acorta la galería móvil y reúne la navegación del catálogo. El carrito muestra el resumen antes de las recomendaciones y checkout coloca el total antes del pago en el orden de lectura. La demo permite revisar una confirmación de ejemplo.
+
+- Impulso reorganiza la portada para que la acción de compra se lea antes de la fotografía en móvil. Inicio reutiliza la cuadrícula del storefront y el catálogo conserva una única búsqueda.
+
+- Marketing incorpora un contrato de API para probar el envío de borradores de WhatsApp a revisión con un proveedor simulado.
+
+- Marketing añade una biblioteca de modelos de WhatsApp con vista previa y ejemplos. Los modelos compatibles se pueden personalizar y guardar como borradores.
+
 - El historial de Mensajes deja espacio entre la última burbuja y el área de escritura al llegar al final del chat.
 
 - En Mensajes, la barra de desplazamiento recorre toda la altura de la lista de conversaciones y del historial.

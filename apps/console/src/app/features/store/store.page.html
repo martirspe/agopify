@@ -15,7 +15,7 @@
   }
   <ds-page-header [title]="sectionTitle()" [icon]="sectionIcon()">
     @if (!loading() && !loadFailed() && active() && view(); as v) {
-      <div dsPageActions>
+      <div dsPageActions class="store-header-actions">
         @if (section() === 'temas' || section() === 'preferencias') {
           <ds-menu [label]="'Visibilidad de la tienda: ' + visibilityLabel()" menuId="store-visibility" variant="button" align="end">
             <span dsMenuTrigger class="tw:inline-flex tw:items-center tw:gap-1.5">
@@ -26,38 +26,35 @@
             @if (hasChanges() || saving()) {
               <p class="ds-menu-description">Guarda o descarta tus cambios para modificar la visibilidad.</p>
             } @else if (isPublished()) {
-              <button role="menuitem" type="button" [disabled]="mutationBusy()" (click)="unpublish()">Despublicar</button>
+              <button role="menuitem" type="button" [disabled]="mutationBusy()" (click)="unpublish()">
+                <ds-icon name="eyeOff" [size]="1" aria-hidden="true" /> Despublicar
+              </button>
             } @else {
               @if (!v.canPublish) {
                 <p class="ds-menu-description">Completa los requisitos de publicación de tu tienda.</p>
               }
-              <button role="menuitem" type="button" [disabled]="mutationBusy() || !v.canPublish" (click)="publish()">Publicar tienda</button>
+              <button role="menuitem" type="button" [disabled]="mutationBusy() || !v.canPublish" (click)="publish()">
+                <ds-icon name="rocket" [size]="1" aria-hidden="true" /> Publicar tienda
+              </button>
             }
           </ds-menu>
         }
         <ds-button icon="externalLink"
-          variant="secondary"
+          [variant]="section() === 'temas' ? 'primary' : 'secondary'"
+          [busy]="busyAction() === 'preview'"
           [disabled]="mutationBusy() || (!v.availability.public && !v.availability.previewAllowed)"
           (click)="openStore()"
         >
-          {{
-            busyAction() === 'preview'
-              ? 'Abriendo…'
-              : section() === 'temas'
-                ? 'Ver tienda'
-                : v.availability.public
-                  ? 'Abrir tienda'
-                  : 'Ver tienda'
-          }}
+          {{ section() === 'temas' || !v.availability.public ? 'Ver tienda' : 'Abrir tienda' }}
         </ds-button>
         @if (section() !== 'temas' && section() !== 'preferencias' && !hasChanges() && !saving()) {
           @if (isPublished()) {
-            <ds-button icon="minus" variant="secondary" [disabled]="mutationBusy()" (click)="unpublish()">
-              {{ busyAction() === 'unpublish' ? 'Despublicando…' : 'Despublicar' }}
+            <ds-button icon="minus" variant="secondary" [busy]="busyAction() === 'unpublish'" [disabled]="mutationBusy()" (click)="unpublish()">
+              Despublicar
             </ds-button>
           } @else {
-            <ds-button icon="rocket" [disabled]="mutationBusy() || !v.canPublish || !active()" (click)="publish()">
-              {{ busyAction() === 'publish' ? 'Publicando…' : 'Publicar tienda' }}
+            <ds-button icon="rocket" [busy]="busyAction() === 'publish'" [disabled]="mutationBusy() || !v.canPublish || !active()" (click)="publish()">
+              Publicar tienda
             </ds-button>
           }
         }
@@ -80,7 +77,7 @@
       </div>
     }
   </ds-page-header>
-  <div class="ds-page-frame__body store tw:mx-auto tw:w-full tw:min-w-0" [class.tw:max-w-form]="section() !== 'temas'" [class.tw:max-w-page]="section() === 'temas'" [class.store--themes]="section() === 'temas'">
+  <div class="ds-page-frame__body store tw:mx-auto tw:w-full tw:min-w-0" [class.tw:max-w-form]="section() !== 'temas'" [class.tw:max-w-page]="section() === 'temas'">
 
   @if (!loadFailed() && errorMessage(); as error) {
     <ng-container [dsNotify]="error" dsNotifyTone="error" />
@@ -173,26 +170,19 @@
             (staged)="onThemeStaged()"
             (published)="onThemePublished()"
           />
-          <section class="tw:grid tw:gap-4" aria-labelledby="theme-library-title">
-            <header class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-              <h2 id="theme-library-title" class="tw:m-0 tw:text-section tw:font-semibold">Biblioteca de temas</h2>
-              <div class="tw:w-full tw:min-w-0 tw:sm:w-auto">
-                <ds-select>
-                  <select formControlName="industry" aria-label="Rubro de tu negocio">
-                    @for (option of industries; track option.value) {
-                      <option [value]="option.value">{{ option.label }}</option>
-                    }
-                  </select>
-                </ds-select>
-              </div>
-            </header>
-            <div class="tw:grid tw:min-w-0 tw:gap-4 tw:sm:grid-cols-2" role="group" aria-label="Plantillas disponibles">
-              @for (option of templates(); track option.value) {
-                <article class="template" [class.is-selected]="form.controls.template.value === option.value" [class.is-unavailable]="!option.available">
+          <section class="tw:grid tw:gap-3" aria-labelledby="theme-library-title">
+            <h2 id="theme-library-title" class="tw:m-0 tw:text-section tw:font-semibold">Biblioteca de temas</h2>
+            @if (form.controls.template.dirty) {
+              <p class="tw:m-0 tw:text-compact tw:text-muted" role="status">Guarda para preparar el borrador de la plantilla elegida.</p>
+            }
+            <div class="theme-library-grid tw:grid tw:min-w-0 tw:gap-4" role="group" aria-label="Plantillas disponibles">
+              @for (option of templates; track option.value) {
+                <article class="template" [class.is-selected]="form.controls.template.value === option.value">
                   <button
+                    #themeCover
                     type="button"
                     class="template__cover" data-interactive-surface
-                    [disabled]="!option.available || mutationBusy()"
+                    [disabled]="mutationBusy()"
                     [attr.aria-pressed]="form.controls.template.value === option.value"
                     [attr.aria-label]="(form.controls.template.value === option.value ? 'Plantilla seleccionada: ' : 'Elegir plantilla ') + option.label"
                     (click)="pickTemplate(option.value)"
@@ -203,32 +193,29 @@
                       <span class="template__fallback">{{ option.label }}</span>
                     }
                   </button>
-                  <div class="template__body">
-                    <div class="template__title">
-                      <strong>{{ option.label }}</strong>
+                  <div class="tw:grid tw:min-w-0 tw:gap-2 tw:px-4 tw:pt-3 tw:pb-4">
+                    <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+                      <h3 class="tw:m-0 tw:text-body tw:font-semibold">{{ option.label }}</h3>
                       @if (form.controls.template.value === option.value) {
                         <span class="template__badge">Seleccionada</span>
                       }
                     </div>
-                    @if (!option.available) {
-                      <p class="optional">Disponible para {{ option.value === 'stride' ? 'Moda y accesorios' : 'Belleza y cuidado personal' }}</p>
-                    } @else {
-                      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                        <ds-button icon="palette" type="button" variant="secondary"
+                    <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2">
+                      @if (form.controls.template.value !== option.value) {
+                        <ds-button type="button" variant="secondary"
                           [label]="'Elegir tema ' + option.label"
-                          [disabled]="mutationBusy() || form.controls.template.value === option.value"
-                          (click)="pickTemplate(option.value)">Elegir tema</ds-button>
-                        <a class="template__preview" [attr.aria-label]="'Vista previa de ' + option.label + ' (nueva pestaña)'"
-                          [href]="templatePreviewUrl(option.value)" target="_blank" rel="noopener">Vista previa</a>
-                      </div>
-                    }
+                          [disabled]="mutationBusy()"
+                          (click)="pickTemplate(option.value); themeCover.focus()">Elegir tema</ds-button>
+                      }
+                      <a class="template__preview" [attr.aria-label]="'Vista previa de ' + option.label + ' (nueva pestaña)'"
+                        [href]="templatePreviewUrl(option.value)" target="_blank" rel="noopener">
+                        Vista previa <ds-icon name="externalLink" [size]="0.8" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
                 </article>
               }
             </div>
-            @if (form.controls.template.dirty) {
-              <p class="templates-note">Guarda para preparar el borrador de la plantilla elegida.</p>
-            }
           </section>
         }
 
@@ -328,6 +315,18 @@
         }
 
         @if (section() === 'preferencias') {
+        <ds-form-section title="Datos del negocio">
+          <label>
+            Rubro de tu negocio
+            <ds-select>
+              <select formControlName="industry">
+                @for (option of industries; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </ds-select>
+          </label>
+        </ds-form-section>
         <ds-form-section title="Buscadores y redes sociales">
           <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:lg:grid-cols-2">
             <div class="tw:grid tw:min-w-0 tw:gap-2">
@@ -451,8 +450,8 @@
                   Puedes cambiarla hasta 3 veces por mes.
                 </p>
                 <div class="address__actions">
-                  <ds-button icon="check" type="submit" [disabled]="savingSubdomain()">
-                    {{ savingSubdomain() ? 'Guardando…' : 'Guardar dirección' }}
+                  <ds-button icon="check" type="submit" [busy]="savingSubdomain()">
+                    Guardar dirección
                   </ds-button>
                   <ds-button variant="ghost" [disabled]="savingSubdomain()" (click)="cancelSubdomainEdit()">
                     Cancelar
@@ -486,9 +485,8 @@
             <strong>{{ v.publishedProducts }}</strong> de {{ v.totalProducts }} visibles
           </p>
           @if (hiddenProducts() > 0) {
-            <ds-button variant="secondary" [disabled]="mutationBusy()" (click)="showAvailableProducts()">
-              <ds-icon name="store" />
-              {{ busyAction() === 'products' ? 'Mostrando…' : 'Mostrar los disponibles' }}
+            <ds-button icon="store" variant="secondary" [busy]="busyAction() === 'products'" [disabled]="mutationBusy()" (click)="showAvailableProducts()">
+              Mostrar los disponibles
             </ds-button>
           }
           <a routerLink="/products" class="rail-link">

@@ -72,7 +72,38 @@
 .ds-button--option:not(:disabled):hover {
   background-color: var(--ds-color-interactive-selected-subtle-hover);
 }
-.ds-button:disabled {
+.ds-button--busy {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+
+.ds-button--busy > :not(.ds-button__spinner) {
+  opacity: 0;
+}
+
+.ds-button__spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  inline-size: var(--ds-space-4);
+  block-size: var(--ds-space-4);
+  box-sizing: border-box;
+  border: var(--ds-border-width) solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: var(--ds-radius-pill);
+  pointer-events: none;
+  animation: ds-button-spin 750ms linear infinite;
+}
+
+@keyframes ds-button-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-button__spinner { animation: none; }
+}
+
+.ds-button:disabled:not(.ds-button--busy) {
   opacity: var(--ds-button-disabled-opacity, 0.5);
   cursor: not-allowed;
 }

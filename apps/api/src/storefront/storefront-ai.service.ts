@@ -89,10 +89,7 @@ export class StorefrontAiService {
   ): Promise<{ suggestions: string[] }> {
     const apiKey = await this.assertReady(tenantId);
     const storefront = await ensureStorefront(this.prisma, tenantId);
-    const template = effectiveTemplate(
-      storefront.template,
-      storefront.industry,
-    );
+    const template = effectiveTemplate(storefront.template);
     const type = sectionType(input.section);
     const section = TEMPLATE_SECTIONS[template].find((s) => s.id === type);
     const field = section?.fields.find((f) => f.id === input.field);
@@ -171,10 +168,7 @@ export class StorefrontAiService {
           : 'Cuéntanos qué sección quieres crear.',
       );
     const storefront = await ensureStorefront(this.prisma, tenantId);
-    const template = effectiveTemplate(
-      storefront.template,
-      storefront.industry,
-    );
+    const template = effectiveTemplate(storefront.template);
     const schema = TEMPLATE_SECTIONS[template];
     await this.assertQuota(tenantId);
     const business = await this.business(tenantId, storefront);
@@ -262,10 +256,7 @@ export class StorefrontAiService {
         'Cuéntanos de tu negocio y qué quieres destacar.',
       );
     const storefront = await ensureStorefront(this.prisma, tenantId);
-    const template = effectiveTemplate(
-      storefront.template,
-      storefront.industry,
-    );
+    const template = effectiveTemplate(storefront.template);
     const schema = TEMPLATE_SECTIONS[template];
     const content = readTemplateContent(
       storefront.templateDraft ?? storefront.templateContent,
@@ -357,10 +348,7 @@ export class StorefrontAiService {
   ): Promise<{ url: string }> {
     const apiKey = await this.assertReady(tenantId);
     const storefront = await ensureStorefront(this.prisma, tenantId);
-    const template = effectiveTemplate(
-      storefront.template,
-      storefront.industry,
-    );
+    const template = effectiveTemplate(storefront.template);
     const type = sectionType(input.section);
     const section = TEMPLATE_SECTIONS[template].find((s) => s.id === type);
     const field = section?.fields.find((f) => f.id === input.field);

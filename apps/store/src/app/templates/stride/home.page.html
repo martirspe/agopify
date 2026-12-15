@@ -7,27 +7,6 @@
     [class.stride-hero--image]="heroImage()"
     storeSection="hero"
   >
-    @if (heroImage(); as src) {
-    <img
-      class="stride-hero__image"
-      [src]="src"
-      alt=""
-      width="1600"
-      height="900"
-      fetchpriority="high"
-      storeEditImage="hero.image"
-      [editValue]="src"
-    />
-    } @else if (editing()) {
-    <button
-      class="store-edit-placeholder"
-      type="button"
-      storeEditImage="hero.image"
-      [editValue]="''"
-    >
-      Agregar imagen de portada
-    </button>
-    }
     <div class="stride-hero__copy">
       @if (c.hero.eyebrow) {
       <p
@@ -60,6 +39,29 @@
       /></a>
       }
     </div>
+    @if (heroImage(); as src) {
+    <div class="stride-hero__media">
+      <img
+        class="stride-hero__image"
+        [src]="src"
+        alt=""
+        width="1600"
+        height="900"
+        fetchpriority="high"
+        storeEditImage="hero.image"
+        [editValue]="src"
+      />
+    </div>
+    } @else if (editing()) {
+    <button
+      class="store-edit-placeholder"
+      type="button"
+      storeEditImage="hero.image"
+      [editValue]="''"
+    >
+      Agregar imagen de portada
+    </button>
+    }
   </section>
   } @case ('featured') {
   <section
@@ -85,7 +87,7 @@
     </div>
     @if (loading()) {
     <div
-      class="stride-products"
+      class="store-grid"
       role="status"
       aria-label="Cargando productos"
       aria-busy="true"
@@ -107,7 +109,7 @@
       </button>
     </div>
     } @else if (products().length) {
-    <div class="stride-products">
+    <div class="store-grid">
       @for (product of products().slice(0, 4); track product.handle) {
       <store-product-card [product]="product" /> }
     </div>

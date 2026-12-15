@@ -18,15 +18,12 @@ export function selection(store: Storefront, preview = false): ThemeSelection {
     : { template: store.template, version: store.themeVersion };
 }
 
-export function assertTheme(slug: string, version: string, industry: string): ThemeManifest {
+export function assertTheme(slug: string, version: string): ThemeManifest {
   const theme = getTheme(slug, version);
   if (!theme) throw new BadRequestException('Esa versión de la plantilla no está disponible.');
   const result = compatibility(theme);
   if (result.status === 'incompatible' || result.status === 'update_required') {
     throw new BadRequestException(result.issues.map(issue => issue.message).join(' '));
-  }
-  if (theme.industries !== 'all' && !theme.industries.includes(industry)) {
-    throw new BadRequestException('Esa plantilla no está disponible para el rubro de tu negocio.');
   }
   return theme;
 }
@@ -40,8 +37,8 @@ export function assertContentVersion(value: unknown): void {
 export function themeStatus(store: Storefront): ThemeStatus {
   const active = selection(store);
   const editing = selection(store, true);
-  const activeCompatibility = storeCompatibility(active, store.industry);
-  const result = storeCompatibility(editing, store.industry);
+  const activeCompatibility = compatibility(getTheme(active.template, active.version));
+  const result = compatibility(getTheme(editing.template, editing.version));
   const latest = getTheme(active.template);
   return {
     active, editing, activeCompatibility, compatibility: result,
@@ -53,22 +50,12 @@ export function themeStatus(store: Storefront): ThemeStatus {
   };
 }
 
-function storeCompatibility(chosen: ThemeSelection, industry: string): ThemeCompatibility {
-  const theme = getTheme(chosen.template, chosen.version);
-  const result = compatibility(theme);
-  if (theme && theme.industries !== 'all' && !theme.industries.includes(industry)) {
-    return { status: 'incompatible', issues: [...result.issues, { code: 'industry', path: 'industries', message: 'La plantilla no corresponde al rubro actual. Elige una compatible y publica el diseño.' }] };
-  }
-  return result;
-}
-
 /** The buyer never needs the entire manifest. An unavailable release falls back without rewriting data. */
 export function publicTheme(store: Storefront, preview: boolean): StoreThemeRelease {
   const chosen = selection(store, preview);
   const manifest = getTheme(chosen.template, chosen.version);
   const result = compatibility(manifest);
-  const safeMode = !manifest || ['incompatible', 'update_required'].includes(result.status) ||
-    manifest.industries !== 'all' && !manifest.industries.includes(store.industry);
+  const safeMode = !manifest || ['incompatible', 'update_required'].includes(result.status);
   const resolved = safeMode ? getTheme('classic', '1.0.0')! : manifest!;
   const renderer = resolved.renderer.split('@')[0] as StoreThemeRelease['renderer'];
   return {

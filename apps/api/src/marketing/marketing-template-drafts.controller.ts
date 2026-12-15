@@ -14,6 +14,7 @@ import {
 import {
   ApiBearerAuth,
   ApiOkResponse,
+  ApiOperation,
   ApiProperty,
   ApiTags,
 } from '@nestjs/swagger';
@@ -37,8 +38,13 @@ import {
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import { assertManager } from '../common/roles';
 import type { AuthUserPayload } from '../common/types/auth-user';
+import { RateLimit } from '../rate-limit/rate-limit.decorator';
 import { MarketingTemplateDraftsService } from './marketing-template-drafts.service';
 import { TemplateValidationResult } from './marketing-template-validation';
+import {
+  TemplateReviewRequest,
+  TemplateReviewResult,
+} from './marketing-template-review';
 import {
   DraftVariableBindingDto,
   TemplateResolutionContextDto,
@@ -206,6 +212,26 @@ export class MarketingTemplateDraftsController {
       'Solo el dueño o un administrador puede comprobar las variables.',
     );
     return this.drafts.checkResolution(user.tenantId, id, context);
+  }
+
+  @Post(':id/review-simulation')
+  @RateLimit('marketing-whatsapp-template-review-simulation', 10)
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Submit a saved template revision to a review simulator',
+  })
+  @ApiOkResponse({ type: TemplateReviewResult })
+  simulateReview(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() request: TemplateReviewRequest,
+  ) {
+    assertManager(
+      user,
+      'Solo el dueño o un administrador puede simular la revisión.',
+    );
+    return this.drafts.simulateReview(user.tenantId, id, request);
   }
 
   @Put(':id')

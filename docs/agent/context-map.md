@@ -27,7 +27,7 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 | Commerce Integration Core (external Magento/Woo/… catalog sync; distinct from plan `integrations`) | `commerce-integrations/`; architecture `INTEGRATION_CORE_ARCHITECTURE.md`, gap `docs/architecture/INTEGRATION_CORE_GAP_ANALYSIS.md` | `features/commerce-integrations/`, marketplace cards in `features/integrations/` | implement, data, security |
 | Metrics | `metrics/` | `features/metrics/` | implement |
 | Tenant store | `storefront/` | console `features/store/`; app `apps/store/`; types `packages/contracts/` | implement |
-| Store themes, release compatibility and updates | `storefront/{theme-release,store-templates,storefront-editor.service}.ts`; registry/contracts/schemas `packages/themes/`; guide `docs/themes/THEMES.md`, audit/report `docs/THEMES-{AUDIT,REPORT}.md`; Rosaline matrix `docs/design/ROSALINE-DESIGN-SYSTEM.md` | compiled renderers `apps/store/src/app/templates/{classic via features,selecta,stride,rosaline}/`; picker/manager/editor `features/store/`; SDK `scripts/{create-theme,theme-check,seal-theme-releases,build-theme-catalog,import-rosaline-reference}.mjs|.cjs` | implement, ui, storefront-premium, data, security |
+| Store themes, release compatibility and updates | `storefront/{theme-release,store-templates,storefront-editor.service}.ts`; registry/contracts/schemas `packages/themes/`; guide `docs/themes/THEMES.md`, audit/report `docs/THEMES-{AUDIT,REPORT}.md` | compiled renderers `apps/store/src/app/templates/{classic via features,selecta,stride}/`; picker/manager/editor `features/store/`; SDK `scripts/{create-theme,theme-check,seal-theme-releases,build-theme-catalog}.mjs` | implement, ui, storefront-premium, data, security |
 | Visual store editor (draft/publish, AI copilot) | `storefront/{storefront-editor,storefront-ai,store-templates,store-ai-text,store-ai-image}.ts` (`templateDraft`) | console `features/store/store-editor.page.*` + `template-editor.ts`; store `core/store-editor.ts` (postMessage bridge + directives) | store-editor, ui, security |
 | Console assistant (memory + chat history per user×tenant) | `console-assistant/` + Prisma `ConsoleAssistantPreference` / `ConsoleAssistantConversation` | `core/api/console-assistant-api.service.ts`, `layout/console-assistant-layout.service.ts` (global float + dock host), `features/get-started/home-assistant.panel.*` | store-editor, data, security |
 | Design system | — | `packages/ui/`, `packages/design-tokens/`, `apps/web/src/styles.scss`, semantic console utilities in `apps/web/src/tailwind.css`; acceptance scope in `docs/reviews/CONSOLE-UX-AUDIT.md` | ui |
@@ -37,6 +37,10 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 | Docker / deploy | `Dockerfile`, `docker-compose.yml` (prod), `docker-compose.dev.yml`, `docker/nginx/`, `scripts/dev/docker.mjs`, `scripts/{deploy,bootstrap-host,backup,restore-backup}.sh`, `.env.production.example`, guide `docs/OPERATIONS.md` | — | — |
 
 ## Discrepancies
+
+- El catálogo de temas conserva rubros editoriales en los manifiestos. La selección, publicación y render de Tienda web admiten todos los rubros y solo aplican las comprobaciones técnicas del release.
+
+- Marketing conserva el acceso directo desde Crece cuando la API habilita la función, mientras la navegación omite el enlace para ese plan según `ConsoleShellLayout` y su prueba de navegación.
 
 - Billing ofrece una prueba de 7 días de Inicia con sus mismos límites e integraciones, según `TRIAL_LIMITS` y `TRIAL_PLAN` en `apps/api/src/billing/plan-catalog.ts`. La constitución describe una prueba de Crece con cuota reducida.
 

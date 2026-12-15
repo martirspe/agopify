@@ -1,6 +1,5 @@
 import {
   TEMPLATE_SECTIONS,
-  INDUSTRIES,
   effectiveTemplate,
   templateAllowed,
   themeDefaults,
@@ -9,14 +8,15 @@ import {
   sanitizeContent,
   withContentField,
 } from './store-templates';
+import type { Storefront } from '@prisma/client';
+import { assertTheme, publicTheme, themeStatus } from './theme-release';
 
 describe('template content', () => {
-  it('accepts Rosaline for every console industry and keeps its own editor schema', () => {
-    for(const industry of INDUSTRIES) {
-      expect(templateAllowed('rosaline',industry)).toBe(true);
-      expect(effectiveTemplate('rosaline',industry)).toBe('rosaline');
-    }
-    expect(TEMPLATE_SECTIONS['rosaline'].some(section=>section.id==='hero')).toBe(true);
+  it('rejects retired themes and serves previously saved selections with Clásica', () => {
+    const retired = { template: 'rosaline', themeVersion: '1.2.0', industry: 'general' } as Storefront;
+    expect(templateAllowed(retired.template)).toBe(false);
+    expect(() => assertTheme(retired.template, retired.themeVersion)).toThrow();
+    expect(publicTheme(retired, false)).toMatchObject({ renderer: 'classic', safeMode: true });
   });
   it('validates semantic tokens, favicon ownership, bounded navigation and platform-specific social destinations', () => {
     const content = sanitizeContent({ version: 1, sections: {
@@ -32,9 +32,12 @@ describe('template content', () => {
     expect(content.theme).toEqual({ favicon: 'https://own.test/media/icon.webp', background: '#102030', container: 'wide', spacing: 'airy' });
     expect(sanitizeContent({ sections: { social: { instagram: 'https://facebook.com/shop' } }, theme: { favicon: 'https://other.test/icon.svg' } }, () => false)).toEqual({ version: 1, sections: {} });
   });
-  it('allows the fashion template only for fashion and retains its editable layout', () => {
-    expect(templateAllowed('stride', 'moda')).toBe(true);
-    expect(effectiveTemplate('stride', 'belleza')).toBe('classic');
+  it('supports Impulso for a beauty business and retains its editable layout', () => {
+    const release = assertTheme('stride', '1.2.0');
+    const store = { template: release.slug, themeVersion: release.version, industry: 'belleza' } as Storefront;
+    expect(effectiveTemplate(store.template)).toBe('stride');
+    expect(themeStatus(store).compatibility.status).toBe('compatible');
+    expect(publicTheme(store, false)).toMatchObject({ renderer: 'stride', safeMode: false });
     const content = sanitizeContent({
       sections: { spotlight: { title: 'Mi colección', image: '', unknown: 'drop' }, voices: { quote1: '', author1: '' } },
       layouts: { stride: [{ id: 'voices', type: 'voices', hidden: true }, { id: 'featured', type: 'featured', hidden: true }, { id: 'cta-a1b2c3', type: 'cta' }] },

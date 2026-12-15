@@ -32,9 +32,15 @@ Vendedores IA compone el selector y estado del vendedor, navegación contextual 
 
 Detalle del vendedor: cabecera de identidad con inicial, estado guardado y resumen de instrucciones, conocimiento compartido y canales atendidos (incluye la asignación implícita del principal). Perfil reúne identidad, negocio y canales en un panel continuo; la navegación explica cada sección y muestra una vista previa del saludo con enlace a Personalidad. Los tokens compartidos `--ds-console-identity-size` y `--ds-console-detail-title-size` distinguen identidad y título de sección del toolbar denso, sin alterar la tipografía de otros consumidores. Controles, acciones, progreso y estados reutilizan los contratos existentes; en móvil se conserva el selector de sección.
 
-### Storefront · Rosaline · Bold Modern
+### Storefront · Fundamentos compartidos e Impulso
 
-Tema independiente `agopify/rosaline`, renderer `rosaline@1`: [matriz, contratos y auditoría](ROSALINE-DESIGN-SYSTEM.md). Fundamentos aislados en `packages/design-tokens/rosaline.scss`, tipografías Anton/Geist locales, recursos limitados a la demo y estilos bajo `body.tpl-rosaline .ro-shell`. Reutiliza estado comercial y controles del motor; no componentes visuales de Selecta/Impulso. Licencia comercial y derechos de imágenes pendientes antes de distribuir a terceros.
+La cuadrícula `.store-grid` usa `--store-grid-item-min` y márgenes de `--ds-gutter` a través de `.store-container`. Los catálogos con filtros o modo lista componen la cuadrícula según el espacio disponible. Las tarjetas comparten formato de precio, proporción y ajuste de imagen del tema.
+
+El foco de teclado del storefront usa `--store-focus-width` y `--store-focus-offset`. El contorno base sigue el color del elemento. La tarjeta usa el texto del tema para que un botón oscuro pueda mantener un indicador visible sobre la superficie clara.
+
+Impulso dispone el mensaje y la acción principal antes de la imagen en móvil y en dos columnas a partir de 900 px. La escala, el espacio interior, la proporción móvil y la altura editorial de escritorio viven en `packages/design-tokens/stride.scss`. Se conservan los campos editables de la portada. El buscador de la página de catálogo sustituye al de cabecera en esa ruta.
+
+En la ficha de Impulso, la galería móvil adopta una proporción 4:3 y contiene la imagen completa. En las páginas de compra, `--store-commerce-max-width` y `--store-summary-width` alinean los anchos. La línea del carrito compone sus controles según el ancho disponible en el listado. En checkout, el orden de lectura es datos, resumen y pago. En escritorio, el resumen se mantiene visible junto al formulario.
 
 ### Storefront · Selecta · Bolsa
 
@@ -82,6 +88,8 @@ En la consola, las acciones con variante primaria de `ds-button` y `a[dsLink]` u
 La escala de peso de la consola expone 400 para lectura, 450 para etiquetas y navegación secundaria, 500 para acciones y secciones, 600 para títulos de página y énfasis, y 700 para énfasis fuerte. Tailwind consume los tokens mediante `tw:font-normal`, `tw:font-label`, `tw:font-medium`, `tw:font-semibold` y `tw:font-bold`. La verificación `npm run check:console-typography` se ejecuta en CI y detecta tamaños o pesos aislados dentro de módulos y layouts.
 
 ## Componentes y contratos
+
+En una operación asíncrona, `ds-button` acepta `[busy]`. Reemplaza visualmente su contenido con un indicador circular centrado sin cambiar la geometría del botón. Conserva el nombre accesible, expone `aria-busy` y deshabilita el botón nativo mientras se resuelve la operación. El indicador hereda el color del botón y permanece estático con movimiento reducido. El consumidor conserva la responsabilidad de anunciar el resultado.
 
 Los estados vacíos usan `ds-empty-state`. El icono decorativo de 24 px se coloca encima del título sobre una superficie de 56 px con borde sutil y esquinas redondeadas. La consola distingue el título seminegrita de la descripción y sitúa las acciones debajo. Cada vista puede elegir un icono del sistema y proyectar sus acciones.
 

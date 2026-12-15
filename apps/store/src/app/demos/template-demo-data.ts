@@ -2,6 +2,8 @@ import type {
   PublicCatalogCard,
   PublicCatalogFacets,
   PublicCatalogSelection,
+  PublicCollectionDetail,
+  PublicOrder,
   PublicProductDetails,
   PublicProductList,
   StoreCatalogProduct,
@@ -9,7 +11,8 @@ import type {
   StoreTemplate,
 } from "@agopify/contracts";
 import { getTheme } from '@agopify/themes/catalog';
-import { ROSALINE_REFERENCE_SECTIONS } from './rosaline-reference-data.mjs';
+
+export const STRIDE_DEMO_ORDER = { id: 'confirmacion-demo', token: 'demo' } as const;
 
 const media = (file: string) => `/template-demos/media/${file}.webp`;
 const DETAILS: PublicProductDetails = {
@@ -93,7 +96,6 @@ function product(
 
 export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
   const renderer = getTheme(template)?.renderer.split('@')[0] ?? 'classic';
-  if(renderer==='rosaline')return [{"handle":"rosaline-reference-1","name":"Hydra Shine Lip Gloss","description":"Infused with Vitamin E for smooth lips.","category":"CLEAR & CALM","price":3800,"image":"/themes/rosaline/source/assets/images/product/product-18.jpg"},{"handle":"rosaline-reference-2","name":"Barrier Repair Cream","description":"Clinically proven 24-hour hydration.","category":"HYDRA BOOST","price":4200,"image":"/themes/rosaline/source/assets/images/product/product-15.jpg"},{"handle":"rosaline-reference-3","name":"LashLift Defining Mascara","description":"Clinically tested. +92% saw longer.","category":"BRIGHT & EVEN","price":2200,"image":"/themes/rosaline/source/assets/images/product/product-20.jpg"},{"handle":"rosaline-reference-4","name":"Niacinamide 5% + Zinc","description":"Reduces breakouts by up to 90%.","category":"AGE-DEFY","price":2600,"image":"/themes/rosaline/source/assets/images/product/product-22.jpg"},{"handle":"rosaline-reference-serum","name":"AHA Rosaline Serum 10%","description":"Target dullness, refine texture, and boost radiance.","category":"BRIGHT & EVEN","price":3200,"image":"/themes/rosaline/source/assets/images/product/single/detail-1.jpg","images":["/themes/rosaline/source/assets/images/product/single/detail-1.jpg","/themes/rosaline/source/assets/images/product/single/detail-1_2.jpg","/themes/rosaline/source/assets/images/product/single/detail-1_3.jpg","/themes/rosaline/source/assets/images/product/single/detail-1_4.jpg","/themes/rosaline/source/assets/images/product/single/detail-1_5.jpg"],"details":["A chill pill for stressed skin—our lipid blend repairs the barrier, calms irritation, and restores a healthy glow.","Gentle Exfoliation Gently removes dead skin cells without physical scrubs, helping to smooth skin while minimizing irritation. Brighter, More Even Skin Improves overall radiance and helps visibly reduce dullness and uneven skin tone. Refines Skin Texture Enhances skin smoothness and clarity by refining uneven texture over time. Lightweight & Fast-Absorbing Quickly absorbs into the skin with a lightweight, non-greasy finish.","Our AHA Rosaline Serum 10% gently exfoliates dead skin cells, unclogs pores, and boosts cell turnover for smoother, brighter skin. This lightweight formula absorbs quickly without stickiness, making it perfect for both day and night routines.","Ingredient Facts Serving Size: 1 full dropper (approx. 0.5 ml) Alpha Hydroxy Acid (AHA) Complex 10% Glycolic Acid 7% Lactic Acid 3% Niacinamide (Vitamin B3) 2% Hyaluronic Acid 1%"]}].map(item=>{const p=product(item.handle,item.name,item.category,item.price,'',{benefits:item.details ? [item.details[1]] : [item.description],usage:item.details ? [item.details[2]] : [],notes:item.details ? [item.details[3]] : []});return {...p,descriptionShort:item.description,descriptionFull:item.details?.[0] ?? item.description,imageUrl:item.image,media:(item.images ?? [item.image]).map(url=>({url,alt:item.name,caption:null,kind:'image' as const}))};});
   const beauty = [
     product(
       "set-icono",
@@ -204,7 +206,7 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       ["S", "M", "L"],
     ),
   ];
-  return renderer === "selecta" || renderer === "rosaline"
+  return renderer === "selecta"
     ? beauty
     : renderer === "stride"
       ? fashion
@@ -213,7 +215,7 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
 
 export function demoStore(template: StoreTemplate): StorefrontView {
   const manifest = getTheme(template)!;
-  const renderer = manifest.renderer.split('@')[0] as 'classic' | 'selecta' | 'stride' | 'rosaline';
+  const renderer = manifest.renderer.split('@')[0] as 'classic' | 'selecta' | 'stride';
   const products = demoProducts(template);
   const hero =
     renderer === "stride"
@@ -286,13 +288,12 @@ export function demoStore(template: StoreTemplate): StorefrontView {
     template,
     themeRelease: {
       id: manifest.id, slug: manifest.slug, version: manifest.version, renderer, tokens: manifest.tokens,
-      defaultLayout: renderer==='rosaline' ? manifest.presets[0].layout.map(item=>({...item,hidden:false})) : manifest.presets[0].layout, safeMode: false,
+      defaultLayout: manifest.presets[0].layout, safeMode: false,
     },
     templateContent: {
       version: 1,
       sections: {
-        hero: { image: renderer === 'rosaline' ? '/themes/rosaline/hero-2.jpg' : media(hero) },
-        ...(renderer === 'rosaline' ? ROSALINE_REFERENCE_SECTIONS : {}),
+        hero: { image: media(hero) },
         ...(renderer === "selecta"
           ? { banner: { image: media("osadia-ritual") } }
           : {}),
@@ -461,9 +462,60 @@ export function demoResponse(
   query = new URLSearchParams(),
 ): unknown | null {
   const products = demoProducts(template);
+  if (template === 'stride' && path === `/orders/${STRIDE_DEMO_ORDER.id}` &&
+      query.get('token') === STRIDE_DEMO_ORDER.token) {
+    const item = products[0];
+    return {
+      ...STRIDE_DEMO_ORDER,
+      code: 'DEMO',
+      status: 'PAID',
+      paymentState: null,
+      paymentDetail: null,
+      currency: item.currency,
+      items: [{ title: item.name, handle: item.handle, quantity: 1, unitCents: item.priceCents, totalCents: item.priceCents }],
+      subtotalCents: item.priceCents,
+      discountCents: 0,
+      couponCode: null,
+      shippingCents: 0,
+      totalCents: item.priceCents,
+      customer: { name: 'Cliente de ejemplo', email: '', phone: '' },
+      delivery: { mode: 'PICKUP', label: 'Recojo en tienda', address: null, eta: null },
+      serviceNote: null,
+      kinds: [item.kind],
+      digitalAccess: [],
+      trackingCode: null,
+      expiresAt: null,
+      cancelReason: null,
+      createdAt: '2026-12-01T00:00:00Z',
+    } satisfies PublicOrder;
+  }
   if (!path || path === "/") return demoStore(template);
   if (path === "/products") return listProducts(products, query);
   if (path === "/catalog") return products;
+  if (path === "/collections" || path.startsWith("/collections/")) {
+    const titles = new Set(products.flatMap((product) =>
+      product.categories.map((category) => category.split(" > ")[0]),
+    ));
+    const collections: PublicCollectionDetail[] = Array.from(titles, (title) => {
+      const items = products.filter((product) =>
+        product.categories.some((category) => category.split(" > ")[0] === title),
+      );
+      return {
+        handle: title.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+        title,
+        description: null,
+        imageUrl: items[0]?.imageUrl ?? null,
+        items,
+      };
+    });
+    if (path === "/collections") {
+      return collections.map(({ handle, title, description, imageUrl }) =>
+        ({ handle, title, description, imageUrl }),
+      );
+    }
+    return collections.find((collection) => path === `/collections/${collection.handle}`) ?? null;
+  }
   if (path.startsWith("/catalog/") || path.startsWith("/products/")) {
     const p = products.find(
       (p) => p.handle === decodeURIComponent(path.split("/")[2] ?? ""),

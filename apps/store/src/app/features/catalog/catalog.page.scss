@@ -13,10 +13,27 @@
   --store-catalog-name-weight: 800;
 }
 .catalog--stride .store-eyebrow {
-  color: var(--store-brand);
+  color: var(--store-muted);
 }
 .catalog--selecta .catalog__header h1 {
   font-weight: 500;
+}
+.catalog__navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--ds-space-3);
+  margin-bottom: var(--ds-space-3);
+}
+.catalog__collections {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ds-touch-target);
+  font-size: var(--store-type-caption);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: var(--ds-space-1);
 }
 .catalog__breadcrumb {
   display: flex;
@@ -24,7 +41,6 @@
   gap: var(--ds-space-2);
   color: var(--store-muted);
   font-size: var(--store-type-caption);
-  margin-bottom: var(--ds-space-4);
 }
 .catalog__header {
   margin-bottom: var(--ds-space-5);
@@ -363,5 +379,11 @@ fieldset {
   .catalog__views button {
     flex: 1;
     justify-content: center;
+  }
+  .catalog--stride .catalog__search {
+    flex-wrap: nowrap;
+  }
+  .catalog--stride .catalog__search .store-btn {
+    width: auto;
   }
 }

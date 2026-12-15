@@ -82,7 +82,6 @@
         }
       </ul>
 
-      <store-recommendations [handles]="recommendationHandles()" />
       <aside class="summary" aria-labelledby="summary-title">
         <h2 id="summary-title">Resumen</h2>
         <dl>
@@ -122,6 +121,7 @@
           <button type="button" (click)="cart.clear()">Vaciar carrito</button>
         </div>
       </aside>
+      <store-recommendations class="cart__recommendations" [handles]="recommendationHandles()" />
     </div>
   } @else {
     <div class="store-empty">

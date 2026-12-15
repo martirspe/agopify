@@ -60,7 +60,7 @@ export const INDUSTRY_OPTIONS: { value: StoreIndustry; label: string }[] = [
 
 export const TEMPLATE_OPTIONS = latestThemes().map(theme => ({
   value: theme.slug, label: theme.displayName, description: theme.description,
-  cover: theme.assets.cover, industries: theme.industries,
+  cover: theme.assets.cover,
 }));
 
 @Component({
@@ -165,15 +165,9 @@ export class StorePage {
   });
 
   readonly industries = INDUSTRY_OPTIONS;
-  private readonly industry = signal<StoreIndustry>('general');
   private readonly sellerType = signal<SellerType>('BUSINESS');
   readonly individualSeller = computed(() => this.sellerType() === 'INDIVIDUAL');
-  readonly templates = computed(() =>
-    TEMPLATE_OPTIONS.map((option) => ({
-      ...option,
-      available: option.industries === 'all' || option.industries.includes(this.industry()),
-    })),
-  );
+  readonly templates = TEMPLATE_OPTIONS;
   private readonly formEvents = toSignal(this.form.events, { initialValue: null });
   readonly hasChanges = computed(() => { this.formEvents(); return this.form.dirty; });
   readonly mutationBusy = computed(() => this.saving() || this.savingSubdomain() || this.preparingSeoImage() || this.busyAction() !== null);
@@ -226,17 +220,11 @@ export class StorePage {
   }
   constructor() {
     void this.load();
-    this.form.controls.industry.valueChanges.pipe(takeUntilDestroyed()).subscribe((industry) => {
-      this.industry.set(industry);
-      const allowed = this.templates().find((t) => t.value === this.form.controls.template.value)?.available;
-      if (!allowed) this.form.controls.template.setValue('classic');
-    });
     this.form.controls.sellerType.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => this.sellerType.set(type));
   }
 
   pickTemplate(template: StoreTemplate): void {
     if (this.mutationBusy()) return;
-    if (!this.templates().find((t) => t.value === template)?.available) return;
     this.form.controls.template.setValue(template);
     this.form.controls.template.markAsDirty();
   }
@@ -460,7 +448,6 @@ export class StorePage {
     this.view.set(view);
     this.pendingSeoImage.set(undefined);
     this.seoImageError.set(null);
-    this.industry.set(store.industry);
     this.sellerType.set(store.sellerType);
     this.form.reset({
       sellerType: store.sellerType,

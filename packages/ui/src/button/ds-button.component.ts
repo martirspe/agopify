@@ -17,7 +17,9 @@ export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "da
       [class.ds-button--danger-icon]="variant() === 'danger-icon'"
       [class.ds-button--option]="variant() === 'option'"
       [class.ds-button--block]="block()"
-      [disabled]="disabled()"
+      [class.ds-button--busy]="busy()"
+      [disabled]="disabled() || busy()"
+      [attr.aria-busy]="busy() || null"
       [attr.type]="type()"
       [attr.form]="form()"
       [attr.aria-label]="label()"
@@ -27,6 +29,9 @@ export type DsButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "da
         <ds-icon [name]="name" [size]="0.9" />
       }
       <ng-content />
+      @if (busy()) {
+        <span class="ds-button__spinner" aria-hidden="true"></span>
+      }
     </button>
   `,
   host: { "[class.ds-button-host--block]": "block()" },
@@ -37,6 +42,7 @@ export class DsButtonComponent {
   readonly variant = input<DsButtonVariant>("primary");
   readonly icon = input<DsIconName | null>(null);
   readonly disabled = input(false);
+  readonly busy = input(false);
   /** Stretches the button to the width of its container. */
   readonly block = input(false);
   /** Accessible name for icon-only buttons. */

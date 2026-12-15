@@ -1,11 +1,17 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, type MarketingTemplateDraft } from '@prisma/client';
+import { createHash } from 'node:crypto';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { validateTemplateDraft } from './marketing-template-validation';
@@ -15,6 +21,13 @@ import {
   type TemplateResolutionContextDto,
 } from './marketing-variable-bindings';
 import { checkVariableResolution } from './marketing-variable-resolution';
+import {
+  TEMPLATE_REVIEW_SIMULATOR,
+  type TemplateReviewRequest,
+  type TemplateReviewResult,
+  type TemplateReviewSimulator,
+} from './marketing-template-review';
+import { resolveMarketingWhatsAppConnection } from './marketing-whatsapp-connection';
 
 const draftFields = {
   id: true,
@@ -46,6 +59,9 @@ export class MarketingTemplateDraftsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly limits: PlanLimitsService,
+    @Optional()
+    @Inject(TEMPLATE_REVIEW_SIMULATOR)
+    private readonly reviewSimulator?: TemplateReviewSimulator,
   ) {}
 
   async list(tenantId: string) {
@@ -59,6 +75,100 @@ export class MarketingTemplateDraftsService {
 
   async validate(tenantId: string, id: string) {
     await this.assertAccess(tenantId);
+    return validateTemplateDraft(await this.readDraft(tenantId, id));
+  }
+
+  async simulateReview(
+    tenantId: string,
+    id: string,
+    { channelId, revision }: TemplateReviewRequest,
+  ): Promise<TemplateReviewResult> {
+    await this.assertAccess(tenantId);
+    const simulator = this.reviewSimulator;
+    if (!simulator) {
+      throw new ServiceUnavailableException(
+        'La simulación de revisión no está habilitada.',
+      );
+    }
+
+    const draft = await this.readDraft(tenantId, id);
+    if (draft.revision !== revision) {
+      throw new ConflictException(
+        'El borrador cambió. Actualiza la lista antes de simular la revisión.',
+      );
+    }
+    const validation = validateTemplateDraft(draft);
+    if (!validation.valid || draft.requestedCategory === 'AUTHENTICATION') {
+      throw new UnprocessableEntityException({
+        message:
+          'Corrige los errores de validación antes de simular la revisión.',
+        issues: validation.issues,
+      });
+    }
+
+    const { wabaId } = await resolveMarketingWhatsAppConnection(
+      this.prisma,
+      tenantId,
+      channelId,
+    );
+    const account = { tenantId, wabaId };
+    const {
+      name,
+      language,
+      requestedCategory,
+      header,
+      body,
+      footer,
+      buttons,
+      variableExamples,
+    } = draft;
+    const { parameterFormat } = validation;
+    const capabilities = await simulator.capabilities(account).catch(() => {
+      throw new BadGatewayException(
+        'No pudimos comprobar las capacidades de la cuenta simulada.',
+      );
+    });
+    if (
+      !capabilities.categories.includes(requestedCategory) ||
+      (parameterFormat &&
+        !capabilities.parameterFormats.includes(parameterFormat)) ||
+      (Array.isArray(buttons) &&
+        buttons.length > 0 &&
+        !capabilities.textButtons)
+    ) {
+      throw new UnprocessableEntityException(
+        'La cuenta simulada no admite la categoría o el formato del borrador.',
+      );
+    }
+
+    const submissionKey = createHash('sha256')
+      .update(JSON.stringify([tenantId, wabaId, id, revision]))
+      .digest('hex');
+    const status = await simulator
+      .submit({
+        account,
+        submissionKey,
+        template: {
+          name,
+          language,
+          requestedCategory,
+          parameterFormat,
+          header,
+          body,
+          footer,
+          buttons,
+          variableExamples,
+        },
+      })
+      .catch(() => {
+        throw new BadGatewayException(
+          'No pudimos completar la revisión simulada.',
+        );
+      });
+    return { mode: 'SIMULATED', revision, simulationId: submissionKey, status };
+  }
+
+  private async readDraft(tenantId: string, id: string) {
     const draft = await this.prisma.marketingTemplateDraft.findFirst({
       where: { id, tenantId },
       select: draftFields,
@@ -66,7 +176,7 @@ export class MarketingTemplateDraftsService {
     if (!draft) {
       throw new NotFoundException('Borrador de plantilla no encontrado.');
     }
-    return validateTemplateDraft(draft);
+    return draft;
   }
 
   async checkResolution(

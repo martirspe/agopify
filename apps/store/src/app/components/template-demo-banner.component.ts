@@ -45,4 +45,12 @@ export class TemplateDemoBannerComponent {
     }
     void this.router.navigate(["/checkout"]);
   }
+
+  async previewConfirmation(): Promise<void> {
+    if (this.demo.template !== 'stride') return;
+    const { STRIDE_DEMO_ORDER } = await import('../demos/template-demo-data');
+    void this.router.navigate(['/pedido', STRIDE_DEMO_ORDER.id], {
+      queryParams: { t: STRIDE_DEMO_ORDER.token },
+    });
+  }
 }

@@ -222,7 +222,6 @@
         }
 
 </fieldset>
-<store-checkout-payment [allowManualPayment]="!liveExpiresAt()" [reserve]="reserveOrder" [checkoutStorageKey]="reservationStorageKey()" (reservationReleased)="releaseReservation()" [amountCents]="displayedTotal()" [payerEmail]="form.controls.email.value" />
       </div>
 
       <aside class="summary" aria-labelledby="summary-title">
@@ -273,20 +272,21 @@
           }
           @if (cart.needsDelivery()) {
             <div>
-              <dt>Envío</dt>
+              <dt>{{ (reservedOrder()?.delivery?.mode ?? selectedOption()?.mode) === 'PICKUP' ? 'Recojo' : 'Envío' }}</dt>
               <dd>{{ !reservedOrder() && !selectedOption() ? 'Elige una opción' : !reservedOrder() && shippingPending() ? 'Elige tu distrito' : displayedShipping() === 0 ? 'Gratis' : (displayedShipping() | money) }}</dd>
             </div>
           }
           <div class="summary__total"><dt>Total</dt><dd>{{ displayedTotal() | money }}</dd></div>
         </dl>
 
-        @if (cart.needsDelivery()) {
+        @if (cart.needsDelivery() && (reservedOrder()?.delivery?.mode ?? selectedOption()?.mode) !== 'PICKUP') {
           <p class="summary__note">El importe de envío es referencial. Cualquier diferencia requiere tu aprobación antes del despacho.</p>
         }
         @if (cart.hasDigital()) {
           <p class="summary__note">Los productos digitales no se envían: recibes el enlace de acceso en tu correo y en la página del pedido al confirmarse el pago.</p>
         }
       </aside>
+      <store-checkout-payment class="checkout__payment" [allowManualPayment]="!liveExpiresAt()" [reserve]="reserveOrder" [checkoutStorageKey]="reservationStorageKey()" (reservationReleased)="releaseReservation()" [amountCents]="displayedTotal()" [payerEmail]="form.controls.email.value" />
     </form>
   }
 </section>

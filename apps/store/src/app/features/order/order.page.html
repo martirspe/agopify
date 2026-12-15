@@ -19,7 +19,11 @@
       <p class="order__code">Pedido #{{ o.code }}</p>
       @if (paid()) {
         <h1><ds-icon name="check" [size]="1.4" /> ¡Gracias, tu pago fue aprobado!</h1>
-        <p>Te enviamos la confirmación a <strong>{{ o.customer.email }}</strong>. Guarda este enlace para revisar tu pedido.</p>
+        @if (demo.active) {
+          <p>Confirmación de ejemplo. Aquí puedes revisar los productos, el total y la entrega.</p>
+        } @else {
+          <p>Te enviamos la confirmación a <strong>{{ o.customer.email }}</strong>. Guarda este enlace para revisar tu pedido.</p>
+        }
       } @else if (o.status === 'CANCELLED') {
         <h1>Pedido cancelado</h1>
         <p>{{ o.cancelReason === 'Reserva vencida' ? 'El tiempo para pagar terminó y liberamos los productos.' : 'Este pedido fue cancelado.' }} Puedes volver a comprar cuando quieras.</p>
@@ -194,7 +198,7 @@
           @if (o.trackingCode) {
             <p>Código de seguimiento: <strong>{{ o.trackingCode }}</strong></p>
           }
-          <p class="muted">{{ o.customer.name }} · {{ o.customer.phone }}</p>
+          <p class="muted">{{ o.customer.name }}@if (o.customer.phone) { · {{ o.customer.phone }} }</p>
         </section>
       </div>
 
@@ -211,7 +215,7 @@
             <div class="summary__discount"><dt>Descuento{{ o.couponCode ? ' (' + o.couponCode + ')' : '' }}</dt><dd>−{{ o.discountCents | money }}</dd></div>
           }
           @if (o.delivery) {
-            <div><dt>Envío</dt><dd>{{ o.shippingCents === 0 ? 'Gratis' : (o.shippingCents | money) }}</dd></div>
+            <div><dt>{{ o.delivery.mode === 'PICKUP' ? 'Recojo' : 'Envío' }}</dt><dd>{{ o.shippingCents === 0 ? 'Gratis' : (o.shippingCents | money) }}</dd></div>
           }
           <div class="summary__total"><dt>Total</dt><dd>{{ o.totalCents | money }}</dd></div>
         </dl>

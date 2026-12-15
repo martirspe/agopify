@@ -142,7 +142,7 @@ export class StorefrontEditorService implements OnModuleInit, OnModuleDestroy {
     assertContentVersion(storefront.templateContent);
     assertContentVersion(storefront.templateDraft);
     const chosen = selection(storefront, true);
-    assertTheme(chosen.template, chosen.version, storefront.industry);
+    assertTheme(chosen.template, chosen.version);
     const published = readTemplateContent(storefront.templateContent);
     const known = new Set([
       ...contentImages(published),
@@ -170,7 +170,7 @@ export class StorefrontEditorService implements OnModuleInit, OnModuleDestroy {
     assertContentVersion(store.templateContent);
     assertContentVersion(store.templateDraft);
     let manifest: ReturnType<typeof assertTheme>;
-    try { manifest = assertTheme(template, version, store.industry); }
+    try { manifest = assertTheme(template, version); }
     catch (error) {
       this.trace('stage', getTheme(template, version)?.id ?? template, version, 'compatibility_rejected');
       throw error;
@@ -240,7 +240,7 @@ export class StorefrontEditorService implements OnModuleInit, OnModuleDestroy {
     const chosen = version.template && version.themeVersion
       ? { template: version.template, version: version.themeVersion }
       : selection(storefront);
-    assertTheme(chosen.template, chosen.version, storefront.industry);
+    assertTheme(chosen.template, chosen.version);
     const published = readTemplateContent(storefront.templateContent);
     return this.state(
       await this.writeDraft(
@@ -264,7 +264,7 @@ export class StorefrontEditorService implements OnModuleInit, OnModuleDestroy {
     }
     const storefront = await ensureStorefront(this.prisma, tenantId);
     const chosen = selection(storefront, true);
-    assertTheme(chosen.template, chosen.version, storefront.industry);
+    assertTheme(chosen.template, chosen.version);
     assertContentVersion(storefront.templateContent);
     assertContentVersion(storefront.templateDraft);
     if (!this.state(storefront).hasUnpublishedChanges) {
@@ -374,7 +374,7 @@ export class StorefrontEditorService implements OnModuleInit, OnModuleDestroy {
       assertContentVersion(storefront.templateContent);
       assertContentVersion(storefront.templateDraft);
       const chosen = selection(storefront, true);
-      assertTheme(chosen.template, chosen.version, storefront.industry);
+      assertTheme(chosen.template, chosen.version);
       const previous = readTemplateContent(storefront.templateContent);
       const claimed = await tx.storefront.updateMany({
         where: { tenantId, updatedAt: storefront.updatedAt },

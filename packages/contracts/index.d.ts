@@ -61,7 +61,7 @@ export type StoreThemeRelease = {
   id: string;
   slug: string;
   version: string;
-  renderer: 'classic' | 'selecta' | 'stride' | 'rosaline';
+  renderer: 'classic' | 'selecta' | 'stride';
   defaultLayout: StoreLayoutItem[];
   tokens: StoreTemplateTheme;
   safeMode: boolean;

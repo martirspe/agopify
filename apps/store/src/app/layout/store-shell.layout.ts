@@ -35,7 +35,7 @@ export class StoreShellLayout {
   private readonly router = inject(Router);
   readonly cart = inject(CartService);
   readonly editor = inject(StoreEditorBridge);
-  private readonly currentUrl = signal(this.router.url);
+  protected readonly currentUrl = signal(this.router.url);
   readonly inCheckout = computed(() => ['/checkout', '/live-checkout'].includes(this.currentUrl().split(/[?#]/)[0]));
 
   readonly store = this.state.store;

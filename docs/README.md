@@ -29,13 +29,13 @@ Empieza por la [guía operativa](OPERATIONS.md) para arrancar, probar, actualiza
 
 - [Sistema de diseño](design/DESIGN-SYSTEM.md) y [criterios UX/UI](design/UX-UI-MASTER-SYSTEM.md).
 - [Protocolo de implementación UI/UX a partir de referencias](engineering/UI_UX_IMPLEMENTATION_PROTOCOL.md).
-- [Selecta](design/SELECTA-DESIGN-SYSTEM.md) y [Rosaline](design/ROSALINE-DESIGN-SYSTEM.md).
+- [Selecta](design/SELECTA-DESIGN-SYSTEM.md).
 - [Contrato y creación de temas](themes/THEMES.md) y [recursos para demos](themes/template-demo-assets.md).
 
 ## Auditorías y material de trabajo
 
 - Auditorías de [catálogo](reviews/CATALOG-COMMERCE-AUDIT.md), [consola](reviews/CONSOLE-UX-AUDIT.md) y [temas](reviews/THEMES-AUDIT.md). Los archivos de mediciones asociados están en [revisiones](reviews/).
-- Evidencia de validación de [Rosaline](reviews/ROSALINE-VALIDATION.md) y [TikTok LIVE](reviews/TIKTOK-LIVE-VALIDATION.md). Consulta la fecha y el alcance de cada informe antes de usar sus conclusiones para decidir un despliegue.
+- Evidencia de validación de [TikTok LIVE](reviews/TIKTOK-LIVE-VALIDATION.md). Consulta la fecha y el alcance de cada informe antes de usar sus conclusiones para decidir un despliegue.
 - [Mapa de código y discrepancias](agent/context-map.md), [planes](agent/plans/), [evaluaciones](agent/evals/), [reportes](agent/reports/) y [referencias de skills](skills/).
 
 Coloca nuevas guías en la carpeta que corresponda a la tarea del lector. Actualiza este índice y los enlaces afectados cuando muevas una guía. Los procedimientos comunes viven en la guía operativa, los nombres de variables en el contrato de entorno y los resultados fechados en sus informes.

@@ -12,7 +12,7 @@ A merchant should feel:
 2. **I ask AI with the same chat as Inicio** (sticky composer → dock panel; section/field chrome opens Inspector).
 3. **I change it myself or apply an AI proposal**, always with undo and draft safety.
 4. **I understand draft vs published** and can restore versions.
-5. **The template still looks like the chosen family** (Classic / Selecta / Stride / Rosaline…), not a generic AI layout.
+5. **The template still looks like the chosen family** (Classic / Selecta / Stride), not a generic AI layout.
 
 La experiencia debe conservar la identidad de cada tema y la velocidad de una edición puntual. Rechazar posicionamiento libre, componentes de código arbitrario para comercios y temas ZIP.
 

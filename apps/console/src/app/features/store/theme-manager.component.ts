@@ -24,7 +24,8 @@ export class ThemeManagerComponent {
   readonly published = output<void>();
   readonly data = signal<StoreThemeCatalog | null>(null);
   readonly loading = signal(true);
-  readonly busy = signal(false);
+  readonly operation = signal<{ type: 'update' | 'preset' | 'recover' | 'publish'; preset?: string } | null>(null);
+  readonly busy = computed(() => this.operation() !== null);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly coverFailed = signal(false);
@@ -63,7 +64,7 @@ export class ThemeManagerComponent {
   async prepare(action: 'update' | 'preset' | 'recover', preset?: string): Promise<void> {
     const data = this.data();
     if (!data || this.busy()) return;
-    this.busy.set(true);
+    this.operation.set({ type: action, preset });
     this.error.set(null);
     this.notice.set(null);
     try {
@@ -79,14 +80,14 @@ export class ThemeManagerComponent {
     } catch (error) {
       const message = error instanceof HttpErrorResponse ? error.error?.message : null;
       this.error.set(typeof message === 'string' ? message : 'No pudimos preparar el diseño. Recarga y vuelve a intentarlo.');
-    } finally { this.busy.set(false); }
+    } finally { this.operation.set(null); }
   }
 
   /** Applies the staged theme (and any content draft) to the live storefront. */
   async publish(): Promise<void> {
     const data = this.data();
     if (!data || !this.canPublish() || this.busy()) return;
-    this.busy.set(true);
+    this.operation.set({ type: 'publish' });
     this.error.set(null);
     this.notice.set(null);
     try {
@@ -97,6 +98,6 @@ export class ThemeManagerComponent {
     } catch (error) {
       const message = error instanceof HttpErrorResponse ? error.error?.message : null;
       this.error.set(typeof message === 'string' ? message : 'No pudimos publicar el diseño. Vuelve a intentarlo.');
-    } finally { this.busy.set(false); }
+    } finally { this.operation.set(null); }
   }
 }

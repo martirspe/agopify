@@ -26,6 +26,7 @@
 
 .order__head h1 ds-icon {
   color: var(--store-success);
+  flex-shrink: 0;
 }
 
 .order__code {
@@ -41,7 +42,7 @@
 
 .order__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22rem;
+  grid-template-columns: minmax(0, 1fr) var(--store-summary-width);
   gap: var(--ds-space-6);
   align-items: start;
 }

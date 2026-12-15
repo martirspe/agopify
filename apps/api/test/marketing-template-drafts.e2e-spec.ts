@@ -8,6 +8,10 @@ import { randomUUID } from 'node:crypto';
 import { PlanLimitsService } from '../src/billing/plan-limits.service';
 import { MarketingTemplateDraftsController } from '../src/marketing/marketing-template-drafts.controller';
 import { MarketingTemplateDraftsService } from '../src/marketing/marketing-template-drafts.service';
+import {
+  TEMPLATE_REVIEW_SIMULATOR,
+  type TemplateReviewSimulator,
+} from '../src/marketing/marketing-template-review';
 import type { TemplateResolutionResult } from '../src/marketing/marketing-variable-bindings';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -16,6 +20,16 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
   let app: NestFastifyApplication;
   let tenantId: string;
   const url = '/marketing/whatsapp/template-drafts';
+  const reviewSimulator = {
+    capabilities: jest.fn<
+      ReturnType<TemplateReviewSimulator['capabilities']>,
+      Parameters<TemplateReviewSimulator['capabilities']>
+    >(),
+    submit: jest.fn<
+      ReturnType<TemplateReviewSimulator['submit']>,
+      Parameters<TemplateReviewSimulator['submit']>
+    >(),
+  };
 
   beforeAll(async () => {
     const [database] = await prisma.$queryRaw<
@@ -28,6 +42,7 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
         MarketingTemplateDraftsService,
         PlanLimitsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: TEMPLATE_REVIEW_SIMULATOR, useValue: reviewSimulator },
       ],
     }).compile();
     const adapter = new FastifyAdapter();
@@ -56,6 +71,222 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
   afterAll(async () => {
     await app?.close();
     await prisma.$disconnect();
+  });
+
+  it('submits the saved revision to a scoped simulator without changing drafts or the catalog', async () => {
+    const slugs = [randomUUID(), randomUUID()];
+    try {
+      const [owner, other] = await Promise.all(
+        slugs.map((slug) =>
+          prisma.tenant.create({
+            data: { slug, name: slug, planTier: 'GROW', planTrial: false },
+          }),
+        ),
+      );
+      tenantId = owner.id;
+      const [sender, sibling, foreign, offline] = await Promise.all(
+        [owner.id, owner.id, other.id, owner.id].map((ownerId, index) =>
+          prisma.channel.create({
+            data: {
+              tenantId: ownerId,
+              type: 'WHATSAPP',
+              healthStatus: index === 3 ? 'DISCONNECTED' : 'CONNECTED',
+              externalId: String(920 + index),
+              metadata: {
+                phoneNumberId: String(920 + index),
+                wabaId: '910',
+                accessToken: 'synthetic-test-token',
+              },
+            },
+          }),
+        ),
+      );
+      const draft = await prisma.marketingTemplateDraft.create({
+        data: {
+          tenantId,
+          name: 'confirmacion_pago',
+          language: 'es',
+          requestedCategory: 'UTILITY',
+          body: 'El pedido {{pedido}} ya está pagado.',
+          footer: 'Gracias por tu compra.',
+          buttons: [{ type: 'QUICK_REPLY', text: 'Consultar pedido' }],
+          variableExamples: [{ variable: 'pedido', value: 'PED-42' }],
+          variableBindings: [{ variable: 'pedido', source: 'ORDER_CODE' }],
+        },
+      });
+      const foreignDraft = await prisma.marketingTemplateDraft.create({
+        data: {
+          tenantId: other.id,
+          name: 'privado',
+          language: 'es',
+          requestedCategory: 'UTILITY',
+          body: 'Texto de prueba',
+        },
+      });
+      const invalidDraft = await prisma.marketingTemplateDraft.create({
+        data: {
+          tenantId,
+          name: 'incompleto',
+          language: 'es',
+          requestedCategory: 'MARKETING',
+          body: 'Hola {{nombre}}.',
+        },
+      });
+      const review = (
+        channelId = sender.id,
+        revision = draft.revision,
+        role = 'OWNER',
+        draftId = draft.id,
+        extra = {},
+      ) =>
+        app.inject({
+          method: 'POST',
+          url: `${url}/${draftId}/review-simulation`,
+          headers: { 'x-fixture-role': role },
+          payload: { channelId, revision, ...extra },
+        });
+
+      expect(
+        (await review(sender.id, draft.revision, 'AGENT')).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await review(sender.id, draft.revision, 'OWNER', draft.id, {
+            tenantId: other.id,
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect((await review(foreign.id)).statusCode).toBe(404);
+      expect(
+        (await review(sender.id, draft.revision, 'OWNER', foreignDraft.id))
+          .statusCode,
+      ).toBe(404);
+      expect((await review(offline.id)).statusCode).toBe(409);
+      expect((await review(sender.id, draft.revision + 1)).statusCode).toBe(
+        409,
+      );
+      expect(
+        (
+          await review(
+            sender.id,
+            invalidDraft.revision,
+            'OWNER',
+            invalidDraft.id,
+          )
+        ).statusCode,
+      ).toBe(422);
+      expect(reviewSimulator.capabilities).not.toHaveBeenCalled();
+
+      const withoutSimulator = new MarketingTemplateDraftsService(
+        prisma,
+        app.get(PlanLimitsService),
+      );
+      await expect(
+        withoutSimulator.simulateReview(tenantId, draft.id, {
+          channelId: sender.id,
+          revision: draft.revision,
+        }),
+      ).rejects.toMatchObject({ status: 503 });
+
+      reviewSimulator.capabilities.mockResolvedValueOnce({
+        categories: ['MARKETING'],
+        parameterFormats: ['POSITIONAL'],
+        textButtons: false,
+      });
+      expect((await review()).statusCode).toBe(422);
+      expect(reviewSimulator.submit).not.toHaveBeenCalled();
+
+      reviewSimulator.capabilities.mockResolvedValue({
+        categories: ['UTILITY'],
+        parameterFormats: ['NAMED'],
+        textButtons: true,
+      });
+      reviewSimulator.submit.mockRejectedValueOnce(
+        new Error('synthetic upstream private diagnostic'),
+      );
+      const failure = await review();
+      expect(failure.statusCode).toBe(502);
+      expect(failure.body).not.toContain(
+        'synthetic upstream private diagnostic',
+      );
+
+      const logicalSubmissions = new Set<string>();
+      reviewSimulator.submit.mockImplementation(({ submissionKey }) => {
+        logicalSubmissions.add(submissionKey);
+        return Promise.resolve('PENDING');
+      });
+      const [first, retry] = await Promise.all([review(), review(sibling.id)]);
+      expect(first.statusCode).toBe(200);
+      expect(retry.statusCode).toBe(200);
+      expect(first.headers['cache-control']).toBe('no-store');
+      const receipt = first.json<unknown>();
+      expect(retry.json<unknown>()).toEqual(receipt);
+      expect(receipt).toEqual({
+        mode: 'SIMULATED',
+        revision: draft.revision,
+        status: 'PENDING',
+        simulationId: [...logicalSubmissions][0],
+      });
+      expect(logicalSubmissions.size).toBe(1);
+      expect(reviewSimulator.submit).toHaveBeenLastCalledWith({
+        account: { tenantId, wabaId: '910' },
+        submissionKey: [...logicalSubmissions][0],
+        template: {
+          name: draft.name,
+          language: draft.language,
+          requestedCategory: 'UTILITY',
+          parameterFormat: 'NAMED',
+          body: draft.body,
+          header: null,
+          footer: draft.footer,
+          buttons: draft.buttons,
+          variableExamples: draft.variableExamples,
+        },
+      });
+      expect(reviewSimulator.submit.mock.calls[0][0].submissionKey).toBe(
+        [...logicalSubmissions][0],
+      );
+
+      await prisma.marketingTemplateDraft.update({
+        where: { id: draft.id },
+        data: { revision: { increment: 1 } },
+      });
+      reviewSimulator.submit.mockResolvedValueOnce('REJECTED');
+      const rejected = await review(sender.id, draft.revision + 1);
+      expect(rejected.statusCode).toBe(200);
+      expect(rejected.json<unknown>()).toMatchObject({
+        status: 'REJECTED',
+        revision: draft.revision + 1,
+      });
+      expect(rejected.json<{ simulationId: string }>().simulationId).not.toBe(
+        [...logicalSubmissions][0],
+      );
+      const saved = await prisma.marketingTemplateDraft.findUniqueOrThrow({
+        where: { id: draft.id },
+      });
+      expect(saved).toMatchObject({
+        body: draft.body,
+        revision: draft.revision + 1,
+        variableBindings: draft.variableBindings,
+      });
+      expect(
+        await prisma.marketingTemplateCatalog.count({ where: { tenantId } }),
+      ).toBe(0);
+
+      const callsBeforePlanChange = reviewSimulator.submit.mock.calls.length;
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { planTier: 'START' },
+      });
+      expect((await review(sender.id, draft.revision + 1)).statusCode).toBe(
+        403,
+      );
+      expect(reviewSimulator.submit).toHaveBeenCalledTimes(
+        callsBeforePlanChange,
+      );
+    } finally {
+      await prisma.tenant.deleteMany({ where: { slug: { in: slugs } } });
+    }
   });
 
   it('checks saved bindings against related tenant records without returning their values', async () => {

@@ -29,6 +29,7 @@ import { MoneyPipe } from '../../core/money.pipe';
 import { SeoService } from '../../core/seo.service';
 import { StoreApiService } from '../../core/store-api.service';
 import { StoreStateService } from '../../core/store-state.service';
+import { TemplateDemo } from '../../core/template-demo';
 
 type PayMethod = 'card' | 'yape';
 
@@ -72,6 +73,7 @@ export class OrderPage {
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
   readonly store = inject(StoreStateService).store;
+  readonly demo = inject(TemplateDemo);
 
   private get id(): string { return this.order()?.id ?? this.route.snapshot.paramMap.get('id') ?? ''; }
   private get token(): string { return this.order()?.token ?? this.route.snapshot.queryParamMap.get('t') ?? ''; }

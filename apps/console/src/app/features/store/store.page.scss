@@ -4,9 +4,8 @@
   gap: var(--ds-space-4);
 }
 
-.store--themes {
-  gap: var(--ds-space-5);
-  max-width: 56rem;
+.store-header-actions {
+  ds-menu { --menu-trigger-radius: var(--ds-radius-pill); }
 }
 
 .store__header {
@@ -224,6 +223,10 @@ small {
   align-items: start;
 }
 
+.theme-library-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
 .template {
   display: grid;
   grid-template-rows: auto auto;
@@ -239,10 +242,11 @@ small {
 
 .template__cover {
   display: grid;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   padding: 0;
   border: 0;
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border);
   background: var(--ds-color-bg);
   cursor: pointer;
   text-align: left;
@@ -268,45 +272,28 @@ small {
   font-size: var(--ds-console-type-lg);
   font-weight: var(--ds-console-weight-semibold);
 }
-.template__body {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.85rem 1rem 1rem;
-}
-.template__title {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-
-  strong {
-    font-size: var(--ds-console-type-compact);
-    font-weight: var(--ds-console-weight-semibold);
-  }
-}
 .template__badge {
   display: inline-flex;
   align-items: center;
   min-height: 1.25rem;
   padding: 0 0.45rem;
-  border-radius: 999px;
-  background: var(--ds-color-bg);
-  color: var(--ds-color-text-secondary);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-surface-muted);
+  color: var(--ds-color-text-primary);
   font-size: var(--ds-console-type-caption);
   font-weight: var(--ds-console-weight-semibold);
 }
 .template__preview {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-block-size: var(--ds-console-control-height, var(--ds-touch-target));
   color: var(--ds-color-text-secondary);
-  font-size: var(--ds-console-type-caption);
+  font-size: var(--ds-console-type-compact);
   font-weight: var(--ds-console-weight-medium);
   text-decoration: none;
 }
 .template__preview:hover { color: var(--ds-color-text-primary); text-decoration: underline; }
-.templates-note {
-  margin: 0;
-  color: var(--ds-color-text-secondary);
-  font-size: var(--ds-console-type-compact);
-}
 .template__cover:focus-visible,
 .template__preview:focus-visible {
   outline: 2px solid var(--ds-color-focus-ring);
@@ -315,10 +302,6 @@ small {
 
 .template.is-selected {
   box-shadow: var(--ds-console-card-shadow-selected);
-}
-
-.template.is-unavailable {
-  opacity: 0.85;
 }
 
 @media (prefers-reduced-motion: reduce) {

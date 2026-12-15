@@ -112,6 +112,20 @@ La migración aditiva `20261214020000_marketing_draft_variable_bindings` agrega 
 
 La respuesta sin caché contiene `revision`, `ready` y `variables` con `RESOLVED`, `UNBOUND` o `SOURCE_UNAVAILABLE`. `ready` se limita a los marcadores del encabezado y cuerpo y a su resolución en el contexto suministrado. La respuesta omite los valores de los registros y la comprobación nunca utiliza ejemplos como sustitutos. La validación de revisión, el consentimiento y la política de envío siguen siendo condiciones independientes.
 
+### Biblioteca comercial de plantillas
+
+La consola incluye un catálogo editorial en `marketing-template-library.ts`. Quince modelos de texto incorporan categoría solicitada, ejemplos sintéticos y vínculos compatibles con el editor actual. Autenticación se muestra como un caso de uso pendiente del formato específico. La vista previa y la preparación del formulario se ejecutan en la consola. Guardar usa el contrato existente de borradores, con permisos, plan, aislamiento comercial y unicidad por nombre e idioma. La revisión local del borrador guardado conserva su flujo habitual.
+
+El catálogo editorial no necesita migraciones. Para revertir este incremento, retirar el selector y el catálogo de la consola. Los borradores guardados desde un modelo se conservan como borradores ordinarios.
+
+### Envío simulado de borradores a revisión
+
+`POST /api/v1/marketing/whatsapp/template-drafts/:id/review-simulation` recibe `channelId` y `revision`. Reutiliza los permisos de dueño o administrador, el acceso a Marketing por plan y las verificaciones del borrador y del emisor de WhatsApp del comercio autenticado. La validación local bloqueante y las capacidades del simulador determinan si se puede presentar la categoría y el formato guardados.
+
+El puerto `TEMPLATE_REVIEW_SIMULATOR` recibe la cuenta local, texto, botones y ejemplos de revisión. Los vínculos con registros del comercio y las credenciales del canal quedan fuera de la solicitud. La clave de simulación se deriva del comercio, el WABA, el borrador y la revisión. Los reintentos por emisores de la misma cuenta conservan esa clave y el simulador debe tratarla como una sola presentación lógica.
+
+La respuesta sin caché contiene `mode: SIMULATED`, `revision`, `simulationId` y `status` simulado, `PENDING` o `REJECTED`. Un error del proveedor se convierte en 502 con un mensaje genérico. El módulo de la aplicación carece de un proveedor registrado para este puerto y devuelve 503 para solicitantes autorizados. El proveedor de prueba vive en la suite HTTP. La operación no modifica borradores, instantáneas, estados de Meta ni capacidades de despacho. La reversión consiste en retirar la ruta y el puerto. No se requiere migración.
+
 ## Referencias funcionales
 
 Consulta del 12 de diciembre de 2026. Shopify separa configuración, campañas e informes de atribución. Klaviyo ofrece segmentación por consentimiento de canal. Manychat modela automatizaciones con disparadores, condiciones y acciones. Agopify adopta estos patrones de dominio con navegación y componentes propios. [Shopify Marketing](https://help.shopify.com/en/manual/promoting-marketing/create-marketing) · [Segmentación de Klaviyo](https://help.klaviyo.com/hc/en-us/articles/19514751281307) · [Reglas de Manychat](https://help.manychat.com/en/articles/17742070-how-to-set-custom-rules-with-triggers-conditions-and-actions)
