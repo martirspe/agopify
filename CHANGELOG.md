@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- El historial de Mensajes deja espacio entre la última burbuja y el área de escritura al llegar al final del chat.
+
 - En Mensajes, la barra de desplazamiento recorre toda la altura de la lista de conversaciones y del historial.
 
 - La bandeja de Mensajes ordena las conversaciones por la hora de su último mensaje, de más reciente a más antiguo.

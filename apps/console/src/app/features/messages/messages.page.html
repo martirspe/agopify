@@ -597,7 +597,7 @@
         }
 
         <div class="thread-log" data-scroll-track="flush" #messageList role="log" aria-label="Historial de mensajes" tabindex="0">
-          <div class="tw:flex tw:min-h-full tw:w-full tw:flex-col tw:gap-3">
+          <div class="thread-log__content tw:flex tw:min-h-full tw:w-full tw:shrink-0 tw:flex-col tw:gap-3">
             @if (!thread.messages.length) { <div class="thread-empty"><p>Aún no hay mensajes en esta conversación.</p></div> }
             @for (entry of messageTimeline(); track entry.message.id) {
               @let message = entry.message;

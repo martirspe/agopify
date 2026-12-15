@@ -376,6 +376,14 @@
   background: var(--ds-color-surface);
 }
 
+.thread-log:has(> .thread-log__content) {
+  padding-block-end: 0;
+}
+
+.thread-log__content {
+  padding-block-end: var(--ds-space-5);
+}
+
 .thread-log__day {
   display: flex;
   align-items: center;
