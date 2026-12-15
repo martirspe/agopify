@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- En Mensajes, la barra de desplazamiento recorre toda la altura de la lista de conversaciones y del historial.
+
 - La bandeja de Mensajes ordena las conversaciones por la hora de su último mensaje, de más reciente a más antiguo.
 
 - El menú lateral oculta Marketing en el plan Crece.

@@ -59,7 +59,7 @@
           @if (hasFilters()) { <ds-button icon="x" variant="secondary" (click)="clearFilters()">Limpiar filtros</ds-button> } @else { <a icon="plug" dsLink routerLink="/channels">Conectar un canal</a> }
         </ds-empty-state>
       } @else {
-        <ul class="thread-list">
+        <ul class="thread-list" data-scroll-track="flush">
           @for (item of conversations(); track item.id) {
             <li>
               <button
@@ -596,7 +596,7 @@
           </div>
         }
 
-        <div class="thread-log" #messageList role="log" aria-label="Historial de mensajes" tabindex="0">
+        <div class="thread-log" data-scroll-track="flush" #messageList role="log" aria-label="Historial de mensajes" tabindex="0">
           <div class="tw:flex tw:min-h-full tw:w-full tw:flex-col tw:gap-3">
             @if (!thread.messages.length) { <div class="thread-empty"><p>Aún no hay mensajes en esta conversación.</p></div> }
             @for (entry of messageTimeline(); track entry.message.id) {

@@ -246,6 +246,10 @@
     margin-block: var(--ds-space-2);
   }
 
+  & [data-scroll-track='flush']::-webkit-scrollbar-track:vertical {
+    margin-block: 0;
+  }
+
   & ::-webkit-scrollbar-thumb {
     background-color: var(--ds-console-scrollbar-thumb);
     border: 1px solid transparent;
