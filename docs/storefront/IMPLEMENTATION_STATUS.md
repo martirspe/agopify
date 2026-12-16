@@ -49,6 +49,12 @@ Compilaron API, Web, Console y Store. Pasaron 57 pruebas enfocadas de API, conso
 
 La suite aislada de Docker pasó 713 pruebas unitarias y 234 de extremo a extremo. Jest reportó tres pruebas omitidas.
 
+## Paridad de colecciones y carga inicial
+
+Selecta registra las mismas rutas de listado y detalle que Clásica e Impulso. Las tres reutilizan la vista y la tarjeta existentes y cargan el componente al entrar en colecciones. El build de Store reportó 465,70 kB iniciales frente a los 483,57 kB registrados tras retirar Rosaline. El presupuesto de 400 kB sigue pendiente.
+
+El SSR de las tres demos devolvió 200 para el listado y el detalle con productos, y 404 para una colección inexistente. Pasaron 30 pruebas de Store, temas y runtime, y se validaron nueve releases. El navegador local integrado estaba inaccesible para esta sesión, por lo que queda pendiente la revisión visual de este cambio.
+
 ## Siguiente unidad
 
 Repetir la generación con el proveedor operativo y validar el recorrido comprador de Ago con un canal de prueba. Ampliar la matriz de estados y contrastes con configuración de comerciantes y medir rendimiento web. Evolucionar después biblioteca de secciones, controles del editor y colección de temas.

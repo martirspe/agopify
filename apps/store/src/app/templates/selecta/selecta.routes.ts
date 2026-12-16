@@ -1,4 +1,4 @@
-import { collectionRoutes } from '../../features/collections/collections.page';
+import { collectionRoutes } from '../../features/collections/collections.routes';
 import { Routes } from '@angular/router';
 import { catalogResolver, storeResolver } from '../../app.resolvers';
 import { LEGAL_SLUGS } from '../../features/legal/legal-slugs';
@@ -14,6 +14,7 @@ export const SELECTA_ROUTES: Routes = [
     component: SelectaShell,
     resolve: { store: storeResolver, catalog: selectaCatalogResolver },
     children: [
+      ...collectionRoutes,
       {
         path: '',
         pathMatch: 'full',

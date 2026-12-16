@@ -1,4 +1,4 @@
-import { collectionRoutes } from '../../features/collections/collections.page';
+import { collectionRoutes } from '../../features/collections/collections.routes';
 import { Routes } from '@angular/router';
 import {
   catalogResolver,

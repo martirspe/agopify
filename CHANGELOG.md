@@ -4,6 +4,10 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Marketing conserva las revisiones simuladas, muestra su historial y prepara el payload Meta de los borradores de texto sin realizar solicitudes externas.
+
+- Selecta incorpora el listado y detalle de colecciones desde el catálogo. Las tres plantillas cargan la vista de colecciones al navegar a ella.
+
 - La consola limita a 12 segundos la restauración de sesión, incluida la espera entre pestañas, para que una renovación detenida no bloquee el arranque.
 
 - Todos los temas de Tienda web se pueden elegir y publicar con cualquier rubro. La cabecera usa acciones en cápsula y menús con iconos. El nombre del tema encabeza la vista previa y la biblioteca distingue la selección del acceso a la demo.

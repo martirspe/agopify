@@ -57,6 +57,16 @@ export class TemplateReviewResult {
   @ApiProperty()
   simulationId!: string;
 
-  @ApiProperty({ enum: ['PENDING', 'REJECTED'] })
-  status!: 'PENDING' | 'REJECTED';
+  @ApiProperty({
+    enum: [
+      'PENDING',
+      'REJECTED',
+      'APPROVED',
+      'PAUSED',
+      'DISABLED',
+      'IN_APPEAL',
+    ],
+  })
+  status!:
+    'PENDING' | 'REJECTED' | 'APPROVED' | 'PAUSED' | 'DISABLED' | 'IN_APPEAL';
 }

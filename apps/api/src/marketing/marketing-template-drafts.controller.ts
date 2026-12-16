@@ -234,6 +234,22 @@ export class MarketingTemplateDraftsController {
     return this.drafts.simulateReview(user.tenantId, id, request);
   }
 
+  @Get(':id/review-submissions')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'List saved review submissions for a template draft',
+  })
+  listReviewSubmissions(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+  ) {
+    assertManager(
+      user,
+      'Solo el dueño o un administrador puede consultar las revisiones.',
+    );
+    return this.drafts.listReviewSubmissions(user.tenantId, id);
+  }
+
   @Put(':id')
   update(
     @CurrentUser() user: AuthUserPayload,

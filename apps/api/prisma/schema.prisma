@@ -240,6 +240,7 @@ model Tenant {
   marketingControlChanges MarketingControlChange[]
   marketingTemplateCatalogs MarketingTemplateCatalog[]
   marketingTemplateDrafts MarketingTemplateDraft[]
+  marketingTemplateReviewSubmissions MarketingTemplateReviewSubmission[]
   manualCustomers ManualCustomer[]
   customerOrderLinks CustomerOrderLink[]
   salesOpportunities SalesOpportunity[]
@@ -1132,6 +1133,40 @@ model MarketingTemplateDraft {
 
   @@unique([tenantId, name, language])
   @@index([tenantId, updatedAt, id])
+}
+
+enum MarketingTemplateReviewMode {
+  SIMULATED
+  REMOTE
+}
+
+enum MarketingTemplateReviewStatus {
+  PENDING
+  REJECTED
+  APPROVED
+  PAUSED
+  DISABLED
+  IN_APPEAL
+}
+
+model MarketingTemplateReviewSubmission {
+  id String @id @default(cuid())
+  tenantId String
+  wabaId String
+  draftId String
+  revision Int
+  submissionKey String
+  mode MarketingTemplateReviewMode
+  status MarketingTemplateReviewStatus
+  requestSnapshot Json
+  remoteTemplateId String?
+  submittedAt DateTime @default(now())
+  reconciledAt DateTime?
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, submissionKey])
+  @@index([tenantId, draftId, submittedAt(sort: Desc)])
+  @@index([tenantId, wabaId, status, submittedAt])
 }
 
 model MarketingTemplateCatalog {

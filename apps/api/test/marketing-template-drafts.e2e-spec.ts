@@ -228,6 +228,49 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
         simulationId: [...logicalSubmissions][0],
       });
       expect(logicalSubmissions.size).toBe(1);
+      const history = await app.inject({
+        method: 'GET',
+        url: `${url}/${draft.id}/review-submissions`,
+        headers: { 'x-fixture-role': 'OWNER' },
+      });
+      expect(history.statusCode).toBe(200);
+      expect(history.json<unknown>()).toEqual([
+        expect.objectContaining({
+          revision: draft.revision,
+          mode: 'SIMULATED',
+          status: 'PENDING',
+          remoteTemplateId: null,
+          reconciledAt: null,
+        }),
+      ]);
+      expect(JSON.stringify(history.json())).not.toContain('requestSnapshot');
+      const persisted =
+        await prisma.marketingTemplateReviewSubmission.findFirstOrThrow({
+          where: { tenantId, submissionKey: [...logicalSubmissions][0] },
+        });
+      expect(persisted.requestSnapshot).toMatchObject({
+        name: draft.name,
+        language: draft.language,
+        category: 'UTILITY',
+        parameter_format: 'NAMED',
+        components: [
+          { type: 'BODY', text: draft.body },
+          { type: 'FOOTER', text: draft.footer },
+          {
+            type: 'BUTTONS',
+            buttons: [{ type: 'QUICK_REPLY', text: 'Consultar pedido' }],
+          },
+        ],
+      });
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: `${url}/${draft.id}/review-submissions`,
+            headers: { 'x-fixture-role': 'AGENT' },
+          })
+        ).statusCode,
+      ).toBe(403);
       expect(reviewSimulator.submit).toHaveBeenLastCalledWith({
         account: { tenantId, wabaId: '910' },
         submissionKey: [...logicalSubmissions][0],
@@ -261,6 +304,15 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
       expect(rejected.json<{ simulationId: string }>().simulationId).not.toBe(
         [...logicalSubmissions][0],
       );
+      const updatedHistory = await app.inject({
+        method: 'GET',
+        url: `${url}/${draft.id}/review-submissions`,
+        headers: { 'x-fixture-role': 'OWNER' },
+      });
+      expect(updatedHistory.json<{ revision: number }[]>()).toHaveLength(2);
+      expect(updatedHistory.json<{ revision: number }[]>()[0].revision).toBe(
+        draft.revision + 1,
+      );
       const saved = await prisma.marketingTemplateDraft.findUniqueOrThrow({
         where: { id: draft.id },
       });
@@ -272,6 +324,49 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
       expect(
         await prisma.marketingTemplateCatalog.count({ where: { tenantId } }),
       ).toBe(0);
+
+      const remoteSubmission =
+        await prisma.marketingTemplateReviewSubmission.create({
+          data: {
+            tenantId,
+            wabaId: '910',
+            draftId: draft.id,
+            revision: draft.revision + 1,
+            submissionKey: `remote-${randomUUID()}`,
+            mode: 'REMOTE',
+            status: 'PENDING',
+            requestSnapshot: { name: draft.name, language: draft.language },
+          },
+        });
+      const draftsService = app.get(MarketingTemplateDraftsService);
+      expect(
+        await draftsService.reconcileReviewSubmission(
+          tenantId,
+          'other-waba',
+          remoteSubmission.submissionKey,
+          'APPROVED',
+          'remote-template-1',
+        ),
+      ).toBe(false);
+      expect(
+        await draftsService.reconcileReviewSubmission(
+          tenantId,
+          '910',
+          remoteSubmission.submissionKey,
+          'APPROVED',
+          'remote-template-1',
+        ),
+      ).toBe(true);
+      const reconciled =
+        await prisma.marketingTemplateReviewSubmission.findUniqueOrThrow({
+          where: { id: remoteSubmission.id },
+        });
+      expect(reconciled).toMatchObject({
+        mode: 'REMOTE',
+        status: 'APPROVED',
+        remoteTemplateId: 'remote-template-1',
+      });
+      expect(reconciled.reconciledAt).toBeInstanceOf(Date);
 
       const callsBeforePlanChange = reviewSimulator.submit.mock.calls.length;
       await prisma.tenant.update({

@@ -10,7 +10,11 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, type MarketingTemplateDraft } from '@prisma/client';
+import {
+  Prisma,
+  type MarketingTemplateDraft,
+  type MarketingTemplateReviewStatus,
+} from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,6 +31,7 @@ import {
   type TemplateReviewResult,
   type TemplateReviewSimulator,
 } from './marketing-template-review';
+import { toMetaTemplateCreatePayload } from './marketing-template-meta-payload';
 import { resolveMarketingWhatsAppConnection } from './marketing-whatsapp-connection';
 
 const draftFields = {
@@ -112,6 +117,22 @@ export class MarketingTemplateDraftsService {
       channelId,
     );
     const account = { tenantId, wabaId };
+    const submissionKey = createHash('sha256')
+      .update(JSON.stringify([tenantId, wabaId, id, revision]))
+      .digest('hex');
+    const existing =
+      await this.prisma.marketingTemplateReviewSubmission.findFirst({
+        where: { tenantId, submissionKey },
+        select: { status: true },
+      });
+    if (existing) {
+      return {
+        mode: 'SIMULATED',
+        revision,
+        simulationId: submissionKey,
+        status: existing.status,
+      };
+    }
     const {
       name,
       language,
@@ -141,31 +162,90 @@ export class MarketingTemplateDraftsService {
       );
     }
 
-    const submissionKey = createHash('sha256')
-      .update(JSON.stringify([tenantId, wabaId, id, revision]))
-      .digest('hex');
+    const template = {
+      name,
+      language,
+      requestedCategory,
+      parameterFormat,
+      header,
+      body,
+      footer,
+      buttons,
+      variableExamples,
+    };
     const status = await simulator
       .submit({
         account,
         submissionKey,
-        template: {
-          name,
-          language,
-          requestedCategory,
-          parameterFormat,
-          header,
-          body,
-          footer,
-          buttons,
-          variableExamples,
-        },
+        template,
       })
       .catch(() => {
         throw new BadGatewayException(
           'No pudimos completar la revisión simulada.',
         );
       });
-    return { mode: 'SIMULATED', revision, simulationId: submissionKey, status };
+    const submission =
+      await this.prisma.marketingTemplateReviewSubmission.upsert({
+        where: { tenantId_submissionKey: { tenantId, submissionKey } },
+        create: {
+          tenantId,
+          wabaId,
+          draftId: id,
+          revision,
+          submissionKey,
+          mode: 'SIMULATED',
+          status,
+          requestSnapshot: toMetaTemplateCreatePayload({
+            ...template,
+            parameterFormat,
+          }),
+        },
+        update: {},
+        select: { status: true },
+      });
+    return {
+      mode: 'SIMULATED',
+      revision,
+      simulationId: submissionKey,
+      status: submission.status,
+    };
+  }
+
+  async listReviewSubmissions(tenantId: string, id: string) {
+    await this.assertAccess(tenantId);
+    return this.prisma.marketingTemplateReviewSubmission.findMany({
+      where: { tenantId, draftId: id },
+      select: {
+        id: true,
+        revision: true,
+        mode: true,
+        status: true,
+        remoteTemplateId: true,
+        submittedAt: true,
+        reconciledAt: true,
+      },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
+    });
+  }
+
+  async reconcileReviewSubmission(
+    tenantId: string,
+    wabaId: string,
+    submissionKey: string,
+    status: MarketingTemplateReviewStatus,
+    remoteTemplateId: string | null,
+  ) {
+    const updated =
+      await this.prisma.marketingTemplateReviewSubmission.updateMany({
+        where: {
+          tenantId,
+          wabaId,
+          submissionKey,
+          mode: 'REMOTE',
+        },
+        data: { status, remoteTemplateId, reconciledAt: new Date() },
+      });
+    return updated.count === 1;
   }
 
   private async readDraft(tenantId: string, id: string) {
