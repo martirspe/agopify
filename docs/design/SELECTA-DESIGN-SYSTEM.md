@@ -19,6 +19,7 @@ Selecta comparte una identidad visual desde inicio hasta confirmación y documen
 | Texto | `--store-font-body`: fuente del negocio; `--store-type-body` y `--store-leading-body` para lectura. |
 | Títulos | `--store-font-display`: fuente editorial del negocio. Hero, página, sección y producto usan los respectivos `--store-type-*`. |
 | Producto en tarjeta | `--store-card-name-font/size/weight`, compartidos por inicio y tienda. Sin fuente sans distinta en el catálogo. |
+| Colección | El nombre de la tarjeta comparte el rol tipográfico de producto y la imagen usa el radio de medios de la tienda. |
 | Precio en tarjeta | `--store-card-price-size`, peso 600, números tabulares; moneda y cifras conservan el contrato comercial. |
 | Imagen de tarjeta | `--store-media-ratio` 4:5, `cover` a sangrado (`--store-card-media-padding: 0`), fondo `--store-surface` y radio de tarjeta (`--ds-radius-sm` por defecto). La tarjeta destacada del inicio puede cambiar la composición del marco en móvil. |
 | Acción principal | `.button`, `.store-btn`, `.card-cta`: mismo alto, fuente, borde, radio de control y color de marca; sin píldoras sueltas por ruta. |
@@ -27,6 +28,10 @@ Selecta comparte una identidad visual desde inicio hasta confirmación y documen
 | Superficie | `--store-bg` para página; `--store-surface` para fotografía y agrupaciones; `--store-border` para divisiones. |
 | Estados | Foco visible, disabled nativo, errores legibles y movimiento reducido. Ninguna interacción depende solo de hover. |
 | Responsive | Roles constantes; cambia la composición. Nombre de tarjeta pasa al tamaño de subtítulo en móvil, con el mismo token para inicio y tienda. |
+
+La portada superpone el contenido sobre la imagen en escritorio y tablet. La altura se adapta al texto editable y la fotografía cubre toda la sección. En móvil, imagen y contenido se apilan. La franja de compra distribuye uniformemente los mensajes disponibles.
+
+El pie destaca el mensaje editable del comercio con la tipografía editorial y agrupa la navegación del comerciante, compra y políticas. Los contactos y redes aparecen únicamente si están configurados. La franja inferior separa los créditos y la nota editable mediante el borde semántico. En tablet la identidad precede a la navegación; en móvil los grupos usan dos columnas y los enlaces conservan la altura táctil compartida. El libro de reclamaciones mantiene su enlace configurado y su alternativa al centro legal.
 
 ## Regla para cada mejora
 

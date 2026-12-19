@@ -4,6 +4,10 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Selecta organiza el pie de tienda en identidad, información de compra y políticas, con una composición adaptable y créditos separados.
+
+- Selecta ajusta la portada y la franja de compra, unifica la presentación de colecciones y evita repetir descripciones idénticas en la ficha de producto.
+
 - Marketing conserva las revisiones simuladas, muestra su historial y prepara el payload Meta de los borradores de texto sin realizar solicitudes externas.
 
 - Selecta incorpora el listado y detalle de colecciones desde el catálogo. Las tres plantillas cargan la vista de colecciones al navegar a ella.

@@ -340,7 +340,7 @@
         {{
           loading()
             ? "Actualizando…"
-            : "Ver " + (list()?.total ?? 0) + " resultados"
+            : "Ver " + (list()?.total ?? 0) + ((list()?.total ?? 0) === 1 ? " resultado" : " resultados")
         }}
       </button>
     </footer>

@@ -68,7 +68,7 @@
             Disponible para {{ deliveryLabel() }}
           }
         </p>
-        @if (p.descriptionFull) {
+        @if (p.descriptionFull && p.descriptionFull.trim() !== p.descriptionShort?.trim()) {
           <ds-rich-text class="description" [value]="p.descriptionFull" />
         }
         @if (p.details.family) {
@@ -79,12 +79,14 @@
             }
           </div>
         }
-        @if (p.details.benefits.length) {
+        @if (distinctBenefits(); as benefits) {
+          @if (benefits.length) {
           <ul class="benefits">
-            @for (b of p.details.benefits; track b) {
+            @for (b of benefits; track b) {
               <li><app-icon name="check" />{{ b }}</li>
             }
           </ul>
+          }
         }
         @if (p.hasVariants) {
           <label class="select-field">

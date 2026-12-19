@@ -55,6 +55,26 @@ Selecta registra las mismas rutas de listado y detalle que Clásica e Impulso. L
 
 El SSR de las tres demos devolvió 200 para el listado y el detalle con productos, y 404 para una colección inexistente. Pasaron 30 pruebas de Store, temas y runtime, y se validaron nueve releases. El navegador local integrado estaba inaccesible para esta sesión, por lo que queda pendiente la revisión visual de este cambio.
 
+## Selecta · refinamiento de portada, ficha y colecciones
+
+La portada adapta su altura al contenido editable y mantiene la imagen cubriendo la composición en escritorio y tablet. La franja de compra distribuye sus mensajes según los disponibles. La ficha omite descripciones y beneficios exactamente iguales ya mostrados, sin descartar texto distinto ni alterar datos comerciales. El listado de colecciones usa el rol tipográfico y el radio de medios de Selecta.
+
+En la demo local se inspeccionaron portada, catálogo, ficha, bolsa, pago y listado de colecciones. Se verificaron la categoría Perfumes con un producto, la búsqueda de «loción» con dos resultados, el avance de la galería y la adición a la bolsa con el total de S/ 159.00 en el pago de demostración. No se realizaron pedidos ni pagos. La revisión de inicio, catálogo, ficha, bolsa y pago a 340 px CSS efectivos no mostró desbordamiento horizontal del documento. También se revisó la portada a 817 px CSS efectivos y en escritorio. Los tamaños efectivos difirieron de los solicitados por la escala del navegador.
+
+El incremento de cantidad en la bolsa actualizó el subtotal a S/ 318.00. Pasaron el build de Store, sus 14 pruebas Angular y las cinco pruebas del runtime de temas. El bundle inicial sigue en 465,70 kB frente al presupuesto de 400 kB y persiste el aviso de 59 bytes en `ds-rich-editor`.
+
+El panel móvil de filtros se abrió con foco en el botón de cierre, filtró Perfumes hasta mostrar un producto y devolvió el foco al disparador al cerrar con Escape. Se corrigió el singular del contador del panel y el nombre accesible de la bolsa. El navegador confirmó «Mi bolsa, 1 producto» tras agregar un artículo. La comprobación visual del singular del botón de filtros sigue pendiente porque la segunda configuración de viewport no se aplicó tras reiniciar el servidor. El build y las 14 pruebas Angular pasaron nuevamente.
+
+Quedan pendientes una revisión exhaustiva de todos los estados, contraste y tecnología asistiva, la comprobación del editor con contenido personalizado y pruebas con catálogos más extensos para paginación. La inspección realizada no acredita una auditoría completa de accesibilidad ni rendimiento.
+
+## Selecta · pie de tienda
+
+La identidad y las redes configuradas comparten un bloque. Los enlaces se agrupan por compra y políticas, y los créditos y la nota editable quedan en una franja inferior. Se conservan los campos del editor, los destinos legales y el enlace configurado al libro de reclamaciones. El año usa el valor ya disponible en el shell.
+
+En la demo se inspeccionó el pie en escritorio y a 414 y 340 px CSS efectivos. No se observó desbordamiento horizontal en esos tamaños. Se comprobaron los enlaces de envíos y el acceso alternativo al libro de reclamaciones. La demo no incluye redes ni URL externa del libro, por lo que esas variantes y el preview firmado del editor no se verificaron visualmente.
+
+Una segunda iteración da protagonismo editorial al mensaje del comercio e incorpora la navegación configurada y los canales de contacto disponibles. En la demo se inspeccionó el resultado a 340, 414 y 817 px CSS efectivos y en escritorio, sin desbordamiento horizontal. Se verificó el enlace de tienda. La navegación personalizada, el contacto, las redes y el preview firmado siguen pendientes de comprobación visual con datos que los incluyan.
+
 ## Siguiente unidad
 
 Repetir la generación con el proveedor operativo y validar el recorrido comprador de Ago con un canal de prueba. Ampliar la matriz de estados y contrastes con configuración de comerciantes y medir rendimiento web. Evolucionar después biblioteca de secciones, controles del editor y colección de temas.

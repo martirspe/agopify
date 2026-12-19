@@ -1,4 +1,4 @@
-<section class="store-container tw:grid tw:gap-6 tw:py-8">
+<section class="store-container store-collections tw:grid tw:gap-6 tw:py-8">
   @if (detail(); as collection) {
     <a routerLink="/colecciones">Ver todas las colecciones</a>
     <header class="tw:grid tw:gap-3">
@@ -18,7 +18,7 @@
     <h1 class="tw:text-title">Colecciones</h1>
     <div class="store-grid">
       @for (collection of items; track collection.handle) {
-        <a [routerLink]="['/colecciones', collection.handle]" class="tw:grid tw:gap-2">
+        <a [routerLink]="['/colecciones', collection.handle]" class="store-collection-card tw:grid tw:gap-2">
           @if (collection.imageUrl) {
             <img class="tw:aspect-square tw:w-full tw:object-cover" [src]="collection.imageUrl" alt="" loading="lazy" />
           }

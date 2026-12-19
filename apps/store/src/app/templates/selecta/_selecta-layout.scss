@@ -172,10 +172,7 @@
     .header .brand-logo { min-width: 0; max-width: 100%; object-position: left center; }
     .header nav { flex-shrink: 0; font-size: var(--store-type-caption); }
     .header .brand-word { min-width: 0; overflow-wrap: anywhere; }
-    footer > .brand { display: inline-flex; max-width: 100%; min-height: var(--ds-touch-target); margin-bottom: var(--ds-space-6); }
     footer .brand-logo { display: block; max-width: min(100%, var(--store-summary-width)); width: auto; height: var(--ds-touch-target); object-fit: contain; }
-    footer .brand-word { font-size: var(--store-type-caption); overflow-wrap: anywhere; }
-    footer > p { margin: 0 0 var(--ds-space-6); font-size: var(--store-type-caption); line-height: var(--store-leading-body); }
 
     @media (max-width: 900px) {
       .catalog-tools { grid-template-columns: minmax(0, 1fr); }

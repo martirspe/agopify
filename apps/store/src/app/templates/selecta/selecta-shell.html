@@ -37,7 +37,7 @@
         @else { <a routerLink="/">Inicio</a><a routerLink="/tienda">Tienda</a> }
       </nav>
     }
-    <a routerLink="/carrito" class="cart-link" [attr.aria-label]="'Mi bolsa, ' + cart.count() + ' productos'">
+    <a routerLink="/carrito" class="cart-link" [attr.aria-label]="'Mi bolsa, ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')">
       <app-icon name="bag" />
       <span>Mi bolsa</span>
       <b>{{ cart.count() }}</b>
@@ -45,37 +45,67 @@
   </header>
   <main id="main"><router-outlet /></main>
   <footer storeSection="footer" [class.is-checkout]="inCheckout()">
-    <store-social-links />
-    <a routerLink="/" class="brand" [attr.aria-label]="s.displayName + ', ir al inicio'">
-      @if (logo(); as src) {
-        <img class="brand-logo" [src]="src" [alt]="s.displayName" height="44" />
+    <div class="selecta-footer__main">
+      <div class="selecta-footer__identity">
+        <a routerLink="/" class="brand" [attr.aria-label]="s.displayName + ', ir al inicio'">
+          @if (logo(); as src) {
+            <img class="brand-logo" [src]="src" [alt]="s.displayName" height="44" />
+          } @else {
+            <span class="brand-symbol" aria-hidden="true">{{ symbol() }}</span>
+            <span class="brand-word">{{ s.displayName }}</span>
+          }
+        </a>
+        @if (copy()?.closing; as closing) {
+          <p class="selecta-footer__closing" storeEditText="footer.closing" [editValue]="closing"></p>
+        }
+        @if (whatsapp(); as href) {
+          <a class="selecta-footer__contact" [href]="href" target="_blank" rel="noopener noreferrer"><app-icon name="whatsapp" />Consultar por WhatsApp</a>
+        }
+        @if (s.contactEmail) {
+          <a class="selecta-footer__contact" [href]="'mailto:' + s.contactEmail">Escríbenos por correo <app-icon name="arrow" /></a>
+        }
+        <store-social-links />
+      </div>
+      @if (navigation(); as links) {
+        @if (links.length) {
+          <nav class="selecta-footer__nav" aria-label="Explorar la tienda">
+            <h2>Explorar</h2>
+            @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> }
+          </nav>
+        }
       } @else {
-        <span class="brand-symbol" aria-hidden="true">{{ symbol() }}</span>
-        <span class="brand-word">{{ s.displayName }}</span>
+        <nav class="selecta-footer__nav" aria-label="Explorar la tienda">
+          <h2>Explorar</h2>
+          <a routerLink="/">Inicio</a>
+          <a routerLink="/tienda">Tienda</a>
+        </nav>
       }
-    </a>
-    @if (copy()?.closing; as closing) {
-      <p storeEditText="footer.closing" [editValue]="closing"></p>
-    }
-    <nav class="footer-links" aria-label="Información legal">
-      <a routerLink="/terminos">Términos y condiciones</a>
-      <a routerLink="/privacidad">Privacidad</a>
-      <a routerLink="/cookies">Cookies</a>
-      <a routerLink="/envios-y-entregas">Envíos y entregas</a>
-      <a routerLink="/cambios-y-devoluciones">Cambios y devoluciones</a>
-      <a routerLink="/promociones-y-cupones">Promociones</a>
-    </nav>
-    @if (s.legal.complaintsBookUrl) {
-      <a class="complaints-book" [href]="s.legal.complaintsBookUrl" target="_blank" rel="noopener noreferrer">
-        <app-icon name="book" /><span>Libro de Reclamaciones</span>
-      </a>
-    } @else {
-      <a class="complaints-book" routerLink="/legal"><app-icon name="book" /><span>Libro de Reclamaciones</span></a>
-    }
-    <small>© 2026 {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></small>
-    @if (copy()?.footerNote; as note) {
-      <small storeEditText="footer.note" editKind="multiline" [editValue]="note"></small>
-    }
+      <nav class="selecta-footer__nav" aria-label="Información de compra">
+        <h2>Tu compra</h2>
+        <a routerLink="/envios-y-entregas">Envíos y entregas</a>
+        <a routerLink="/cambios-y-devoluciones">Cambios y devoluciones</a>
+        <a routerLink="/promociones-y-cupones">Promociones</a>
+      </nav>
+      <nav class="selecta-footer__nav" aria-label="Información legal">
+        <h2>Información legal</h2>
+        <a routerLink="/terminos">Términos y condiciones</a>
+        <a routerLink="/privacidad">Privacidad</a>
+        <a routerLink="/cookies">Cookies</a>
+        @if (s.legal.complaintsBookUrl) {
+          <a class="complaints-book" [href]="s.legal.complaintsBookUrl" target="_blank" rel="noopener noreferrer">
+            <app-icon name="book" /><span>Libro de Reclamaciones</span>
+          </a>
+        } @else {
+          <a class="complaints-book" routerLink="/legal"><app-icon name="book" /><span>Libro de Reclamaciones</span></a>
+        }
+      </nav>
+    </div>
+    <div class="selecta-footer__bottom">
+      <small>© {{ year }} {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></small>
+      @if (copy()?.footerNote; as note) {
+        <small storeEditText="footer.note" editKind="multiline" [editValue]="note"></small>
+      }
+    </div>
   </footer>
   @if (!inCheckout() && !footerInView() && whatsapp(); as href) {
     <a class="chat-float" [href]="href" [class.on-product]="onProduct()" target="_blank" rel="noopener" aria-label="Consultar por WhatsApp">
