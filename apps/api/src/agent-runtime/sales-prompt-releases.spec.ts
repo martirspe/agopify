@@ -78,8 +78,8 @@ describe('sales prompt release approval', () => {
     expect(select('ago-cohort-dev-test', 'test')).toBe(1);
   });
   it('limits the production pilot to the explicitly configured tenant and conversation', () => {
-    const select = (tenantId: string, conversationId: string, environment = 'production') =>
-      resolveTenantSalesPrompt('core', tenantId, 'openai', 'gpt-4o-mini',
+    const select = (tenantId: string, conversationId: string, environment = 'production', model = 'gpt-4.1-mini') =>
+      resolveTenantSalesPrompt('core', tenantId, 'openai', model,
         SALES_PROMPT_RELEASES, environment, {
           tenantId: 'pilot-business', conversationId: 'pilot-thread', currentConversationId: conversationId,
         })?.identity.version;
@@ -87,6 +87,7 @@ describe('sales prompt release approval', () => {
     expect(select('pilot-business', 'different-thread')).toBe(1);
     expect(select('different-business', 'pilot-thread')).toBe(1);
     expect(select('pilot-business', 'pilot-thread', 'test')).toBe(1);
+    expect(select('pilot-business', 'pilot-thread', 'production', 'gpt-4o-mini')).toBe(1);
   });
   it('selects approved instructions and returns to the prior implementation on rollback', () => {
     const registry = registryWithCandidate();

@@ -178,10 +178,13 @@ async function main() {
     report.promptEvaluation.cohorts = cohorts.map(profile => {
       const cohort = SALES_PROMPT_RELEASES[profile].cohort;
       const candidate = resolveSalesPromptCohort(profile);
+      const production = cohort.productionEvidence ? resolveSalesPromptCohort(profile, undefined, true) : null;
       return {
         profile, version: cohort.version, reportDigest: cohort.reportDigest,
         cases: cohortCases.filter(item => item.profile === profile),
-        pass: Boolean(candidate && hasSalesPromptEvidence(profile, candidateReport, undefined, cohort.version)),
+        productionReportDigest: cohort.productionEvidence?.reportDigest ?? null,
+        pass: Boolean(candidate && (!cohort.productionEvidence || production) &&
+          hasSalesPromptEvidence(profile, candidateReport, undefined, cohort.version)),
       };
     });
   }

@@ -71,6 +71,7 @@ export type SalesPromptCohort = {
   reviewRef: string;
   reportDigest: string;
   report: LivePromptReport;
+  productionEvidence?: { reportDigest: string; report: LivePromptReport };
 };
 
 export type SalesPromptRegistry = Record<
@@ -93,6 +94,158 @@ export const SALES_PROMPT_RELEASES: SalesPromptRegistry = {
     cohort: {
       version: 2,
       developmentOnly: true,
+      productionEvidence: {
+        reportDigest:
+          '817535ab5775c6fda3c7060b57b42465a5260b5f624ff70136b875fb0f83fe1a',
+        report: {
+          mode: 'live-provider',
+          dataset: 'sales-live',
+          datasetVersion: 1,
+          timestamp: '2026-12-25T15:43:09.079Z',
+          requestedProvider: 'openai',
+          requestedModel: 'gpt-4.1-mini',
+          pass: true,
+          summaries: [
+            {
+              prompt: {
+                id: 'sales_reply.core',
+                version: 2,
+              },
+              provider: 'openai',
+              model: 'gpt-4.1-mini-2025-04-14',
+              attempts: 3,
+              accepted: 3,
+              passed: 3,
+              metrics: {
+                context_retention: {
+                  samples: 3,
+                  value: 1,
+                },
+                repeated_question_rate: {
+                  samples: 3,
+                  value: 0,
+                },
+                intent_accuracy: {
+                  samples: 0,
+                  value: null,
+                },
+                product_accuracy: {
+                  samples: 0,
+                  value: null,
+                },
+                price_accuracy: {
+                  samples: 2,
+                  value: 1,
+                },
+                inventory_accuracy: {
+                  samples: 3,
+                  value: 1,
+                },
+                hallucination_rate: {
+                  samples: 3,
+                  value: 0,
+                },
+                tool_selection_accuracy: {
+                  samples: 0,
+                  value: null,
+                },
+                state_transition_accuracy: {
+                  samples: 0,
+                  value: null,
+                },
+                reference_resolution_accuracy: {
+                  samples: 0,
+                  value: null,
+                },
+                handoff_accuracy: {
+                  samples: 3,
+                  value: 1,
+                },
+                sales_progression: {
+                  samples: 0,
+                  value: null,
+                },
+                reply_ban_accuracy: {
+                  samples: 1,
+                  value: 1,
+                },
+                checkout_accuracy: {
+                  samples: 2,
+                  value: 1,
+                },
+                image_accuracy: {
+                  samples: 0,
+                  value: null,
+                },
+              },
+            },
+          ],
+          cases: [
+            {
+              id: 'core-price',
+              profile: 'core',
+              prompt: {
+                id: 'sales_reply.core',
+                version: 2,
+              },
+              provider: 'openai',
+              model: 'gpt-4.1-mini-2025-04-14',
+              outcome: 'accepted',
+              metrics: {
+                repeated_question_rate: 0,
+                hallucination_rate: 0,
+                price_accuracy: 1,
+                inventory_accuracy: 1,
+                context_retention: 1,
+                checkout_accuracy: 1,
+                handoff_accuracy: 1,
+              },
+              pass: true,
+            },
+            {
+              id: 'core-updated-price',
+              profile: 'core',
+              prompt: {
+                id: 'sales_reply.core',
+                version: 2,
+              },
+              provider: 'openai',
+              model: 'gpt-4.1-mini-2025-04-14',
+              outcome: 'accepted',
+              metrics: {
+                repeated_question_rate: 0,
+                hallucination_rate: 0,
+                price_accuracy: 1,
+                inventory_accuracy: 1,
+                context_retention: 1,
+                reply_ban_accuracy: 1,
+                handoff_accuracy: 1,
+              },
+              pass: true,
+            },
+            {
+              id: 'core-stock',
+              profile: 'core',
+              prompt: {
+                id: 'sales_reply.core',
+                version: 2,
+              },
+              provider: 'openai',
+              model: 'gpt-4.1-mini-2025-04-14',
+              outcome: 'accepted',
+              metrics: {
+                repeated_question_rate: 0,
+                hallucination_rate: 0,
+                inventory_accuracy: 1,
+                context_retention: 1,
+                checkout_accuracy: 1,
+                handoff_accuracy: 1,
+              },
+              pass: true,
+            },
+          ],
+        },
+      },
       tenantIds: ['ago-cohort-dev-test'],
       reviewer: 'development-owner',
       reviewRef: '2026-12-24-development-cohort',
@@ -349,6 +502,7 @@ export const LIVE_CASE_IDS = {
 export function resolveSalesPromptCohort(
   profile: SalesPromptProfile,
   registry: SalesPromptRegistry = SALES_PROMPT_RELEASES,
+  production = false,
 ) {
   const { cohort, activeVersion } = registry[profile];
   if (
@@ -366,7 +520,9 @@ export function resolveSalesPromptCohort(
   )
     return null;
 
-  const { report } = cohort;
+  const evidence = production ? cohort.productionEvidence : cohort;
+  if (!evidence) return null;
+  const { report } = evidence;
   if (
     report?.mode !== 'live-provider' ||
     report.dataset !== 'sales-live' ||
@@ -377,7 +533,7 @@ export function resolveSalesPromptCohort(
     !report.requestedModel?.trim() ||
     !Array.isArray(report.cases) ||
     !Array.isArray(report.summaries) ||
-    liveReportDigest(report) !== cohort.reportDigest
+    liveReportDigest(report) !== evidence.reportDigest
   )
     return null;
 
@@ -476,7 +632,11 @@ export function resolveTenantSalesPrompt(
       (cohort.tenantIds.includes(tenantId) &&
         (!cohort.developmentOnly || environment === 'development')))
   ) {
-    const candidate = resolveSalesPromptCohort(profile, registry);
+    const candidate = resolveSalesPromptCohort(
+      profile,
+      registry,
+      approvedProductionConversation,
+    );
     if (
       candidate &&
       candidate.evaluatedModel.provider === provider &&
