@@ -42,6 +42,8 @@ class EnvironmentVariables {
   AGO_CORE_PILOT_TENANT_ID?: string;
   @IsOptional() @IsString()
   AGO_CORE_PILOT_CONVERSATION_ID?: string;
+  @IsOptional() @IsString()
+  AGO_CORE_PRODUCTION_TENANT_ID?: string;
   /** Chat provider id registered in ai-models (default openai). */
   @IsOptional() @IsIn(['openai'])
   SALES_MODEL_PROVIDER?: string;

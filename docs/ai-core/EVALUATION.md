@@ -47,6 +47,8 @@ The runtime selects the candidate for listed tenant IDs with the evaluated provi
 
 The production pilot can select the approved candidate for one conversation when both `AGO_CORE_PILOT_TENANT_ID` and `AGO_CORE_PILOT_CONVERSATION_ID` match the runtime context. Remove either value and restart the API to return that conversation to the general release.
 
+An explicitly approved production tenant can be selected using `AGO_CORE_PRODUCTION_TENANT_ID`. Production evidence and provider/model matching are still required. Leave the conversation pilot variables unset for tenant-only activation. Remove the tenant variable and recreate the API to roll back to the general release. Monitor `promptRuntime` and `promptDelivery` by version before considering further expansion.
+
 ### Approval and activation
 
 1. Add a numbered implementation in `sales-prompt-releases.ts`. Preserve prior implementations and the common safety policy. Pin the profile and version in the fixture dataset of the release branch.

@@ -2853,6 +2853,7 @@ export class SalesAgentRuntimeService {
         tenantId: this.config.get<string>('AGO_CORE_PILOT_TENANT_ID'),
         conversationId: this.config.get<string>('AGO_CORE_PILOT_CONVERSATION_ID'),
         currentConversationId: params.conversationId,
+        cohortTenantId: this.config.get<string>('AGO_CORE_PRODUCTION_TENANT_ID'),
       },
     );
     if (!release) return null;

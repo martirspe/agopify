@@ -618,6 +618,7 @@ export function resolveTenantSalesPrompt(
     tenantId?: string;
     conversationId?: string;
     currentConversationId?: string | null;
+    cohortTenantId?: string;
   },
 ) {
   const cohort = registry[profile].cohort;
@@ -626,16 +627,21 @@ export function resolveTenantSalesPrompt(
     Boolean(productionPilot?.tenantId && productionPilot.conversationId) &&
     productionPilot?.tenantId === tenantId &&
     productionPilot?.conversationId === productionPilot?.currentConversationId;
+  const approvedProductionCohort =
+    environment === 'production' &&
+    Boolean(productionPilot?.cohortTenantId) &&
+    productionPilot?.cohortTenantId === tenantId;
+  const approvedProduction = approvedProductionConversation || approvedProductionCohort;
   if (
     cohort &&
-    (approvedProductionConversation ||
+    (approvedProduction ||
       (cohort.tenantIds.includes(tenantId) &&
         (!cohort.developmentOnly || environment === 'development')))
   ) {
     const candidate = resolveSalesPromptCohort(
       profile,
       registry,
-      approvedProductionConversation,
+      approvedProduction,
     );
     if (
       candidate &&

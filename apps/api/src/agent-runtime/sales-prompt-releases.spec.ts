@@ -89,6 +89,18 @@ describe('sales prompt release approval', () => {
     expect(select('pilot-business', 'pilot-thread', 'test')).toBe(1);
     expect(select('pilot-business', 'pilot-thread', 'production', 'gpt-4o-mini')).toBe(1);
   });
+  it('expands the approved production cohort to exactly one configured tenant and supports rollback', () => {
+    const select = (tenantId: string, environment = 'production', model = 'gpt-4.1-mini', cohortTenantId = 'pilot-business', provider = 'openai') =>
+      resolveTenantSalesPrompt('core', tenantId, provider, model,
+        SALES_PROMPT_RELEASES, environment, { cohortTenantId })?.identity.version;
+    expect(select('pilot-business')).toBe(2);
+    expect(select('another-business')).toBe(1);
+    expect(select('pilot-business', 'development')).toBe(1);
+    expect(select('pilot-business', 'test')).toBe(1);
+    expect(select('pilot-business', 'production', 'gpt-4o-mini')).toBe(1);
+    expect(select('pilot-business', 'production', 'gpt-4.1-mini', '')).toBe(1);
+    expect(select('pilot-business', 'production', 'gpt-4.1-mini', 'pilot-business', 'other')).toBe(1);
+  });
   it('selects approved instructions and returns to the prior implementation on rollback', () => {
     const registry = registryWithCandidate();
     const chosen = resolveSalesPromptRelease('core', registry);

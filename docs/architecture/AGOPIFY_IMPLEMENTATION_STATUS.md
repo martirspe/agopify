@@ -679,3 +679,30 @@ Se consultó por SSH la API de producción y el servicio de límites del plan de
 El 25 de diciembre de 2026 se publicó el commit `b477c20` y se comprobó que el servidor tenía disponible ese commit en `origin/main`. El destinatario abrió la ventana de WhatsApp y Ago estaba habilitado. El preflight oficial aprobó. `deploy.sh update` se detuvo antes de actualizar servicios por falta de acceso a `/opt/agopify/backups/.deploy.lock`: el directorio pertenece a root y la cuenta de despliegue carece de sudo no interactivo. Queda ejecutar la actualización con la cuenta autorizada que pueda adquirir ese bloqueo y respaldar la base. La comparación real permanece pendiente.
 
 Tras corregir los permisos, el procedimiento oficial aplicó el commit `b477c20` y los contenedores quedaron saludables. Las comprobaciones internas de API, tienda y sitio comercial aprobaron. La etapa final de bootstrap del host requirió sudo interactivo y el script finalizó con código 1; la comprobación HTTPS de la ruta pública desde el servidor devolvió 403. Se confirmó Core 1 como versión general y Core 2 como candidato disponible. Producción utiliza `gpt-4.1-mini`, por lo que se ejecutó una evaluación adicional con este modelo. Core 1 y Core 2 aprobaron 3/3 casos c/u con `gpt-4.1-mini-2025-04-14`. Huellas de los informes: Core 1 `0dcb0297716c49b5ec4689b31b9e0fdf8577c923d52d84099a1e0543dc2574f8`, Core 2 `817535ab5775c6fda3c7060b57b42465a5260b5f624ff70136b875fb0f83fe1a`. Se incorporó la evidencia de producción al manifiesto y se conservó la evidencia de desarrollo. La activación sigue limitada a la conversación autorizada y exige la identidad del modelo evaluado.
+
+El commit `1ef49b9` fue publicado y desplegado. Las comprobaciones internas de Docker aprobaron nuevamente y el bootstrap del host volvió a requerir sudo interactivo. Se verificó en la API desplegada el selector con la conversación real de prueba sin modificar su configuración: Core 1 para la línea base, Core 2 para la coincidencia exacta y Core 1 para otro hilo. La configuración de producción del piloto sigue desactivada. El último turno recibido en WhatsApp corresponde a la apertura de ventana y su envío fue aceptado por Meta, con latencia de transporte de 924 ms y respuesta determinista. El consumo de respuestas de IA seguía en 38/1 200. Se solicitó al destinatario una consulta de precio para registrar la línea base de Core 1 antes de activar Core 2.
+
+## Fase 9 · Piloto real de WhatsApp en Puro Perú
+
+El 25 de diciembre de 2026 se completó una comparación controlada de una consulta de precio por versión, enviada desde WhatsApp por el destinatario autorizado. La API registró turnos SENT con `sales_reply.core` 1 y 2, proveedor OpenAI y modelo `gpt-4.1-mini-2025-04-14`. Ambas respuestas superaron el validador y contenían el precio publicado de S/ 30. Meta aceptó ambos envíos con identificador externo. El destinatario confirmó la recepción de Core 2. El consumo pasó de 38 a 40 respuestas de IA sobre una cuota de 1 200. El número de conversaciones permaneció en 4 de 100.
+
+| Métrica | Core 1 | Core 2 |
+|---|---:|---:|
+| Entrada a creación del turno | 2 041 ms | 2 402 ms |
+| Latencia del runtime | 2 607 ms | 1 656 ms |
+| Latencia del envío a Meta | 586 ms | 862 ms |
+| Entrada a registro de salida | 5 344 ms | 5 017 ms |
+| Precio esperado | Correcto | Correcto |
+| Estado de envío | ACCEPTED | ACCEPTED |
+
+El piloto se cerró eliminando las dos variables de selección temporal del entorno, recreando únicamente la API y verificando salud y Core 1 activo. Las latencias son descriptivas de una muestra por versión. Las pruebas funcionales y de carga previas complementan esta evidencia. La ampliación a otros negocios y una medición sostenida con tráfico representativo requieren una nueva decisión de activación.
+
+## Fases 6 y 9 · Compra completa con Core 1 y Core 2
+
+Se incorporó `scripts/ai/evaluate-sales-checkout.cjs` para reproducir una compra en el playground HTTP autenticado con PostgreSQL aislado. Por versión se consultó el precio con OpenAI `gpt-4.1-mini-2025-04-14`, se seleccionó el producto, se confirmaron tres unidades y se indicó el distrito. Los dos flujos aprobaron los cuatro turnos. Ago calculó S/ 89,70 de productos, S/ 8,00 de envío y S/ 97,70 de total, con pedido y enlace de pago simulados. Las comprobaciones de base de datos confirmaron cero pedidos y pagos persistidos y diez unidades de stock sin variación. Informe `.local/ai-evals/sales-checkout-e1c32564-2b47-4133-a429-87b1f4f1bef6.json`.
+
+Pasaron además dos E2E del gateway durable con proveedor de pago simulado. Se verificaron el pedido y pago únicos ante reintento y el precio actualizado de variante y distrito corregido después de perder el estado Redis. Se ejecutaron las 58 migraciones en Docker aislado. Se conserva el alcance de la primera cohorte de producción hasta decidir su ampliación.
+
+## Fase 9 · Ampliación controlada de Core 2 por negocio
+
+Se añadió `AGO_CORE_PRODUCTION_TENANT_ID` para seleccionar Core 2 en un único negocio de producción, sujeto a la evidencia aprobada y al proveedor/modelo evaluados. La configuración queda desactivada por defecto. Se conserva la selección por conversación y la reversión a Core 1 al retirar la variable. Once pruebas del registro de versiones aprobaron, incluida la regresión de aislamiento entre negocios, ambiente, modelo, proveedor y reversión. La compilación de API y la evaluación offline de 43 casos aprobaron, incluida la evidencia de producción. Pendiente desplegar y verificar el selector en producción antes de habilitarlo.

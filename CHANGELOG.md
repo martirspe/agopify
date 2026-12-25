@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago Core permite ampliar la versión del prompt aprobada a un negocio de producción mediante una configuración explícita y reversible.
+
 - Ago Core procesa todos los mensajes mediante el inbox durable. La evaluación de conversaciones verifica el cambio explícito de producto con precios del catálogo vigente.
 
 - Ago permite aprobar una versión del prompt comercial para negocios seleccionados mediante un informe de evaluación vinculado a la revisión y una versión de reversión.
