@@ -23,13 +23,13 @@ describe('ai-runtime-mode', () => {
   });
 
   it('keeps per-agent canary independent of global legacy (no global force)', () => {
-    expect(usesDurableAiCore('legacy', 'inherit')).toBe(false);
+    expect(usesDurableAiCore('legacy', 'inherit')).toBe(true);
     expect(usesDurableAiCore('legacy', 'ai_core')).toBe(true);
     expect(isShadowAiCore('legacy', 'ai_core')).toBe(false);
   });
 
-  it('allows one-agent legacy rollback while env stays durable', () => {
-    expect(usesDurableAiCore('sales-engine-v2', 'legacy')).toBe(false);
+  it('normalizes historical mode to durable Core', () => {
+    expect(usesDurableAiCore('sales-engine-v2', 'legacy')).toBe(true);
     expect(isShadowAiCore('sales-engine-v2', 'legacy')).toBe(false);
   });
 });

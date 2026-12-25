@@ -395,7 +395,7 @@ export function salesOrdinalChoice(
   return ordinal === null ? null : resolveChoiceOrdinal(ordinal, presentationLength);
 }
 
-/** Resolves only unambiguous references against the ordered, hydrated previous recommendations. */
+/** Resolves explicit catalog names and unambiguous references to previous recommendations. */
 export function resolveSalesReference(
   text: string,
   state: SalesState,
@@ -412,6 +412,15 @@ export function resolveSalesReference(
   }
   const current = ordered.filter((p): p is CatalogProductView => Boolean(p));
   const standalone = wantsStandaloneOnly(text);
+  if (state.intent === 'product_question') {
+    const words = ` ${query.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+    const named = products.filter((product) => {
+      const name = normalizeText(product.name).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      return name.length > 0 && words.includes(` ${name} `);
+    });
+    if (named.length === 1 && !(standalone && isBundleProduct(named[0])))
+      return named[0];
+  }
   const focus = standalone
     ? current.filter((p) => !isBundleProduct(p))
     : current;

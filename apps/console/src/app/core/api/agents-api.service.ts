@@ -48,8 +48,7 @@ export type SalesAgentPromptMode = 'guided' | 'custom';
 export type SalesAgentAiRuntimeMode =
   | 'inherit'
   | 'ai_core'
-  | 'shadow'
-  | 'legacy';
+  | 'shadow';
 
 export type SalesAgentSummaryDto = {
   id: string;

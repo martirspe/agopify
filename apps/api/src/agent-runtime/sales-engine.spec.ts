@@ -740,6 +740,20 @@ describe('AI Sales Engine regression/evaluation', () => {
       resolveSalesReference('el último', state, [products[0], products[1]]),
     ).toBeNull();
   });
+  it('prioritizes an explicitly named product in a new price question', async () => {
+    const state = initialSalesState();
+    state.recommendedProductIds = ['one'];
+    state.selectedProduct = { productId: 'one' };
+    const result = await runtime.generateReply({
+      tenantId: 'tenant-a',
+      inboundText: '¿Y qué precio tiene Zapatilla negra Dos?',
+      salesState: state,
+      history: [{ role: 'agent', text: 'Zapatilla negra Uno cuesta S/ 150.00.', productIds: ['one'] }],
+      allowAi: false,
+    });
+    expect(result.replyText).toContain('S/ 160.00');
+    expect(result.salesState?.selectedProduct?.productId).toBe('two');
+  });
   it('does not guess an ambiguous reference and resolves the cheapest from current prices', () => {
     const state = initialSalesState();
     state.recommendedProductIds = ['one', 'two'];

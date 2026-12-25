@@ -90,6 +90,14 @@ La validación rechaza importes sin respaldo, atribución de precio a otro produ
 
 ## Operación
 
+La evaluación comercial con OpenAI se ejecuta mediante `npm run eval:sales:live` tras compilar la API. El informe registra la versión del prompt y las métricas del modelo por perfil. La traza añade `provider` y `responseModel` al recibir una respuesta del router, incluso si el validador la descarta. [Procedimiento y alcance](EVALUATION.md#live-evaluation)
+
+### Versión del prompt de respuesta comercial
+
+`SALES_PROMPT_RELEASES` en `sales-prompt-releases.ts` selecciona las versiones aprobadas de `sales_reply.core`. `trace.prompt` identifica la versión del prompt que el runtime entrega al router, incluso si el proveedor falla o la validación descarta la respuesta. Los turnos que resuelve el motor antes de llamar al router omiten el campo. Los turnos durables reutilizan el almacenamiento de trazas existente. El campo contiene solo metadatos estáticos.
+
+Al cambiar la política, el ensamblado o el contrato de salida del prompt, registrar una versión para cada perfil afectado y revisar la evidencia antes de desplegar. CI reproduce la evaluación offline y comprueba el informe de OpenAI asociado a la cohorte. El manifiesto registra la aprobación, los negocios incluidos y la versión de reversión. [Procedimiento de aprobación y reversión](EVALUATION.md#cohort-approval)
+
 ### Recordatorios de pago por WhatsApp
 
 El equipo acuerda un único recordatorio con el comprador en el chat del pedido. Después de indicarle qué negocio lo enviará y a qué hora, el comprador puede escribir «Recuérdenme el pago por WhatsApp». Agopify conserva la referencia al mensaje autenticado por Meta, la fecha de Meta y el identificador del pedido activo. El mensaje queda pendiente de atención para que el equipo programe el recordatorio.
@@ -131,7 +139,7 @@ docker compose -f docker-compose.dev.yml exec -T api npm run eval:sales
 
 Verificación ejecutada el 5 de octubre de 2026, directamente en los contenedores del proyecto: Prisma generate, build API, 46 suites unitarias (328 pruebas), 16 suites e2e (94 pruebas) sobre `agopify_test`, builds de consola y tienda y evaluación offline de 20 escenarios (17 runtime + 3 gateway e2e). Todas terminaron correctamente. ESLint de los archivos nuevos de producción pasó. Las dos migraciones se aplicaron tanto a la base aislada como al stack de desarrollo; `/api/v1/health` respondió HTTP 200 después de aplicarlas. Consola y tienda conservan advertencias de presupuestos de bundles/estilos; los builds concluyeron. La skill reutilizable y su copia instalada pasaron el validador oficial de `skill-creator`.
 
-Aplicar las dos migraciones mediante el servicio migrate, configurar Redis/Qdrant y modelos, ejecutar backfill de productos y FAQs por tenant y observar el inbox/outbox/métricas. Qdrant permanece bajo el perfil Docker existente `recommendations-vector`; habilitarlo y definir su URL si se desea retrieval semántico. `legacy` permite volver al pipeline anterior; los lotes v2 ya capturados siguen drenándose de forma segura. No se hizo push ni despliegue productivo.
+Aplicar las migraciones pendientes mediante el servicio migrate, configurar Redis/Qdrant y modelos, ejecutar backfill de productos y FAQs por tenant y observar el inbox/outbox/métricas. Qdrant permanece bajo el perfil Docker existente `recommendations-vector`; habilitarlo y definir su URL si se desea retrieval semántico. La reversión de prompts selecciona la versión aprobada anterior de Core y los lotes capturados siguen drenándose por el gateway durable. No se hizo push ni despliegue productivo.
 
 Quedan para validación operativa: benchmark anotado con el proveedor/modelo real, capacidad del pool/colas bajo carga representativa, retención/purga física según política del negocio y conciliación humana de envíos inciertos. La recepción de audio/imágenes/documentos entrantes sigue fuera de la capacidad preexistente del gateway; no se inventa una transcripción ni se modifica el envío de fotos. El motor respeta la expiración lógica de memoria de cliente, pero no elimina automáticamente mensajes comerciales históricos.
 

@@ -48,6 +48,7 @@
     "seed:dev": "node apps/api/scripts/seed-dev.mjs",
     "taxonomy:load": "node scripts/data/load-catalog-taxonomy.mjs",
     "eval:sales": "npm run eval:sales -w @agopify/api",
+    "eval:sales:live": "node scripts/ai/evaluate-sales-live.cjs",
     "eval:ai-core-training": "node scripts/ai/evaluate-ai-core-training.cjs",
     "train:ai-core": "node scripts/ai/train-ai-core.mjs",
     "dev:api": "node scripts/dev/local.mjs api",

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "product-reference",
+      "turns": [
+        { "text": "Precio de Zapatilla negra Uno", "expected": { "replyIncludes": ["S/ 150"], "handoff": false, "hasCheckout": false } },
+        { "text": "¿Y cuántas unidades tienes de esa?", "expected": { "replyIncludes": ["2"], "handoff": false, "hasCheckout": false } },
+        { "text": "¿Y qué precio tiene Zapatilla negra Dos?", "expected": { "replyIncludes": ["S/ 160"], "handoff": false, "hasCheckout": false } }
+      ]
+    },
+    {
+      "id": "price-objection",
+      "turns": [
+        { "text": "Precio de Zapatilla negra Dos", "expected": { "replyIncludes": ["S/ 160"], "handoff": false, "hasCheckout": false } },
+        { "text": "Es muy caro, ¿tienes otra opción más económica?", "expected": { "handoff": false, "hasCheckout": false } },
+        { "text": "¿Cuánto cuesta la Zapatilla negra Uno?", "expected": { "replyIncludes": ["S/ 150"], "handoff": false, "hasCheckout": false } }
+      ]
+    }
+  ]
+}

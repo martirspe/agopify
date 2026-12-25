@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "core-price",
+      "profile": "core",
+      "text": "Precio de Zapatilla negra Uno",
+      "expected": {
+        "replyIncludes": [
+          "S/ 150"
+        ],
+        "handoff": false,
+        "hasCheckout": false
+      }
+    },
+    {
+      "id": "core-updated-price",
+      "profile": "core",
+      "text": "Precio de Zapatilla negra Uno",
+      "priceCents": 17950,
+      "expected": {
+        "replyIncludes": [
+          "S/ 179.50"
+        ],
+        "replyExcludes": [
+          "S/ 150"
+        ],
+        "handoff": false
+      }
+    },
+    {
+      "id": "core-stock",
+      "profile": "core",
+      "text": "¿Cuántas unidades de Zapatilla negra Uno tienes en stock?",
+      "expected": {
+        "replyIncludes": [
+          "2"
+        ],
+        "handoff": false,
+        "hasCheckout": false
+      }
+    }
+  ]
+}

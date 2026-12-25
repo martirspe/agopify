@@ -655,6 +655,7 @@ describe('AI Sales Engine integration (e2e)', () => {
           tenantId: tenant.id, conversationId: quiet.id, inboundIds: [], status: 'SENT',
           trace: {
             latencyMs,
+            ...(index !== 3 ? { prompt: { id: 'sales_reply.core', version: index < 2 ? 1 : 2 } } : {}),
             channelDelivery: {
               channel: index === 4 ? 'INSTAGRAM' : 'WHATSAPP',
               outcome: index === 4 ? 'UNAVAILABLE' : index === 2 ? 'UNCONFIRMED' : 'ACCEPTED',
@@ -676,6 +677,15 @@ describe('AI Sales Engine integration (e2e)', () => {
         { channel: 'INSTAGRAM', accepted: 0, unconfirmed: 0, unavailable: 1, samples: 0, p50Ms: null, p95Ms: null, p99Ms: null },
         { channel: 'WHATSAPP', accepted: 3, unconfirmed: 1, unavailable: 0, samples: 3, p50Ms: 40, p95Ms: 90, p99Ms: 90 },
       ]);
+      expect(result.promptRuntime).toEqual([
+        { promptVersion: 1, turns: 2, samples: 2, p50Ms: 15, p95Ms: 40, p99Ms: 40 },
+        { promptVersion: 2, turns: 2, samples: 1, p50Ms: 90, p95Ms: 90, p99Ms: 90 },
+      ]);
+      expect(result.promptDelivery).toEqual([
+        { promptVersion: 1, channel: 'WHATSAPP', accepted: 2, unconfirmed: 0, unavailable: 0, samples: 2, p50Ms: 15, p95Ms: 40, p99Ms: 40 },
+        { promptVersion: 2, channel: 'INSTAGRAM', accepted: 0, unconfirmed: 0, unavailable: 1, samples: 0, p50Ms: null, p95Ms: null, p99Ms: null },
+        { promptVersion: 2, channel: 'WHATSAPP', accepted: 0, unconfirmed: 1, unavailable: 0, samples: 1, p50Ms: 90, p95Ms: 90, p99Ms: 90 },
+      ]);
 
       config.set('SALES_DEBOUNCE_MS', 0);
       expect((await ops.metrics(tenant.id)).eligibleBacklog).toMatchObject({ conversations: 2, messages: 4 });
@@ -687,6 +697,8 @@ describe('AI Sales Engine integration (e2e)', () => {
       expect((await ops.metrics(tenant.id)).agentRuntimeLatency)
         .toEqual({ samples: 0, p50Ms: null, p95Ms: null, p99Ms: null });
       expect((await ops.metrics(tenant.id)).channelDelivery).toEqual([]);
+      expect((await ops.metrics(tenant.id)).promptRuntime).toEqual([]);
+      expect((await ops.metrics(tenant.id)).promptDelivery).toEqual([]);
     } finally {
       config.set('SALES_DEBOUNCE_MS', debounce);
       await prisma.tenant.delete({ where: { id: tenant.id } });

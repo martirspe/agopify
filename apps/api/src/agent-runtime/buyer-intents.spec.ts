@@ -57,12 +57,12 @@ describe('usesDurableAiCore', () => {
   it('inherits the global durable mode by default', () => {
     expect(usesDurableAiCore('sales-engine-v2', 'inherit')).toBe(true);
     expect(usesDurableAiCore('ai-core', undefined)).toBe(true);
-    expect(usesDurableAiCore('legacy', 'inherit')).toBe(false);
+    expect(usesDurableAiCore('legacy', 'inherit')).toBe(true);
   });
 
-  it('allows per-agent override in both directions', () => {
+  it('keeps durable mode for historical overrides', () => {
     expect(usesDurableAiCore('legacy', 'ai_core')).toBe(true);
     expect(usesDurableAiCore('legacy', 'shadow')).toBe(true);
-    expect(usesDurableAiCore('sales-engine-v2', 'legacy')).toBe(false);
+    expect(usesDurableAiCore('sales-engine-v2', 'legacy')).toBe(true);
   });
 });

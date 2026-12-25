@@ -187,7 +187,7 @@ export class UpdateSalesAgentDto {
   @ApiPropertyOptional({
     enum: AI_RUNTIME_MODES,
     description:
-      'AI Core routing: inherit uses SALES_ENGINE_MODE; ai_core forces durable inbox; legacy forces sync',
+      'AI Core routing: inherit uses SALES_ENGINE_MODE; ai_core forces durable inbox; shadow disables delivery',
   })
   @IsOptional()
   @IsIn([...AI_RUNTIME_MODES])

@@ -13,22 +13,21 @@ Playground uses the same `generateReply` path with commerce dry-run (no Meta sen
 
 ## Ops-only overrides
 
-The API still accepts `aiRuntimeMode` (`inherit` \| `ai_core` \| `shadow` \| `legacy`) for emergency/tests. The console does **not** expose motor switching or a migration dashboard.
+The API accepts `aiRuntimeMode` (`inherit` \| `ai_core` \| `shadow`) for operational testing. The console exposes the single Ago Core experience. Historical `legacy` values are migrated to `ai_core`.
 
 | Value | Behaviour |
 | --- | --- |
 | `ai_core` | Durable inbox + live channel send (default) |
 | `inherit` | Follow `SALES_ENGINE_MODE` |
 | `shadow` | Durable process; never Meta send; commerce dry-run |
-| `legacy` | Sync path (ops rollback only) |
 
 Mode changes require OWNER/ADMIN and audit as `ai_runtime_mode_changed` (no PII).
 
 ## Env rollback (ops)
 
 1. Drain pending durable turns (`SalesEngineTurn` in `STARTED` / `READY` / `SENDING`).
-2. Set `SALES_ENGINE_MODE=legacy` and restart the API only if explicitly required.
+2. Remove the affected prompt cohort and redeploy the approved Core artifact. Core 1 is the rollback version for Core 2.
 3. Do not delete `SalesEngineTurn`, `SalesCustomerMemory`, or `Conversation.salesState`.
 4. Do not re-send messages already marked `SENT` by the durable gateway.
 
-Prefer fixing forward on AI Core over env rollback.
+Use the prompt release manifest for rollback within AI Core.

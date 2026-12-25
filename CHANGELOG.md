@@ -4,6 +4,84 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago Core procesa todos los mensajes mediante el inbox durable. La evaluación de conversaciones verifica el cambio explícito de producto con precios del catálogo vigente.
+
+- Ago permite aprobar una versión del prompt comercial para negocios seleccionados mediante un informe de evaluación vinculado a la revisión y una versión de reversión.
+
+- Ago registra la aprobación de cada nueva versión del prompt comercial y comprueba su evidencia de evaluación y la versión disponible para reversión.
+
+- Las trazas de Ago identifican la versión del prompt comercial, incluso cuando la respuesta final se genera mediante reglas deterministas tras un fallo del modelo.
+
+- Ago integra la identidad y el selector del agente en una tarjeta de la consola con estados de actividad y controles compartidos.
+
+- Ago permite al equipo programar un recordatorio de pago por WhatsApp cuando el comprador lo pide en el chat. El recordatorio se cancela si el comprador responde, se da de baja, paga el pedido o interviene un operador.
+
+- Ago permite corregir y recalcular el score de cada oportunidad con reglas y ventanas configurables por negocio; la API conserva la explicación de cada cambio y evita aplicar dos veces una corrección.
+
+- Ago registra por conversación una oportunidad comercial y señales de progreso deduplicadas, con score y temperatura calculados por reglas versionadas. La historia conserva el cambio de puntos y la referencia al mensaje sin copiar su contenido.
+
+- Ago adjunta los QR de cobro configurados en WhatsApp y muestra los datos de transferencia al confirmar el total. El equipo verifica el comprobante.
+
+- Ago continúa la compra cuando el comprador nombra una opción mostrada y pide la cantidad antes de cotizar el envío. Si los cobros manuales están configurados y no hay un proveedor en línea conectado, explica las opciones y deriva la coordinación al equipo. El simulador reproduce ese recorrido.
+
+- Ago muestra productos disponibles al saber para quién es el regalo y entiende pedidos como «Ayúdame a ver alternativas» o «A ver, muéstrame opciones». El listado sigue buscando si los primeros productos publicados están agotados.
+
+- Ago permite sustituir una línea agotada por otro producto elegible del catálogo y vuelve a pedir confirmación antes del cobro.
+
+- Ago conserva la selección pendiente y pide confirmar de nuevo si su precio cambia antes de crear el pedido.
+
+- Ago reintenta las descargas y transcripciones de notas de voz de WhatsApp ante fallos temporales antes de pedir al cliente que reenvíe el audio.
+
+- Ago entiende notas de voz de WhatsApp, muestra la transcripción en la bandeja y continúa la conversación por texto.
+
+- Ago consulta el origen del producto al confirmar una compra con datos externos vencidos. Si el precio o la disponibilidad ya cambiaron, deriva la compra antes de generar el cobro.
+
+- Ago deriva al equipo una compra de catálogo externo cuando el precio y la disponibilidad requieren una nueva verificación, antes de crear el pedido o generar el enlace de pago.
+
+- Ago avisa cuando la selección de un pedido pendiente dejó de estar disponible y ofrece buscar otras opciones.
+
+- Ago usa la corrección más reciente del comprador al recuperar los datos confirmados de la conversación.
+
+- Ago retoma los datos de una comparación de planes, guía la puesta en marcha con el estado del negocio y responde consultas de recojo conservando la selección del comprador.
+
+- Ago usa el mismo nombre en la web, la consola y la atención por canales.
+
+- Ago interpreta las respuestas breves a partir de la oferta o las opciones del turno anterior en web, consola y ventas. Si una confirmación deja varias opciones abiertas, pide aclaración.
+
+- Ago reconoce confirmaciones, rechazos y elecciones breves con reglas compartidas entre la web, la consola y los canales. Cada experiencia retoma la conversación según las opciones que presentó.
+
+- Ago usa preguntas distintas para confirmar la intención de compra y pedir la cantidad, con frases que funcionan en cualquier catálogo.
+
+- Ago conserva el producto, la cantidad y el destino al cerrar un pedido por chat. Si falta una tarifa de envío, ofrece el recojo habilitado o deriva la solicitud al equipo con el subtotal.
+
+- Ago Atención actualiza el índice de búsqueda cuando un producto cambia de estado, para retirar los borradores y archivados de las recomendaciones.
+
+- Ago Atención muestra alternativas disponibles tras una preferencia de regalo, responde con la ficha breve al elegir un producto, cotiza el envío sin generar un pedido y atiende las solicitudes de fotos aunque haya un pago pendiente.
+
+- Ago Atención: permite escribir el siguiente mensaje mientras llega una respuesta de prueba. Los ejemplos y reintentos conservan el borrador que se está editando.
+
+- Ago Atención: rediseña la conversación de prueba con un modal más compacto, ejemplos de compra y detalles de la última respuesta. El campo de escritura permanece visible y separado del último mensaje. Muestra los atajos de teclado en escritorio y conserva el texto para volver a enviarlo si ocurre un error.
+
+- Ago Atención: envía por WhatsApp las fotos de productos importados de WooCommerce que siguen alojadas en la tienda o su CDN.
+
+- Ago Atención: unifica las vistas de configuración con una cabecera de agente y una navegación adaptable. Perfil muestra el saludo en vivo y distingue la asignación directa de la atención predeterminada. Conocimiento separa la biblioteca de la edición. Actividad conserva el último resumen durante fallos de actualización y distingue volumen, tiempos de respuesta e incidencias. La conversación de prueba reúne ejemplos, chat y detalles de cada respuesta.
+
+- Ago se presenta como Ago Asistente en la consola, Ago Guía en la web comercial y Ago Atención en la configuración de canales. La demo usa un catálogo ficticio, pregunta la talla y confirma variante, precio y entrega antes de mostrar el enlace de pago de demostración.
+
+- Ago web usa hasta 40 mensajes recientes como contexto y reutiliza datos previos del catálogo al orientar sobre configuración y planes.
+
+- Ago web conserva la conversación al recargar la pestaña y permite empezar una nueva desde la cabecera.
+
+- Ago recomienda planes según el catálogo publicado, muestra ventas de ejemplo y permite continuar una guía de configuración al registrarse. Orienta las consultas públicas al uso comercial de Agopify.
+
+- Ago web: refina la bienvenida, las sugerencias y la conversación con una identidad visual coherente en claro y oscuro.
+
+- Ago web: mejora el uso con teclado, lector de pantalla y teclado virtual. Distingue el estado de respuesta y conserva la pregunta cuando falla el envío.
+
+- Ago web: compacta la cabecera y el pie para dar espacio a la conversación. Mejora la lectura de respuestas largas y el uso con movimiento reducido.
+
+- Ago web: amplía la información sobre Vendedor IA, tienda y automatización, con respuestas para las cuatro preguntas sugeridas incluso cuando el modelo no está disponible.
+
 - Selecta organiza el pie de tienda en identidad, información de compra y políticas, con una composición adaptable y créditos separados.
 
 - Selecta ajusta la portada y la franja de compra, unifica la presentación de colecciones y evita repetir descripciones idénticas en la ficha de producto.

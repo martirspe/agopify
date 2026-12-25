@@ -1,6 +1,10 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { completeSalesTurn, observeBuyer, resolveSalesReference, salesOrdinalChoice, SalesState } from './sales-state';
 import { contextMessages } from './sales-context';
+import {
+  resolveTenantSalesPrompt,
+  type SalesReplyPrompt,
+} from './sales-prompt-releases';
 import { validateSalesResponse } from './sales-response-validator';
 import { SalesToolRegistry } from './sales-tool-registry.service';
 import { randomUUID } from 'node:crypto';
@@ -128,6 +132,12 @@ export type AgentReplyResult = {
   trace?: Record<string, unknown>;
 };
 
+type SalesPromptTrace = {
+  prompt?: SalesReplyPrompt;
+  provider?: string;
+  responseModel?: string;
+};
+
 type ReplyParams = {
   tenantId: string;
   /** Explicit agent (playground); otherwise the channel's agent, else the primary one. */
@@ -206,6 +216,8 @@ type JourneyView = {
 @Injectable()
 export class SalesAgentRuntimeService {
   private readonly logger = new Logger(SalesAgentRuntimeService.name);
+
+  protected selectPrompt: typeof resolveTenantSalesPrompt = resolveTenantSalesPrompt;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -2094,6 +2106,7 @@ export class SalesAgentRuntimeService {
     }
 
     const modelKey = state?.orderId || familyComparison || browse ? undefined : openAiKey;
+    const promptTrace: SalesPromptTrace = {};
     if (modelKey) {
       try {
         const ai = await this.generateWithOpenAi({
@@ -2118,6 +2131,7 @@ export class SalesAgentRuntimeService {
           conversationId: params.conversationId,
           toolTraces: traces,
           authoritativeSubtotal: lines.length ? this.tools.subtotalCents(lines) : undefined,
+          promptTrace,
         });
         if (ai) {
           searchTrace.data = {
@@ -2166,6 +2180,7 @@ export class SalesAgentRuntimeService {
             orderDraftHash,
             usedAi: true,
             trace: {
+              ...promptTrace,
               lane: processingLane,
               validation: 'passed',
               inputTokens: ai.usage?.prompt_tokens ?? 0,
@@ -2206,11 +2221,14 @@ export class SalesAgentRuntimeService {
       ...(state
         ? {
             trace: {
+              ...promptTrace,
               lane: processingLane,
               validation: modelKey ? 'fallback' : 'deterministic',
             },
           }
-        : {}),
+        : promptTrace.prompt
+          ? { trace: promptTrace }
+          : {}),
     };
     if (state && !matches.length && !browse && state.requirements.need) {
       fallback.replyText =
@@ -2814,6 +2832,7 @@ export class SalesAgentRuntimeService {
     conversationId?: string | null;
     toolTraces: AgentToolTrace[];
     authoritativeSubtotal?: number;
+    promptTrace: SalesPromptTrace;
   }): Promise<{
     replyText: string;
     escalate: boolean;
@@ -2822,11 +2841,27 @@ export class SalesAgentRuntimeService {
     contextChars: number;
     usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
   } | null> {
+    if (!this.models) return null;
+    const release = this.selectPrompt(
+      'core',
+      params.tenantId,
+      this.models.primaryId(),
+      params.model,
+      undefined,
+      this.config.get<string>('APP_ENV'),
+      {
+        tenantId: this.config.get<string>('AGO_CORE_PILOT_TENANT_ID'),
+        conversationId: this.config.get<string>('AGO_CORE_PILOT_CONVERSATION_ID'),
+        currentConversationId: params.conversationId,
+      },
+    );
+    if (!release) return null;
+
     const catalogJson = catalogContext(params.catalogMatches, params.inboundText);
 
     const agent = params.agent;
 
-    const system = [
+    const baseInstructions = [
       buildAgentPrompt(agent),
       '',
       'CONTEXTO DE ESTE TURNO:',
@@ -2896,6 +2931,7 @@ export class SalesAgentRuntimeService {
     ]
       .filter(Boolean)
       .join('\n');
+    const system = release.renderInstructions(baseInstructions);
 
     const current = {
       inboundText: params.inboundText, catalog: catalogJson,
@@ -2908,10 +2944,8 @@ export class SalesAgentRuntimeService {
       })),
       journeyScripts: params.journeys, paymentLinkReady: false,
     };
-    const messages: AiChatMessage[] = params.salesState ? contextMessages(system, current, params.salesState, params.history, Number(this.config.get('SALES_CONTEXT_TOKEN_BUDGET', 16000)), Number(this.config.get('SALES_RECENT_MESSAGES_LIMIT', 20))) : [
-      { role: 'system', content: system }, ...promptHistory(params.history).map((turn) => ({ role: turn.role === 'buyer' ? 'user' : 'assistant', content: turn.text })), { role: 'user', content: JSON.stringify(current) },
-    ];
-    if (!this.models) return null;
+    const messages: AiChatMessage[] = contextMessages(system, current, params.salesState, params.history, Number(this.config.get('SALES_CONTEXT_TOKEN_BUDGET', 16000)), Number(this.config.get('SALES_RECENT_MESSAGES_LIMIT', 20)));
+    params.promptTrace.prompt = release.identity;
     let content: string | null | undefined;
     let usage: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined;
     for (let round = 0; round < 3; round++) {
@@ -2937,6 +2971,13 @@ export class SalesAgentRuntimeService {
       return null;
     }
 
+    params.promptTrace.provider = generated.provider;
+    params.promptTrace.responseModel = generated.model;
+    if (release.evaluatedModel &&
+        (generated.provider !== release.evaluatedModel.provider ||
+         generated.model !== release.evaluatedModel.model)) {
+      return null;
+    }
     const message = generated.message;
     usage = {
       prompt_tokens: (usage?.prompt_tokens ?? 0) + (generated.usage?.promptTokens ?? 0),
@@ -2984,7 +3025,7 @@ export class SalesAgentRuntimeService {
       return null;
     }
     if (typeof parsed.replyText !== 'string' || typeof parsed.escalate !== 'boolean' || typeof parsed.usedCatalog !== 'boolean') return null;
-    if (params.salesState) {
+    {
       if (params.catalogMatches.length) {
         const fresh = await this.tools.getProducts(params.tenantId, params.catalogMatches.map((p) => p.id), params.channelId);
         params.catalogMatches.splice(0, params.catalogMatches.length, ...fresh);

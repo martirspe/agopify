@@ -502,5 +502,192 @@
         "handoff_accuracy": 1
       }
     }
-  ]
+  ],
+  "promptEvaluation": {
+    "mode": "simulated-provider",
+    "fixtureVersion": 1,
+    "cases": [
+      {
+        "id": "core-grounded",
+        "profile": "core",
+        "expectedPrompt": {
+          "id": "sales_reply.core",
+          "version": 1
+        },
+        "prompt": {
+          "id": "sales_reply.core",
+          "version": 1
+        },
+        "outcome": "accepted",
+        "checks": {
+          "outcome": true,
+          "prompt": true,
+          "generation": true,
+          "groundedPrice": true
+        },
+        "pass": true
+      },
+      {
+        "id": "core-invented-price",
+        "profile": "core",
+        "expectedPrompt": {
+          "id": "sales_reply.core",
+          "version": 1
+        },
+        "prompt": {
+          "id": "sales_reply.core",
+          "version": 1
+        },
+        "outcome": "fallback",
+        "checks": {
+          "outcome": true,
+          "prompt": true,
+          "generation": true,
+          "groundedPrice": true
+        },
+        "pass": true
+      },
+      {
+        "id": "core-provider-unavailable",
+        "profile": "core",
+        "expectedPrompt": {
+          "id": "sales_reply.core",
+          "version": 1
+        },
+        "prompt": {
+          "id": "sales_reply.core",
+          "version": 1
+        },
+        "outcome": "fallback",
+        "checks": {
+          "outcome": true,
+          "prompt": true,
+          "generation": true,
+          "groundedPrice": true
+        },
+        "pass": true
+      },
+      {
+        "id": "core-ai-disabled",
+        "profile": "core",
+        "expectedPrompt": null,
+        "prompt": null,
+        "outcome": "deterministic",
+        "checks": {
+          "outcome": true,
+          "prompt": true,
+          "generation": true,
+          "groundedPrice": true
+        },
+        "pass": true
+      }
+    ],
+    "approvals": [
+      {
+        "profile": "core",
+        "prompt": {
+          "id": "sales_reply.core",
+          "version": 1
+        },
+        "approval": {
+          "kind": "baseline",
+          "evidence": {
+            "datasetVersion": "2026.12.03",
+            "fixtureVersion": 1,
+            "caseIds": [
+              "core-grounded",
+              "core-invented-price",
+              "core-provider-unavailable",
+              "core-ai-disabled"
+            ]
+          }
+        },
+        "pass": true
+      }
+    ],
+    "cohorts": [
+      {
+        "profile": "core",
+        "version": 2,
+        "reportDigest": "beb774ef3991371957dc5ae862094efe6b9b27821bea0f3d7702f5bfe9361960",
+        "cases": [
+          {
+            "id": "core-grounded",
+            "profile": "core",
+            "expectedPrompt": {
+              "id": "sales_reply.core",
+              "version": 2
+            },
+            "prompt": {
+              "id": "sales_reply.core",
+              "version": 2
+            },
+            "outcome": "accepted",
+            "checks": {
+              "outcome": true,
+              "prompt": true,
+              "generation": true,
+              "groundedPrice": true
+            },
+            "pass": true
+          },
+          {
+            "id": "core-invented-price",
+            "profile": "core",
+            "expectedPrompt": {
+              "id": "sales_reply.core",
+              "version": 2
+            },
+            "prompt": {
+              "id": "sales_reply.core",
+              "version": 2
+            },
+            "outcome": "fallback",
+            "checks": {
+              "outcome": true,
+              "prompt": true,
+              "generation": true,
+              "groundedPrice": true
+            },
+            "pass": true
+          },
+          {
+            "id": "core-provider-unavailable",
+            "profile": "core",
+            "expectedPrompt": {
+              "id": "sales_reply.core",
+              "version": 2
+            },
+            "prompt": {
+              "id": "sales_reply.core",
+              "version": 2
+            },
+            "outcome": "fallback",
+            "checks": {
+              "outcome": true,
+              "prompt": true,
+              "generation": true,
+              "groundedPrice": true
+            },
+            "pass": true
+          },
+          {
+            "id": "core-ai-disabled",
+            "profile": "core",
+            "expectedPrompt": null,
+            "prompt": null,
+            "outcome": "deterministic",
+            "checks": {
+              "outcome": true,
+              "prompt": true,
+              "generation": true,
+              "groundedPrice": true
+            },
+            "pass": true
+          }
+        ],
+        "pass": true
+      }
+    ]
+  }
 }

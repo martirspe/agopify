@@ -721,7 +721,7 @@ model SalesAgent {
   /// `guided`: prompt compiled from the form; `custom`: customPrompt replaces the persona section.
   promptMode             String   @default("guided")
   customPrompt           String?
-  /// AI Core path: `inherit` uses SALES_ENGINE_MODE; `ai_core` forces durable inbox; `legacy` forces sync.
+  /// AI Core path: `inherit` uses SALES_ENGINE_MODE; `ai_core` forces durable inbox; `shadow` disables delivery.
   /// Production sales path is AI Core (durable). Other values kept for ops/tests only.
   aiRuntimeMode          String   @default("ai_core")
   isActive               Boolean  @default(true)

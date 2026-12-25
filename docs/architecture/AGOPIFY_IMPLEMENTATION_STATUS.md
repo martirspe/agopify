@@ -553,3 +553,125 @@ Pasaron la comprobación de sintaxis y cinco recorridos del script con archivos 
 El historial de Mensajes conserva los 200 mensajes más recientes y los devuelve en orden cronológico. Esto corrige la pérdida de contexto de compra y traspaso al superar el límite. Se mantiene la proyección de entrega de WhatsApp dentro del canal y negocio.
 
 Pasaron el build de API, 18 E2E en Docker aislado y el entrenamiento determinista de Ago AI Core. La regresión comprueba que el último mensaje aparece aun cuando existen más de 200 registros y que otro negocio no puede consultar el hilo.
+
+## Fases 2 y 9 · Versión del prompt en las trazas de Ago
+
+**Corte del 24 de diciembre de 2026.** En `b63f53b`, con cambios locales de Marketing, se confirmó el límite de los 200 mensajes más recientes y la proyección de entrega de WhatsApp. La línea base de envío del roadmap sigue condicionada a réplicas y proveedores reales. Se avanzó la trazabilidad de prompts de los §§16 y 57 del plan maestro.
+
+El runtime registra `trace.prompt` justo antes de entregar el prompt de respuesta comercial al router. Core y legado tienen identificadores propios y arrancan en la versión 1. La traza conserva la versión ante un fallo del proveedor o un rechazo de la respuesta. Si el runtime resuelve el turno sin llamar al router, omite el campo. El gateway reutiliza la persistencia de trazas. El dato contiene solo el identificador y la versión, sin texto del prompt ni datos del comprador.
+
+El cambio se entrega con la API y se revierte desplegando su versión anterior. No requiere migración, backfill, variables de entorno ni cambios de infraestructura. La próxima unidad funcional es vincular las evaluaciones con esas versiones para aportar evidencia previa a su activación.
+
+**Verificación.** Pasaron el build de API, las 728 pruebas unitarias de API en 98 suites, los 59 escenarios de `train:ai-core`, la evaluación determinista de ventas con 43 casos y `git diff --check`. Las regresiones cubren Core y legado, caída del proveedor, descarte de una respuesta con precio inventado y turnos con IA desactivada. `test:docker` quedó bloqueado porque Docker no está disponible. ESLint sigue señalando formato y reglas de tipado en líneas previas del runtime y su suite de herramientas.
+
+## Fases 2 y 9 · Evaluación reproducible por versión del prompt
+
+`eval:sales` conserva sus casos deterministas y añade cinco escenarios con el router de producción y un proveedor simulado. El informe registra por escenario la versión fijada en el dataset, la versión observada en `trace.prompt`, el resultado y los controles de generación y precio. El caso con IA desactivada comprueba que el runtime omita la versión y que el proveedor reciba cero llamadas. Una discrepancia hace fallar el gate existente de CI.
+
+El cambio se limita al evaluador, su dataset y documentación. No requiere despliegue de API, migración ni configuración nueva. La evaluación con modelos reales y la aprobación de una versión para activación controlada siguen pendientes. La siguiente unidad registra esa decisión con referencias a la evidencia y a la versión de reversión.
+
+**Verificación.** Pasó la compilación de API con `tsc --incremental false` y `eval:sales` aprobó los 40 casos deterministas del runtime y los cinco casos de prompt. Las tres referencias E2E conservan su tratamiento anterior. Una prueba negativa alteró en memoria la versión esperada de Core y confirmó la salida con código 1 para sus tres casos con generación. Pasaron la comprobación de sintaxis y `git diff --check`.
+
+## Fases 2 y 9 · Aprobación y reversión de prompts comerciales
+
+El manifiesto `sales-prompt-releases.ts` selecciona una versión por perfil y artefacto de API. Core y legado mantienen la versión 1 como línea base. Para activar una revisión posterior, el manifiesto exige identificar al revisor, la referencia de revisión, el dataset, la versión de los escenarios y sus identificadores. La versión de reversión debe ser anterior, estar disponible en el mismo perfil y conducir por revisiones aprobadas hasta la línea base. El runtime usa la respuesta determinista si la selección falla.
+
+La revisión del repositorio autoriza el cambio. El control de CI `eval:sales` reproduce los casos y comprueba la evidencia declarada en el manifiesto. El informe incluye `promptEvaluation.approvals` por perfil. Para revertir se despliega el artefacto anterior o se reconstruye con la versión de reversión y sus casos correspondientes. El procedimiento está en [Evaluación](../ai-core/EVALUATION.md#approval-and-activation).
+
+**Verificación.** Pasaron la generación de Prisma, la compilación de API con TypeScript, 18 pruebas de aprobación y herramientas, 40 casos deterministas, cinco escenarios con proveedor simulado y los dos controles de evidencia. La prueba de integración del runtime bloqueó una versión sin aprobación, envió las instrucciones de una versión 2 de prueba tras aprobarla y restableció la versión 1. Una prueba negativa en memoria confirmó que la evidencia obsoleta de Core hace fallar el evaluador aunque los cinco casos pasen.
+
+La suite local de API aprobó 746 pruebas en 99 suites, incluidas las 18 del flujo. Pasó `git diff --check`. La ejecución de `test:docker` se interrumpió durante la instalación de dependencias tras perder respuesta del motor de Docker Desktop. La verificación E2E queda pendiente.
+
+Quedan pendientes la evaluación con modelos reales y la activación por cohorte. La próxima unidad es registrar proveedor, modelo, versión del prompt y métricas de calidad de una evaluación real.
+
+## Fases 2 y 9 · Evaluación comercial con modelos reales
+
+El comando `npm run eval:sales:live` usa el router de producción y el adaptador de OpenAI con cuatro casos sintéticos versionados de precio, cambio de precio y stock en Core y legado. La traza conserva el proveedor y el modelo de la respuesta, incluso si Ago la descarta. El informe registra el modelo solicitado y el devuelto por el proveedor cuando está disponible. Cada ejecución completa guarda un JSON independiente en `.local/ai-evals/` con versión del dataset, versión del prompt, resultados por caso y métricas con denominadores por proveedor, modelo y prompt. Las respuestas deterministas quedan fuera de las métricas del modelo y hacen fallar el caso.
+
+**Verificación.** Pasaron la compilación de API, 58 pruebas de API en cuatro suites, cuatro pruebas del evaluador con HTTP simulado, la regresión offline de 40 casos y cinco escenarios de prompt, los dos controles de aprobación, Prettier de los scripts nuevos y `git diff --check`. Se comprobó en memoria la escritura del informe del CLI y la exclusión de credenciales y contenido de los mensajes. CI ejecuta las pruebas con HTTP simulado.
+
+**Pendiente.** La ejecución real terminó con código 1 antes de la primera llamada porque el proceso carece de `OPENAI_API_KEY`. Queda obtener la primera medición real y vincularla con la decisión de ampliación por cohortes. El [procedimiento de evaluación](../ai-core/EVALUATION.md#live-evaluation) documenta la configuración y los criterios de salida.
+
+## Fases 2 y 9 · Aprobación de prompts por cohorte
+
+Cada perfil admite una cohorte explícita de negocios en el manifiesto de API. La revisión registra el responsable, la referencia, el informe completo y su huella SHA-256. El evaluador permite medir una versión candidata sin cambiar la versión general. CI valida el informe y reproduce los escenarios offline de ambas versiones. Comprueba los casos, el proveedor, el modelo, los resultados individuales y los denominadores agregados. La revisión del repositorio acredita el origen del informe.
+
+La versión de reversión debe coincidir con la versión general. Ago usa esta última fuera de la cohorte, ante evidencia inválida o si la configuración del modelo difiere de la evaluada. Si el proveedor devuelve otro modelo durante la generación, Ago usa la respuesta determinista. Para revertir se retira la cohorte y se despliega la API. [Procedimiento](../ai-core/EVALUATION.md#cohort-approval)
+
+**Verificación.** Pasaron la compilación de API, 18 pruebas de API, cinco pruebas del evaluador con HTTP simulado, la evaluación offline, Prettier de los archivos revisados y `git diff --check`. La prueba activó Core 2 para un negocio, conservó Core 1 para otro y comprobó la reversión. Se rechazaron cambios de versión, proveedor simulado, casos faltantes, resultados fallidos, denominadores incorrectos y huella alterada. El control de CI falló con `cohort-approval:core` al alterar la huella en memoria aunque los casos offline pasaron.
+
+**Pendiente en ese corte.** Las pruebas emplearon datos sintéticos y HTTP simulado. Core y legado conservaban la versión 1 sin cohortes configuradas. La primera activación de una versión candidata requiere un informe real y su revisión.
+
+## Fases 2 y 9 · Primera medición real de los prompts comerciales
+
+El 24 de diciembre de 2026 a las 19:02 de Lima se ejecutó `node --env-file=apps/api/.env scripts/ai/evaluate-sales-live.cjs` contra OpenAI con el modelo solicitado `gpt-4o-mini`. El proveedor devolvió `gpt-4o-mini-2024-07-18` en los cuatro casos del dataset `sales-live`, versión 1. Core 1 aprobó 3/3 y legado 1 aprobó 1/1. Las cuatro respuestas fueron aceptadas sin recurrir a la respuesta determinista.
+
+| Métrica | Resultado | Muestras |
+|---|---:|---:|
+| Retención de contexto | 100 % | 4 |
+| Exactitud de precio | 100 % | 4 |
+| Exactitud de inventario | 100 % | 4 |
+| Alucinaciones detectadas | 0 % | 4 |
+| Preguntas repetidas | 0 % | 4 |
+| Exactitud de derivación | 100 % | 4 |
+| Exactitud de checkout | 100 % | 3 |
+| Exclusión de precio anterior | 100 % | 1 |
+
+Se verificó el código de salida 0, las identidades y resultados individuales y la huella SHA-256 del JSON. El informe local está en `.local/ai-evals/sales-live-f53096e1-c130-4b09-bb20-dc8feef68e96.json`, con huella `fdc5245105041fd5101c21c7e7627ecb40d0108883d139ee40a47a61a40960b5`. La muestra constituye la primera línea base real de los dos prompts vigentes. Las restantes métricas carecen de muestras en este dataset.
+
+La primera medición real queda verificada. Core y legado siguen en versión 1. Para activar una cohorte se requiere evaluar una versión candidata y aprobar los negocios incluidos conforme al procedimiento de revisión. Queda pendiente la comparación en una cohorte desplegada.
+
+## Fases 2 y 9 · Primera cohorte de desarrollo de Ago Core
+
+El 24 de diciembre de 2026 se registró Core 2 con una instrucción explícita para responder consultas concretas de precio y stock con datos actuales del catálogo. La evaluación real aprobó 3/3 casos con OpenAI `gpt-4o-mini-2024-07-18`, igualando Core 1 en todas las métricas observadas. Informe `.local/ai-evals/sales-live-22f434ef-e4c8-442e-a5f1-00ac719049d6.json`, SHA-256 `beb774ef3991371957dc5ae862094efe6b9b27821bea0f3d7702f5bfe9361960`.
+
+La base local estaba vacía. Con autorización del usuario se creó el negocio sintético `ago-cohort-dev-test`. Su cohorte se aprobó en el manifiesto y requiere `APP_ENV=development`. La versión general y de reversión es Core 1. Legado conserva su versión 1. El evaluador offline aprobó ambas versiones y el control de cohorte. Dos turnos sintéticos adicionales con el runtime real y OpenAI confirmaron Core 2 dentro de la cohorte y Core 1 fuera, ambos aceptados con precio correcto. Se verificó la reversión retirando la cohorte en memoria y la exclusión en producción.
+
+La primera cohorte de desarrollo queda configurada. Continúa pendiente la medición sostenida con conversaciones reales y la evaluación de calidad más amplia antes de una ampliación productiva.
+
+## Fases 2 y 9 · Ago Core como único motor y comparación de diálogos
+
+Se retiró el envío síncrono anterior y el prompt `sales_reply.legacy`. Todas las entradas de mensajes pasan por el inbox durable de Ago Core, incluido el modo shadow de pruebas. La migración `20261224150000_retire_legacy_sales_runtime` convierte las configuraciones históricas de agentes en `ai_core`. El DTO y la configuración de entorno excluyen la opción retirada. Core 1 es la reversión de Core 2. Los historiales, estados comerciales y trazas antiguas se conservan.
+
+La evaluación de diálogos reproduce dos conversaciones sintéticas de tres turnos, dos veces por versión, con el historial y estado acumulado. La primera ejecución real aprobó 10/12 turnos por versión y detectó un fallo al preguntar explícitamente por un producto nuevo después de consultar otro. Se corrigió la resolución de nombres completos en preguntas de producto y se añadió una regresión. En la repetición, Core 1 y Core 2 aprobaron 12/12 turnos cada uno con OpenAI `gpt-4o-mini-2024-07-18`. En cada versión hubo 10 muestras de precio y retención de contexto con valor 1, 12 de inventario con valor 1 y 12 de alucinaciones detectadas y preguntas repetidas con valor 0. Los 24 turnos usaron el modelo. Informe `.local/ai-evals/sales-dialogues-af3e293f-cc6c-456e-bce3-c68cc217d8b0.json`.
+
+**Verificación.** Pasaron la compilación de API y consola, 44 pruebas focalizadas y cinco pruebas del evaluador. Las 57 migraciones se aplicaron en la base aislada y la suite de ventas aprobó 41 E2E, con tres benchmarks omitidos. Tras la corrección de referencias pasaron las 36 pruebas de ventas y la evaluación offline, incluida la aprobación de Core 2. La cohorte de desarrollo conserva su alcance. Antes de ampliarla se requiere una evaluación con conversaciones representativas y métricas operativas en un entorno desplegado.
+
+La ejecución completa de API posterior a la corrección aprobó 748 pruebas unitarias en 99 suites. La migración se verificó en la base aislada; queda aplicarla al desplegar la API actualizada.
+
+## Fase 9 · Carga del inbox después del retiro de Legacy
+
+Se verificaron los tres escenarios optativos con PostgreSQL, Redis y Qdrant aislados. Cada escenario procesó 256 mensajes sintéticos de cuatro negocios y entregó 128 respuestas únicas mediante transporte simulado.
+
+| Escenario | Réplicas × plazas | Espera elegible p95 | Espera máxima | Respuestas/s |
+|---|---:|---:|---:|---:|
+| Ráfaga | 1 × 4 | 22 112 ms | 22 662 ms | 5,57 |
+| Ráfaga | 1 × 8 | 11 312 ms | 11 418 ms | 10,53 |
+| Carga sostenida | 2 × 4 | 7 409 ms | 7 878 ms | 8,24 |
+
+La carga sostenida aprobó al repetirla de forma aislada tras un error de conexión a PostgreSQL en el primer intento. Las réplicas entregaron 65 y 63 respuestas. La cola tardó 7 439 ms desde la última llegada elegible hasta la última entrega simulada. El ensayo mide el runtime determinista y el procesamiento local. Sigue pendiente medir la cohorte en un entorno desplegado con proveedores reales antes de ampliarla.
+
+Se ejecutó el SQL de migración sobre una tabla temporal con cuatro configuraciones. El ensayo confirmó que convierte `legacy` a `ai_core` y conserva los registros `ai_core`, `shadow` e `inherit`. La transacción de prueba se revirtió.
+
+## Fase 9 · Comparación de Core 1 y Core 2 por HTTP con OpenAI real
+
+Se desplegó una API temporal en Docker con las 57 migraciones aplicadas en PostgreSQL aislado, Redis y Qdrant. Se comprobó la salud de la API y se ejecutaron dos diálogos sintéticos de tres turnos, repetidos dos veces por versión, mediante el playground HTTP autenticado. Cada diálogo usó un negocio sintético independiente. La lista de la cohorte se ajustó en memoria para seleccionar Core 2 mediante el mecanismo habitual de Ago. Las trazas confirmaron el prompt seleccionado y OpenAI devolvió `gpt-4o-mini-2024-07-18` en los 24 turnos.
+
+| Versión | Turnos aprobados | Respuestas del modelo | Latencia HTTP p50 | Latencia HTTP p95 |
+|---|---:|---:|---:|---:|
+| Core 1 | 12/12 | 12/12 | 2 539 ms | 3 614 ms |
+| Core 2 | 12/12 | 12/12 | 2 361 ms | 3 974 ms |
+
+Se aprobó la comprobación de precios, referencias de inventario, objeción y continuidad según las anotaciones del escenario. En el primer ensayo ambas versiones aprobaron 10/12 porque el catálogo sintético tenía stock ilimitado. Se configuró stock finito de dos unidades y se repitió la comparación completa. Informe válido en `.local/ai-evals/sales-cohort-http-7ef84e86-b00a-422f-acb9-9fa5de9505c0.json`.
+
+La muestra acredita paridad en los casos observados. La diferencia de latencia es descriptiva con 12 muestras por versión. El ensayo cubre la API desplegada en desarrollo y el proveedor real de IA. Queda pendiente medir tráfico representativo, cola y entregas reales de Meta antes de ampliar la cohorte a producción.
+
+## Fase 9 · Métricas operativas por versión del prompt
+
+El endpoint autenticado `GET /api/v1/agent-engine/metrics` añade `promptRuntime` y `promptDelivery` para comparar las versiones de Ago Core durante los últimos siete días del negocio. Incluye turnos, muestras y percentiles p50, p95 y p99 del runtime, y los resultados de envío por canal y versión. Los turnos sin identidad de prompt siguen contribuyendo a las métricas generales. La aceptación del envío representa el resultado del transporte registrado por el gateway.
+
+**Verificación.** Pasaron la compilación de API y la regresión HTTP/servicio de métricas de ventas con las 58 migraciones en Docker aislado. La prueba distingue Core 1 y Core 2, canales, turnos sin versión y latencias inválidas, respeta el intervalo y comprueba los resultados vacíos. Se consultaron los recuentos de canales de la base de desarrollo y se obtuvieron cero conexiones. La medición de entregas reales está bloqueada hasta disponer de un canal Meta de prueba conectado y un destinatario autorizado. Las métricas de envío implementadas aquí se verificaron con datos sintéticos.
+
+## Fase 9 · Preverificación del piloto de producción
+
+Se consultó por SSH la API de producción y el servicio de límites del plan de Puro Perú. El negocio tiene un canal WhatsApp conectado, el plan Inicia activo y 4/100 conversaciones y 38/1 200 respuestas de IA consumidas en el periodo. El destinatario de prueba autorizado ya tiene una conversación con Ago habilitado, aunque su ventana de WhatsApp está cerrada. La API desplegada carece del registro compilado de versiones del prompt, por lo que no permite seleccionar ni acreditar Core 2. Se realizaron consultas de solo lectura. Quedan pendientes el despliegue controlado de la API con las versiones aprobadas y la apertura de la ventana mediante un mensaje del destinatario. Se propone un máximo de seis turnos comparables.

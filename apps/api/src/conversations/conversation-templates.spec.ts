@@ -23,13 +23,10 @@ function setup(type: ChannelType = 'WHATSAPP') {
   const events = { publish: jest.fn() };
   const service = new ConversationsService(
     prisma as never,
-    {} as never,
     meta as never,
     {} as never,
     {} as never,
-    {} as never,
     events as never,
-    {} as never,
     {} as never,
     { recordIntervention: jest.fn() } as never,
     {} as never,

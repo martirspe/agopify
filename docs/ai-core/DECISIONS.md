@@ -20,10 +20,10 @@ Updated: 2026-10-30 after v2 prompt review and Stage 0 audit.
 **Why:** Collections, outbox (`SalesSearchJob`), tenant filters and lexical fallback already shipped.  
 **Revisit:** Only if Qdrant ops cost outweighs benefit; then evaluate pgvector as a migration project, not a parallel index.
 
-## D4 — Modes: `legacy` | `shadow` | `ai_core` (+ `inherit`)
+## D4 — Modes: `shadow` | `ai_core` (+ `inherit`)
 
-**Decision:** Align with v2 LEGACY / SHADOW / AI_CORE.  
-**Why:** v1 only had legacy vs durable; shadow is required before canary without double replies.  
+**Decision:** Use the durable AI Core path for all inbound messages. On December 24, 2026, the synchronous legacy option was retired and existing agent settings were migrated to Core. Prompt rollback uses the previous approved release.
+**Why:** Shadow supports evaluation before canary without double replies.
 **Shadow rules:** process + persist turn/trace; no Meta send; order/payment dry-run (same safety as playground).
 
 ## D5 — Deterministic multi-intent before LLM understanding call

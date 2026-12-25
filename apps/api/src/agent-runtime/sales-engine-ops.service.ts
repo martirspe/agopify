@@ -13,6 +13,14 @@ type ChannelDelivery = RuntimeLatency & {
   unavailable: number;
 };
 type EligibleBacklog = { conversations: number; messages: number; oldestLatestPendingAt: Date | null };
+type PromptDelivery = RuntimeLatency & {
+  promptVersion: number;
+  channel: 'WHATSAPP' | 'INSTAGRAM';
+  accepted: number;
+  unconfirmed: number;
+  unavailable: number;
+};
+type PromptRuntime = RuntimeLatency & { promptVersion: number; turns: number };
 
 @Injectable()
 export class SalesEngineOpsService {
@@ -49,7 +57,7 @@ export class SalesEngineOpsService {
     const asOf = new Date();
     const since = new Date(asOf.getTime() - 7 * 86_400_000);
     const debounceMs = salesDebounceMs(this.config);
-    const [outcomes, failedIndexJobs, pendingMessages, [eligible], [agentRuntimeLatency], channelDelivery] = await Promise.all([
+    const [outcomes, failedIndexJobs, pendingMessages, [eligible], [agentRuntimeLatency], channelDelivery, promptRuntime, promptDelivery] = await Promise.all([
       this.prisma.salesEngineTurn.groupBy({
         by: ['status'],
         where: { tenantId, createdAt: { gte: since } },
@@ -114,6 +122,54 @@ export class SalesEngineOpsService {
         GROUP BY channel
         ORDER BY channel
       `,
+      this.prisma.$queryRaw<PromptRuntime[]>`
+        WITH observations AS (
+          SELECT CASE WHEN jsonb_typeof(trace->'prompt'->'version') = 'number'
+            THEN (trace->'prompt'->>'version')::numeric END AS version,
+            CASE WHEN jsonb_typeof(trace->'latencyMs') = 'number'
+            THEN (trace->>'latencyMs')::numeric END AS latency
+          FROM "SalesEngineTurn"
+          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+            AND trace->'prompt'->>'id' = 'sales_reply.core'
+        )
+        SELECT version::integer AS "promptVersion", count(*)::integer AS turns,
+          count(latency) FILTER (WHERE latency >= 0)::integer AS samples,
+          percentile_disc(0.50) WITHIN GROUP (ORDER BY latency) FILTER (WHERE latency >= 0)::float8 AS "p50Ms",
+          percentile_disc(0.95) WITHIN GROUP (ORDER BY latency) FILTER (WHERE latency >= 0)::float8 AS "p95Ms",
+          percentile_disc(0.99) WITHIN GROUP (ORDER BY latency) FILTER (WHERE latency >= 0)::float8 AS "p99Ms"
+        FROM observations WHERE version BETWEEN 1 AND 2147483647 AND version = trunc(version)
+        GROUP BY version ORDER BY version
+      `,
+      this.prisma.$queryRaw<PromptDelivery[]>`
+        WITH observations AS (
+          SELECT CASE WHEN jsonb_typeof(trace->'prompt'->'version') = 'number'
+            THEN (trace->'prompt'->>'version')::numeric END AS version,
+            trace->'channelDelivery'->>'channel' AS channel,
+            trace->'channelDelivery'->>'outcome' AS outcome,
+            CASE WHEN jsonb_typeof(trace->'channelDelivery'->'latencyMs') = 'number'
+              THEN (trace->'channelDelivery'->>'latencyMs')::numeric END AS latency
+          FROM "SalesEngineTurn"
+          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+            AND trace->'prompt'->>'id' = 'sales_reply.core'
+        )
+        SELECT version::integer AS "promptVersion", channel,
+          (count(*) FILTER (WHERE outcome = 'ACCEPTED'))::integer AS accepted,
+          (count(*) FILTER (WHERE outcome = 'UNCONFIRMED'))::integer AS unconfirmed,
+          (count(*) FILTER (WHERE outcome = 'UNAVAILABLE'))::integer AS unavailable,
+          count(dispatch_ms)::integer AS samples,
+          percentile_disc(0.50) WITHIN GROUP (ORDER BY dispatch_ms)::float8 AS "p50Ms",
+          percentile_disc(0.95) WITHIN GROUP (ORDER BY dispatch_ms)::float8 AS "p95Ms",
+          percentile_disc(0.99) WITHIN GROUP (ORDER BY dispatch_ms)::float8 AS "p99Ms"
+        FROM (
+          SELECT version, channel, outcome,
+            CASE WHEN outcome <> 'UNAVAILABLE' AND latency >= 0 THEN latency END AS dispatch_ms
+          FROM observations
+          WHERE version BETWEEN 1 AND 2147483647 AND version = trunc(version)
+            AND channel IN ('WHATSAPP', 'INSTAGRAM')
+            AND outcome IN ('ACCEPTED', 'UNCONFIRMED', 'UNAVAILABLE')
+        ) measured
+        GROUP BY version, channel ORDER BY version, channel
+      `,
     ]);
     return {
       since, outcomes, failedIndexJobs, pendingMessages, asOf,
@@ -126,6 +182,8 @@ export class SalesEngineOpsService {
       },
       agentRuntimeLatency,
       channelDelivery,
+      promptRuntime,
+      promptDelivery,
     };
   }
 }

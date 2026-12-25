@@ -12,7 +12,6 @@ export function describeModeChange(
   const next = normalizeAiRuntimeMode(to);
   let risk: 'low' | 'medium' | 'high' = 'low';
   if (next === 'ai_core' && previous !== 'ai_core') risk = 'medium';
-  if (next === 'legacy' && previous !== 'legacy') risk = 'medium';
   if (previous === 'shadow' && next === 'ai_core') risk = 'medium';
   if (next === 'shadow') risk = 'low';
   return { from: previous, to: next, risk };

@@ -62,6 +62,7 @@ export class OpenAiChatProvider implements AiModelProvider {
     if (!response.ok) return null;
 
     const payload = (await response.json()) as {
+      model?: string;
       choices?: Array<{ message?: AiGenerateResult['message'] }>;
       usage?: {
         prompt_tokens?: number;
@@ -75,7 +76,7 @@ export class OpenAiChatProvider implements AiModelProvider {
     return {
       message,
       provider: this.id,
-      model,
+      model: payload.model || model,
       usage: {
         promptTokens: payload.usage?.prompt_tokens,
         completionTokens: payload.usage?.completion_tokens,

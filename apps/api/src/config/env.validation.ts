@@ -36,8 +36,12 @@ class EnvironmentVariables {
   @IsOptional() @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   GOOGLE_REDIRECT_URI?: string;
   /** `ai-core` ≈ durable path; `shadow` = durable process without customer send. */
-  @IsOptional() @IsIn(['legacy', 'sales-engine-v2', 'ai-core', 'shadow'])
+  @IsOptional() @IsIn(['sales-engine-v2', 'ai-core', 'shadow'])
   SALES_ENGINE_MODE?: string;
+  @IsOptional() @IsString()
+  AGO_CORE_PILOT_TENANT_ID?: string;
+  @IsOptional() @IsString()
+  AGO_CORE_PILOT_CONVERSATION_ID?: string;
   /** Chat provider id registered in ai-models (default openai). */
   @IsOptional() @IsIn(['openai'])
   SALES_MODEL_PROVIDER?: string;

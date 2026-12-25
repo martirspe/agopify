@@ -9,6 +9,8 @@ import {
 import { SalesToolRegistry } from './sales-tool-registry.service';
 import { initialSalesState, observeBuyer } from './sales-state';
 import { createTestAiModelRouter } from '../ai-models/ai-model.test-utils';
+import { SALES_PROMPT_RELEASES } from './sales-prompt-releases';
+import { SYSTEM_SALES_POLICY } from './sales-context';
 
 describe('bounded model tool calling and grounding', () => {
   const product: CatalogProductView = {
@@ -90,6 +92,58 @@ describe('bounded model tool calling and grounding', () => {
     fetchSpy = jest.spyOn(global, 'fetch');
   });
   afterEach(() => jest.restoreAllMocks());
+
+  it('sends only the approved revision and restores version one on rollback', async () => {
+    const candidate = {
+      renderInstructions: (instructions: string) => `${instructions}\nApproved revision fixture`,
+    };
+    const releases = SALES_PROMPT_RELEASES.core.releases;
+    jest.replaceProperty(SALES_PROMPT_RELEASES, 'core', {
+      activeVersion: 2,
+      releases: { ...releases, 2: candidate },
+    });
+    const turn = () => runtime.generateReply({
+      tenantId: 'tenant',
+      inboundText: 'Precio de Perfume Verde',
+      salesState: initialSalesState(),
+    });
+    const rejected = await turn();
+    expect(rejected.trace?.prompt).toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    SALES_PROMPT_RELEASES.core.releases = {
+      ...releases,
+      2: {
+        ...candidate,
+        approval: {
+          kind: 'approved',
+          reviewer: 'fixture-reviewer',
+          reviewRef: 'fixture-review/42',
+          rollbackVersion: 1,
+          evidence: { datasetVersion: 'fixture', fixtureVersion: 2, caseIds: ['grounded'] },
+        },
+      },
+    };
+    fetchSpy.mockImplementation(async (_url: unknown, init: RequestInit) => {
+      const request = JSON.parse(String(init.body)) as { messages: { content: string }[] };
+      expect(request.messages[0].content).toContain(SYSTEM_SALES_POLICY);
+      const instructions = request.messages[0].content;
+      return response(answer(instructions.includes('Approved revision fixture')
+        ? 'Perfume Verde cuesta S/ 100.00. ¿Te interesa?'
+        : 'Perfume Verde cuesta S/ 100.00.'));
+    });
+    const activated = await turn();
+    expect(activated.trace?.prompt).toEqual({ id: 'sales_reply.core', version: 2 });
+    expect(activated.usedAi).toBe(true);
+    expect(activated.replyText).toContain('¿Te interesa?');
+
+    SALES_PROMPT_RELEASES.core.activeVersion = 1;
+    const rolledBack = await turn();
+    expect(rolledBack.trace?.prompt).toEqual({ id: 'sales_reply.core', version: 1 });
+    expect(rolledBack.usedAi).toBe(true);
+    expect(rolledBack.replyText).not.toContain('¿Te interesa?');
+  });
+
   it('executes read tools under backend tenant context and includes their results in the next call', async () => {
     fetchSpy
       .mockResolvedValueOnce(
@@ -124,6 +178,7 @@ describe('bounded model tool calling and grounding', () => {
     ).toBe('call-1');
     expect(result.usedAi).toBe(true);
     expect(result.trace?.inputTokens).toBe(200);
+    expect(result.trace?.prompt).toEqual({ id: 'sales_reply.core', version: 1 });
   });
   it('rejects fabricated prices and uses a grounded fallback', async () => {
     fetchSpy.mockResolvedValue(
@@ -137,6 +192,47 @@ describe('bounded model tool calling and grounding', () => {
     expect(result.replyText).not.toContain('S/ 1.00');
     expect(result.replyText).toContain('S/ 100.00');
     expect(result.usedAi).not.toBe(true);
+    expect(result.trace).toMatchObject({
+      validation: 'fallback',
+      prompt: { id: 'sales_reply.core', version: 1 },
+    });
+  });
+  it('identifies the Core prompt when no structured sales state is supplied', async () => {
+    fetchSpy.mockResolvedValue(
+      response(answer('Perfume Verde cuesta S/ 100.00.')),
+    );
+    const result = await runtime.generateReply({
+      tenantId: 'tenant',
+      inboundText: 'Precio de Perfume Verde',
+    });
+    expect(result.usedAi).toBe(true);
+    expect(result.trace?.prompt).toEqual({
+      id: 'sales_reply.core',
+      version: 1,
+    });
+  });
+  it('retains prompt identity when the model provider is unavailable', async () => {
+    fetchSpy.mockRejectedValue(new Error('fixture provider unavailable'));
+    const result = await runtime.generateReply({
+      tenantId: 'tenant',
+      inboundText: 'Precio de Perfume Verde',
+      salesState: initialSalesState(),
+    });
+    expect(fetchSpy).toHaveBeenCalled();
+    expect(result.trace).toMatchObject({
+      validation: 'fallback',
+      prompt: { id: 'sales_reply.core', version: 1 },
+    });
+  });
+  it('omits prompt identity when AI is disabled for the turn', async () => {
+    const result = await runtime.generateReply({
+      tenantId: 'tenant',
+      inboundText: 'Precio de Perfume Verde',
+      salesState: initialSalesState(),
+      allowAi: false,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result.trace?.prompt).toBeUndefined();
   });
   it('rejects a repeated question after the original message left the recent window', async () => {
     fetchSpy.mockResolvedValue(

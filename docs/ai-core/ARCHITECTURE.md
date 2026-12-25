@@ -19,7 +19,7 @@ Priority when principles conflict:
 1. Tenant security and isolation  
 2. Commercial truth (price/stock/promos from authoritative services at reply time)  
 3. Determinism first (regex, SQL, ordinal references — not LLM)  
-4. Compatibility (legacy stays; activate/disable per agent)  
+4. Durable Core with per-agent delivery settings and versioned prompt rollback
 5. Measurable quality  
 6. Transparency (natural, never pretend to be human)
 
@@ -51,7 +51,6 @@ AI Core is **not** a new microservice. The durable sales engine (`sales-engine-v
 | `ai_core` | Durable inbox, memory, tools, Meta delivery (**default**) |
 | `inherit` | Follow `SALES_ENGINE_MODE` |
 | `shadow` | Durable process + record; **never send**; commerce dry-run (ops/tests) |
-| `legacy` | Sync generate+send (ops rollback only) |
 
 Exactly one response path per inbound message. See `MIGRATION.md`.
 

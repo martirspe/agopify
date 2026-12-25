@@ -9,17 +9,13 @@ import { Channel, ChannelType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChannelMessengerService } from '../channels/channel-messenger.service';
 import { isIntegrationActive } from '../integrations/integration-state';
-import { buildAgentContext, HISTORY_LIMIT } from '../agent-runtime/conversation-context';
-import { SalesAgentRuntimeService } from '../agent-runtime/sales-agent-runtime.service';
 import { readSalesState, SALES_STAGES, type SalesStage } from '../agent-runtime/sales-state';
 import { leadTemperature, replayScore, WON_ORDER_STATUSES, type OpportunityStatus } from '../agent-runtime/lead-scoring';
 import { LeadScoringService } from '../agent-runtime/lead-scoring.service';
 import { SalesMemoryService } from '../agent-runtime/sales-memory.service';
 import { PlanLimitsService } from '../billing/plan-limits.service';
-import { MediaService } from '../catalog/media.service';
 import { MetaWhatsAppClient } from '../channels/meta-whatsapp.client';
 import { asWhatsAppMetadata } from '../channels/whatsapp-metadata';
-import { OrderEmailService } from '../checkout/order-email.service';
 import { InboxEventsService } from './inbox-events.service';
 import { SalesGatewayService } from './sales-gateway.service';
 import { WHATSAPP_AUDIO_PENDING } from './whatsapp-audio';
@@ -53,13 +49,10 @@ export class ConversationsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly agentRuntime: SalesAgentRuntimeService,
     private readonly metaWhatsApp: MetaWhatsAppClient,
     private readonly messenger: ChannelMessengerService,
     private readonly planLimits: PlanLimitsService,
-    private readonly media: MediaService,
     private readonly inboxEvents: InboxEventsService,
-    private readonly emails: OrderEmailService,
     private readonly salesGateway: SalesGatewayService,
     private readonly paymentReminders: PaymentRemindersService,
     private readonly leadScoring: LeadScoringService,
@@ -638,8 +631,6 @@ export class ConversationsService {
       ? params.whatsappReceivedAt : undefined;
     const marketingConsent = whatsappReceivedAt && params.text
       ? readWhatsAppConsentCommand(params.text) : null;
-    const agentMode = await this.resolveChannelAiRuntimeMode(channel);
-    const durable = Boolean(params.audioMediaId) || this.salesGateway.usesDurablePath(agentMode);
     if (params.externalMessageId) {
       const cachedDuplicate = await this.salesGateway.isDuplicate(
         channel.tenantId, channel.id, params.externalMessageId,
@@ -750,7 +741,7 @@ export class ConversationsService {
             : {}),
         externalId: params.externalMessageId,
         inboundKey: params.externalMessageId ? `${channel.tenantId}/${channel.id}/${params.externalMessageId}` : undefined,
-        enginePending: durable && !reminderCommand && !marketingCommand,
+        enginePending: !reminderCommand && !marketingCommand,
       },
     });
     if (marketingCommand && whatsappReceivedAt) {
@@ -785,137 +776,8 @@ export class ConversationsService {
 
     if (reminderCommand || marketingCommand) return { conversationId: conversation.id, agentSkipped: true };
 
-    if (durable) {
-      await this.salesGateway.buffered(tenantId, conversation.id, inbound.id);
-      return { conversationId: conversation.id, buffered: true };
-    }
-
-    if (!conversation.agentEnabled) {
-      await this.prisma.conversation.update({
-        where: { id: conversation.id },
-        data: { markedUnattended: true },
-      });
-      this.inboxEvents.publish(tenantId, conversation.id, 'conversation');
-      return { conversationId: conversation.id, agentSkipped: true };
-    }
-
-    const earlier = await this.prisma.message.findMany({
-      where: { conversationId: conversation.id, appointmentTurn: false, id: { not: inbound.id } },
-      orderBy: { createdAt: 'desc' },
-      take: HISTORY_LIMIT * 2,
-      select: { authorType: true, body: true, metadata: true },
-    });
-    const context = buildAgentContext(earlier.reverse());
-
-    const agentResult = await this.agentRuntime.generateReply({
-      tenantId,
-      channelId: channel.id,
-      conversationId: conversation.id,
-      inboundText: text,
-      mode: 'production',
-      customerName: conversation.contactName,
-      customerPhone: conversation.contactPhone ?? params.contactPhone,
-      history: context.history,
-      shownImageProductIds: context.shownImageProductIds,
-      allowAi: await this.planLimits.canUseAi(tenantId),
-    });
-    if (agentResult.usedAi) {
-      await this.planLimits.recordAiReply(tenantId);
-    }
-
-    const send = agentResult.checkoutUrl
-      ? await this.messenger.sendPaymentLink(channel, params.threadId, {
-          text: agentResult.replyText,
-          url: agentResult.checkoutUrl,
-          footer: agentResult.orderRef ? `Pedido ${agentResult.orderRef}` : undefined,
-        })
-      : await this.messenger.sendText(channel, params.threadId, agentResult.replyText);
-    const outboundExternalId = send?.messageId;
-    if (send && !send.ok) {
-      this.logger.warn(`Agent ${channel.type} send failed: ${send.error}`);
-    }
-    const metadata = channel.type === 'WHATSAPP' ? asWhatsAppMetadata(channel.metadata) : null;
-
-    await this.prisma.message.create({
-      data: {
-        conversationId: conversation.id,
-        direction: 'OUTBOUND',
-        authorType: 'SALES_AGENT',
-        body: agentResult.replyText,
-        externalId: outboundExternalId,
-        metadata: {
-          tools: agentResult.tools,
-          usedCatalog: agentResult.usedCatalog,
-          escalate: agentResult.escalate,
-          orderId: agentResult.orderId ?? null,
-          checkoutUrl: agentResult.checkoutUrl ?? null,
-        } as Prisma.InputJsonValue,
-      },
-    });
-    this.inboxEvents.publish(tenantId, conversation.id);
-
-    for (const image of channel.type === 'WHATSAPP' ? agentResult.images : []) {
-      let imageExternalId: string | undefined;
-      if (metadata) {
-        const send = await this.metaWhatsApp.sendImageMessage({
-          phoneNumberId: metadata.phoneNumberId,
-          accessToken: metadata.accessToken,
-          ...(metadata.appSecretEnc ? { appSecretEnc: metadata.appSecretEnc } : {}),
-          toPhone: params.threadId,
-          caption: image.caption,
-          cacheKey: image.paymentQr ? this.media.messagingImageCacheKey(image.imageUrl, true) : image.imageUrl,
-          loadJpeg: () => this.media.jpegForMessaging(tenantId, image.imageUrl, image.paymentQr),
-        });
-        if (!send.ok) {
-          this.logger.warn(`Agent WhatsApp image failed: ${send.error}`);
-          continue;
-        }
-        imageExternalId = send.messageId;
-      }
-      await this.prisma.message.create({
-        data: {
-          conversationId: conversation.id,
-          direction: 'OUTBOUND',
-          authorType: 'SALES_AGENT',
-          body: image.caption,
-          externalId: imageExternalId,
-          metadata: {
-            kind: 'image',
-            imageUrl: image.imageUrl,
-            ...(image.productId && { productId: image.productId }),
-          } as Prisma.InputJsonValue,
-        },
-      });
-      this.inboxEvents.publish(tenantId, conversation.id);
-    }
-
-    if (agentResult.escalate) {
-      const newlyUnattended = await this.prisma.conversation.updateMany({
-        where: { id: conversation.id, tenantId, markedUnattended: false },
-        data: { markedUnattended: true },
-      });
-      if (agentResult.pauseOnHandoff) {
-        await this.prisma.conversation.update({
-          where: { id: conversation.id },
-          data: { agentEnabled: false, status: 'PAUSED' },
-        });
-      }
-      this.inboxEvents.publish(tenantId, conversation.id, 'conversation');
-      if (newlyUnattended.count) {
-        // Not awaited: an email provider outage must not delay or fail the channel webhook.
-        void this.emails
-          .sendHandoffAlert(tenantId, conversation.id, agentResult.pauseOnHandoff)
-          .catch((error: unknown) =>
-            this.logger.warn(`Handoff alert failed: ${error instanceof Error ? error.name : 'unknown error'}`),
-          );
-      }
-    }
-
-    return {
-      conversationId: conversation.id,
-      escalate: agentResult.escalate,
-      usedCatalog: agentResult.usedCatalog,
-    };
+    await this.salesGateway.buffered(tenantId, conversation.id, inbound.id);
+    return { conversationId: conversation.id, buffered: true };
   }
 
   isWithinMessagingWindow(lastInboundAt: Date | null | undefined): boolean {
@@ -939,25 +801,6 @@ export class ConversationsService {
         ? null
         : 'Ventana de 24h de Meta cerrada. Usa una plantilla aprobada.',
     };
-  }
-
-  /** Channel agent override, else primary tenant agent, else inherit. */
-  private async resolveChannelAiRuntimeMode(
-    channel: Channel,
-  ): Promise<string> {
-    if (channel.salesAgentId) {
-      const assigned = await this.prisma.salesAgent.findFirst({
-        where: { id: channel.salesAgentId, tenantId: channel.tenantId },
-        select: { aiRuntimeMode: true },
-      });
-      if (assigned?.aiRuntimeMode) return assigned.aiRuntimeMode;
-    }
-    const primary = await this.prisma.salesAgent.findFirst({
-      where: { tenantId: channel.tenantId },
-      orderBy: { createdAt: 'asc' },
-      select: { aiRuntimeMode: true },
-    });
-    return primary?.aiRuntimeMode ?? 'inherit';
   }
 
   private async ensureOwnership(tenantId: string, conversationId: string) {
