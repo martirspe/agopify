@@ -710,3 +710,23 @@ Se añadió `AGO_CORE_PRODUCTION_TENANT_ID` para seleccionar Core 2 en un único
 El 25 de diciembre de 2026 a las 16:38:59 UTC se activó Core 2 para Puro Perú en el despliegue `f953d0e`. Se verificó el selector dentro del contenedor de producción: versión 2 solamente para Puro Perú con OpenAI `gpt-4.1-mini-2025-04-14`, versión 1 para los otros dos negocios y versión 1 para Puro Perú al simular la retirada de la variable. La API recreada quedó saludable y la ruta pública de salud devolvió 200 desde fuera del VPS. El bootstrap del host pidió sudo interactivo y la consulta de la ruta pública desde el VPS devolvió 403.
 
 Dos lecturas posteriores a la activación mostraron el plan activo, 4/100 conversaciones, 40/1 200 respuestas de IA y cero mensajes elegibles en cola. No se enviaron mensajes de prueba en esta ampliación. Todavía no hay turnos nuevos de Core 2 para medir latencia o entregas de Meta. La revisión operativa continuará con `promptRuntime` y `promptDelivery` cuando haya tráfico. Para revertir, retirar `AGO_CORE_PRODUCTION_TENANT_ID` del entorno de producción y recrear la API con `docker compose up -d --no-deps --no-build --force-recreate --wait api`.
+
+## Fase 9 · Primera revisión de WhatsApp tras ampliar Core 2
+
+Consulta de solo lectura del 25 de diciembre de 2026 a las 16:42:01 UTC. La cohorte de Puro Perú seguía activa. El corte en UTC confirmó cero turnos de WhatsApp desde la activación a las 16:38:59 UTC. La cuota observada seguía en 4/100 conversaciones y 40/1 200 respuestas de IA.
+
+| Evidencia del piloto previo | Core 1 | Core 2 |
+|---|---:|---:|
+| Turnos con versión identificada | 1 | 1 |
+| Latencia del runtime | 2 607 ms | 1 656 ms |
+| Latencia de envío a Meta | 586 ms | 862 ms |
+| Aceptados por Meta | 1/1 | 1/1 |
+| Recibo de lectura de WhatsApp | 1/1 | 1/1 |
+
+Se cruzó el mensaje saliente asociado a cada turno con su recibo de WhatsApp. Ambos tenían estado de lectura. Los doce turnos históricos sin identidad de prompt quedaron fuera de la comparación. El piloto observó 951 ms menos de runtime y 276 ms más de envío a Meta con Core 2. Con una muestra por versión, las diferencias son descriptivas. La comparación de la cohorte ampliada queda pendiente de nuevos turnos versionados de WhatsApp.
+
+## Fase 9 · Recibos de WhatsApp por versión del prompt
+
+El endpoint autenticado de métricas de Ago añade `promptWhatsAppReceipts`. Para cada versión, cruza cada turno de WhatsApp aceptado con el recibo del mensaje saliente principal mediante el identificador del turno y el canal del mismo negocio. Distingue entregados, leídos, fallidos y envíos sin recibo. Los estados son excluyentes y los envíos sin recibo siguen siendo observaciones sin resultado. Las consultas de latencia y recibos usan los mismos límites UTC explícitos.
+
+La suite comercial en Docker aprobó 41 E2E, con tres benchmarks optativos omitidos. PostgreSQL se configuró con `America/Lima` y la consulta se verificó además con un envío por cada uno de los cuatro estados. La comprobación TypeScript del servicio aprobó. La compilación completa de la API aprobó tras verificar que el esquema de campañas contiene las referencias de selección, que la inspección del catálogo devuelve `wabaId` y que Prisma se regeneró con el esquema vigente.

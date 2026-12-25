@@ -49,6 +49,8 @@ The production pilot can select the approved candidate for one conversation when
 
 An explicitly approved production tenant can be selected using `AGO_CORE_PRODUCTION_TENANT_ID`. Production evidence and provider/model matching are still required. Leave the conversation pilot variables unset for tenant-only activation. Remove the tenant variable and recreate the API to roll back to the general release. Monitor `promptRuntime` and `promptDelivery` by version before considering further expansion.
 
+`GET /api/v1/agent-engine/metrics` exposes `promptWhatsAppReceipts` for the authenticated business over the same seven-day UTC window as prompt latency. It counts each accepted WhatsApp turn once, using the latest stored receipt state of its primary outbound message. `delivered`, `read`, `failed` and `withoutReceipt` are mutually exclusive. A missing receipt means the API has no recorded outcome for that send.
+
 ### Approval and activation
 
 1. Add a numbered implementation in `sales-prompt-releases.ts`. Preserve prior implementations and the common safety policy. Pin the profile and version in the fixture dataset of the release branch.

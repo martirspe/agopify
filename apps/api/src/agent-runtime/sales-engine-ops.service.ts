@@ -21,6 +21,14 @@ type PromptDelivery = RuntimeLatency & {
   unavailable: number;
 };
 type PromptRuntime = RuntimeLatency & { promptVersion: number; turns: number };
+type PromptWhatsAppReceipts = {
+  promptVersion: number;
+  accepted: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  withoutReceipt: number;
+};
 
 @Injectable()
 export class SalesEngineOpsService {
@@ -56,8 +64,10 @@ export class SalesEngineOpsService {
   async metrics(tenantId: string) {
     const asOf = new Date();
     const since = new Date(asOf.getTime() - 7 * 86_400_000);
+    const sinceUtc = since.toISOString();
+    const asOfUtc = asOf.toISOString();
     const debounceMs = salesDebounceMs(this.config);
-    const [outcomes, failedIndexJobs, pendingMessages, [eligible], [agentRuntimeLatency], channelDelivery, promptRuntime, promptDelivery] = await Promise.all([
+    const [outcomes, failedIndexJobs, pendingMessages, [eligible], [agentRuntimeLatency], channelDelivery, promptRuntime, promptDelivery, promptWhatsAppReceipts] = await Promise.all([
       this.prisma.salesEngineTurn.groupBy({
         by: ['status'],
         where: { tenantId, createdAt: { gte: since } },
@@ -80,7 +90,7 @@ export class SalesEngineOpsService {
           JOIN "Message" m ON m."conversationId" = c.id
           WHERE c."tenantId" = ${tenantId} AND t."suspendedAt" IS NULL AND m."enginePending"
           GROUP BY c.id
-          ${debounceMs > 0 ? Prisma.sql`HAVING max(m."createdAt") <= ${new Date(asOf.getTime() - debounceMs)}` : Prisma.empty}
+          ${debounceMs > 0 ? Prisma.sql`HAVING max(m."createdAt") <= ${new Date(asOf.getTime() - debounceMs).toISOString()}::timestamp` : Prisma.empty}
         ) eligible
       `,
       this.prisma.$queryRaw<RuntimeLatency[]>`
@@ -92,7 +102,7 @@ export class SalesEngineOpsService {
           SELECT CASE WHEN jsonb_typeof(trace->'latencyMs') = 'number'
             THEN (trace->>'latencyMs')::numeric END AS latency_ms
           FROM "SalesEngineTurn"
-          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+          WHERE "tenantId" = ${tenantId} AND "createdAt" BETWEEN ${sinceUtc}::timestamp AND ${asOfUtc}::timestamp
         ) runtime_samples
         WHERE latency_ms >= 0
       `,
@@ -103,7 +113,7 @@ export class SalesEngineOpsService {
                  CASE WHEN jsonb_typeof(trace->'channelDelivery'->'latencyMs') = 'number'
                    THEN (trace->'channelDelivery'->>'latencyMs')::numeric END AS latency_ms
           FROM "SalesEngineTurn"
-          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+          WHERE "tenantId" = ${tenantId} AND "createdAt" BETWEEN ${sinceUtc}::timestamp AND ${asOfUtc}::timestamp
         )
         SELECT channel,
                (count(*) FILTER (WHERE outcome = 'ACCEPTED'))::integer AS accepted,
@@ -129,7 +139,7 @@ export class SalesEngineOpsService {
             CASE WHEN jsonb_typeof(trace->'latencyMs') = 'number'
             THEN (trace->>'latencyMs')::numeric END AS latency
           FROM "SalesEngineTurn"
-          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+          WHERE "tenantId" = ${tenantId} AND "createdAt" BETWEEN ${sinceUtc}::timestamp AND ${asOfUtc}::timestamp
             AND trace->'prompt'->>'id' = 'sales_reply.core'
         )
         SELECT version::integer AS "promptVersion", count(*)::integer AS turns,
@@ -149,7 +159,7 @@ export class SalesEngineOpsService {
             CASE WHEN jsonb_typeof(trace->'channelDelivery'->'latencyMs') = 'number'
               THEN (trace->'channelDelivery'->>'latencyMs')::numeric END AS latency
           FROM "SalesEngineTurn"
-          WHERE "tenantId" = ${tenantId} AND "createdAt" >= ${since} AND "createdAt" <= ${asOf}
+          WHERE "tenantId" = ${tenantId} AND "createdAt" BETWEEN ${sinceUtc}::timestamp AND ${asOfUtc}::timestamp
             AND trace->'prompt'->>'id' = 'sales_reply.core'
         )
         SELECT version::integer AS "promptVersion", channel,
@@ -170,6 +180,36 @@ export class SalesEngineOpsService {
         ) measured
         GROUP BY version, channel ORDER BY version, channel
       `,
+      this.prisma.$queryRaw<PromptWhatsAppReceipts[]>`
+        WITH accepted_turns AS (
+          SELECT id, "conversationId",
+            CASE WHEN jsonb_typeof(trace->'prompt'->'version') = 'number'
+              THEN (trace->'prompt'->>'version')::numeric END AS version
+          FROM "SalesEngineTurn"
+          WHERE "tenantId" = ${tenantId}
+            AND "createdAt" BETWEEN ${sinceUtc}::timestamp AND ${asOfUtc}::timestamp
+            AND status = 'SENT' AND trace->'prompt'->>'id' = 'sales_reply.core'
+            AND trace->'channelDelivery'->>'channel' = 'WHATSAPP'
+            AND trace->'channelDelivery'->>'outcome' = 'ACCEPTED'
+        )
+        SELECT t.version::integer AS "promptVersion", count(*)::integer AS accepted,
+          count(*) FILTER (WHERE r.rank = 2)::integer AS delivered,
+          count(*) FILTER (WHERE r.rank = 3)::integer AS read,
+          count(*) FILTER (WHERE r.rank = 1)::integer AS failed,
+          count(*) FILTER (WHERE r.rank IS NULL)::integer AS "withoutReceipt"
+        FROM accepted_turns t
+        JOIN "Conversation" c ON c.id = t."conversationId" AND c."tenantId" = ${tenantId}
+        JOIN "Channel" ch ON ch.id = c."channelId" AND ch."tenantId" = ${tenantId}
+        LEFT JOIN LATERAL (
+          SELECT m."externalId" FROM "Message" m
+          WHERE m."conversationId" = c.id AND m.direction = 'OUTBOUND' AND m."authorType" = 'SALES_AGENT'
+            AND m.metadata->>'engineTurnId' = t.id
+          ORDER BY m."createdAt", m.id LIMIT 1
+        ) m ON true
+        LEFT JOIN "WhatsAppDeliveryReceipt" r ON r."channelId" = ch.id AND r."externalId" = m."externalId"
+        WHERE ch.type = 'WHATSAPP' AND t.version BETWEEN 1 AND 2147483647 AND t.version = trunc(t.version)
+        GROUP BY t.version ORDER BY t.version
+      `,
     ]);
     return {
       since, outcomes, failedIndexJobs, pendingMessages, asOf,
@@ -184,6 +224,7 @@ export class SalesEngineOpsService {
       channelDelivery,
       promptRuntime,
       promptDelivery,
+      promptWhatsAppReceipts,
     };
   }
 }

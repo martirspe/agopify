@@ -652,6 +652,7 @@ describe('AI Sales Engine integration (e2e)', () => {
       const priorWeek = new Date(Date.now() - 8 * 86_400_000);
       await prisma.salesEngineTurn.createMany({
         data: [15, 40, 90, '1000', -1, 2000].map((latencyMs, index) => ({
+          id: `ops-turn-${run}-${index}`,
           tenantId: tenant.id, conversationId: quiet.id, inboundIds: [], status: 'SENT',
           trace: {
             latencyMs,
@@ -663,6 +664,23 @@ describe('AI Sales Engine integration (e2e)', () => {
             },
           },
           createdAt: index === 5 ? priorWeek : latestQuiet,
+        })),
+      });
+      await prisma.message.createMany({
+        data: [0, 1, 2, 3, 5].map((index) => ({
+          conversationId: quiet.id,
+          direction: 'OUTBOUND',
+          authorType: 'SALES_AGENT',
+          body: 'fixture',
+          externalId: `ops-external-${run}-${index}`,
+          metadata: { engineTurnId: `ops-turn-${run}-${index}` },
+        })),
+      });
+      await prisma.whatsAppDeliveryReceipt.createMany({
+        data: [0, 2, 3, 5].map((index) => ({
+          channelId: channel.id,
+          externalId: `ops-external-${run}-${index}`,
+          rank: 3,
         })),
       });
       const ops = app.get(SalesEngineOpsService);
@@ -686,6 +704,19 @@ describe('AI Sales Engine integration (e2e)', () => {
         { promptVersion: 2, channel: 'INSTAGRAM', accepted: 0, unconfirmed: 0, unavailable: 1, samples: 0, p50Ms: null, p95Ms: null, p99Ms: null },
         { promptVersion: 2, channel: 'WHATSAPP', accepted: 0, unconfirmed: 1, unavailable: 0, samples: 1, p50Ms: 90, p95Ms: 90, p99Ms: 90 },
       ]);
+      expect(result.promptWhatsAppReceipts).toEqual([
+        { promptVersion: 1, accepted: 2, delivered: 0, read: 1, failed: 0, withoutReceipt: 1 },
+      ]);
+      await prisma.whatsAppDeliveryReceipt.updateMany({
+        where: { channelId: channel.id, externalId: `ops-external-${run}-0` },
+        data: { rank: 2 },
+      });
+      await prisma.whatsAppDeliveryReceipt.create({
+        data: { channelId: channel.id, externalId: `ops-external-${run}-1`, rank: 1 },
+      });
+      expect((await ops.metrics(tenant.id)).promptWhatsAppReceipts).toEqual([
+        { promptVersion: 1, accepted: 2, delivered: 1, read: 0, failed: 1, withoutReceipt: 0 },
+      ]);
 
       config.set('SALES_DEBOUNCE_MS', 0);
       expect((await ops.metrics(tenant.id)).eligibleBacklog).toMatchObject({ conversations: 2, messages: 4 });
@@ -699,6 +730,7 @@ describe('AI Sales Engine integration (e2e)', () => {
       expect((await ops.metrics(tenant.id)).channelDelivery).toEqual([]);
       expect((await ops.metrics(tenant.id)).promptRuntime).toEqual([]);
       expect((await ops.metrics(tenant.id)).promptDelivery).toEqual([]);
+      expect((await ops.metrics(tenant.id)).promptWhatsAppReceipts).toEqual([]);
     } finally {
       config.set('SALES_DEBOUNCE_MS', debounce);
       await prisma.tenant.delete({ where: { id: tenant.id } });
