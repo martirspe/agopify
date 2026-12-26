@@ -736,3 +736,52 @@ La suite comercial en Docker aprobó 41 E2E, con tres benchmarks optativos omiti
 El 25 de diciembre de 2026 se desplegó `1f47288` con respaldo previo y la API quedó saludable. La ruta pública de salud devolvió 200 y la de métricas devolvió 401 sin credenciales. El procedimiento oficial terminó con código 1 en el bootstrap del host porque sudo requiere una terminal. Los controles internos y las comprobaciones HTTPS posteriores aprobaron.
 
 A las 17:14:26 UTC, la consulta al servicio desplegado devolvió un envío aceptado y leído de WhatsApp por versión en Puro Perú, sin fallos ni recibos ausentes entre esos turnos. El runtime fue de 2 607 ms para Core 1 y 1 656 ms para Core 2. El envío a Meta fue de 586 ms y 862 ms, respectivamente. Los dos turnos pertenecen al piloto previo. La cohorte de Core 2 seguía activa y todavía no registraba un turno nuevo de WhatsApp desde la ampliación.
+
+El 26 de diciembre de 2026 a las 17:46:20 UTC se repitió la consulta en el despliegue `bd40f95`. La cohorte de Puro Perú seguía activa, con cero turnos nuevos de WhatsApp desde la ampliación y cero mensajes elegibles en cola. Las métricas seguían mostrando un envío aceptado y leído por versión, ambos del piloto. La comparación operativa posterior a la ampliación queda pendiente de tráfico nuevo.
+
+### Consulta de prueba de WhatsApp del 26 de diciembre de 2026
+
+A las 17:47:53 UTC se registró un turno de prueba en Puro Perú con la cohorte activa. El turno siguió la ruta determinista y su traza carece de versión de prompt. El runtime tomó 103 ms, Meta aceptó el envío en 1 045 ms y se registró un recibo de lectura. El turno acredita el envío por WhatsApp tras la ampliación. La comparación entre versiones requiere una consulta que use el prompt comercial.
+
+La consulta de precio del Café Amazonas enviada el 26 de diciembre a las 17:50:55 UTC en el hilo autorizado produjo el primer turno de WhatsApp con Core 2 observado tras la ampliación. La traza registró el prompt comercial versión 2, el modelo configurado gpt-4.1-mini y estado SENT. El corte de verificación fue a las 17:51:42 UTC.
+
+| Métrica | Core 1 (piloto) | Core 2 (cohorte ampliada) |
+|---|---:|---:|
+| Latencia del runtime | 2 607 ms | 2 537 ms |
+| Latencia de envío a Meta | 586 ms | 629 ms |
+| Resultado del envío | ACCEPTED | ACCEPTED |
+| Último recibo de WhatsApp | Leído | Leído |
+
+Core 2 registró 70 ms menos de runtime y 43 ms más de latencia de envío. Es una comparación descriptiva de un turno por versión para la misma consulta.
+
+### Ampliación de la muestra real de WhatsApp en Puro Perú
+
+Al corte del 26 de diciembre de 2026 a las 17:55:19 UTC, la cohorte activa acumulaba cuatro turnos de WhatsApp con prompt Core 2, tres de ellos nuevos desde la consulta de precio anterior. Los cuatro proceden del mismo hilo. Se excluyó el turno determinista sin versión. La línea base de Core 1 conserva un turno del piloto.
+
+| Métrica | Core 1 (1 turno) | Core 2 (4 turnos) |
+|---|---:|---:|
+| Mediana del runtime | 2 607 ms | 1 995,5 ms |
+| Rango del runtime | 2 607 ms | 1 855–2 537 ms |
+| Mediana del envío a Meta | 586 ms | 578,5 ms |
+| Rango del envío a Meta | 586 ms | 507–629 ms |
+| Aceptados por Meta | 1/1 | 4/4 |
+| Último recibo en estado leído | 1/1 | 4/4 |
+| Fallidos o sin recibo al corte | 0 | 0 |
+
+El último recibo del lote pasó de ausente a leído entre las dos consultas de verificación. La comparación es descriptiva por el tamaño desigual de las muestras y el uso de un solo hilo.
+
+### Decisión sobre la versión predeterminada de Ago
+
+Corte de producción del 26 de diciembre de 2026 a las 17:59:49 UTC. Desde la ampliación en Puro Perú se observaron ocho turnos de WhatsApp en el mismo hilo. Los cuatro turnos nuevos quedaron sin identidad de prompt y se excluyen de la comparación por versión. Los ocho envíos fueron aceptados y leídos. La muestra versionada conserva cuatro turnos de Core 2 con medianas de 1 995,5 ms de runtime y 578,5 ms de envío, frente a 2 607 ms y 586 ms en el turno de Core 1.
+
+La evaluación offline aprobó 44 casos y validó la evidencia de producción de Core 2. Se mantiene Core 2 activo en Puro Perú y Core 1 como versión general y de reversión. La evidencia de WhatsApp cubre un solo hilo y un único turno de referencia de Core 1. Además, el selector de cohorte exige que la reversión aprobada coincida con la versión activa general y vincula el candidato al modelo evaluado. La promoción general requiere conservar ese control de modelo y la reversión a Core 1. Cambiar solo la versión activa del manifiesto no satisface ese contrato.
+
+### Incidencia de consultas de catálogo con checkout pendiente
+
+Se correlacionaron las consultas de stock y precio enviadas por el destinatario de prueba a las 17:59:42 y 17:59:53 UTC del 26 de diciembre. Ambas llegaron en etapa CHECKOUT y quedaron clasificadas como compra. Ago volvió a pedir el distrito mediante la ruta determinista, sin seleccionar un prompt versionado. Meta aceptó ambos envíos y registró lectura. La incidencia es de enrutamiento comercial y no suma evidencia de calidad para Core 2. Queda pendiente reproducir y corregir la prioridad de las consultas explícitas de catálogo durante un checkout, preservando el pedido en curso.
+
+### Corrección de consultas de catálogo durante checkout
+
+Las consultas independientes de precio y stock con una selección pendiente se contestan desde el catálogo vigente antes de reanudar la compra. El turno informativo conserva la selección, las líneas, las cantidades y el paso pendiente. También puede responder sobre otro producto sin sustituir la selección. La siguiente confirmación vuelve al checkout y pasa por las validaciones habituales. La respuesta informativa es determinista y no se contabiliza como muestra de un prompt versionado.
+
+La regresión reproduce una consulta de precio durante la espera del distrito, seguida por la consulta de stock de otro producto. Comprueba que el checkout conserva sus datos, que las dos consultas no crean pedidos y que enviar el distrito después inicia una sola creación de pedido para el producto y las tres unidades originales. Pasaron la compilación TypeScript de la API con salida temporal y las suites focalizadas del runtime, el motor de ventas y el clasificador de intenciones. El flujo se probó localmente con catálogo y creación de pedido simulados. Queda pendiente verificar la corrección en WhatsApp después de desplegarla.

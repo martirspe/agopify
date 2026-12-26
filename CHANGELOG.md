@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago responde consultas de precio y stock durante el checkout y conserva la selección pendiente.
+
 - Ago describe los cafés con su origen y sus notas de sabor en una frase breve.
 
 - Marketing permite configurar ventanas de envío y horarios silenciosos diarios en campañas simuladas. La vista previa y la ejecución respetan la zona horaria de la campaña y priorizan el horario silencioso.

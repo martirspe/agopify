@@ -91,7 +91,7 @@ const RULES: Array<{ id: BuyerIntentId; pattern: RegExp; priority: number }> = [
   },
   {
     id: 'stock_inquiry',
-    pattern: /\b(stock|disponib|hay\s+(?:en\s+)?(?:stock|tienda)|agotad|quedan)\b/,
+    pattern: /\b(stock|disponib(?:le|les|ilidad)?|hay\s+(?:en\s+)?(?:stock|tienda)|agotad[oa]s?|quedan)\b/,
     priority: 64,
   },
   {

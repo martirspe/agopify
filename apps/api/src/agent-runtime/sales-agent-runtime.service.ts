@@ -236,10 +236,29 @@ export class SalesAgentRuntimeService {
   async generateReply(params: ReplyParams): Promise<AgentReplyResult> {
     const started = Date.now();
     const before = params.salesState?.stage;
-    const salesState = params.salesState ? observeBuyer(params.salesState, params.inboundText, params.messageId ?? 'playground') : undefined;
+    const current = params.salesState;
+    const intents = current?.pendingLines.length && !current.orderId
+      ? extractBuyerIntents(params.inboundText).intents
+      : [];
+    const asksPrice = intents.includes('price_inquiry');
+    const asksStock = intents.includes('stock_inquiry');
+    const checkoutInquiry = (asksPrice || asksStock) &&
+      intents.every((intent) => ['price_inquiry', 'stock_inquiry', 'product_search', 'greeting'].includes(intent)) &&
+      !asksAboutDiscount(params.inboundText) &&
+      !this.tools.wantsPurchase(params.inboundText) &&
+      !wantsPhoto(params.inboundText) &&
+      !wantsCancelOrder(params.inboundText);
+    const salesState = current
+      ? checkoutInquiry
+        ? structuredClone(current)
+        : observeBuyer(current, params.inboundText, params.messageId ?? 'playground')
+      : undefined;
     const firstTurn = !salesState?.turns && !params.history?.some((turn) => turn.role === 'agent');
     const agentPromise = this.resolveAgent(params.tenantId, params.agentId, params.channelId).then(toPersonality);
-    const result = await this.composeReply({ ...params, salesState }, agentPromise, firstTurn);
+    const result = await this.composeReply(
+      { ...params, salesState }, agentPromise, firstTurn,
+      checkoutInquiry ? { asksPrice, asksStock } : undefined,
+    );
     if (salesState) {
       salesState.consecutiveFallbacks = result.trace?.validation === 'fallback' ? salesState.consecutiveFallbacks + 1 : 0;
       if (salesState.consecutiveFallbacks >= Number(this.config.get('SALES_HANDOFF_FAILURE_THRESHOLD', 3))) {
@@ -304,6 +323,7 @@ export class SalesAgentRuntimeService {
     params: ReplyParams,
     agentPromise: Promise<AgentPersonality>,
     firstTurn: boolean,
+    checkoutInquiry?: { asksPrice: boolean; asksStock: boolean },
   ): Promise<AgentReplyResult> {
     const mode = params.mode ?? 'production';
     const history = (params.history ?? []).slice(-Number(params.salesState ? this.config.get('SALES_RECENT_MESSAGES_LIMIT', HISTORY_LIMIT) : HISTORY_LIMIT));
@@ -574,7 +594,7 @@ export class SalesAgentRuntimeService {
 
     // New catalog need / category browse / cancel must not resume district checkout.
     const releasingCheckout =
-      openProductNeed || catalogBrowse || cancelAsked || state?.intent === 'cancel';
+      !checkoutInquiry && (openProductNeed || catalogBrowse || cancelAsked || state?.intent === 'cancel');
     if (releasingCheckout && state) {
       state.pendingLines = [];
     }
@@ -624,6 +644,38 @@ export class SalesAgentRuntimeService {
       searchText,
       params.channelId,
     );
+
+    if (checkoutInquiry && state) {
+      const text = normalizeText(params.inboundText).replace(/[^\p{L}\p{N}\s]/gu, '').trim();
+      const generic = /^(?:(?:cual es el )?precio|cuanto (?:cuesta|vale|sale)|(?:hay|tienen|tienes) stock|hay disponibilidad)(?: por favor)?$/.test(text);
+      const line = pendingLines.length === 1 ? pendingLines[0] : undefined;
+      const product = resolveSalesReference(params.inboundText, { ...state, intent: 'product_question' }, products)
+        ?? (generic && line ? products.find((item) => item.id === line.productId) : undefined);
+      const selectedLine = pendingLines.filter((item) => item.productId === product?.id);
+      const variantId = selectedLine.length === 1 ? selectedLine[0].variantId : undefined;
+      const variant = product?.variants.find((item) => item.id === variantId);
+      const name = [product?.name, variant?.label].filter(Boolean).map(catalogPhrase).join(', ');
+      const stock = (variant ?? product)?.isAvailable ? variant?.stockLabel ?? product?.stockLabel : 'Sin disponibilidad';
+      const replyText = !product
+        ? '¿De qué producto quieres consultar el precio o la disponibilidad?'
+        : variantId && !variant
+          ? `La variante seleccionada de ${name} ya no figura en el catálogo.`
+          : [
+              checkoutInquiry.asksPrice
+                ? `${name} cuesta ${!variant && product.variants.length ? 'desde ' : ''}${variant?.priceLabel ?? product.priceLabel}.`
+                : '',
+              checkoutInquiry.asksStock ? `${checkoutInquiry.asksPrice ? '' : `${name}: `}${stock}.` : '',
+            ].filter(Boolean).join(' ');
+      return {
+        replyText,
+        escalate: false,
+        usedCatalog: Boolean(product),
+        pauseOnHandoff: agent.pauseOnHandoff,
+        tools: product ? [this.tools.getAvailability(product)] : [],
+        images: [],
+        usedAi: false,
+      };
+    }
 
     const openAiKey =
       params.allowAi === false

@@ -379,6 +379,37 @@ describe('sales agent buyer replies', () => {
     expect(tools.createOrderWithOptionalLink).toHaveBeenCalledTimes(1);
   });
 
+  it('answers price and stock during checkout and resumes the same purchase on district confirmation', async () => {
+    const coffee = { ...product, name: 'Café Amazonas', basePriceCents: 3000, priceLabel: 'S/ 30.00' };
+    const other = { ...product, id: 'other', name: 'Café Miraflores', stockLabel: '12 en stock' };
+    jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([coffee, other]);
+    const state = initialSalesState();
+    state.stage = 'CHECKOUT';
+    state.intent = 'purchase';
+    state.selectedProduct = { productId: coffee.id };
+    state.pendingLines = [{ productId: coffee.id, variantId: null, quantity: 3, quotedUnitCents: 3000 }];
+    state.missingInformation = ['destination'];
+    const ask = (inboundText: string, salesState = state) =>
+      runtime.generateReply({ tenantId: 'tenant-1', inboundText, salesState });
+
+    const price = await ask('¿Cuál es el precio del Café Amazonas?');
+    expect(price.replyText).toContain('Café Amazonas cuesta S/ 30.00');
+    const stock = await ask('¿Hay stock de Café Miraflores?', price.salesState);
+    expect(stock.replyText).toContain('Café Miraflores: 12 en stock');
+    expect(stock.salesState).toMatchObject({
+      stage: 'CHECKOUT', pendingLines: state.pendingLines,
+      selectedProduct: state.selectedProduct, missingInformation: ['destination'],
+    });
+    expect(stock.salesState?.customerFacts.destination).toBeUndefined();
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+
+    await ask('SJL', stock.salesState);
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledTimes(1);
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledWith(expect.objectContaining({
+      lines: [expect.objectContaining({ product: coffee, quantity: 3 })],
+    }));
+  });
+
   it('attaches the configured QR and account after quoting a real order', async () => {
     const state = initialSalesState();
     state.stage = 'CHECKOUT';
