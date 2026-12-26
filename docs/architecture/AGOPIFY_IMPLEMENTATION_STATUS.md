@@ -65,6 +65,8 @@ Archivos del incremento: `apps/api/src/conversations/sales-gateway.service.ts`, 
 
 ## Reanudación
 
+**Continuidad y cierre de conversaciones de Ago.** La selección conserva la referencia de la lista mostrada. Las objeciones de precio admiten una alternativa relacionada y más económica. El rechazo libera el borrador y las solicitudes de novedades se derivan al equipo. Pasaron la compilación, 163 pruebas unitarias, 63 escenarios de AI Core, 41 escenarios de ventas offline y 41 pruebas de integración en Docker. Las tres mediciones de rendimiento del inbox quedaron fuera de la ejecución. La siguiente unidad del plan sigue en la hoja de ruta.
+
 **Recuperación de audios.** Meta y OpenAI tienen un reintento acotado por etapa. Meta renueva la URL temporal y OpenAI reutiliza el archivo en memoria. Pasaron el build, las 12 pruebas focalizadas de WhatsApp y los 33 casos E2E de ventas en Docker.
 
 **Notas de voz de WhatsApp.** El inbox durable conserva la referencia de Meta hasta que el worker procesa el audio. El texto resultante queda en la bandeja y alimenta el turno comercial. Ante un fallo de transcripción, el worker solicita al comprador reenviar el audio o escribir la consulta si el agente está activo. Pasaron la compilación, 662 pruebas unitarias y los 33 casos E2E de ventas en Docker, incluidos los de voz, duplicados y pausa manual. La validación con cuentas reales de Meta y OpenAI queda pendiente.

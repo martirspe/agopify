@@ -24,6 +24,10 @@ class EnvironmentVariables {
   MARKETING_WHATSAPP_ENABLED?: string;
 
   @IsOptional()
+  @IsIn(['true', 'false'])
+  MARKETING_CAMPAIGN_SIMULATION_WORKER_ENABLED?: string;
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(3650)

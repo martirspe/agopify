@@ -9,6 +9,8 @@ const fields = [
   'footer',
   'buttons',
   'variableExamples',
+  'otpButtonText',
+  'otpExpirationMinutes',
 ] as const;
 const formats = ['NAMED', 'POSITIONAL'] as const;
 
@@ -41,6 +43,55 @@ export class TemplateValidationResult {
   issues!: TemplateValidationIssue[];
 }
 
+type AuthenticationContent = {
+  body: string;
+  header: string | null;
+  footer: string | null;
+  mediaHeader?: string | null;
+  buttons: unknown;
+  variableExamples: unknown;
+  variableBindings?: unknown;
+  otpButtonText?: string | null;
+  otpExpirationMinutes?: number | null;
+};
+
+export function authenticationIssues(
+  draft: AuthenticationContent,
+): TemplateValidationIssue[] {
+  const issues: TemplateValidationIssue[] = [];
+  const add = (field: TemplateValidationIssue['field'], code: string) =>
+    issues.push({ severity: 'ERROR', field, code });
+
+  const label = draft.otpButtonText;
+  if (!label?.trim() || label.length > 25 || /[{}\r\n\0]/u.test(label)) {
+    add('otpButtonText', 'OTP_BUTTON_TEXT_INVALID');
+  }
+  const expiration = draft.otpExpirationMinutes;
+  if (
+    expiration == null ||
+    !Number.isInteger(expiration) ||
+    expiration < 1 ||
+    expiration > 90
+  ) {
+    add('otpExpirationMinutes', 'OTP_EXPIRATION_INVALID');
+  }
+  if (draft.header || draft.mediaHeader)
+    add('header', 'OTP_COMPONENT_UNSUPPORTED');
+  if (draft.body.trim()) add('body', 'OTP_COMPONENT_UNSUPPORTED');
+  if (draft.footer) add('footer', 'OTP_COMPONENT_UNSUPPORTED');
+  if (!Array.isArray(draft.buttons) || draft.buttons.length)
+    add('buttons', 'OTP_COMPONENT_UNSUPPORTED');
+  if (
+    !Array.isArray(draft.variableExamples) ||
+    draft.variableExamples.length ||
+    (draft.variableBindings !== undefined &&
+      (!Array.isArray(draft.variableBindings) || draft.variableBindings.length))
+  ) {
+    add('variableExamples', 'OTP_COMPONENT_UNSUPPORTED');
+  }
+  return issues;
+}
+
 export function validateTemplateDraft(
   draft: Pick<
     MarketingTemplateDraft,
@@ -51,7 +102,16 @@ export function validateTemplateDraft(
     | 'footer'
     | 'buttons'
     | 'variableExamples'
-  >,
+  > &
+    Partial<
+      Pick<
+        MarketingTemplateDraft,
+        | 'mediaHeader'
+        | 'variableBindings'
+        | 'otpButtonText'
+        | 'otpExpirationMinutes'
+      >
+    >,
 ): TemplateValidationResult {
   const issues: TemplateValidationIssue[] = [];
   const add = (
@@ -62,7 +122,13 @@ export function validateTemplateDraft(
     issues.push({ severity, field, code });
   };
   if (draft.requestedCategory === 'AUTHENTICATION') {
-    add('ERROR', 'requestedCategory', 'AUTHENTICATION_FORMAT_UNSUPPORTED');
+    const issues = authenticationIssues(draft);
+    return {
+      revision: draft.revision,
+      valid: issues.length === 0,
+      parameterFormat: null,
+      issues,
+    };
   }
   if (!draft.body.trim()) add('ERROR', 'body', 'BODY_REQUIRED');
   if (/[{}]/u.test(draft.footer ?? '')) {

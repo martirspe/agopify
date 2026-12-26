@@ -1,0 +1,275 @@
+<ds-form-section title="Campañas" description="Guarda un borrador y revisa su configuración en una simulación.">
+  <div class="tw:grid tw:min-w-0 tw:gap-3">
+    @if (error()) { <ds-banner tone="critical">{{ error() }}</ds-banner> }
+    @if (feedback()) { <ds-banner tone="success">{{ feedback() }}</ds-banner> }
+    @if (campaigns(); as drafts) {
+      <fieldset [disabled]="busy()" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
+        <div class="tw:flex tw:flex-wrap tw:gap-2">
+          @for (campaign of drafts; track campaign.id) {
+            <ds-button variant="secondary" (click)="edit(campaign)">
+              {{ campaign.status === 'DRAFT' ? 'Editar' : 'Ver' }} {{ campaign.name }}
+              @if (campaign.simulationJob?.status === 'FAILED') { · Fallo técnico }
+              @if (campaign.status === 'PAUSED') { · Pausada }
+              @if (campaign.status === 'CANCELLED') { · Cancelada }
+            </ds-button>
+          } @empty { <p class="tw:m-0 tw:text-body">No hay borradores en esta página.</p> }
+          <ds-button variant="secondary" (click)="load(page)">Recargar lista</ds-button>
+          @if (page > 1) { <ds-button variant="secondary" (click)="load(page - 1)">Anterior</ds-button> }
+          @if (drafts.length === 25) { <ds-button variant="secondary" (click)="load(page + 1)">Siguiente</ds-button> }
+        </div>
+        @if (editing?.status === 'PAUSED') {
+          <ds-banner>Programación pausada. Reanúdala para editar el borrador.</ds-banner>
+        } @else if (editing?.status === 'CANCELLED') {
+          <ds-banner>Programación cancelada. Puedes consultar el historial.</ds-banner>
+        }
+        <fieldset [disabled]="!!editing && editing.status !== 'DRAFT'" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
+        <label class="tw:grid tw:gap-1 tw:text-body">Nombre
+          <input class="tw:console-field tw:w-full" [(ngModel)]="draft.name" (ngModelChange)="changed()" maxlength="120" />
+        </label>
+        <label class="tw:grid tw:gap-1 tw:text-body">Descripción
+          <textarea class="tw:console-field tw:w-full" [(ngModel)]="draft.description" (ngModelChange)="changed()" maxlength="1000"></textarea>
+        </label>
+        <label class="tw:grid tw:gap-1 tw:text-body">Objetivo
+          <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="draft.objective" (ngModelChange)="changed()">
+            <option [ngValue]="null">Selecciona un objetivo</option>
+            @for (objective of objectives; track objective.id) { <option [ngValue]="objective.id">{{ objective.label }}</option> }
+          </select></ds-select>
+        </label>
+        <label class="tw:grid tw:gap-1 tw:text-body">Cuenta emisora de WhatsApp
+          <ds-select><select class="tw:console-field tw:w-full" [ngModel]="draft.senderId" (ngModelChange)="selectSender($event)">
+            <option [ngValue]="null">Selecciona una cuenta</option>
+            @for (sender of senders(); track sender.id) {
+              <option [ngValue]="sender.id">{{ sender.displayName || 'Emisor ' + ($index + 1) }}</option>
+            }
+          </select></ds-select>
+        </label>
+        <label class="tw:grid tw:gap-1 tw:text-body">Audiencia
+          <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="draft.audienceId" (ngModelChange)="changed()">
+            <option [ngValue]="null">Selecciona una audiencia</option>
+            @for (audience of audiences(); track audience.id) { <option [ngValue]="audience.id">{{ audience.name }}</option> }
+          </select></ds-select>
+        </label>
+        <label class="tw:grid tw:gap-1 tw:text-body">Plantilla del catálogo
+          <ds-select><select class="tw:console-field tw:w-full" [ngModel]="draft.templateId" (ngModelChange)="selectTemplate($event)" [disabled]="!draft.senderId">
+            <option [ngValue]="null">Selecciona una plantilla</option>
+            @for (template of templates(); track template.id) { <option [ngValue]="template.id">{{ template.name }} · {{ template.language }}</option> }
+          </select></ds-select>
+        </label>
+        @if (contentError()) {
+          <ds-banner tone="critical">{{ contentError() }}</ds-banner>
+          <div><ds-button variant="secondary" (click)="loadContent()">Reintentar requisitos</ds-button></div>
+        }
+        @if (requirements(); as content) {
+          @if (!content.supported) {
+            <ds-banner tone="critical">La plantilla tiene contenido que este constructor aún no admite.</ds-banner>
+          }
+          @for (variable of content.variables; track variable.key) {
+            <label class="tw:grid tw:gap-1 tw:text-body">{{ variable.label }}
+              <input class="tw:console-field tw:w-full" [ngModel]="variableValue(variable.key)"
+                (ngModelChange)="setVariable(variable.key, $event)"
+                [maxlength]="variable.kind === 'URL_SUFFIX' ? 128 : 1024" />
+            </label>
+          }
+          @if (content.mediaFormat; as format) {
+            <label class="tw:grid tw:gap-1 tw:text-body">URL HTTPS del encabezado · {{ mediaLabels[format] }}
+              <input type="url" class="tw:console-field tw:w-full" [ngModel]="draft.headerMediaUrl"
+                (ngModelChange)="setMediaUrl($event)" maxlength="2000" />
+            </label>
+          }
+        }
+        @if (catalogError()) {
+          <ds-banner tone="critical">{{ catalogError() }}</ds-banner>
+          <div><ds-button variant="secondary" (click)="loadTemplates()">Reintentar catálogo</ds-button></div>
+        } @else if (draft.senderId && !templates().length && !busy()) {
+          <p class="tw:m-0 tw:text-body">El catálogo local de este emisor está vacío.</p>
+        }
+        <label class="tw:flex tw:items-center tw:gap-2 tw:text-body">
+          <input type="checkbox" [(ngModel)]="scheduleEnabled" (ngModelChange)="changed()" />
+          Programar fecha y hora
+        </label>
+        @if (scheduleEnabled) {
+          <label class="tw:grid tw:gap-1 tw:text-body">Fecha y hora local
+            <input type="datetime-local" step="60" class="tw:console-field tw:w-full"
+              [(ngModel)]="scheduleLocalDateTime" (ngModelChange)="changed()" />
+          </label>
+          <label class="tw:grid tw:gap-1 tw:text-body">Zona horaria IANA
+            <input type="text" class="tw:console-field tw:w-full" placeholder="America/Lima"
+              [(ngModel)]="scheduleTimeZone" (ngModelChange)="changed()" maxlength="128" />
+          </label>
+          @for (range of hours; track range.label) {
+            <fieldset class="tw:grid tw:grid-cols-2 tw:gap-2 tw:text-body">
+              <legend>{{ range.label }} (opcional)</legend>
+              <label class="tw:grid tw:gap-1">Desde
+                <input type="time" class="tw:console-field tw:w-full"
+                  [(ngModel)]="range.start" (ngModelChange)="changed()" />
+              </label>
+              <label class="tw:grid tw:gap-1">Hasta
+                <input type="time" class="tw:console-field tw:w-full"
+                  [(ngModel)]="range.end" (ngModelChange)="changed()" />
+              </label>
+            </fieldset>
+          }
+          <p class="tw:m-0 tw:text-caption tw:text-muted">Las franjas se repiten a diario en la zona de la campaña y pueden cruzar medianoche. El horario silencioso tiene prioridad.</p>
+          @if (invalidHours()) {
+            <p role="alert" class="tw:m-0 tw:text-body">Completa ambas horas de cada franja con valores distintos o deja las dos vacías.</p>
+          }
+          <label class="tw:grid tw:gap-1 tw:text-body">Repetición
+            <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="recurrence" (ngModelChange)="changed()">
+              <option [ngValue]="null">Una sola vez</option>
+              <option value="DAILY">Cada día</option>
+              <option value="WEEKLY">Cada semana</option>
+              <option value="MONTHLY">Cada mes</option>
+            </select></ds-select>
+          </label>
+          @if (recurrence) {
+            <label class="tw:grid tw:gap-1 tw:text-body">Fechas restantes, incluida la próxima
+              <input type="number" class="tw:console-field tw:w-full" [min]="editing?.remainingOccurrences === 1 ? 1 : 2" max="365" step="1"
+                [(ngModel)]="remainingOccurrences" (ngModelChange)="changed()" [attr.aria-invalid]="invalidRecurrence() ? 'true' : null" />
+            </label>
+            @if (invalidRecurrence()) {
+              <p role="alert" class="tw:m-0 tw:text-body">Ingresa entre {{ editing?.remainingOccurrences === 1 ? 1 : 2 }} y 365 fechas.</p>
+            }
+            <p class="tw:m-0 tw:text-caption tw:text-muted">La serie conserva la hora local. Se omiten fechas inexistentes, horas ambiguas y fechas con más de una hora de retraso.</p>
+          }
+        }
+        <label class="tw:grid tw:gap-1 tw:text-body">Máximo de simulaciones por destinatario en 24 horas
+          <input type="number" min="1" max="100" step="1" class="tw:console-field tw:w-full"
+            placeholder="Sin límite" [(ngModel)]="draft.frequencyLimit" (ngModelChange)="changed()"
+            [attr.aria-invalid]="invalidFrequency() ? 'true' : null" />
+        </label>
+        <p class="tw:m-0 tw:text-caption tw:text-muted">Cuenta las simulaciones de Marketing del comercio en las últimas 24 horas. Deja el campo vacío para omitir el límite.</p>
+        @if (invalidFrequency()) {
+          <p role="alert" class="tw:m-0 tw:text-body">Ingresa un número entero del 1 al 100.</p>
+        }
+        <label class="tw:grid tw:gap-1 tw:text-body">Presupuesto máximo (PEN, opcional)
+          <input type="text" inputmode="decimal" class="tw:console-field tw:w-full" maxlength="11"
+            [(ngModel)]="budget" (ngModelChange)="changed()"
+            [attr.aria-invalid]="budgetCents() === undefined ? 'true' : null"
+            [attr.aria-describedby]="budgetCents() === undefined ? 'campaign-budget-error' : null" />
+        </label>
+        @if (budgetCents() === undefined) {
+          <p id="campaign-budget-error" class="tw:m-0 tw:text-body">Ingresa un importe desde 0 hasta 21 474 836,47, con un máximo de dos decimales.</p>
+        }
+        </fieldset>
+        <div class="tw:flex tw:flex-wrap tw:gap-2">
+          @if (!editing || editing.status === 'DRAFT') {
+          <ds-button [disabled]="busy() || invalidHours() || invalidRecurrence() || invalidFrequency() || budgetCents() === undefined || !draft.name.trim() || (scheduleEnabled && (!scheduleLocalDateTime || !scheduleTimeZone.trim()))" (click)="save()">Guardar borrador</ds-button>
+          <ds-button variant="secondary" [disabled]="busy() || dirty || !editing" (click)="simulate()">Validar borrador</ds-button>
+          @if (editing?.simulationJob?.status === 'FAILED') {
+            <ds-button variant="secondary" [disabled]="busy() || dirty" (click)="controlSimulation('retry')">Reintentar simulación</ds-button>
+          } @else if (editing?.scheduledAt) {
+            <ds-button variant="secondary" [disabled]="busy() || dirty" (click)="executeSimulation()">Ejecutar simulación programada</ds-button>
+          }
+          }
+          @if (editing?.scheduledAt && editing?.status !== 'CANCELLED' && executions()[0]?.revision !== editing?.revision) {
+            @if (editing?.status === 'PAUSED') {
+              <ds-button variant="secondary" [disabled]="busy() || dirty" (click)="controlSimulation('resume')">Reanudar programación</ds-button>
+            } @else {
+              <ds-button variant="secondary" [disabled]="busy() || dirty" (click)="controlSimulation('pause')">Pausar programación</ds-button>
+            }
+            <ds-button variant="secondary" [disabled]="busy() || dirty" (click)="confirmCancel = true">Cancelar programación</ds-button>
+          }
+          @if (editing) { <ds-button variant="secondary" (click)="reset()">Nuevo borrador</ds-button> }
+        </div>
+        @if (confirmCancel) {
+          <ds-banner tone="critical">La cancelación es definitiva para esta campaña.</ds-banner>
+          <div class="tw:flex tw:flex-wrap tw:gap-2">
+            <ds-button [disabled]="busy()" (click)="controlSimulation('cancel')">Confirmar cancelación</ds-button>
+            <ds-button variant="secondary" (click)="confirmCancel = false">Volver</ds-button>
+          </div>
+        }
+      </fieldset>
+    } @else {
+      <div><ds-button variant="secondary" [disabled]="busy()" (click)="load()">Cargar campañas</ds-button></div>
+    }
+    @if (busy()) { <p role="status" class="tw:m-0 tw:text-body">Procesando campaña…</p> }
+    @if (editing; as campaign) {
+      <div class="tw:grid tw:gap-2">
+        @if (campaign.simulationJob?.status === 'FAILED') {
+          <ds-banner tone="critical">La simulación se detuvo por un fallo técnico. Puedes volver a ponerla en cola.</ds-banner>
+        } @else if (campaign.simulationJob?.status === 'PENDING') {
+          <p class="tw:m-0 tw:text-body">Simulación pendiente · Revisión {{ campaign.revision }}</p>
+        }
+        <div><ds-button variant="secondary" [disabled]="busy()" (click)="loadExecutions(campaign.id, true)">Recargar ejecuciones</ds-button></div>
+        @for (execution of executions(); track execution.revision) {
+          <div class="tw:grid tw:min-w-0 tw:gap-1">
+            <p class="tw:m-0 tw:text-body">
+              Simulación {{ execution.status === 'COMPLETED' ? 'completada' : 'bloqueada' }}
+              · Revisión {{ execution.revision }} · {{ execution.executedAt | date:'yyyy-MM-dd HH:mm':'UTC' }} UTC
+            </p>
+            <p class="tw:m-0 tw:text-body">{{ execution.result.simulatedRecipients }} destinatarios simulados · Envíos desactivados</p>
+            @if (execution.result.nextSchedule; as next) {
+              <p class="tw:m-0 tw:text-body">Siguiente fecha {{ next.localDateTime.replace('T', ' ') }} · {{ next.timeZone }}</p>
+            }
+            @if (execution.result.audience?.excludedByFrequency) {
+              <p class="tw:m-0 tw:text-body">Excluidos por frecuencia {{ execution.result.audience?.excludedByFrequency }}</p>
+            }
+            @if (execution.result.issues.length) {
+              <ul class="tw:m-0 tw:grid tw:gap-1 tw:text-body">
+                @for (issue of execution.result.issues; track issue.code) { <li>{{ issue.message }}</li> }
+              </ul>
+            }
+          </div>
+        }
+      </div>
+    }
+    @if (simulation(); as result) {
+      <ds-banner [tone]="result.valid ? 'success' : 'critical'">
+        {{ result.valid ? 'Validación simulada aprobada.' : 'La validación simulada encontró problemas.' }} Los envíos están desactivados.
+      </ds-banner>
+      @if (result.schedule; as schedule) {
+        <p class="tw:m-0 tw:text-body">
+          Programación {{ schedule.localDateTime.replace('T', ' ') }} · {{ schedule.timeZone }}
+          · {{ schedule.scheduledAt | date:'yyyy-MM-dd HH:mm':'UTC' }} UTC
+          @if (schedule.recurrence) { · {{ schedule.remainingOccurrences }} fechas restantes }
+          @if (schedule.window; as window) { · Ventana de envío {{ window.start }}–{{ window.end }} }
+          @if (schedule.quietHours; as quiet) { · Horario silencioso {{ quiet.start }}–{{ quiet.end }} }
+        </p>
+      }
+      @if (result.audience; as audience) {
+        <p class="tw:m-0 tw:text-body">{{ audience.selected }} seleccionados · {{ audience.eligible }} elegibles · {{ audience.excluded }} excluidos</p>
+        @if (audience.frequencyLimit) {
+          <p class="tw:m-0 tw:text-body">Límite de {{ audience.frequencyLimit }} por destinatario en 24 horas · Excluidos por frecuencia {{ audience.excludedByFrequency }}</p>
+        }
+      }
+      @if (result.cost; as cost) {
+        <div class="tw:grid tw:gap-1 tw:text-body">
+          <p class="tw:m-0">Estimación con tarifa sintética</p>
+          @if (cost.estimate; as estimate) {
+            <p class="tw:m-0">
+              {{ estimate.recipients }} destinatarios × {{ estimate.unitCents / 100 | currency:cost.currency }}
+              = {{ estimate.totalCents / 100 | currency:cost.currency }}
+            </p>
+          } @else {
+            <p class="tw:m-0">Estimación no disponible para esta selección.</p>
+          }
+          @if (cost.budgetCents !== null) {
+            <p class="tw:m-0">Presupuesto máximo {{ cost.budgetCents / 100 | currency:cost.currency }}</p>
+          }
+          @if (cost.remainingCents !== null) {
+            <p class="tw:m-0">
+              @if (cost.remainingCents < 0) {
+                Exceso {{ -cost.remainingCents / 100 | currency:cost.currency }}
+              } @else {
+                Margen {{ cost.remainingCents / 100 | currency:cost.currency }}
+              }
+            </p>
+          }
+        </div>
+      }
+      @if (result.preview; as preview) {
+        <div class="tw:grid tw:gap-1 tw:text-body">
+          @if (preview.header) { <p class="tw:m-0">{{ preview.header }}</p> }
+          @if (preview.mediaFormat; as format) { <p class="tw:m-0">Encabezado · {{ mediaLabels[format] }}</p> }
+          <p class="tw:m-0 tw:whitespace-pre-wrap">{{ preview.body }}</p>
+        </div>
+      }
+      @if (result.issues.length || result.warnings.length) {
+        <ul class="tw:m-0 tw:grid tw:gap-1 tw:text-body">
+          @for (issue of result.issues; track issue.code) { <li>{{ issue.message }}</li> }
+          @for (warning of result.warnings; track warning.code) { <li>{{ warning.message }}</li> }
+        </ul>
+      }
+    }
+  </div>
+</ds-form-section>

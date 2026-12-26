@@ -95,7 +95,30 @@ export function isPurchaseAffirmativeText(text: string): boolean {
 }
 
 export function isDeclineText(text: string): boolean {
-  return isBareDecline(scrubBuyerReply(text));
+  const reply = scrubBuyerReply(text);
+  return isBareDecline(reply) ||
+    /^(?:(?:por ahora|de momento|por el momento) no|no (?:quiero(?: nada| comprar)?|me interesa)|nada mas|eso es todo)(?: gracias)?$/.test(reply) ||
+    /^(?:(?:no|por ahora no|no gracias|gracias) )?(?:solo|solamente) (?:preguntaba|queria saber|estaba preguntando)(?: gracias)?$/.test(reply);
+}
+
+/** A short refusal can answer an open-ended question, even without a checkout offer. */
+export function conversationClosing(text: string, history: ConversationTurn[]) {
+  const reply = scrubBuyerReply(text);
+  if (/^(?:ya (?:te )?(?:lo )?dije(?: eso| antes| que no)?|ya te respondi|no insistas|deja de insistir)$/.test(reply)) {
+    return 'correction';
+  }
+  if (isDeclineText(text) && (history.length || !/^(?:luego|despues|mas tarde)$/.test(reply))) {
+    return 'decline';
+  }
+  if (/^(?:si )?(?:me avisas|avisame|avisenme|me avisan)(?: por favor)?(?: (?:si|cuando) (?:hay|haya|tengan|tienes) (?:novedades|productos nuevos|nuevos productos))?$/.test(reply)) {
+    return 'updates';
+  }
+  if (isPurchaseAffirmativeText(text) && /\b(?:avise|avisemos|avisen|avisarte)\b.*\b(?:novedades|productos nuevos|nuevos productos)\b/.test(
+    scrubBuyerReply(history.findLast((turn) => turn.role === 'agent')?.text ?? ''),
+  )) {
+    return 'updates';
+  }
+  return null;
 }
 
 /** Option-pick cues that should resolve against recommended products, not a new search. */
@@ -282,7 +305,7 @@ export function understandBuyerTurn(
     pendingAsk,
     continuation,
     confirmsPurchase,
-    declinesOffer: rejectingPackOffer || continuation.kind === 'decline',
+    declinesOffer: rejectingPackOffer || continuation.kind === 'decline' || Boolean(pending && isDeclineText(text)),
     quantity,
     bareAffirmative,
     looksLikeOptionPick: continuation.kind === 'select' || looksLikeOptionPick(text),
@@ -394,7 +417,7 @@ export function wantsPackOnly(text: string): boolean {
  */
 export function wantsStandaloneOnly(text: string): boolean {
   const q = scrubBuyerReply(text);
-  if (QUANTITY_ONLY.test(q)) return false;
+  if (QUANTITY_ONLY.test(q) || isDeclineText(q)) return false;
   // "no quiero el set / no el pack" (words may sit between no and pack marker)
   if (
     /\bno\b.{0,48}\b(?:el |la |los |las )?(?:set|kit|pack|combo|duo|trio|paquete|bundle)\b/.test(
@@ -647,7 +670,18 @@ export function resolveByUniqueNameFragment(
     'bundle',
     'completo',
   ]);
-  const tokens = scrubBuyerReply(text)
+  const query = scrubBuyerReply(text);
+  const spelling = (word: string) => word.replace(/z/g, 's');
+  const names = recommended.map((product) => ({ product, name: scrubBuyerReply(product.name) }));
+  const exact = names.filter(({ name }) => name && ` ${query} `.includes(` ${name} `));
+  if (exact.length === 1) return exact[0].product;
+  if (!exact.length && /[sz]/.test(query)) {
+    const similar = names.filter(({ name }) =>
+      name && ` ${spelling(query)} `.includes(` ${spelling(name)} `),
+    );
+    if (similar.length === 1) return similar[0].product;
+  }
+  const tokens = query
     .split(/\s+/)
     .filter((token) => token.length >= 4 && !stop.has(token));
   for (const token of tokens) {
@@ -656,6 +690,12 @@ export function resolveByUniqueNameFragment(
     );
     if (hits.length === 1) return hits[0];
   }
+  // Only compare spelling variants against names on the current page.
+  const variants = new Set(tokens.filter((word) => /[sz]/.test(word)).map(spelling));
+  const candidates = names.filter(({ name }) =>
+    name.split(' ').some((word) => variants.has(spelling(word))),
+  );
+  if (candidates.length === 1) return candidates[0].product;
   return null;
 }
 

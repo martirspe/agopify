@@ -57,6 +57,11 @@ Missing IDs never shift an ordinal onto another product.
 
 ## Runtime guards
 
+- F3. Al pasar de una lista general a una categoría, Ago excluye las referencias ya mostradas en la consulta actual. Solo una invitación explícita a ver más productos permite continuar con un «sí». Las descripciones reúnen los datos de la ficha en frases breves y conservan el nombre comercial, las medidas y el precio publicado.
+
+- A4 y B4. Ago distingue la consulta por una categoría de la preferencia por un producto mostrado. Si una variante ortográfica con s o z identifica una única opción de la lista, conserva su referencia. Ante una objeción de precio, puede mostrar una alternativa relacionada, disponible y de menor precio en la misma moneda.
+- B4. «Por ahora no», «solo preguntaba» y «no quiero» cierran la consulta incluso después de una pregunta abierta. Ago libera el borrador de compra, conserva las referencias del catálogo y espera otro mensaje. La cancelación de un pedido registrado requiere una solicitud explícita. «Me avisas» deriva la solicitud de novedades al equipo mediante el flujo de atención humana.
+
 - F4. El primer turno usa la identidad actual del agente y del negocio. Un saludo aislado abre con una pregunta breve sin invocar el modelo. Si hay una consulta, se resuelve en el mismo turno. El texto de bienvenida guardado orienta el tono del modelo y no reemplaza la identidad. Los emojis del runtime se limitan a la presentación y a la confirmación verificada de un pago, según la preferencia del agente.
 
 - F2. A general catalog enquiry opens with one question. An affirmative response to that offer opens a short product page. Category navigation is opt-in and paginated, and a gift enquiry without a recipient gets one focused question.

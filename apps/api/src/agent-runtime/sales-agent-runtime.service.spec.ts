@@ -156,6 +156,126 @@ describe('sales agent buyer replies', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  it('keeps the displayed product, responds to price once and closes without another offer', async () => {
+    aiEnabled = true;
+    const bar = { ...product, id: 'bar', name: 'Chocolate Cusco', categories: ['Chocolate'],
+      descriptionShort: '70 % de cacao · 50 g', basePriceCents: 2300, priceLabel: 'S/ 23.00' };
+    const other = { ...bar, id: 'other', name: 'Chocolate Junín',
+      descriptionShort: '70% CACAO | 50g. Barra de chocolate Puro Perú.' };
+    const drink = { ...bar, id: 'drink', name: 'Chocolate de taza Cusco', basePriceCents: 3000, priceLabel: 'S/ 30.00' };
+    const snack = { ...bar, id: 'snack', name: 'Grageas con chocolate', basePriceCents: 1000,
+      descriptionShort: 'CHOCOLATE BITTER 70% CACAO – 60g.', priceLabel: 'S/ 10.00' };
+    const coffee = { ...snack, id: 'coffee', name: 'Café Cusco', categories: ['Café'] };
+    jest.spyOn(tools, 'catalogOverview').mockResolvedValue({
+      total: 5, categories: [{ label: 'Chocolate', names: ['Chocolate'], count: 3 }], storeUrl: null,
+    });
+    jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([drink, coffee, bar, other, snack]);
+    const browse = jest.spyOn(tools, 'browseProducts')
+      .mockResolvedValueOnce({ products: [snack], remaining: 1 })
+      .mockResolvedValueOnce({ products: [other], remaining: 1 })
+      .mockResolvedValue({ products: [other, bar, drink], remaining: 0 });
+    jest.spyOn(tools, 'lookupFaqs').mockReturnValue({
+      matches: [{ id: 'changes', question: '¿Aceptan cambios?', answer: 'Aceptamos cambios.' }],
+      trace: { name: 'lookup_faq', status: 'ok', summary: 'FAQ' },
+    });
+    let state = initialSalesState();
+    let turns: ConversationTurn[] = [];
+    const send = async (text: string) => {
+      const result = await runtime.generateReply({
+        tenantId: 'tenant-1', inboundText: text, history: turns, salesState: state,
+      });
+      state = result.salesState!;
+      turns.push({ role: 'buyer', text }, ...buildAgentContext([
+        { authorType: 'SALES_AGENT', body: result.replyText, metadata: { tools: result.tools } },
+      ]).history);
+      return result;
+    };
+    await send('Hola');
+    const first = await send('Que productos hay disponibles?');
+    expect(first.replyText).toContain('Grageas con chocolate bitter al 70 % de cacao, 60 g por S/ 10.00.');
+    expect(first.replyText).toContain('¿Quieres ver más opciones?');
+    const next = await send('Si');
+    expect(next.replyText).toContain('Chocolate Junín con 70 % de cacao, 50 g por S/ 23.00.');
+    expect(next.replyText).toContain('¿Qué tipo de producto te interesa?');
+    const category = await send('Me interesa chocolate');
+    expect(browse).toHaveBeenLastCalledWith('tenant-1', expect.objectContaining({
+      categoryNames: ['Chocolate'], excludeIds: [snack.id, other.id],
+    }));
+    expect(category.replyText).toContain('¿Cuál te gusta más?');
+    expect(category.replyText).not.toMatch(/Junín|cambios/);
+    expect([first, next, category].map((item) => item.replyText).join(' ')).not.toMatch(/[—|]/);
+    const selection = await send('Me gusta el chocolate Cuzco');
+    expect(selection.replyText).toContain('Chocolate Cusco con 70 % de cacao, 50 g por S/ 23.00.');
+    expect(selection.salesState?.selectedProduct?.productId).toBe(bar.id);
+    const price = await send('No, lo veo caro');
+    expect(price.replyText).toContain('Grageas con chocolate');
+    expect(price.replyText).not.toMatch(/Café|30\.00|¿/);
+    const closings = [];
+    for (const text of ['Por ahora no, solo preguntaba', 'Me avisas', 'Por ahora no', 'No quiero', 'Ya te dije eso']) {
+      const reply = await send(text);
+      closings.push(reply.replyText);
+      expect(reply.replyText).not.toMatch(/¿|chocolate|café|pedido/i);
+      expect(reply.escalate).toBe(text === 'Me avisas');
+    }
+    expect(new Set(closings).size).toBe(closings.length);
+    expect(closings.filter((line) => line.includes('Gracias por escribirnos'))).toHaveLength(1);
+    expect((await send('Me avisas')).escalate).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+    expect((await send('Me interesa chocolate')).replyText).toContain(bar.name);
+  });
+
+  it('keeps an existing order when a buyer declines further help', async () => {
+    const state = initialSalesState();
+    state.orderId = 'pg_order_existing';
+    state.stage = 'PAYMENT_PENDING';
+    const cancel = jest.spyOn(tools, 'cancelUnpaidChatOrder');
+    const reply = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'No, gracias', salesState: state,
+      history: [{ role: 'agent', text: '¿Te ayudo con algo más?' }],
+    });
+    expect(reply.salesState?.orderId).toBe(state.orderId);
+    expect(reply.replyText).not.toContain('¿');
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('does not substitute a different category or an unavailable product after a price objection', async () => {
+    const item = { ...product, name: 'Lámpara de escritorio', categories: ['Iluminación'] };
+    const cheaper = { ...item, id: 'sold', basePriceCents: 2500, stockQty: 0 };
+    const unrelated = { ...product, id: 'unrelated', name: 'Caja pequeña', basePriceCents: 2000 };
+    jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([item, cheaper, unrelated]);
+    const state = initialSalesState();
+    state.selectedProduct = { productId: item.id };
+    state.recommendedProductIds = [item.id];
+    const reply = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Me parece cara', salesState: state,
+    });
+    expect(reply.usedCatalog).toBe(false);
+    expect(reply.replyText).not.toMatch(/¿|Caja|Lámpara/);
+  });
+
+  it('ends an unconfirmed checkout without losing the catalog context', async () => {
+    const state = initialSalesState();
+    state.selectedProduct = { productId: product.id };
+    state.recommendedProductIds = [product.id];
+    state.pendingLines = [{ productId: product.id, variantId: null, quantity: 2 }];
+    state.missingInformation = ['destination'];
+    const reply = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Por ahora no', salesState: state,
+      history: [{ role: 'agent', text: '¿A qué distrito te lo enviamos?' }],
+    });
+    expect(reply.salesState?.pendingLines).toEqual([]);
+    expect(reply.salesState?.nextBestAction).toBe('wait_for_buyer');
+    expect(reply.salesState?.recommendedProductIds).toEqual([product.id]);
+    expect(reply.replyText).not.toContain('¿');
+    const resumed = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Me gusta ese', salesState: reply.salesState,
+      history: [{ role: 'agent', text: reply.replyText }],
+    });
+    expect(resumed.replyText).toContain(product.name);
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])('answers a greeting without repeating products or calling AI (AI enabled: %s)', async (useAi) => {
     aiEnabled = useAi;
     const earlier = JSON.parse(JSON.stringify(history));
@@ -381,7 +501,7 @@ describe('sales agent buyer replies', () => {
     expect(browse).toHaveBeenNthCalledWith(2, 'tenant-1', expect.objectContaining({ excludeIds: [item.id] }));
     expect((await send('Haber muéstrame opciones')).replyText).toContain(name);
     const detail = await send(choice);
-    expect(detail.replyText).toBe(`${name} — ${item.priceLabel}. ${descriptionShort}.`);
+    expect(detail.replyText).toBe(`${name} por ${item.priceLabel}. ${descriptionShort}.`);
     expect(detail.images).toEqual([]);
     const photo = await send('Quiero ver foto del producto');
     expect(photo.replyText).toBe(`Aquí tienes la foto de ${name}.`);

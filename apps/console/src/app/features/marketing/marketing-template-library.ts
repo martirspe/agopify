@@ -96,7 +96,7 @@ export const commercialTemplateLibrary: readonly LibraryTemplate[] = [
   {
     title: 'Autenticación',
     recommendation: 'Reserva esta categoría para códigos de verificación de un solo uso.',
-    restriction: 'Requiere el formato de autenticación de WhatsApp. Su edición estará disponible cuando se habilite ese formato.',
-    draft: { name: 'codigo_verificacion', language: 'es', requestedCategory: 'AUTHENTICATION', body: '' },
+    restriction: 'Usa un botón para copiar el código y una caducidad en minutos. La vista previa usa un código de muestra.',
+    draft: { name: 'codigo_verificacion', language: 'es', requestedCategory: 'AUTHENTICATION', body: '', otpButtonText: 'Copiar código', otpExpirationMinutes: 10 },
   },
 ];

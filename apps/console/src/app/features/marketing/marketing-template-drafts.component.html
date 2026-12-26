@@ -28,12 +28,51 @@
               </select></ds-select>
             </label>
           </div>
+          @if (form.controls.requestedCategory.value === 'AUTHENTICATION') {
+            <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:lg:grid-cols-2">
+              <div class="tw:grid tw:min-w-0 tw:gap-3">
+                <label class="tw:grid tw:gap-1 tw:text-body">
+                  Etiqueta del botón de copia
+                  <input formControlName="otpButtonText" class="tw:console-field tw:w-full" maxlength="25" />
+                </label>
+                <label class="tw:grid tw:gap-1 tw:text-body">
+                  Caducidad del código en minutos
+                  <input type="number" formControlName="otpExpirationMinutes" class="tw:console-field tw:w-full" min="1" max="90" step="1" />
+                </label>
+                <p class="tw:m-0 tw:text-caption tw:text-muted">WhatsApp genera el texto de autenticación. Al guardar esta categoría se retiran los componentes del borrador de texto.</p>
+              </div>
+              <ds-form-section title="Vista previa" icon="message" density="compact">
+                <div class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-3 tw:text-body tw:[overflow-wrap:anywhere]">
+                  <p class="tw:m-0 tw:text-caption tw:text-muted">Ejemplo sintético de OTP</p>
+                  <p class="tw:m-0"><strong>123456</strong> es tu código de verificación.</p>
+                  <p class="tw:m-0">Por seguridad, evita compartir este código.</p>
+                  @if (preview().otpExpirationMinutes; as minutes) {
+                    <p class="tw:m-0 tw:text-muted">Caduca en {{ minutes }} {{ minutes === 1 ? 'minuto' : 'minutos' }}.</p>
+                  }
+                  <p class="tw:m-0 tw:rounded-lg tw:border tw:border-border tw:p-2 tw:text-center">{{ preview().otpButtonText || 'Copiar código' }}</p>
+                </div>
+              </ds-form-section>
+            </div>
+          } @else {
           <div class="tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:lg:grid-cols-2">
             <div class="tw:grid tw:min-w-0 tw:gap-3">
               <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
-                Encabezado opcional
-                <input formControlName="header" class="tw:console-field tw:w-full" maxlength="60" />
+                Formato del encabezado
+                <ds-select>
+                  <select formControlName="headerFormat" class="tw:console-field tw:w-full">
+                    <option value="TEXT">Texto opcional</option>
+                    <option value="IMAGE">Imagen</option>
+                    <option value="VIDEO">Vídeo</option>
+                    <option value="DOCUMENT">Documento</option>
+                  </select>
+                </ds-select>
               </label>
+              @if (form.controls.headerFormat.value === 'TEXT') {
+                <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                  Encabezado opcional
+                  <input formControlName="header" class="tw:console-field tw:w-full" maxlength="60" />
+                </label>
+              }
               <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
                 Mensaje
                 <textarea formControlName="body" class="tw:console-field tw:w-full" rows="4" maxlength="1024"></textarea>
@@ -49,7 +88,8 @@
                       Tipo de botón {{ i + 1 }}
                       <ds-select><select formControlName="type" class="tw:console-field tw:w-full">
                         <option value="QUICK_REPLY">Respuesta rápida</option>
-                        <option value="URL">Enlace</option>
+                        <option value="URL">Enlace fijo</option>
+                        <option value="URL_DYNAMIC">Enlace con sufijo variable</option>
                         <option value="PHONE_NUMBER">Llamada</option>
                       </select></ds-select>
                     </label>
@@ -59,8 +99,16 @@
                     </label>
                     @if (preview().buttons?.[i]?.type !== 'QUICK_REPLY') {
                       <label class="tw:grid tw:gap-1 tw:text-body">
-                        {{ preview().buttons?.[i]?.type === 'URL' ? 'URL HTTPS fija' : 'Teléfono internacional' }}
+                        {{ preview().buttons?.[i]?.type === 'URL' ? 'URL HTTPS fija' : preview().buttons?.[i]?.type === 'URL_DYNAMIC' ? 'URL HTTPS base terminada en /' : 'Teléfono internacional' }}
                         <input formControlName="destination" class="tw:console-field tw:w-full" maxlength="2000" required />
+                      </label>
+                    }
+                    @if (preview().buttons?.[i]?.type === 'URL_DYNAMIC') {
+                      <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
+                        Ejemplo de sufijo para revisión
+                        <input formControlName="exampleSuffix" class="tw:console-field tw:w-full"
+                          maxlength="128" required />
+                        <span class="tw:text-caption tw:[overflow-wrap:anywhere]">Usa letras, números, guiones o guiones bajos. Ejemplo de enlace: {{ (preview().buttons?.[i]?.destination || 'https://tienda.example/pedidos/') + (preview().buttons?.[i]?.exampleSuffix || 'pedido-123') }}</span>
                       </label>
                     }
                     <div><ds-button variant="secondary" [label]="'Quitar botón ' + (i + 1)"
@@ -130,7 +178,12 @@
             <ds-form-section title="Vista previa" icon="message" density="compact">
               @let message = preview();
               <div class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-3 tw:text-body tw:[overflow-wrap:anywhere]">
-                @if (message.header) {
+                @if (message.headerFormat && message.headerFormat !== 'TEXT') {
+                  <div class="tw:rounded-lg tw:border tw:border-border tw:p-3">
+                    <p class="tw:m-0 tw:text-body tw:font-semibold">{{ mediaHeaderLabels[message.headerFormat] }}</p>
+                    <p class="tw:m-0 tw:text-caption tw:text-muted">Muestra sintética para la revisión simulada</p>
+                  </div>
+                } @else if (message.header) {
                   <p class="tw:m-0 tw:whitespace-pre-wrap tw:font-semibold">{{ previewText(message.header, message.variableExamples) }}</p>
                 }
                 <p class="tw:m-0 tw:whitespace-pre-wrap" [class.tw:text-muted]="!message.body">
@@ -149,6 +202,7 @@
               }
             </ds-form-section>
           </div>
+          }
         </fieldset>
         <div class="tw:flex tw:flex-wrap tw:gap-2">
           <ds-button icon="check" type="submit" [disabled]="!!operation()">Guardar borrador</ds-button>
@@ -195,11 +249,9 @@
             }
             <p class="tw:m-0">{{ selected.recommendation }}</p>
             <p class="tw:m-0 tw:text-muted">{{ selected.restriction }}</p>
-            @if (selected.draft.requestedCategory !== 'AUTHENTICATION') {
-              <div>
-                <ds-button [disabled]="!!operation()" (click)="useLibraryTemplate(selected.draft)">Usar modelo</ds-button>
-              </div>
-            }
+            <div>
+              <ds-button [disabled]="!!operation()" (click)="useLibraryTemplate(selected.draft)">Usar modelo</ds-button>
+            </div>
           </div>
         </ds-form-section>
       }

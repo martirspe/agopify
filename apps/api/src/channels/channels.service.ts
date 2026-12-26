@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { applyTemplateUpdate } from '../marketing/marketing-template-status';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { assertManager } from '../common/roles';
@@ -210,6 +211,26 @@ export class ChannelsService {
     for (const entry of entries) {
       if (connection && entry.id !== connection.wabaId) continue;
       for (const change of entry.changes ?? []) {
+        if (
+          change.field === 'message_template_status_update' ||
+          change.field === 'message_template_quality_update' ||
+          change.field === 'template_category_update'
+        ) {
+          if (
+            signatureVerified &&
+            payload.object === 'whatsapp_business_account'
+          ) {
+            await applyTemplateUpdate(
+              this.prisma,
+              change.field,
+              entry.id,
+              entry.time,
+              change.value,
+              connection,
+            );
+          }
+          continue;
+        }
         if (change.field !== 'messages') {
           continue;
         }
@@ -348,11 +369,21 @@ type InstagramWebhookPayload = {
 };
 
 type MetaWebhookPayload = {
+  object?: string;
   entry?: Array<{
     id?: string;
+    time?: number;
     changes?: Array<{
       field?: string;
       value?: {
+        event?: string;
+        new_quality_score?: string;
+        new_category?: string;
+        previous_quality_score?: string;
+        message_template_id?: number | string;
+        message_template_name?: string;
+        message_template_language?: string;
+        reason?: string;
         metadata?: { phone_number_id?: string };
         contacts?: Array<{ wa_id?: string; profile?: { name?: string } }>;
         statuses?: Array<{ id?: string; status?: string }>;

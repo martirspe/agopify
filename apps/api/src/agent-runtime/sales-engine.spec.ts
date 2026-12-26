@@ -578,7 +578,7 @@ describe('AI Sales Engine regression/evaluation', () => {
     const result = await runtime.generateReply({
       tenantId: 'tenant-a', inboundText: '¿Y si lo recojo?', salesState: state, assertOwned: jest.fn(),
     });
-    expect(result.replyText).toContain('2 × Zapatilla negra Uno — Negro / 40');
+    expect(result.replyText).toContain('2 × Zapatilla negra Uno, Negro / 40');
     expect(result.replyText).toContain('Local central');
     expect(result.salesState?.pendingLines).toEqual(state.pendingLines);
     expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();

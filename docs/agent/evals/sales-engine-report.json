@@ -2,16 +2,16 @@
   "mode": "deterministic-offline",
   "datasetVersion": "2026.12.03",
   "dataset": "sales-engine",
-  "fixtureCount": 43,
-  "runtimeCases": 40,
+  "fixtureCount": 44,
+  "runtimeCases": 41,
   "integrationCases": 3,
   "metrics": {
     "context_retention": {
-      "samples": 14,
+      "samples": 15,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 40,
+      "samples": 41,
       "value": 0
     },
     "intent_accuracy": {
@@ -23,15 +23,15 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 23,
+      "samples": 22,
       "value": 1
     },
     "inventory_accuracy": {
-      "samples": 23,
+      "samples": 10,
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 40,
+      "samples": 41,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -47,7 +47,7 @@
       "value": 1
     },
     "handoff_accuracy": {
-      "samples": 33,
+      "samples": 34,
       "value": 1
     },
     "sales_progression": {
@@ -55,11 +55,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 3,
+      "samples": 4,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 5,
+      "samples": 6,
       "value": 1
     },
     "image_accuracy": {
@@ -84,6 +84,7 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
+        "inventory_accuracy": 1,
         "context_retention": 1,
         "checkout_accuracy": 1,
         "handoff_accuracy": 1
@@ -119,7 +120,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "state_transition_accuracy": 1,
         "handoff_accuracy": 1,
         "tool_selection_accuracy": 1,
@@ -132,7 +132,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "state_transition_accuracy": 1,
         "handoff_accuracy": 1
@@ -143,7 +142,6 @@
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
-        "price_accuracy": 1,
         "inventory_accuracy": 1,
         "handoff_accuracy": 1
       }
@@ -164,7 +162,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "state_transition_accuracy": 1,
         "reference_resolution_accuracy": 1
       }
@@ -175,7 +172,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "state_transition_accuracy": 1,
         "reference_resolution_accuracy": 1
       }
@@ -186,7 +182,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "state_transition_accuracy": 1,
         "reference_resolution_accuracy": 1
       }
@@ -212,7 +207,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "intent_accuracy": 1,
         "state_transition_accuracy": 1
       }
@@ -282,7 +276,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "product_accuracy": 1,
         "handoff_accuracy": 1
       }
@@ -293,7 +286,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "handoff_accuracy": 1
       }
     },
@@ -335,7 +327,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reference_resolution_accuracy": 1,
         "handoff_accuracy": 1
       }
@@ -346,7 +337,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "handoff_accuracy": 1
       }
     },
@@ -365,7 +355,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "intent_accuracy": 1,
         "context_retention": 1,
         "handoff_accuracy": 1
@@ -434,7 +423,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "state_transition_accuracy": 1,
         "handoff_accuracy": 1,
         "sales_progression": 1
@@ -456,7 +444,6 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "state_transition_accuracy": 1,
         "reference_resolution_accuracy": 1
       }
@@ -485,9 +472,19 @@
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "reference_resolution_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
+    {
+      "id": "39-decline-after-browse",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
         "handoff_accuracy": 1
       }
     },

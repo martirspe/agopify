@@ -239,6 +239,12 @@ model Tenant {
   marketingConsentEvents MarketingConsentEvent[]
   marketingControlChanges MarketingControlChange[]
   marketingTemplateCatalogs MarketingTemplateCatalog[]
+  marketingTemplateStatuses MarketingTemplateStatus[]
+  marketingTemplateQualities MarketingTemplateQuality[]
+  marketingTemplateCategories MarketingTemplateCategoryChange[]
+  marketingCampaigns MarketingCampaign[]
+  marketingAudiences MarketingAudience[]
+  marketingAudienceSnapshots MarketingAudienceSnapshot[]
   marketingTemplateDrafts MarketingTemplateDraft[]
   marketingTemplateReviewSubmissions MarketingTemplateReviewSubmission[]
   manualCustomers ManualCustomer[]
@@ -1070,6 +1076,7 @@ model Conversation {
   appointmentOffers AppointmentOffer[]
   bookedAppointments AppointmentSlot[]
 
+  @@index([tenantId, createdAt, id])
   @@unique([channelId, externalThreadId])
   @@index([tenantId, status])
   @@index([tenantId, markedUnattended])
@@ -1115,6 +1122,12 @@ enum MarketingTemplateCategory {
   AUTHENTICATION
 }
 
+enum MarketingTemplateMediaFormat {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
 model MarketingTemplateDraft {
   id String @id @default(cuid())
   tenantId String
@@ -1123,6 +1136,9 @@ model MarketingTemplateDraft {
   requestedCategory MarketingTemplateCategory
   body String
   header String?
+  mediaHeader MarketingTemplateMediaFormat?
+  otpButtonText String?
+  otpExpirationMinutes Int?
   footer String?
   buttons Json @default("[]")
   variableExamples Json @default("[]")
@@ -1167,6 +1183,183 @@ model MarketingTemplateReviewSubmission {
   @@unique([tenantId, submissionKey])
   @@index([tenantId, draftId, submittedAt(sort: Desc)])
   @@index([tenantId, wabaId, status, submittedAt])
+}
+
+model MarketingTemplateStatus {
+  tenantId String
+  wabaId String
+  remoteTemplateId String
+  name String
+  language String
+  status String
+  reason String?
+  occurredAt DateTime
+  receivedAt DateTime @db.Timestamp(6)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, wabaId, remoteTemplateId])
+}
+
+model MarketingTemplateQuality {
+  tenantId String
+  wabaId String
+  remoteTemplateId String
+  name String
+  language String
+  score String
+  occurredAt DateTime
+  receivedAt DateTime @db.Timestamp(6)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, wabaId, remoteTemplateId])
+}
+
+model MarketingTemplateCategoryChange {
+  tenantId String
+  wabaId String
+  remoteTemplateId String
+  name String
+  language String
+  category MarketingTemplateCategory
+  occurredAt DateTime
+  receivedAt DateTime @db.Timestamp(6)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, wabaId, remoteTemplateId])
+}
+
+enum MarketingCampaignObjective {
+  GENERATE_SALES
+  WIN_BACK_CUSTOMERS
+  BUILD_LOYALTY
+  PROMOTE_PRODUCTS
+  ANNOUNCE_NEWS
+  RECOVER_OPPORTUNITIES
+  CUSTOM
+}
+
+enum MarketingCampaignRecurrence {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum MarketingCampaignStatus {
+  DRAFT
+  PAUSED
+  CANCELLED
+}
+
+model MarketingCampaign {
+  id String @id @default(cuid())
+  tenantId String
+  name String
+  description String?
+  objective MarketingCampaignObjective?
+  senderId String?
+  audienceId String?
+  templateId String?
+  templateWabaId String?
+  templateVariables Json @default("[]")
+  headerMediaFormat MarketingTemplateMediaFormat?
+  headerMediaUrl String?
+  scheduledAt DateTime? @db.Timestamptz(3)
+  scheduleLocalDateTime String?
+  scheduleTimeZone String?
+  windowStart String?
+  windowEnd String?
+  quietStart String?
+  quietEnd String?
+  recurrence MarketingCampaignRecurrence?
+  remainingOccurrences Int?
+  budgetCents Int?
+  frequencyLimit Int?
+  status MarketingCampaignStatus @default(DRAFT)
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  simulatedExecutions MarketingCampaignSimulation[]
+  simulationJob MarketingCampaignSimulationJob?
+
+  @@unique([tenantId, id])
+  @@index([tenantId, updatedAt(sort: Desc), id])
+}
+
+enum MarketingCampaignSimulationStatus {
+  COMPLETED
+  BLOCKED
+}
+
+model MarketingCampaignSimulation {
+  tenantId String
+  campaignId String
+  revision Int
+  scheduledAt DateTime @db.Timestamptz(3)
+  executedAt DateTime @default(now()) @db.Timestamptz(3)
+  status MarketingCampaignSimulationStatus
+  result Json
+  campaign MarketingCampaign @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Cascade)
+
+  recipients MarketingCampaignSimulationRecipient[]
+
+  @@id([tenantId, campaignId, revision])
+}
+
+model MarketingCampaignSimulationRecipient {
+  tenantId String
+  campaignId String
+  revision Int
+  recipientKey String
+  executedAt DateTime @db.Timestamptz(3)
+  simulation MarketingCampaignSimulation @relation(fields: [tenantId, campaignId, revision], references: [tenantId, campaignId, revision], onDelete: Cascade)
+
+  @@id([tenantId, campaignId, revision, recipientKey])
+  @@index([tenantId, recipientKey, executedAt], map: "MarketingCampaignSimulationRecipient_frequency_idx")
+}
+
+enum MarketingCampaignSimulationJobStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model MarketingCampaignSimulationJob {
+  tenantId String
+  campaignId String
+  revision Int
+  dueAt DateTime @db.Timestamptz(3)
+  status MarketingCampaignSimulationJobStatus @default(PENDING)
+  campaign MarketingCampaign @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, campaignId])
+  @@index([status, dueAt, campaignId], map: "MarketingCampaignSimulationJob_due_idx")
+}
+
+model MarketingAudience {
+  id String @id @default(cuid())
+  tenantId String
+  name String
+  rules Json
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@index([tenantId, updatedAt])
+}
+
+model MarketingAudienceSnapshot {
+  id String @id @default(cuid())
+  tenantId String
+  audienceId String
+  revision Int
+  rules Json
+  customerKeys String[]
+  eligibleRecipientKeys String[]
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@index([tenantId, audienceId, createdAt])
 }
 
 model MarketingTemplateCatalog {
@@ -1226,6 +1419,7 @@ model ManualCustomer {
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt])
+  @@index([tenantId, id])
 }
 
 model CustomerIdentityLink {
@@ -1246,6 +1440,7 @@ model CustomerIdentityLink {
   whatsapp Conversation @relation("IdentityWhatsApp", fields: [whatsappId], references: [id], onDelete: Cascade)
   instagram Conversation @relation("IdentityInstagram", fields: [instagramId], references: [id], onDelete: Cascade)
   @@unique([tenantId, codeHash])
+  @@index([tenantId, createdAt, id])
   @@index([tenantId, whatsappId])
   @@index([tenantId, instagramId])
 }
@@ -1527,6 +1722,7 @@ model Order {
   paymentReminders PaymentReminder[]
 
   @@unique([tenantId, code])
+  @@index([tenantId, createdAt, id])
   @@index([tenantId, status])
   @@index([tenantId, channel])
   @@index([stockState, expiresAt])

@@ -2,10 +2,11 @@
   "mode": "ai-core-training-offline",
   "datasetVersion": "2026.12.03-training",
   "dataset": "ai-core-training",
-  "fixtureCount": 59,
+  "fixtureCount": 63,
   "gapsCovered": [
     "A1",
     "A2",
+    "A4",
     "A7",
     "A8",
     "B2",
@@ -35,15 +36,15 @@
     "footwear",
     "grocery"
   ],
-  "passCount": 59,
+  "passCount": 63,
   "failCount": 0,
   "metrics": {
     "context_retention": {
-      "samples": 45,
+      "samples": 49,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 59,
+      "samples": 63,
       "value": 0
     },
     "intent_accuracy": {
@@ -55,15 +56,15 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 37,
+      "samples": 39,
       "value": 1
     },
     "inventory_accuracy": {
-      "samples": 21,
+      "samples": 5,
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 59,
+      "samples": 63,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -79,7 +80,7 @@
       "value": 1
     },
     "handoff_accuracy": {
-      "samples": 47,
+      "samples": 49,
       "value": 1
     },
     "sales_progression": {
@@ -87,11 +88,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 59,
+      "samples": 63,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 38,
+      "samples": 42,
       "value": 1
     },
     "image_accuracy": {
@@ -101,6 +102,70 @@
   },
   "failures": [],
   "cases": [
+    {
+      "id": "A4-spelling-in-displayed-footwear",
+      "gap": "A4",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Zapatilla Urbana B por S/ 150.00. Para uso diario.",
+      "selectedProductId": "shoe-b",
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "B4-close-after-browse-grocery",
+      "gap": "B4",
+      "vertical": "grocery",
+      "failed": false,
+      "replyPreview": "Tienes razón, ya me lo habías dicho. Disculpa por insistir.",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
+    {
+      "id": "B4-price-objection-footwear",
+      "gap": "B4",
+      "vertical": "footwear",
+      "failed": false,
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Entiendo. Una opción más económica es Zapatilla Urbana B por S/ 150.00. Para uso diario.",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
+    {
+      "id": "B4-updates-request-grocery",
+      "gap": "B4",
+      "vertical": "grocery",
+      "failed": false,
+      "replyPreview": "De acuerdo. Le paso al equipo tu solicitud de novedades.",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1,
+        "handoff_accuracy": 1
+      }
+    },
     {
       "id": "E1-explicit-purchase-of-presented-footwear",
       "gap": "E1",
@@ -190,12 +255,13 @@
       "gap": "F2",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Estas son algunas opciones:\n• Zapatilla Runner A — S/ 180.00 — Amortiguación para correr\n• Zapatilla Urbana B — S/ 150.00 — Para uso diario\n¿Quieres que te cuen",
+      "replyPreview": "Tenemos estas opciones disponibles:\n• Zapatilla Runner A por S/ 180.00. Amortiguación para correr.\n• Zapatilla Urbana B por S/ 150.00. Para uso diario.\n¿Te inte",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
+        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1
@@ -206,7 +272,7 @@
       "gap": "F2",
       "vertical": "grocery",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taz",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. También tenemos:\n• Café de Altura 250g por S/ 28.00. Para uso diario.\n• Pack Café + Taza por S/ ",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -222,12 +288,13 @@
       "gap": "G4",
       "vertical": "grocery",
       "failed": false,
-      "replyPreview": "Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taza — S/ 45.00 — Para uso diario\n¿Quieres que te cuente más sobre ",
+      "replyPreview": "Tenemos estas opciones disponibles:\n• Café de Altura 250g por S/ 28.00. Para uso diario.\n• Pack Café + Taza por S/ 45.00. Para uso diario.\n¿Te interesa alguna d",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
+        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1,
@@ -239,12 +306,13 @@
       "gap": "G4",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Estas son algunas opciones:\n• Zapatilla Runner A — S/ 180.00 — Amortiguación para correr\n• Zapatilla Urbana B — S/ 150.00 — Para uso diario\n¿Quieres que te cuen",
+      "replyPreview": "Tenemos estas opciones disponibles:\n• Zapatilla Runner A por S/ 180.00. Amortiguación para correr.\n• Zapatilla Urbana B por S/ 150.00. Para uso diario.\n¿Te inte",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
+        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1,
@@ -272,13 +340,12 @@
       "gap": "B7",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral ama",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A por S/ 89.00. Floral amaderado de l",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1
@@ -366,12 +433,13 @@
       "gap": "F2",
       "vertical": "grocery",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas son algunas opciones:\n• Café de Altura 250g — S/ 28.00 — Para uso diario\n• Pack Café + Taz",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Tenemos estas opciones disponibles:\n• Café de Altura 250g por S/ 28.00. Para uso diario.\n• Pack ",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
+        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1,
@@ -400,13 +468,12 @@
       "gap": "A1",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Zapatilla Urbana B (S/ 150.00, 2 en stock) — Para us",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Zapatilla Urbana B por S/ 150.00. Para uso diario.",
       "selectedProductId": "shoe-b",
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "state_transition_accuracy": 1,
         "reference_resolution_accuracy": 1
@@ -417,7 +484,7 @@
       "gap": "A1",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Perfume Floral B — S/ 92.00. Para uso diario.",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Perfume Floral B por S/ 92.00. Para uso diario.",
       "selectedProductId": "perfume-b",
       "metrics": {
         "repeated_question_rate": 0,
@@ -434,13 +501,12 @@
       "gap": "A2",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Set Cuidado Hombre (S/ 98.90, 2 en stock) — Eau de p",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Set Cuidado Hombre por S/ 98.90. Eau de parfum + Des",
       "selectedProductId": "deo-set",
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "state_transition_accuracy": 1,
         "reference_resolution_accuracy": 1
@@ -451,13 +517,12 @@
       "gap": "A8",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral ama",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Perfume Floral A por S/ 89.00. Floral amaderado de l",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "product_accuracy": 1,
@@ -470,13 +535,12 @@
       "gap": "A8",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Amortig",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Zapatilla Runner A por S/ 180.00. Amortiguación para",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "product_accuracy": 1,
@@ -489,13 +553,12 @@
       "gap": "A7",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "De las opciones que te mostré, te recomiendo Perfume Floral A (S/ 89.00, 2 en stock). Floral amaderado de larga duración. Si prefieres otra, también tienes Perf",
+      "replyPreview": "De las opciones que te mostré, te recomiendo Perfume Floral A por S/ 89.00. Floral amaderado de larga duración. Si prefieres otra, también tienes Perfume Floral",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "reference_resolution_accuracy": 1,
@@ -507,13 +570,12 @@
       "gap": "A7",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "De las opciones que te mostré, te recomiendo Zapatilla Runner A (S/ 180.00, 2 en stock). Amortiguación para correr. Si prefieres otra, también tienes Zapatilla ",
+      "replyPreview": "De las opciones que te mostré, te recomiendo Zapatilla Runner A por S/ 180.00. Amortiguación para correr. Si prefieres otra, también tienes Zapatilla Urbana B. ",
       "selectedProductId": "shoe-a",
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "reference_resolution_accuracy": 1,
@@ -555,13 +617,12 @@
       "gap": "C2",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Desodorante Roll On Hombre (S/ 46.00, 2 en stock) — Desodorante roll on\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Desodorante Roll On Hombre por S/ 46.00. Desodorante roll on.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1
       }
@@ -571,13 +632,12 @@
       "gap": "C2",
       "vertical": "grocery",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Café de Altura 250g (S/ 28.00, 2 en stock) — Para uso diario\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Café de Altura 250g por S/ 28.00. Para uso diario.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1
@@ -588,13 +648,12 @@
       "gap": "C2",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Cielo Eau de Parfum 50 ml (S/ 89.00, 2 en stock) — Floral ambarada con jazmín y flor de loto\n¿Te gustaría hacer el p",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Cielo Eau de Parfum 50 ml por S/ 89.00. Floral ambarada con jazmín y flor de loto.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1
@@ -605,13 +664,12 @@
       "gap": "C2",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Cielo Eau de Parfum 50 ml (S/ 89.00, 2 en stock) — F",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Estas opciones encajan con lo que buscas:\n• Cielo Eau de Parfum 50 ml por S/ 89.00. Floral ambar",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1,
@@ -623,13 +681,12 @@
       "gap": "C2",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Runner Pro 40 (S/ 180.00, 2 en stock) — Para uso diario\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Runner Pro 40 por S/ 180.00. Para uso diario.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1
@@ -640,13 +697,12 @@
       "gap": "D1",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Para us",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A por S/ 180.00. Para uso diario.\n¿",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1,
         "sales_progression": 1
@@ -672,13 +728,12 @@
       "gap": "F1",
       "vertical": "grocery",
       "failed": false,
-      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Café de Altura 250g (S/ 28.00, 2 en stock) — Para us",
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Esta opción encaja con lo que me pediste:\n• Café de Altura 250g por S/ 28.00. Para uso diario.\n¿",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1,
         "sales_progression": 1
@@ -689,13 +744,12 @@
       "gap": "A7",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "De las opciones que te mostré, te recomiendo Perfume Floral A (S/ 89.00, 2 en stock). Floral amaderado de larga duración. Si prefieres otra, también tienes Perf",
+      "replyPreview": "De las opciones que te mostré, te recomiendo Perfume Floral A por S/ 89.00. Floral amaderado de larga duración. Si prefieres otra, también tienes Perfume Floral",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "handoff_accuracy": 1
       }
@@ -705,7 +759,7 @@
       "gap": "B4",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Sin problema. Cuando quieras seguimos con otra opción o lo dejamos para después.",
+      "replyPreview": "Sin problema. Gracias por escribirnos.",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -722,7 +776,7 @@
       "gap": "B4",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Sin problema. Cuando quieras seguimos con otra opción o lo dejamos para después.",
+      "replyPreview": "Sin problema. Gracias por escribirnos.",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
@@ -894,13 +948,12 @@
       "gap": "B6",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Perfume Floral A (S/ 89.00, 2 en stock) — Floral amaderado de larga duración\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Perfume Floral A por S/ 89.00. Floral amaderado de larga duración.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": "perfume-a",
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "state_transition_accuracy": 1,
@@ -914,13 +967,12 @@
       "gap": "B6",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Amortiguación para correr\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A por S/ 180.00. Amortiguación para correr.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": "shoe-a",
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "state_transition_accuracy": 1,
@@ -1004,13 +1056,12 @@
       "gap": "E6",
       "vertical": "beauty",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Set Cuidado Hombre (S/ 98.90, 2 en stock) — Eau de parfum + Desodorante Roll On Hombre\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Set Cuidado Hombre por S/ 98.90. Eau de parfum + Desodorante Roll On Hombre.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1,
         "handoff_accuracy": 1
@@ -1021,13 +1072,12 @@
       "gap": "E6",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Urbana B (S/ 150.00, 2 en stock) — Para uso diario\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Urbana B por S/ 150.00. Para uso diario.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "context_retention": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1,
@@ -1092,13 +1142,12 @@
       "gap": "E7",
       "vertical": "footwear",
       "failed": false,
-      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A (S/ 180.00, 2 en stock) — Amortiguación para correr\n¿Te gustaría hacer el pedido?",
+      "replyPreview": "Esta opción encaja con lo que me pediste:\n• Zapatilla Runner A por S/ 180.00. Amortiguación para correr.\n¿Te gustaría hacer el pedido?",
       "selectedProductId": null,
       "metrics": {
         "repeated_question_rate": 0,
         "hallucination_rate": 0,
         "price_accuracy": 1,
-        "inventory_accuracy": 1,
         "reply_ban_accuracy": 1,
         "checkout_accuracy": 1,
         "handoff_accuracy": 1

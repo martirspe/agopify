@@ -6,7 +6,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DsBannerComponent, DsSelectComponent, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent } from '@agopify/ui';
 import { MarketingApiService, type MarketingControls, type MarketingOverview, type WhatsAppTemplateCatalog } from '../../core/api/marketing-api.service';
 import { MessagingApiService, type ChannelDto } from '../../core/api/messaging-api.service';
+import { MarketingAudiencesComponent } from './marketing-audiences.component';
 import { MarketingTemplateDraftsComponent } from './marketing-template-drafts.component';
+
+import { MarketingCampaignsComponent } from './marketing-campaigns.component';
 
 const TEMPLATE_PAGE_SIZE = 20;
 const templateCollator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
@@ -18,7 +21,7 @@ function normalizeTemplateQuery(value: string) {
 @Component({
   selector: 'app-marketing',
   host: { class: 'ds-page-frame-host' },
-  imports: [DsBannerComponent, DsSelectComponent, DatePipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent],
+  imports: [DsBannerComponent, DsSelectComponent, DatePipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent, MarketingAudiencesComponent, MarketingCampaignsComponent],
   templateUrl: './marketing.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

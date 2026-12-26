@@ -25,6 +25,8 @@ Compose deriva `DATABASE_URL`, `CORS_ORIGINS`, `PUBLIC_API_BASE_URL` y `STOREFRO
 
 ## Proveedores y nombres
 
+`MARKETING_CAMPAIGN_SIMULATION_WORKER_ENABLED` habilita la ejecución automática de simulaciones de campañas programadas. Acepta `true` o `false` y requiere `REDIS_URL`. El valor predeterminado es `false`. El despacho real permanece desactivado.
+
 `MARKETING_CONSENT_EVIDENCE_RETENTION_DAYS` configura el plazo en días para las referencias de evidencia promocional de WhatsApp. Acepta de 0 a 3650. El valor predeterminado 0 desactiva el barrido automático. Consulta [retención y borrado individual](marketing/ARCHITECTURE.md#retención-y-borrado-individual).
 
 Las claves `PAYMENT_CREDENTIALS_KEY`, `CHANNEL_CREDENTIALS_KEY`, `INTEGRATION_CREDENTIALS_KEY` y `TIKTOK_CREDENTIALS_KEY` protegen datos distintos. La activación de TikTok OAuth requiere sus tres claves de cliente y la clave de cifrado propia; consulta [el corte de cuentas existentes](operations/TIKTOK-LIVE.md#corte-de-la-clave-de-cifrado). `PLATFORM_MERCADOPAGO_*` cobra planes de Agopify; los cobros del comercio usan credenciales cifradas por negocio. `SES_REGION` puede diferir de `AWS_REGION`. `CORS_ORIGINS` admite una lista; `PUBLIC_API_BASE_URL` incluye `/api/v1`. Estos nombres conservan conceptos distintos del catálogo MARRSO.

@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { CustomersModule } from '../customers/customers.module';
+import { MarketingAudienceController } from './marketing-audience.controller';
+import { MarketingAudienceService } from './marketing-audience.service';
 import { BillingModule } from '../billing/billing.module';
 import { MetaWhatsAppModule } from '../channels/meta-whatsapp.module';
 import { MarketingController } from './marketing.controller';
@@ -13,10 +16,23 @@ import { MarketingTemplateCatalogService } from './marketing-template-catalog.se
 import { MarketingTemplateDraftsController } from './marketing-template-drafts.controller';
 import { MarketingTemplateDraftsService } from './marketing-template-drafts.service';
 
+import { MarketingCampaignController } from './marketing-campaign.controller';
+import { MarketingCampaignService } from './marketing-campaign.service';
+
+import { ConversionInfrastructureModule } from '../conversion/conversion-infrastructure.module';
+import { MarketingCampaignSimulationWorker } from './marketing-campaign-simulation.worker';
+
 @Module({
-  imports: [BillingModule, MetaWhatsAppModule],
+  imports: [
+    BillingModule,
+    MetaWhatsAppModule,
+    CustomersModule,
+    ConversionInfrastructureModule,
+  ],
   controllers: [
     MarketingController,
+    MarketingAudienceController,
+    MarketingCampaignController,
     MarketingConsentController,
     MarketingControlsController,
     MarketingTemplateCatalogController,
@@ -24,6 +40,9 @@ import { MarketingTemplateDraftsService } from './marketing-template-drafts.serv
   ],
   providers: [
     MarketingService,
+    MarketingAudienceService,
+    MarketingCampaignService,
+    MarketingCampaignSimulationWorker,
     MarketingConsentService,
     MarketingConsentRetentionService,
     MarketingControlsService,

@@ -30,6 +30,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
@@ -53,9 +54,9 @@ import {
 } from './marketing-variable-bindings';
 
 class DraftButtonDto {
-  @ApiProperty({ enum: ['QUICK_REPLY', 'URL', 'PHONE_NUMBER'] })
-  @IsIn(['QUICK_REPLY', 'URL', 'PHONE_NUMBER'])
-  type!: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER';
+  @ApiProperty({ enum: ['QUICK_REPLY', 'URL', 'URL_DYNAMIC', 'PHONE_NUMBER'] })
+  @IsIn(['QUICK_REPLY', 'URL', 'URL_DYNAMIC', 'PHONE_NUMBER'])
+  type!: 'QUICK_REPLY' | 'URL' | 'URL_DYNAMIC' | 'PHONE_NUMBER';
 
   @ApiProperty({ maxLength: 25 })
   @Matches(/^(?=.*\S)[^\0\r\n]+$/u)
@@ -70,6 +71,18 @@ class DraftButtonDto {
   @IsString()
   @MaxLength(2000)
   destination?: string;
+
+  @ApiProperty({
+    required: false,
+    maxLength: 128,
+    description: 'Required for URL_DYNAMIC only.',
+  })
+  @ValidateIf(
+    (button: DraftButtonDto) =>
+      button.exampleSuffix !== undefined || button.type === 'URL_DYNAMIC',
+  )
+  @Matches(/^[a-zA-Z0-9_-]{1,128}$(?![\s\S])/u)
+  exampleSuffix?: string;
 }
 
 class DraftVariableExampleDto {
@@ -108,6 +121,28 @@ class TemplateDraftDto {
   @Matches(/^[^\0\r\n]*(?![\s\S])/u)
   @MaxLength(60)
   header?: string | null;
+
+  @ApiProperty({ required: false, nullable: true, maxLength: 25 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(25)
+  otpButtonText?: string | null;
+
+  @ApiProperty({ required: false, nullable: true, minimum: 1, maximum: 90 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  otpExpirationMinutes?: number | null;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    enum: ['IMAGE', 'VIDEO', 'DOCUMENT'],
+  })
+  @IsOptional()
+  @IsIn(['IMAGE', 'VIDEO', 'DOCUMENT'])
+  mediaHeader?: 'IMAGE' | 'VIDEO' | 'DOCUMENT' | null;
 
   @ApiProperty({ required: false, nullable: true, maxLength: 60 })
   @IsOptional()

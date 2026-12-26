@@ -543,6 +543,18 @@
       }
     },
     {
+      "id": "39-decline-after-browse",
+      "text": "Por ahora no, solo preguntaba",
+      "recommended": ["one", "two"],
+      "agentHistory": ["¿Quieres ver más opciones?"],
+      "expected": {
+        "hasCheckout": false,
+        "replyIncludes": ["Sin problema"],
+        "replyExcludes": ["¿", "Zapatilla"],
+        "handoff": false
+      }
+    },
+    {
       "id": "38-soft-decline-prepare",
       "text": "No gracias, después",
       "selected": "one",

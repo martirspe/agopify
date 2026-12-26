@@ -8,6 +8,48 @@
   ],
   "cases": [
     {
+      "id": "A4-spelling-in-displayed-footwear",
+      "gap": "A4",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "recommended": ["shoe-a", "shoe-b"],
+      "text": "Me gusta la sapatilla Urbana",
+      "expected": { "replyIncludes": ["Zapatilla Urbana B"], "replyExcludes": ["Runner A", "¿"], "hasCheckout": false }
+    },
+    {
+      "id": "B4-close-after-browse-grocery",
+      "gap": "B4",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "recommended": ["coffee"],
+      "turns": [
+        { "role": "agent", "text": "¿Quieres ver más opciones?" },
+        { "role": "buyer", "text": "Por ahora no, solo preguntaba" },
+        { "role": "buyer", "text": "No quiero" },
+        { "role": "buyer", "text": "Ya te dije eso" }
+      ],
+      "expected": { "replyIncludes": ["Tienes razón"], "replyExcludes": ["¿", "Café"], "hasCheckout": false, "handoff": false }
+    },
+    {
+      "id": "B4-price-objection-footwear",
+      "gap": "B4",
+      "vertical": "footwear",
+      "catalog": "footwear",
+      "recommended": ["shoe-a", "shoe-b"],
+      "selected": "shoe-a",
+      "text": "No, lo veo caro",
+      "expected": { "replyIncludes": ["Zapatilla Urbana B"], "replyExcludes": ["Runner A", "¿"], "hasCheckout": false }
+    },
+    {
+      "id": "B4-updates-request-grocery",
+      "gap": "B4",
+      "vertical": "grocery",
+      "catalog": "grocery",
+      "agentHistory": ["¿Quieres que te avise si hay novedades?"],
+      "text": "Me avisas",
+      "expected": { "replyIncludes": ["solicitud de novedades"], "replyExcludes": ["¿", "pedido"], "hasCheckout": false, "handoff": true }
+    },
+    {
       "id": "E1-explicit-purchase-of-presented-footwear",
       "gap": "E1",
       "vertical": "footwear",

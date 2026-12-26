@@ -32,10 +32,13 @@ export interface WhatsAppTemplateCatalog {
   syncedAt: string | null;
 }
 
+export type WhatsAppMediaHeader = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+
 export interface WhatsAppDraftButton {
-  type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER';
+  type: 'QUICK_REPLY' | 'URL' | 'URL_DYNAMIC' | 'PHONE_NUMBER';
   text: string;
   destination?: string;
+  exampleSuffix?: string;
 }
 
 export interface WhatsAppDraftVariableExample {
@@ -57,6 +60,9 @@ export interface WhatsAppTemplateDraftContent {
   requestedCategory: 'MARKETING' | 'UTILITY' | 'AUTHENTICATION';
   body: string;
   header?: string | null;
+  mediaHeader?: WhatsAppMediaHeader | null;
+  otpButtonText?: string | null;
+  otpExpirationMinutes?: number | null;
   footer?: string | null;
   buttons?: WhatsAppDraftButton[];
   variableExamples?: WhatsAppDraftVariableExample[];
@@ -75,15 +81,196 @@ export interface WhatsAppTemplateValidation {
   parameterFormat: 'NAMED' | 'POSITIONAL' | null;
   issues: {
     severity: 'ERROR' | 'WARNING' | 'RECOMMENDATION';
-    field: 'requestedCategory' | 'header' | 'body' | 'footer' | 'buttons' | 'variableExamples';
+    field: 'requestedCategory' | 'header' | 'body' | 'footer' | 'buttons' | 'variableExamples' | 'otpButtonText' | 'otpExpirationMinutes';
     code: string;
   }[];
+}
+
+export interface MarketingAudience { id: string; name: string; revision: number; rules: unknown; }
+export interface MarketingAudiencePreview { contacts: number; eligibleRecipients: number; customerKeys: string[]; }
+
+export type MarketingCampaignObjective = 'GENERATE_SALES' | 'WIN_BACK_CUSTOMERS'
+  | 'BUILD_LOYALTY' | 'PROMOTE_PRODUCTS' | 'ANNOUNCE_NEWS' | 'RECOVER_OPPORTUNITIES' | 'CUSTOM';
+
+export type CampaignVariable = { key: string; value: string };
+
+export interface CampaignContentRequirements {
+  variables: { key: string; label: string; kind: 'TEXT' | 'URL_SUFFIX' }[];
+  mediaFormat: WhatsAppMediaHeader | null;
+  supported: boolean;
+}
+
+export type CampaignRecurrence = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+export interface CampaignSchedule {
+  window?: { start: string; end: string } | null;
+  quietHours?: { start: string; end: string } | null;
+  recurrence?: CampaignRecurrence | null;
+  remainingOccurrences?: number | null;
+  localDateTime: string;
+  timeZone: string;
+}
+
+export interface CampaignDraft {
+  name: string;
+  description: string | null;
+  objective: MarketingCampaignObjective | null;
+  senderId: string | null;
+  audienceId: string | null;
+  templateId: string | null;
+  templateVariables: CampaignVariable[];
+  headerMediaFormat: WhatsAppMediaHeader | null;
+  headerMediaUrl: string | null;
+  schedule?: CampaignSchedule | null;
+  budgetCents?: number | null;
+  frequencyLimit?: number | null;
+}
+
+export interface MarketingCampaign extends Omit<CampaignDraft, 'schedule'> {
+  budgetCents: number | null;
+  scheduledAt: string | null;
+  scheduleLocalDateTime: string | null;
+  scheduleTimeZone: string | null;
+  windowStart?: string | null;
+  windowEnd?: string | null;
+  quietStart?: string | null;
+  quietEnd?: string | null;
+  recurrence?: CampaignRecurrence | null;
+  remainingOccurrences?: number | null;
+  id: string;
+  revision: number;
+  status: 'DRAFT' | 'PAUSED' | 'CANCELLED';
+  simulationJob?: { revision: number; status: 'PENDING' | 'COMPLETED' | 'FAILED' } | null;
+}
+
+export interface CampaignCostSimulation {
+  source: 'SYNTHETIC';
+  currency: 'PEN';
+  budgetCents: number | null;
+  estimate: { rateId: string; unitCents: number; recipients: number; totalCents: number } | null;
+  remainingCents: number | null;
+  exceedsBudget: boolean;
+}
+
+export interface CampaignSimulation {
+  cost: CampaignCostSimulation;
+  mode: 'SIMULATED';
+  schedule: (CampaignSchedule & { scheduledAt: string }) | null;
+  preview: { header: string | null; body: string | null; mediaFormat: WhatsAppMediaHeader | null } | null;
+  revision: number;
+  valid: boolean;
+  audience: {
+    revision: number;
+    selected: number;
+    eligible: number;
+    excluded: number;
+    frequencyLimit: number | null;
+    excludedByFrequency: number;
+  } | null;
+  issues: { code: string; message: string }[];
+  warnings: { code: string; message: string }[];
+  dispatch: { decision: 'DENY'; reason: 'DISPATCH_DISABLED' };
+}
+
+
+export interface CampaignSimulatedExecution {
+  revision: number;
+  scheduledAt: string;
+  executedAt: string;
+  status: 'COMPLETED' | 'BLOCKED';
+  result: Pick<CampaignSimulation, 'mode' | 'audience' | 'cost' | 'issues' | 'warnings' | 'dispatch'> & {
+    simulatedRecipients: number;
+    nextSchedule?: CampaignSchedule & { scheduledAt: string; revision: number } | null;
+  };
 }
 
 @Injectable({ providedIn: 'root' })
 export class MarketingApiService {
   private readonly http = inject(HttpClient);
   private readonly draftsUrl = `${environment.apiBaseUrl}/marketing/whatsapp/template-drafts`;
+
+  private readonly audienceUrl = `${environment.apiBaseUrl}/marketing/audiences`;
+
+  private readonly campaignUrl = `${environment.apiBaseUrl}/marketing/campaigns`;
+
+  campaigns(page: number) {
+    return firstValueFrom(this.http.get<MarketingCampaign[]>(this.campaignUrl, { params: { page } }));
+  }
+
+  saveCampaign(draft: CampaignDraft, current: MarketingCampaign | null) {
+    if (!current) return firstValueFrom(this.http.post<MarketingCampaign>(this.campaignUrl, draft));
+    return firstValueFrom(this.http.put<MarketingCampaign>(
+      `${this.campaignUrl}/${encodeURIComponent(current.id)}`, { ...draft, revision: current.revision },
+    ));
+  }
+
+  campaignContentRequirements(senderId: string, templateId: string) {
+    return firstValueFrom(this.http.get<CampaignContentRequirements>(
+      `${this.campaignUrl}/content-requirements`, { params: { senderId, templateId } },
+    ));
+  }
+
+  campaign(id: string) {
+    return firstValueFrom(this.http.get<MarketingCampaign>(
+      `${this.campaignUrl}/${encodeURIComponent(id)}`,
+    ));
+  }
+
+  controlCampaignSimulation(campaign: MarketingCampaign, action: 'pause' | 'resume' | 'cancel' | 'retry') {
+    return firstValueFrom(this.http.post<MarketingCampaign>(
+      `${this.campaignUrl}/${encodeURIComponent(campaign.id)}/simulation-control`,
+      { action, revision: campaign.revision },
+    ));
+  }
+
+  campaignSimulatedExecutions(campaignId: string) {
+    return firstValueFrom(this.http.get<CampaignSimulatedExecution[]>(
+      `${this.campaignUrl}/${encodeURIComponent(campaignId)}/simulated-executions`,
+    ));
+  }
+
+  executeCampaignSimulation(campaign: MarketingCampaign) {
+    return firstValueFrom(this.http.post<CampaignSimulatedExecution>(
+      `${this.campaignUrl}/${encodeURIComponent(campaign.id)}/simulated-executions`, { revision: campaign.revision },
+    ));
+  }
+
+  simulateCampaign(campaign: MarketingCampaign) {
+    return firstValueFrom(this.http.post<CampaignSimulation>(
+      `${this.campaignUrl}/${encodeURIComponent(campaign.id)}/simulate`, { revision: campaign.revision },
+    ));
+  }
+
+
+  audiences() {
+    return firstValueFrom(this.http.get<MarketingAudience[]>(this.audienceUrl));
+  }
+
+  audienceCustomers(q: string, page: number) {
+    return firstValueFrom(this.http.get<{ items: { key: string; name: string | null }[]; total: number; page: number; pageSize: number }>(
+      `${this.audienceUrl}/customers`, { params: { q, page } },
+    ));
+  }
+
+  previewAudience(rules: unknown) {
+    return firstValueFrom(this.http.post<MarketingAudiencePreview>(`${this.audienceUrl}/preview`, { rules }));
+  }
+
+  saveAudience(name: string, rules: unknown) {
+    return firstValueFrom(this.http.post<MarketingAudience>(this.audienceUrl, { name, rules }));
+  }
+
+  updateAudience(audience: MarketingAudience, name: string, rules: unknown) {
+    return firstValueFrom(this.http.put<MarketingAudience>(
+      `${this.audienceUrl}/${encodeURIComponent(audience.id)}`, { name, rules, revision: audience.revision },
+    ));
+  }
+
+  snapshotAudience(audience: MarketingAudience) {
+    return firstValueFrom(this.http.post<{ id: string; customerKeys: string[]; eligibleRecipientKeys: string[] }>(
+      `${this.audienceUrl}/${encodeURIComponent(audience.id)}/snapshots`, { revision: audience.revision },
+    ));
+  }
 
   templateDrafts() {
     return firstValueFrom(this.http.get<WhatsAppTemplateDraft[]>(this.draftsUrl));

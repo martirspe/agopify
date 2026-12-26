@@ -6,6 +6,7 @@ import { DsBannerComponent, DsSelectComponent, DsEmptyStateComponent, DsButtonCo
 import {
   MarketingApiService,
   type WhatsAppDraftButton,
+  type WhatsAppMediaHeader,
   type WhatsAppDraftVariableExample,
   type WhatsAppDraftVariableBinding,
   type WhatsAppTemplateDraft,
@@ -49,9 +50,12 @@ export class MarketingTemplateDraftsComponent {
   protected readonly issueField = {
     requestedCategory: 'Categoría', header: 'Encabezado', body: 'Cuerpo',
     footer: 'Pie', buttons: 'Botones', variableExamples: 'Variables y ejemplos',
+    otpButtonText: 'Botón de copia', otpExpirationMinutes: 'Caducidad del código',
   };
   private readonly issueMessages: Readonly<Record<string, string>> = {
-    AUTHENTICATION_FORMAT_UNSUPPORTED: 'El editor todavía no admite el formato de autenticación.',
+    OTP_BUTTON_TEXT_INVALID: 'Escribe una etiqueta de hasta 25 caracteres, sin variables.',
+    OTP_EXPIRATION_INVALID: 'Indica entre 1 y 90 minutos.',
+    OTP_COMPONENT_UNSUPPORTED: 'Retira este contenido del borrador de autenticación.',
     BODY_REQUIRED: 'Escribe el cuerpo de la plantilla.',
     PLACEHOLDERS_UNSUPPORTED: 'Retira los marcadores de variables de este campo.',
     INVALID_PLACEHOLDER: 'Usa marcadores como {{1}} o {{nombre}}, sin espacios interiores.',
@@ -64,6 +68,7 @@ export class MarketingTemplateDraftsComponent {
   };
   protected readonly error = signal('');
   protected readonly feedback = signal('');
+  protected readonly mediaHeaderLabels = { IMAGE: 'Imagen', VIDEO: 'Vídeo', DOCUMENT: 'Documento' };
   protected readonly bindingOptions = Object.entries(bindingSources);
   protected readonly library = commercialTemplateLibrary;
   protected readonly librarySelection = signal<(typeof commercialTemplateLibrary)[number] | null>(null);
@@ -75,7 +80,10 @@ export class MarketingTemplateDraftsComponent {
     requestedCategory: [emptyDraft.requestedCategory],
     body: [emptyDraft.body, Validators.maxLength(1024)],
     header: ['', Validators.maxLength(60)],
+    headerFormat: this.forms.control<WhatsAppMediaHeader | 'TEXT'>('TEXT'),
     footer: ['', Validators.maxLength(60)],
+    otpButtonText: ['Copiar código'],
+    otpExpirationMinutes: this.forms.control<number | null>(10),
     buttons: this.forms.array<ReturnType<MarketingTemplateDraftsComponent['buttonGroup']>>([]),
     variableExamples: this.forms.array<ReturnType<MarketingTemplateDraftsComponent['exampleGroup']>>([]),
     variableBindings: this.forms.array<ReturnType<MarketingTemplateDraftsComponent['bindingGroup']>>([]),
@@ -123,7 +131,7 @@ export class MarketingTemplateDraftsComponent {
   }
 
   protected useLibraryTemplate(content: WhatsAppTemplateDraftContent) {
-    if (this.operation() || content.requestedCategory === 'AUTHENTICATION') return;
+    if (this.operation()) return;
     this.edit();
     this.resetForm(content);
   }
@@ -179,7 +187,8 @@ export class MarketingTemplateDraftsComponent {
     this.form.setControl('buttons', this.forms.array((draft.buttons ?? []).map(button => this.buttonGroup(button))));
     this.form.setControl('variableExamples', this.forms.array((draft.variableExamples ?? []).map(example => this.exampleGroup(example))));
     this.form.setControl('variableBindings', this.forms.array((draft.variableBindings ?? []).map(binding => this.bindingGroup(binding))));
-    this.form.reset({ ...draft, header: draft.header ?? '', footer: draft.footer ?? '' });
+    this.form.reset({ ...draft, header: draft.header ?? '', headerFormat: draft.mediaHeader ?? 'TEXT', footer: draft.footer ?? '',
+      otpButtonText: draft.otpButtonText ?? 'Copiar código', otpExpirationMinutes: draft.otpExpirationMinutes ?? 10 });
   }
 
   private buttonGroup(button: WhatsAppDraftButton) {
@@ -187,6 +196,7 @@ export class MarketingTemplateDraftsComponent {
       type: [button.type],
       text: [button.text, [Validators.required, Validators.maxLength(25)]],
       destination: [button.destination ?? '', Validators.maxLength(2000)],
+      exampleSuffix: [button.exampleSuffix ?? ''],
     });
   }
 
@@ -233,9 +243,18 @@ export class MarketingTemplateDraftsComponent {
     const current = this.editing();
     if (!current || this.operation()) return;
     const content = this.form.getRawValue();
-    if (this.form.invalid || content.variableBindings.some(binding =>
+    const authentication = content.requestedCategory === 'AUTHENTICATION';
+    if (authentication && (!content.otpButtonText.trim() || /[{}\r\n\0]/u.test(content.otpButtonText) ||
+      content.otpExpirationMinutes === null || !Number.isInteger(content.otpExpirationMinutes) ||
+      content.otpExpirationMinutes < 1 || content.otpExpirationMinutes > 90)) {
+      this.error.set('Escribe una etiqueta sin variables y elige una caducidad de 1 a 90 minutos enteros.');
+      return;
+    }
+    const invalidTextContent = this.form.invalid || content.variableBindings.some(binding =>
       binding.source === 'PRODUCT_METAFIELD' && !/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/i.test(binding.key.trim()),
-    )) {
+    );
+    if (this.form.controls.name.invalid || this.form.controls.language.invalid ||
+      (!authentication && invalidTextContent)) {
       this.form.markAllAsTouched();
       this.error.set('Revisa los campos obligatorios, los ejemplos y las claves de los vínculos.');
       return;
@@ -243,8 +262,9 @@ export class MarketingTemplateDraftsComponent {
     this.operation.set('saving');
     this.error.set('');
     try {
-      const buttons = content.buttons.map(({ type, text, destination }) => ({
+      const buttons = content.buttons.map(({ type, text, destination, exampleSuffix }) => ({
         type, text: text.trim(), ...(type !== 'QUICK_REPLY' && { destination: destination.trim() }),
+        ...(type === 'URL_DYNAMIC' && { exampleSuffix: exampleSuffix.trim() }),
       }));
       const variableBindings = content.variableBindings.map(({ variable, source, key, namespace }) => ({
         variable,
@@ -253,7 +273,18 @@ export class MarketingTemplateDraftsComponent {
           key: key.trim(), ...(namespace.trim() && { namespace: namespace.trim() }),
         }),
       }));
-      const saved = await this.api.saveTemplateDraft({ ...content, buttons, variableBindings }, current === 'new' ? undefined : current);
+      const { headerFormat, header, otpButtonText, otpExpirationMinutes, ...draft } = content;
+      const saved = await this.api.saveTemplateDraft({
+        ...draft,
+        header: headerFormat === 'TEXT' ? header : null,
+        mediaHeader: headerFormat === 'TEXT' ? null : headerFormat,
+        buttons, variableBindings,
+        ...(authentication && {
+          otpButtonText: otpButtonText.trim(), otpExpirationMinutes,
+          header: null, mediaHeader: null, body: '', footer: null,
+          buttons: [], variableExamples: [], variableBindings: [],
+        }),
+      }, current === 'new' ? undefined : current);
       this.drafts.update(drafts => [saved, ...(drafts ?? []).filter(draft => draft.id !== saved.id)]);
       this.editing.set(null);
       this.feedback.set('Borrador guardado.');

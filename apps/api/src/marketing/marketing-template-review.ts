@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { MarketingTemplateDraft } from '@prisma/client';
+import type {
+  MarketingTemplateDraft,
+  MarketingTemplateMediaFormat,
+} from '@prisma/client';
 import { IsInt, Matches, Max, Min } from 'class-validator';
 import type { TemplateValidationResult } from './marketing-template-validation';
 
@@ -7,16 +10,15 @@ export const TEMPLATE_REVIEW_SIMULATOR = Symbol('TEMPLATE_REVIEW_SIMULATOR');
 
 type ReviewAccount = Readonly<{ tenantId: string; wabaId: string }>;
 type ParameterFormat = TemplateValidationResult['parameterFormat'];
-type ReviewCategory = Exclude<
-  MarketingTemplateDraft['requestedCategory'],
-  'AUTHENTICATION'
->;
+type ReviewCategory = MarketingTemplateDraft['requestedCategory'];
 
 export interface TemplateReviewSimulator {
   capabilities(account: ReviewAccount): Promise<{
     categories: readonly ReviewCategory[];
     parameterFormats: readonly NonNullable<ParameterFormat>[];
     textButtons: boolean;
+    dynamicUrlButtons?: boolean;
+    mediaHeaderFormats?: readonly MarketingTemplateMediaFormat[];
   }>;
   // A repeated key must represent the same logical submission, including concurrent requests.
   submit(request: {
@@ -31,7 +33,13 @@ export interface TemplateReviewSimulator {
       | 'footer'
       | 'buttons'
       | 'variableExamples'
-    > & { requestedCategory: ReviewCategory; parameterFormat: ParameterFormat };
+    > & {
+      requestedCategory: ReviewCategory;
+      parameterFormat: ParameterFormat;
+      mediaHeader?: MarketingTemplateMediaFormat;
+      otpButtonText?: string | null;
+      otpExpirationMinutes?: number | null;
+    };
   }): Promise<'PENDING' | 'REJECTED'>;
 }
 

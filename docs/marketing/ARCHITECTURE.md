@@ -114,7 +114,7 @@ La respuesta sin caché contiene `revision`, `ready` y `variables` con `RESOLVED
 
 ### Biblioteca comercial de plantillas
 
-La consola incluye un catálogo editorial en `marketing-template-library.ts`. Quince modelos de texto incorporan categoría solicitada, ejemplos sintéticos y vínculos compatibles con el editor actual. Autenticación se muestra como un caso de uso pendiente del formato específico. La vista previa y la preparación del formulario se ejecutan en la consola. Guardar usa el contrato existente de borradores, con permisos, plan, aislamiento comercial y unicidad por nombre e idioma. La revisión local del borrador guardado conserva su flujo habitual.
+La consola incluye un catálogo editorial en `marketing-template-library.ts`. Quince modelos de texto incorporan categoría solicitada, ejemplos sintéticos y vínculos compatibles con el editor actual. El modelo de autenticación abre el editor de código de un solo uso con una caducidad inicial de diez minutos. La vista previa y la preparación del formulario se ejecutan en la consola. Guardar usa el contrato existente de borradores, con permisos, plan, aislamiento comercial y unicidad por nombre e idioma. La revisión local del borrador guardado conserva su flujo habitual.
 
 El catálogo editorial no necesita migraciones. Para revertir este incremento, retirar el selector y el catálogo de la consola. Los borradores guardados desde un modelo se conservan como borradores ordinarios.
 
@@ -128,15 +128,75 @@ La respuesta sin caché contiene `mode: SIMULATED`, `revision`, `simulationId` y
 
 ### Persistencia y reconciliación de solicitudes de revisión
 
-`MarketingTemplateReviewSubmission` conserva por comercio y WABA la clave lógica, el borrador y revisión de origen, el modo, el estado, una instantánea inmutable del contenido enviado y los identificadores remotos disponibles. La clave única por comercio hace idempotente el registro. Los reintentos de una simulación ya registrada devuelven su estado persistido. `GET /api/v1/marketing/whatsapp/template-drafts/:id/review-submissions` muestra el historial sin exponer la instantánea.
+`MarketingTemplateReviewSubmission` conserva por comercio y WABA la clave lógica, el borrador y revisión de origen, el modo, el estado, una instantánea inmutable del contenido enviado y los identificadores remotos disponibles. La clave única por comercio hace idempotente el registro. Los reintentos de una simulación ya registrada devuelven su estado persistido. Si dos solicitudes completan la simulación en paralelo, PostgreSQL conserva la primera inserción por clave y ambas consultan el estado registrado. `GET /api/v1/marketing/whatsapp/template-drafts/:id/review-submissions` muestra el historial sin exponer la instantánea.
 
 La operación interna de reconciliación solo actualiza solicitudes `REMOTE` que coincidan con comercio, WABA y clave, registra el estado y la fecha de conciliación, y no está expuesta como endpoint ni conectada a Meta. Los estados remotos quedan preparados para el siguiente adaptador. La migración aditiva `20261216010000_marketing_template_review_submissions` no modifica tablas existentes. Para revertir, retirar el historial y su servicio y eliminar la tabla nueva cuando ninguna instalación la utilice. El despacho y la integración remota continúan desactivados.
 
 ### Preparación local del payload de Meta
 
-`toMetaTemplateCreatePayload` convierte el borrador validado a un cuerpo local para `POST /{WABA_ID}/message_templates`. Incluye categoría e idioma, texto de encabezado y cuerpo, ejemplos posicionales o nombrados y botones rápidos, URL fija y teléfono. El mismo cuerpo queda en `requestSnapshot` para que una futura integración no reconstruya la revisión desde un borrador que pudo cambiar. La función no realiza solicitudes HTTP. Las plantillas de autenticación, encabezados multimedia y componentes avanzados siguen sin soporte.
+`toMetaTemplateCreatePayload` convierte el borrador validado a un cuerpo local para `POST /{WABA_ID}/message_templates`. Incluye categoría e idioma, texto de encabezado y cuerpo, ejemplos posicionales o nombrados y botones rápidos, URL fija y teléfono. El mismo cuerpo queda en `requestSnapshot` para que una futura integración no reconstruya la revisión desde un borrador que pudo cambiar. La función no realiza solicitudes HTTP. Los catálogos, Flows y carruseles siguen pendientes.
 
 La documentación oficial consultada el 16 de diciembre de 2026 indica que crear una plantilla modifica el WABA y requiere `whatsapp_business_management`. La documentación publicada actualmente es Graph API `v27.0`, mientras el cliente existente mantiene `v26.0` como respaldo configurable. Este incremento no cambia esa configuración ni verifica credenciales o capacidades de cuentas reales. El catálogo consultable describe plantillas existentes, así que no se interpreta como una matriz de capacidades por cuenta. [Creación y parámetros de plantillas](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-hsm) · [Permisos y lectura del catálogo](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/) · [Versión más reciente y ciclo de vida de Graph API](https://developers.facebook.com/docs/graph-api/changelog/versions).
+
+### Botones de enlace con sufijo variable
+
+El editor guarda `URL_DYNAMIC` en la lista de botones existente, con `destination` como prefijo HTTPS terminado en `/` y `exampleSuffix` como muestra de un segmento de ruta. El prefijo excluye credenciales, consulta y fragmento. El sufijo de ejemplo admite letras ASCII, dígitos, guiones y guiones bajos. La consola compone la muestra como texto al editar y la conserva al duplicar. La API valida los campos al guardar.
+
+El serializador local traduce el botón a `URL`, agrega `{{1}}` al final de `url` e incluye la URL completa de muestra en `example`. El sufijo pertenece al botón y es independiente de los marcadores y ejemplos de encabezado y cuerpo. El simulador requiere que la cuenta de prueba declare `dynamicUrlButtons`. La futura resolución del sufijo para despacho requiere un contrato propio. [Referencia de botones de Meta](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/)
+
+El formato utiliza la columna JSON actual y conserva los botones fijos existentes. Para revertir la aplicación a una versión que desconozca `URL_DYNAMIC`, guardar previamente los borradores afectados con un enlace fijo o retirar el botón dinámico de esos borradores. Las instantáneas de las revisiones ya registradas conservan su contenido.
+
+### Encabezados multimedia de borradores
+
+`mediaHeader` admite `IMAGE`, `VIDEO` o `DOCUMENT`. El constructor representa la muestra sintética en la vista previa con el tipo de medio. Al guardar una selección multimedia se limpia el texto. La API rechaza un objeto con ambos formatos y PostgreSQL impide persistirlos juntos. Un cliente anterior que omita `mediaHeader` y envíe un encabezado vacío conserva el formato multimedia. Si envía texto, lo reemplaza. Enviar `mediaHeader: null` permite quitar el formato multimedia explícitamente.
+
+Cada formato usa un identificador fijo de prueba en `HEADER.example.header_handle`. El simulador exige que la cuenta de prueba declare el formato. El editor no recibe URLs, archivos ni identificadores remotos, y el serializador no realiza cargas ni solicitudes HTTP. Los identificadores sintéticos solo sirven para la simulación. [Referencia de Meta sobre plantillas](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/)
+
+La migración aditiva `20261224090000_marketing_draft_media_header` deja el campo nuevo en nulo para borradores existentes. Para revertir la aplicación, conservar la columna y la restricción y retirar o convertir previamente los encabezados multimedia de los borradores que una versión anterior vaya a editar.
+
+### Autenticación con copia de código
+
+El constructor de `AUTHENTICATION` usa una etiqueta de hasta 25 caracteres sin marcadores y una caducidad entera de 1 a 90 minutos. La vista previa en español muestra el ejemplo sintético `123456` y la recomendación de seguridad. La API valida la revisión guardada y bloquea la simulación si contiene texto personalizado, encabezados, pies, botones comunes, ejemplos de variables o vínculos. El simulador debe admitir la categoría.
+
+La solicitud local incluye `BODY.add_security_recommendation`, `FOOTER.code_expiration_minutes` y un botón `OTP` de tipo `COPY_CODE`. El ejemplo queda en la consola y se excluye de la petición, la base de datos y el historial. [Ejemplo oficial de WhatsApp Cloud API](https://www.postman.com/meta/whatsapp-business-platform/documentation/wlk6lh4/whatsapp-cloud-api?entity=request-13382743-b662a241-2bc2-4f22-859c-0f6bff7348ff)
+
+La migración `20261224100000_marketing_draft_otp` añade dos campos anulables y una restricción de caducidad. La edición conserva los ajustes omitidos y los limpia al cambiar de categoría. Los borradores antiguos de autenticación requieren revisión antes de simular. Para revertir, retirar la funcionalidad en la aplicación y conservar las columnas.
+
+### Estados de plantillas por webhook firmado
+
+El receptor de WhatsApp procesa `message_template_status_update` en entradas `whatsapp_business_account` tras verificar la firma del cuerpo original. La ruta general exige un único comercio con conexión válida para la cuenta y excluye conexiones manuales. La ruta manual exige coincidencia del emisor y la cuenta autenticados. El evento se aplica por ID remoto, nombre e idioma a la plantilla del catálogo y a solicitudes `REMOTE` identificadas, cuando el estado existe en su contrato. Las revisiones simuladas quedan fuera. El código de rechazo se conserva únicamente para `REJECTED`.
+
+La migración `20261224110000_marketing_template_status` registra el último evento aceptado por comercio, WABA e ID remoto. La transacción usa los bloqueos de comercio y cuenta. Descarta duplicados, eventos anteriores a la última sincronización o al último estado y entregas sin correspondencia. En el mismo segundo prevalece un estado restrictivo frente a una aprobación y se conserva el primer estado restrictivo. El catálogo mantiene la fecha de sincronización manual. Cuando un webhook llega durante una consulta del catálogo, la respuesta incorpora el estado del evento para las plantillas coincidentes.
+
+Las pruebas utilizan cuerpos sintéticos firmados localmente. La compatibilidad con entregas reales sigue pendiente. Para revertir, retirar la rama de ingesta y la combinación de estados en la sincronización, conservando la tabla y los estados registrados.
+
+### Calidad de plantillas por webhook firmado
+
+Las rutas de WhatsApp aceptan `message_template_quality_update` con el mismo alcance y verificación de firma que los cambios de estado. El receptor usa `new_quality_score` y admite `GREEN`, `YELLOW`, `RED` y `UNKNOWN`. La plantilla debe existir en el catálogo y coincidir en comercio, WABA, ID remoto, nombre e idioma. La consola lee el valor de `quality_score.score` al consultar el catálogo guardado.
+
+La migración `20261224120000_marketing_template_quality` conserva la última valoración y las fechas de ocurrencia y recepción por plantilla. La transacción descarta entregas antiguas y duplicadas. Ante eventos del mismo segundo aplica la prioridad local `RED`, `UNKNOWN`, `YELLOW`, `GREEN`. El valor anterior declarado en el evento es informativo. La sincronización manual incorpora los cambios recibidos durante la consulta y mantiene el orden de los estados independiente del de la calidad.
+
+Para revertir, retirar la rama de calidad y su combinación durante la sincronización. La tabla y los valores ya guardados se pueden conservar. El contrato se verificó con entregas sintéticas y la compatibilidad con el proveedor queda pendiente de pruebas autorizadas.
+
+### Reclasificación de plantillas
+
+El receptor de webhooks firmados añade `template_category_update` con `new_category`. El catálogo actualiza la categoría efectiva por comercio, WABA, ID, idioma y nombre. La migración `20261224130000_marketing_template_category_change` guarda el último evento, con orden independiente del estado y la calidad. En un empate conserva el primer valor. La sincronización incorpora los eventos recibidos durante la consulta. Las pruebas son sintéticas.
+
+### Motor inicial de audiencias
+
+La API administrativa `/marketing/audiences` reutiliza la agrupación de perfiles de Clientes, incluyendo identidades con vínculos verificados y pedidos. Admite grupos AND, OR y exclusiones, nombre, canal, pedidos pagados, recencia de compra y actividad, pagos pendientes y gasto por moneda. El árbol está limitado en profundidad y tamaño de grupo y se valida mediante operadores permitidos.
+
+La vista previa devuelve recuentos y hasta 25 claves de clientes. La estimación de destinatarios se limita a conversaciones de WhatsApp conectadas con consentimiento promocional explícito vigente y deduplica la clave de destinatario. El snapshot guarda claves de clientes, claves elegibles, reglas y revisión. Los envíos siguen desactivados. La implementación utiliza la agregación actual del CRM en memoria, cuyo procesamiento por lotes es un trabajo pendiente de escalabilidad.
+
+### Constructor visual de segmentos anidados
+
+El editor de audiencias representa cada grupo con coincidencia de todas (AND) o cualquier condición (OR). La exclusión se aplica a condiciones y grupos con un nodo `not`. El constructor conserva el árbol al editar, admite hasta ocho hijos por grupo y verifica la profundidad máxima de cinco niveles del contrato existente, incluyendo exclusiones. Al guardar una audiencia existente envía su revisión mediante PUT. Un conflicto conserva el formulario y pide volver a consultar la lista.
+
+### Audiencias estáticas y consultas por lotes
+
+El campo `rules` admite una selección estática mediante `{ members: [...] }` en la raíz. La API acepta hasta 1000 claves, elimina duplicados y comprueba que los miembros pertenezcan al comercio al guardar. La vista previa y el snapshot intersectan la selección con los perfiles vigentes. Las audiencias dinámicas mantienen su contrato. La búsqueda paginada devuelve claves y nombres del CRM sin exponer teléfonos ni correos.
+
+La comprobación de elegibilidad consulta conversaciones y consentimientos en lotes de 250 con una lectura repetible. PostgreSQL selecciona solo el último evento de cada destinatario y conserva la precedencia de la revocación. La agrupación inicial del CRM lee lotes de 250 por cursor dentro de una transacción de lectura repetible. Conserva en memoria los grupos y vínculos necesarios para resolver identidades y compras entre páginas. El incremento reutiliza las tablas existentes.
 
 ## Referencias funcionales
 

@@ -66,7 +66,7 @@ const RULES: Array<{ id: BuyerIntentId; pattern: RegExp; priority: number }> = [
   },
   {
     id: 'objection',
-    pattern: /\b(muy\s+caro|demasiado\s+caro|carisimo|fuera\s+de\s+mi\s+presupuesto|no\s+confio|dudo)\b/,
+    pattern: /\b(?:(?:muy|demasiado|lo veo|la veo|me parece|esta|es|sale) car[oa]s?|carisim[oa]s?|fuera de mi presupuesto|no confio|dudo)\b/,
     priority: 80,
   },
   {

@@ -100,6 +100,8 @@ else if (mode === 'test' || mode === 'benchmark-inbox') {
     MERCADOPAGO_ACCESS_TOKEN: '',
     OPENAI_API_KEY: '',
     REDIS_URL: '',
+    MARKETING_SIMULATION_TEST_REDIS_URL: 'redis://test-redis:6379/0',
+    MARKETING_WHATSAPP_ENABLED: 'false',
     QDRANT_URL: 'http://qdrant:6333',
     QDRANT_API_KEY: '',
     RUN_AGO_INBOX_BENCHMARK: benchmarkInbox ? '1' : '0',

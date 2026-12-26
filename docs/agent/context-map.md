@@ -38,6 +38,8 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 
 ## Discrepancies
 
+- El roadmap señala la medición de envío desplegado como siguiente paso operativo. El historial de WhatsApp ya proyecta comprobantes firmados y conserva los 200 mensajes más recientes. La medición con réplicas y proveedores reales queda pendiente de un entorno representativo.
+
 - El catálogo de temas conserva rubros editoriales en los manifiestos. La selección, publicación y render de Tienda web admiten todos los rubros y solo aplican las comprobaciones técnicas del release.
 
 - Marketing conserva el acceso directo desde Crece cuando la API habilita la función, mientras la navegación omite el enlace para ese plan según `ConsoleShellLayout` y su prueba de navegación.

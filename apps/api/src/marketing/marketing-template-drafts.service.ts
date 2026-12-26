@@ -31,7 +31,10 @@ import {
   type TemplateReviewResult,
   type TemplateReviewSimulator,
 } from './marketing-template-review';
-import { toMetaTemplateCreatePayload } from './marketing-template-meta-payload';
+import {
+  isDynamicUrlExampleValid,
+  toMetaTemplateCreatePayload,
+} from './marketing-template-meta-payload';
 import { resolveMarketingWhatsAppConnection } from './marketing-whatsapp-connection';
 
 const draftFields = {
@@ -41,6 +44,9 @@ const draftFields = {
   requestedCategory: true,
   body: true,
   header: true,
+  mediaHeader: true,
+  otpButtonText: true,
+  otpExpirationMinutes: true,
   footer: true,
   buttons: true,
   variableExamples: true,
@@ -53,8 +59,22 @@ type DraftContent = Pick<
   MarketingTemplateDraft,
   'name' | 'language' | 'requestedCategory' | 'body'
 > &
-  Partial<Pick<MarketingTemplateDraft, 'header' | 'footer'>> & {
-    buttons?: { type: string; text: string; destination?: string }[];
+  Partial<
+    Pick<
+      MarketingTemplateDraft,
+      | 'header'
+      | 'mediaHeader'
+      | 'footer'
+      | 'otpButtonText'
+      | 'otpExpirationMinutes'
+    >
+  > & {
+    buttons?: {
+      type: string;
+      text: string;
+      destination?: string;
+      exampleSuffix?: string;
+    }[];
     variableExamples?: { variable: string; value: string }[];
     variableBindings?: DraftVariableBindingDto[];
   };
@@ -103,7 +123,7 @@ export class MarketingTemplateDraftsService {
       );
     }
     const validation = validateTemplateDraft(draft);
-    if (!validation.valid || draft.requestedCategory === 'AUTHENTICATION') {
+    if (!validation.valid) {
       throw new UnprocessableEntityException({
         message:
           'Corrige los errores de validación antes de simular la revisión.',
@@ -138,6 +158,10 @@ export class MarketingTemplateDraftsService {
       language,
       requestedCategory,
       header,
+      mediaHeader,
+      otpButtonText,
+      otpExpirationMinutes,
+      variableBindings,
       body,
       footer,
       buttons,
@@ -151,11 +175,20 @@ export class MarketingTemplateDraftsService {
     });
     if (
       !capabilities.categories.includes(requestedCategory) ||
+      (mediaHeader &&
+        !capabilities.mediaHeaderFormats?.includes(mediaHeader)) ||
       (parameterFormat &&
         !capabilities.parameterFormats.includes(parameterFormat)) ||
       (Array.isArray(buttons) &&
-        buttons.length > 0 &&
-        !capabilities.textButtons)
+        ((buttons.length > 0 && !capabilities.textButtons) ||
+          (!capabilities.dynamicUrlButtons &&
+            buttons.some(
+              (button) =>
+                button &&
+                typeof button === 'object' &&
+                !Array.isArray(button) &&
+                button.type === 'URL_DYNAMIC',
+            ))))
     ) {
       throw new UnprocessableEntityException(
         'La cuenta simulada no admite la categoría o el formato del borrador.',
@@ -168,11 +201,18 @@ export class MarketingTemplateDraftsService {
       requestedCategory,
       parameterFormat,
       header,
+      ...(mediaHeader && { mediaHeader }),
+      ...(requestedCategory === 'AUTHENTICATION' && {
+        otpButtonText,
+        otpExpirationMinutes,
+        variableBindings,
+      }),
       body,
       footer,
       buttons,
       variableExamples,
     };
+    const requestSnapshot = toMetaTemplateCreatePayload(template);
     const status = await simulator
       .submit({
         account,
@@ -184,23 +224,22 @@ export class MarketingTemplateDraftsService {
           'No pudimos completar la revisión simulada.',
         );
       });
+    await this.prisma.marketingTemplateReviewSubmission.createMany({
+      data: {
+        tenantId,
+        wabaId,
+        draftId: id,
+        revision,
+        submissionKey,
+        mode: 'SIMULATED',
+        status,
+        requestSnapshot,
+      },
+      skipDuplicates: true,
+    });
     const submission =
-      await this.prisma.marketingTemplateReviewSubmission.upsert({
+      await this.prisma.marketingTemplateReviewSubmission.findUniqueOrThrow({
         where: { tenantId_submissionKey: { tenantId, submissionKey } },
-        create: {
-          tenantId,
-          wabaId,
-          draftId: id,
-          revision,
-          submissionKey,
-          mode: 'SIMULATED',
-          status,
-          requestSnapshot: toMetaTemplateCreatePayload({
-            ...template,
-            parameterFormat,
-          }),
-        },
-        update: {},
         select: { status: true },
       });
     return {
@@ -295,8 +334,34 @@ export class MarketingTemplateDraftsService {
     current?: { id: string; revision: number },
   ) {
     await this.assertAccess(tenantId);
+    if (
+      draft.requestedCategory !== 'AUTHENTICATION' &&
+      (draft.otpButtonText != null || draft.otpExpirationMinutes != null)
+    ) {
+      throw new BadRequestException(
+        'Los ajustes del código solo se admiten en autenticación.',
+      );
+    }
+    if (draft.mediaHeader && draft.header) {
+      throw new BadRequestException(
+        'Elige un encabezado de texto o multimedia.',
+      );
+    }
     for (const button of draft.buttons ?? []) {
       const destination = button.destination ?? '';
+      if (button.type === 'URL_DYNAMIC') {
+        if (
+          !isDynamicUrlExampleValid(destination, button.exampleSuffix ?? '')
+        ) {
+          throw new BadRequestException(
+            'Usa una URL HTTPS terminada en / y un ejemplo de sufijo con letras, números, guiones o guiones bajos.',
+          );
+        }
+      } else if (button.exampleSuffix !== undefined) {
+        throw new BadRequestException(
+          'El ejemplo de sufijo solo se admite en enlaces dinámicos.',
+        );
+      }
       if (
         button.type === 'URL' &&
         (!URL.canParse(destination) ||
@@ -333,15 +398,29 @@ export class MarketingTemplateDraftsService {
       name: draft.name,
       language: draft.language,
       requestedCategory: draft.requestedCategory,
+      ...(draft.requestedCategory === 'AUTHENTICATION'
+        ? {
+            otpButtonText: draft.otpButtonText?.trim() ?? draft.otpButtonText,
+            otpExpirationMinutes: draft.otpExpirationMinutes,
+          }
+        : { otpButtonText: null, otpExpirationMinutes: null }),
       body: draft.body,
-      ...(draft.header !== undefined && { header: draft.header || null }),
+      ...(draft.mediaHeader
+        ? { header: null }
+        : draft.header !== undefined && { header: draft.header || null }),
+      ...(draft.header || draft.mediaHeader !== undefined
+        ? { mediaHeader: draft.mediaHeader ?? null }
+        : {}),
       ...(draft.footer !== undefined && { footer: draft.footer || null }),
       ...(draft.buttons !== undefined && {
-        buttons: draft.buttons.map(({ type, text, destination }) => ({
-          type,
-          text,
-          ...(destination && { destination }),
-        })),
+        buttons: draft.buttons.map(
+          ({ type, text, destination, exampleSuffix }) => ({
+            type,
+            text,
+            ...(destination && { destination }),
+            ...(exampleSuffix && { exampleSuffix }),
+          }),
+        ),
       }),
       ...(examples !== undefined && {
         variableExamples: examples.map(({ variable, value }) => ({

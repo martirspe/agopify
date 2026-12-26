@@ -4,9 +4,15 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import type {
+  MarketingTemplateCategoryChange,
+  MarketingTemplateQuality,
+  MarketingTemplateStatus,
+} from '@prisma/client';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { MetaWhatsAppClient } from '../channels/meta-whatsapp.client';
 import { PrismaService } from '../prisma/prisma.service';
+import { applyTemplateChange } from './marketing-template-status';
 import { resolveMarketingWhatsAppConnection } from './marketing-whatsapp-connection';
 
 @Injectable()
@@ -24,7 +30,7 @@ export class MarketingTemplateCatalogService {
       tenantId,
       channelId,
     );
-    return this.readCatalog(tenantId, wabaId);
+    return { ...(await this.readCatalog(tenantId, wabaId)), wabaId };
   }
 
   async sync(tenantId: string, channelId: string) {
@@ -61,11 +67,51 @@ export class MarketingTemplateCatalogService {
           'La conexión cambió durante la sincronización. Inténtalo de nuevo.',
         );
       }
+      const changes = await tx.$queryRaw<MarketingTemplateStatus[]>`
+        SELECT * FROM "MarketingTemplateStatus"
+        WHERE "tenantId" = ${tenantId} AND "wabaId" = ${connection.wabaId}
+          AND ("receivedAt" >= CAST(${startedAt} AS timestamp) OR "occurredAt" >= CAST(${startedAt} AS timestamp))
+      `;
+      const qualityChanges = await tx.$queryRaw<MarketingTemplateQuality[]>`
+        SELECT * FROM "MarketingTemplateQuality"
+        WHERE "tenantId" = ${tenantId} AND "wabaId" = ${connection.wabaId}
+          AND ("receivedAt" >= CAST(${startedAt} AS timestamp) OR "occurredAt" >= CAST(${startedAt} AS timestamp))
+      `;
+      const categoryChanges = await tx.$queryRaw<
+        MarketingTemplateCategoryChange[]
+      >`
+        SELECT * FROM "MarketingTemplateCategoryChange"
+        WHERE "tenantId" = ${tenantId} AND "wabaId" = ${connection.wabaId}
+          AND ("receivedAt" >= CAST(${startedAt} AS timestamp) OR "occurredAt" >= CAST(${startedAt} AS timestamp))
+      `;
+      const categoryById = new Map(
+        categoryChanges.map((change) => [change.remoteTemplateId, change]),
+      );
+      const qualityById = new Map(
+        qualityChanges.map((change) => [change.remoteTemplateId, change]),
+      );
+      const byId = new Map(
+        changes.map((change) => [change.remoteTemplateId, change]),
+      );
+      const templates = result.templates.map((template) => {
+        const change = byId.get(template.id);
+        const current = change
+          ? applyTemplateChange(template, change)
+          : template;
+        const quality = qualityById.get(template.id);
+        const withQuality = quality
+          ? applyTemplateChange(current, quality)
+          : current;
+        const category = categoryById.get(template.id);
+        return category
+          ? applyTemplateChange(withQuality, category)
+          : withQuality;
+      });
       await tx.$executeRaw`
         INSERT INTO "MarketingTemplateCatalog"
           ("tenantId", "wabaId", "templates", "syncStartedAt", "syncedAt")
         VALUES
-          (${tenantId}, ${connection.wabaId}, CAST(${JSON.stringify(result.templates)} AS jsonb),
+          (${tenantId}, ${connection.wabaId}, CAST(${JSON.stringify(templates)} AS jsonb),
             CAST(${startedAt} AS timestamp), timezone('UTC', clock_timestamp()))
         ON CONFLICT ("tenantId", "wabaId") DO UPDATE SET
           "templates" = EXCLUDED."templates",

@@ -265,12 +265,7 @@ export function observeBuyer(
   }
   const analysis = extractBuyerIntents(text);
   next.intents = analysis.intents;
-  if (
-    analysis.primary === 'objection' ||
-    /\b(muy caro|demasiado caro|carisimo|fuera de mi presupuesto)\b/.test(
-      normalized,
-    )
-  ) {
+  if (analysis.primary === 'objection') {
     next.intent = 'price_objection';
     next.stage = 'OBJECTION_HANDLING';
     next.objections = [...new Set([...next.objections, 'price'])];
@@ -541,15 +536,17 @@ export function completeSalesTurn(
   next.nextBestAction =
     next.stage === 'HUMAN_HANDOFF'
       ? 'handoff_to_human'
-      : next.stage === 'PAYMENT_PENDING'
-        ? 'verify_payment'
-        : next.missingInformation.length
-          ? 'ask_critical_question'
-          : next.selectedProduct
-            ? 'initiate_checkout'
-            : ids.length
-              ? 'help_customer_choose'
-              : 'understand_need';
+      : next.intent === 'conversation_closed'
+        ? 'wait_for_buyer'
+        : next.stage === 'PAYMENT_PENDING'
+          ? 'verify_payment'
+          : next.missingInformation.length
+            ? 'ask_critical_question'
+            : next.selectedProduct
+              ? 'initiate_checkout'
+              : ids.length
+                ? 'help_customer_choose'
+                : 'understand_need';
   if (
     next.turns - next.summary.updatedAtTurn >= summaryThreshold ||
     result.orderId ||

@@ -27,6 +27,39 @@ const draft = {
 };
 
 describe('Meta template request payload', () => {
+  it('serializes authentication without a code or custom message text', () => {
+    const authentication = {
+      ...draft,
+      requestedCategory: 'AUTHENTICATION' as const,
+      header: null,
+      body: '',
+      footer: null,
+      buttons: [],
+      variableExamples: [],
+      parameterFormat: null,
+      otpButtonText: 'Copiar código',
+      otpExpirationMinutes: 10,
+    };
+    expect(toMetaTemplateCreatePayload(authentication)).toEqual({
+      name: draft.name,
+      language: draft.language,
+      category: 'AUTHENTICATION',
+      components: [
+        { type: 'BODY', add_security_recommendation: true },
+        { type: 'FOOTER', code_expiration_minutes: 10 },
+        {
+          type: 'BUTTONS',
+          buttons: [
+            { type: 'OTP', otp_type: 'COPY_CODE', text: 'Copiar código' },
+          ],
+        },
+      ],
+    });
+    expect(() =>
+      toMetaTemplateCreatePayload({ ...authentication, body: '123456' }),
+    ).toThrow();
+  });
+
   it('maps positional examples and the editor-supported text components', () => {
     expect(
       toMetaTemplateCreatePayload({ ...draft, parameterFormat: 'POSITIONAL' }),
@@ -68,6 +101,35 @@ describe('Meta template request payload', () => {
     });
   });
 
+  it.each([
+    ['IMAGE', 'synthetic-review-image-v1'],
+    ['VIDEO', 'synthetic-review-video-v1'],
+    ['DOCUMENT', 'synthetic-review-document-v1'],
+  ] as const)('maps %s to a synthetic header handle', (format, handle) => {
+    expect(
+      toMetaTemplateCreatePayload({
+        ...draft,
+        header: null,
+        mediaHeader: format,
+        parameterFormat: 'NAMED',
+      }).components[0],
+    ).toEqual({
+      type: 'HEADER',
+      format,
+      example: { header_handle: [handle] },
+    });
+  });
+
+  it('rejects simultaneous text and multimedia headers', () => {
+    expect(() =>
+      toMetaTemplateCreatePayload({
+        ...draft,
+        mediaHeader: 'IMAGE',
+        parameterFormat: 'NAMED',
+      }),
+    ).toThrow('Template multimedia header is invalid.');
+  });
+
   it('maps named parameter examples and omits empty optional components', () => {
     expect(
       toMetaTemplateCreatePayload({
@@ -87,6 +149,60 @@ describe('Meta template request payload', () => {
       },
     ]);
   });
+
+  it('serializes the button suffix independently of named body examples', () => {
+    const payload = toMetaTemplateCreatePayload({
+      ...draft,
+      parameterFormat: 'NAMED',
+      buttons: [
+        {
+          type: 'URL_DYNAMIC',
+          text: 'Ver pedido',
+          destination: 'https://tienda.example/pedidos/',
+          exampleSuffix: 'pedido-42',
+        },
+      ],
+    });
+    expect(payload.components.at(-1)).toEqual({
+      type: 'BUTTONS',
+      buttons: [
+        {
+          type: 'URL',
+          text: 'Ver pedido',
+          url: 'https://tienda.example/pedidos/{{1}}',
+          example: ['https://tienda.example/pedidos/pedido-42'],
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['https://tienda.example', 'pedido-42'],
+    ['https://tienda.example/pedidos/?q=/', 'pedido-42'],
+    ['https://user:password@tienda.example/pedidos/', 'pedido-42'],
+    ['http://tienda.example/pedidos/', 'pedido-42'],
+    ['https://tienda.example/pedidos/', ''],
+    ['https://tienda.example/pedidos/', '../pedido'],
+    ['https://tienda.example/pedidos/', 'pedido%2F42'],
+  ])(
+    'rejects an invalid dynamic link %s with suffix %s',
+    (destination, exampleSuffix) => {
+      expect(() =>
+        toMetaTemplateCreatePayload({
+          ...draft,
+          parameterFormat: 'NAMED',
+          buttons: [
+            {
+              type: 'URL_DYNAMIC',
+              text: 'Ver pedido',
+              destination,
+              exampleSuffix,
+            },
+          ],
+        }),
+      ).toThrow('Template buttons are invalid.');
+    },
+  );
 
   it('rejects a placeholder without a matching example', () => {
     expect(() =>

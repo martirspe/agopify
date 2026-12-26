@@ -80,7 +80,50 @@ describe('validateTemplateDraft', () => {
     );
   });
 
-  it('blocks empty text and authentication in the current text editor', () => {
+  it.each([0, 91, 2.5])(
+    'rejects invalid expiration %s',
+    (otpExpirationMinutes) => {
+      expect(
+        validateTemplateDraft({
+          ...draft,
+          requestedCategory: 'AUTHENTICATION',
+          body: '',
+          variableExamples: [],
+          otpButtonText: 'Copiar código',
+          otpExpirationMinutes,
+        }).issues,
+      ).toEqual([
+        {
+          severity: 'ERROR',
+          field: 'otpExpirationMinutes',
+          code: 'OTP_EXPIRATION_INVALID',
+        },
+      ]);
+    },
+  );
+
+  it('rejects mixed authentication components', () => {
+    const result = validateTemplateDraft({
+      ...draft,
+      requestedCategory: 'AUTHENTICATION',
+      mediaHeader: 'IMAGE',
+      otpButtonText: '{{1}}',
+      otpExpirationMinutes: 10,
+      buttons: [{ type: 'QUICK_REPLY' }],
+      footer: 'Oferta',
+    });
+    expect(result.valid).toBe(false);
+    expect(result.issues.map((issue) => issue.field)).toEqual([
+      'otpButtonText',
+      'header',
+      'body',
+      'footer',
+      'buttons',
+      'variableExamples',
+    ]);
+  });
+
+  it('requires OTP configuration for authentication', () => {
     expect(
       validateTemplateDraft({
         ...draft,
@@ -88,6 +131,6 @@ describe('validateTemplateDraft', () => {
         body: '  ',
         variableExamples: [],
       }).issues.map((issue) => issue.code),
-    ).toEqual(['AUTHENTICATION_FORMAT_UNSUPPORTED', 'BODY_REQUIRED']);
+    ).toEqual(['OTP_BUTTON_TEXT_INVALID', 'OTP_EXPIRATION_INVALID']);
   });
 });

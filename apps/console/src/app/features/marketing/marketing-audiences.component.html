@@ -1,0 +1,139 @@
+<ds-form-section title="Audiencias" icon="users" description="Crea segmentos con datos del CRM y consulta el consentimiento promocional.">
+  <div class="tw:grid tw:min-w-0 tw:gap-3">
+    @if (error()) { <ds-banner tone="critical">{{ error() }}</ds-banner> }
+    @if (feedback()) { <ds-banner tone="success">{{ feedback() }}</ds-banner> }
+    <fieldset [disabled]="busy()" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
+      <label class="tw:grid tw:gap-1 tw:text-body">Nombre
+        <input class="tw:console-field tw:w-full" [(ngModel)]="name" maxlength="120" />
+      </label>
+      @if (editing; as audience) {
+        <p class="tw:m-0 tw:text-caption tw:text-muted">Editando {{ audience.name }} · Revisión {{ audience.revision }}</p>
+      }
+      <label class="tw:grid tw:gap-1 tw:text-body">Tipo de audiencia
+        <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="kind" (ngModelChange)="changed()">
+          <option value="dynamic">Dinámica por reglas</option>
+          <option value="static">Estática por selección</option>
+        </select></ds-select>
+      </label>
+      @if (kind === 'static') {
+        <div class="tw:grid tw:gap-2">
+          <label class="tw:grid tw:gap-1 tw:text-body">Buscar clientes del CRM
+            <input class="tw:console-field tw:w-full" [(ngModel)]="query" maxlength="128" (keydown.enter)="search()" />
+          </label>
+          <div><ds-button variant="secondary" (click)="search()">Buscar clientes</ds-button></div>
+          <p class="tw:m-0 tw:text-body">{{ members.length }} seleccionados</p>
+          @if (members.length) {
+            <div><ds-button variant="secondary" (click)="members = []; changed()">Limpiar selección</ds-button></div>
+          }
+          @if (results(); as matches) {
+            @for (customer of matches.items; track customer.key) {
+              <label class="tw:flex tw:items-center tw:gap-2 tw:text-body">
+                <input type="checkbox" [checked]="members.includes(customer.key)"
+                  [disabled]="members.length >= 1000 && !members.includes(customer.key)" (change)="toggleMember(customer.key)" />
+                {{ customer.name || 'Cliente sin nombre' }}
+              </label>
+            } @empty { <p class="tw:m-0 tw:text-body">No se encontraron clientes.</p> }
+            <div class="tw:flex tw:flex-wrap tw:gap-2">
+              <ds-button variant="secondary" [disabled]="matches.page <= 1" (click)="search(matches.page - 1)">Anterior</ds-button>
+              <ds-button variant="secondary" [disabled]="matches.page * matches.pageSize >= matches.total" (click)="search(matches.page + 1)">Siguiente</ds-button>
+            </div>
+          }
+        </div>
+      } @else {
+      <label class="tw:flex tw:items-center tw:gap-2 tw:text-body">
+        <input type="checkbox" [ngModel]="root.excluded" (ngModelChange)="toggleExclusion(root, $event)" /> Excluir toda la selección
+      </label>
+      <ng-container *ngTemplateOutlet="groupEditor; context: { $implicit: root }" />
+      }
+      <div class="tw:flex tw:flex-wrap tw:gap-2">
+        <ds-button variant="secondary" [disabled]="kind === 'static' && !members.length" (click)="evaluate()">Vista previa</ds-button>
+        <ds-button [disabled]="kind === 'static' && !members.length" (click)="save()">Guardar audiencia</ds-button>
+        @if (editing) { <ds-button variant="secondary" (click)="cancel()">Cancelar edición</ds-button> }
+      </div>
+    </fieldset>
+    @if (preview(); as result) {
+      <p class="tw:m-0 tw:text-body" role="status">{{ result.contacts }} contactos · {{ result.eligibleRecipients }} destinatarios con consentimiento y canal conectado</p>
+    }
+    <div><ds-button variant="secondary" [disabled]="busy()" (click)="load()">Consultar audiencias guardadas</ds-button></div>
+    @if (audiences(); as saved) {
+      @if (!saved.length) { <p class="tw:m-0 tw:text-body tw:text-muted">Todavía no hay audiencias guardadas.</p> }
+      @for (audience of saved; track audience.id) {
+        <div class="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:border-t tw:border-border tw:py-2">
+          <span class="tw:text-body">{{ audience.name }} · Revisión {{ audience.revision }}</span>
+          <div class="tw:flex tw:flex-wrap tw:gap-2">
+            <ds-button variant="secondary" [disabled]="busy()" (click)="edit(audience)">Editar audiencia</ds-button>
+            <ds-button variant="secondary" [disabled]="busy()" (click)="snapshot(audience)">Guardar instantánea</ds-button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</ds-form-section>
+
+<ng-template #groupEditor let-parent>
+  <div class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-2 tw:sm:p-3">
+    <label class="tw:grid tw:gap-1 tw:text-body">Coincidencia
+      <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="parent.mode" (ngModelChange)="changed()">
+        <option value="all">Todas las condiciones (AND)</option>
+        <option value="any">Cualquier condición (OR)</option>
+      </select></ds-select>
+    </label>
+    @for (node of parent.children; track node; let index = $index) {
+      <div class="tw:grid tw:min-w-0 tw:gap-2 tw:border-t tw:border-border tw:pt-2">
+        <label class="tw:flex tw:items-center tw:gap-2 tw:text-body">
+          <input type="checkbox" [ngModel]="node.excluded" (ngModelChange)="toggleExclusion(node, $event)" />
+          Excluir {{ node.kind === 'group' ? 'grupo' : 'condición' }}
+        </label>
+        @if (node.kind === 'group') {
+          <ng-container *ngTemplateOutlet="groupEditor; context: { $implicit: node }" />
+        } @else {
+          <ng-container *ngTemplateOutlet="conditionEditor; context: { $implicit: node }" />
+        }
+        <div><ds-button variant="secondary" [disabled]="parent.children.length === 1" (click)="remove(parent, index)">Quitar {{ node.kind === 'group' ? 'grupo' : 'condición' }}</ds-button></div>
+      </div>
+    }
+    <div class="tw:flex tw:flex-wrap tw:gap-2">
+      <ds-button variant="secondary" [disabled]="parent.children.length >= 8" (click)="add(parent)">Añadir condición</ds-button>
+      <ds-button variant="secondary" [disabled]="parent.children.length >= 8" (click)="add(parent, true)">Añadir grupo</ds-button>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #conditionEditor let-condition>
+  <div class="tw:grid tw:min-w-0 tw:gap-2 tw:sm:grid-cols-2">
+    <label class="tw:grid tw:gap-1 tw:text-body">Criterio
+      <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="condition.field" (ngModelChange)="condition.text = $event === 'channel' ? 'WHATSAPP' : ''; changed()">
+        <option value="paidOrders">Compras pagadas</option><option value="daysSincePurchase">Días desde la última compra</option>
+        <option value="daysSinceActivity">Días desde la última actividad</option><option value="spend">Importe acumulado en céntimos</option>
+        <option value="channel">Canal</option><option value="name">Nombre contiene</option><option value="pendingPayment">Pago pendiente</option>
+      </select></ds-select>
+    </label>
+    @if (condition.field === 'channel') {
+      <label class="tw:grid tw:gap-1 tw:text-body">Canal
+        <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="condition.text" (ngModelChange)="changed()">
+          <option value="WHATSAPP">WhatsApp</option><option value="INSTAGRAM">Instagram</option><option value="WEB">Tienda web</option><option value="MANUAL">Manual</option><option value="TIKTOK_LIVE">TikTok LIVE</option>
+        </select></ds-select>
+      </label>
+    } @else if (condition.field === 'name') {
+      <label class="tw:grid tw:gap-1 tw:text-body">Texto
+        <input class="tw:console-field tw:w-full" [(ngModel)]="condition.text" maxlength="128" (ngModelChange)="changed()" />
+      </label>
+    } @else if (condition.field === 'pendingPayment') {
+      <label class="tw:flex tw:items-center tw:gap-2 tw:text-body"><input type="checkbox" [(ngModel)]="condition.flag" (ngModelChange)="changed()" /> Tiene pago pendiente</label>
+    } @else {
+      <label class="tw:grid tw:gap-1 tw:text-body">Operador
+        <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="condition.op" (ngModelChange)="changed()">
+          <option value="gte">Mayor o igual</option><option value="lte">Menor o igual</option>
+        </select></ds-select>
+      </label>
+      <label class="tw:grid tw:gap-1 tw:text-body">Valor
+        <input type="number" min="0" step="1" class="tw:console-field tw:w-full" [(ngModel)]="condition.number" (ngModelChange)="changed()" />
+      </label>
+      @if (condition.field === 'spend') {
+        <label class="tw:grid tw:gap-1 tw:text-body">Moneda (ISO)
+          <input class="tw:console-field tw:w-full" maxlength="3" [(ngModel)]="condition.currency" (ngModelChange)="changed()" />
+        </label>
+      }
+    }
+  </div>
+</ng-template>

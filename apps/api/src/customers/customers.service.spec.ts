@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
 import { CustomersService } from './customers.service';
 
@@ -8,20 +9,36 @@ describe('CustomersService', () => {
       id, customerEmail, conversationId: null, currency: 'PEN', status: 'PAID', channel: 'WEB',
       createdAt, totalCents: 1500, customerName: 'Mismo nombre', customerPhone: null,
     });
-    const records = [order('b', 'email@example.test'), order('a', 'EMAIL@example.test'), order('c', null)];
+    const filler = Array.from({ length: 249 }, (_, index) => ({ ...order('filler-' + index, null), customerName: null }));
+    const firstBatch = [order('b', 'email@example.test'), ...filler];
+    const secondBatch = [order('a', 'EMAIL@example.test'), order('c', null)];
     const decisions = jest.fn().mockResolvedValue([]);
     const prisma = {
       manualCustomer: { findMany: jest.fn().mockResolvedValue([]) },
       conversation: { findMany: jest.fn().mockResolvedValue([]) },
       customerIdentityLink: { findMany: jest.fn().mockResolvedValue([]) },
       customerOrderLink: { findMany: decisions },
-      order: { findMany: jest.fn().mockResolvedValue(records) },
-      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+      $queryRaw: jest.fn(
+        (
+          _query: TemplateStringsArray,
+          _tenant: string,
+          boundary: Prisma.Sql,
+          limit: number,
+        ) =>
+          Promise.resolve(
+            boundary.values.length ? secondBatch : firstBatch.slice(0, limit),
+          ),
+      ),
+      $transaction: jest.fn((action: (client: unknown) => unknown) => action(prisma)),
     };
     const service = new CustomersService(prisma as unknown as PrismaService);
     const links = [{ firstOrderId: 'a', secondOrderId: 'b', decision: 'LINKED' }];
     const suggested = await service.list('tenant', { page: 1, segment: 'duplicates' });
     expect(suggested.items.map(item => item.key)).toEqual(['order-a', 'order-b']);
+    const [, tenant, boundary, limit] = prisma.$queryRaw.mock.calls[1];
+    expect(tenant).toBe('tenant');
+    expect(boundary.values).toEqual([createdAt.toISOString(), 'filler-248']);
+    expect(limit).toBe(250);
     expect((await service.list('tenant', { page: 1 })).total).toBe(3);
     decisions.mockResolvedValue(links);
     const confirmed = await service.list('tenant', { page: 1, segment: 'returning' });
@@ -79,8 +96,14 @@ describe('CustomersService', () => {
       conversation: { findMany: jest.fn().mockResolvedValue([thread('wa', 'WHATSAPP'), thread('ig', 'INSTAGRAM')]) },
       customerIdentityLink: { findMany: jest.fn().mockResolvedValue([{ whatsappId: 'wa', instagramId: 'ig' }]) },
       customerOrderLink: { findMany: jest.fn().mockResolvedValue([]) },
-      order: { findMany: jest.fn().mockResolvedValue([order('1', 'wa', 'PEN'), order('2', 'ig', 'USD'), order('3', null, 'PEN')]) },
-      $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([
+          order('1', 'wa', 'PEN'),
+          order('2', 'ig', 'USD'),
+          order('3', null, 'PEN'),
+        ]),
+      $transaction: jest.fn((action: (client: unknown) => unknown) => action(prisma)),
     };
     const service = new CustomersService(prisma as unknown as PrismaService);
     const result = await service.list('tenant', { page: 1, segment: 'returning' });

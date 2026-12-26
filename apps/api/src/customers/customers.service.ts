@@ -17,6 +17,17 @@ export interface CustomerListQuery {
 }
 
 const pageSize = 25;
+const profileBatchSize = 250;
+
+async function* profileRows<T>(fetch: (last?: T) => Promise<T[]>) {
+  let last: T | undefined;
+  while (true) {
+    const rows = await fetch(last);
+    yield* rows;
+    if (rows.length < profileBatchSize) return;
+    last = rows.at(-1);
+  }
+}
 const paidStatuses = new Set<OrderStatus>(['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED']);
 const conversationSelect = {
   id: true, contactName: true, contactPhone: true, createdAt: true, lastInboundAt: true,
@@ -176,49 +187,137 @@ export class CustomersService {
     };
   }
 
+  async profiles(tenantId: string) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const links = profileRows<{
+          id: string;
+          whatsappId: string;
+          instagramId: string;
+        }>((last) =>
+          tx.customerIdentityLink.findMany({
+            where: this.verifiedLinks(tenantId),
+            select: { id: true, whatsappId: true, instagramId: true },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            take: profileBatchSize,
+            ...(last && { cursor: { id: last.id }, skip: 1 }),
+          }),
+        );
+        const anchors = new Map<string, string>();
+        for await (const link of links)
+          anchors.set(link.instagramId, link.whatsappId);
+        const threads = profileRows<CustomerConversation>((last) =>
+          tx.conversation.findMany({
+            where: { tenantId, channel: { tenantId } },
+            select: conversationSelect,
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            take: profileBatchSize,
+            ...(last && { cursor: { id: last.id }, skip: 1 }),
+          }),
+        );
+        const orders = profileRows<CustomerOrder>(
+          (last) =>
+            tx.$queryRaw<CustomerOrder[]>`
+            SELECT "id", "conversationId", "customerName", "customerPhone",
+                   "customerEmail", "channel"::text, "status"::text,
+                   "code", "totalCents", "currency", "createdAt"
+            FROM "Order"
+            WHERE "tenantId" = ${tenantId} AND "status" <> 'DRAFT'
+            ${
+              last
+                ? Prisma.sql`AND ("createdAt", "id") < (${last.createdAt.toISOString()}::timestamp, ${last.id})`
+                : Prisma.empty
+            }
+            ORDER BY "createdAt" DESC, "id" DESC
+            LIMIT ${profileBatchSize}
+          `,
+        );
+        const manual = profileRows<
+          Prisma.ManualCustomerGetPayload<{
+            select: typeof manualCustomerSelect;
+          }>
+        >((last) =>
+          tx.manualCustomer.findMany({
+            where: { tenantId },
+            select: manualCustomerSelect,
+            orderBy: { id: 'asc' },
+            take: profileBatchSize,
+            ...(last && { cursor: { id: last.id }, skip: 1 }),
+          }),
+        );
+        const webLinks = profileRows<OrderLink>((last) =>
+          tx.customerOrderLink.findMany({
+            where: { tenantId },
+            select: orderLinkSelect,
+            orderBy: [{ firstOrderId: 'asc' }, { secondOrderId: 'asc' }],
+            take: profileBatchSize,
+            ...(last && {
+              cursor: {
+                tenantId_firstOrderId_secondOrderId: {
+                  tenantId,
+                  firstOrderId: last.firstOrderId,
+                  secondOrderId: last.secondOrderId,
+                },
+              },
+              skip: 1,
+            }),
+          }),
+        );
+        const groups = new Map<
+          string,
+          { threads: CustomerConversation[]; orders: CustomerOrder[] }
+        >();
+        for await (const thread of threads) {
+          const anchor = anchors.get(thread.id) ?? thread.id;
+          const group = groups.get(anchor) ?? { threads: [], orders: [] };
+          group.threads.push(thread);
+          groups.set(anchor, group);
+        }
+        const profiles: Array<
+          ReturnType<typeof summarize> & { possibleDuplicate?: boolean }
+        > = [];
+        for await (const customer of manual)
+          profiles.push(manualSummary(customer));
+        const standaloneWebOrders: CustomerOrder[] = [];
+        for await (const order of orders) {
+          const anchor =
+            order.conversationId &&
+            (anchors.get(order.conversationId) ?? order.conversationId);
+          const group = anchor ? groups.get(anchor) : undefined;
+          if (group) group.orders.push(order);
+          else if (
+            order.customerName ||
+            order.customerPhone ||
+            order.customerEmail
+          ) {
+            if (order.channel === 'WEB' && !order.conversationId)
+              standaloneWebOrders.push(order);
+            else profiles.push(summarize([], [order]));
+          }
+        }
+        const decisions: OrderLink[] = [];
+        if (standaloneWebOrders.length)
+          for await (const link of webLinks) decisions.push(link);
+        const web = webOrderProfiles(standaloneWebOrders, decisions);
+        for (const group of new Set(web.groups.values())) {
+          profiles.push({
+            ...summarize([], group),
+            possibleDuplicate: !web.candidates(group).next().done,
+          });
+        }
+        for (const group of groups.values())
+          profiles.push(summarize(group.threads, group.orders));
+        return profiles;
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        timeout: 30000,
+      },
+    );
+  }
+
   async list(tenantId: string, query: CustomerListQuery) {
-    const [threads, links, orders, manualCustomers, webLinks] = await this.prisma.$transaction([
-      this.prisma.conversation.findMany({
-        where: { tenantId, channel: { tenantId } }, select: conversationSelect,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      }),
-      this.prisma.customerIdentityLink.findMany({
-        where: this.verifiedLinks(tenantId), select: { whatsappId: true, instagramId: true },
-      }),
-      this.prisma.order.findMany({
-        where: { tenantId, status: { not: 'DRAFT' } }, select: orderSelect,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      }),
-      this.prisma.manualCustomer.findMany({ where: { tenantId }, select: manualCustomerSelect }),
-      this.prisma.customerOrderLink.findMany({ where: { tenantId }, select: orderLinkSelect }),
-    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-
-    const anchorByThread = new Map(threads.map(thread => [thread.id, thread.id]));
-    for (const link of links) anchorByThread.set(link.instagramId, link.whatsappId);
-    const groups = new Map<string, { threads: CustomerConversation[]; orders: CustomerOrder[] }>();
-    for (const thread of threads) {
-      const anchor = anchorByThread.get(thread.id)!;
-      const group = groups.get(anchor) ?? { threads: [], orders: [] };
-      group.threads.push(thread);
-      groups.set(anchor, group);
-    }
-    const profiles: Array<ReturnType<typeof summarize> & { possibleDuplicate?: boolean }> = manualCustomers.map(manualSummary);
-    const standaloneWebOrders: CustomerOrder[] = [];
-    for (const order of orders) {
-      const anchor = order.conversationId && anchorByThread.get(order.conversationId);
-      const group = anchor ? groups.get(anchor) : undefined;
-      if (group) group.orders.push(order);
-      else if (order.customerName || order.customerPhone || order.customerEmail) {
-        if (order.channel === 'WEB' && !order.conversationId) standaloneWebOrders.push(order);
-        else profiles.push(summarize([], [order]));
-      }
-    }
-    const web = webOrderProfiles(standaloneWebOrders, webLinks);
-    for (const group of new Set(web.groups.values())) {
-      profiles.push({ ...summarize([], group), possibleDuplicate: !web.candidates(group).next().done });
-    }
-    for (const group of groups.values()) profiles.push(summarize(group.threads, group.orders));
-
+    const profiles = await this.profiles(tenantId);
     const search = normalizeSearch(query.q ?? '');
     const tokens = search.split(/\s+/).filter(Boolean);
     const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);

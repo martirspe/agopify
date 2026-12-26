@@ -4,6 +4,7 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
+import type { MarketingTemplateDraft } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PlanLimitsService } from '../src/billing/plan-limits.service';
 import { MarketingTemplateDraftsController } from '../src/marketing/marketing-template-drafts.controller';
@@ -101,19 +102,57 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
           }),
         ),
       );
-      const draft = await prisma.marketingTemplateDraft.create({
-        data: {
-          tenantId,
+      const created = await app.inject({
+        method: 'POST',
+        url,
+        payload: {
           name: 'confirmacion_pago',
+          mediaHeader: 'IMAGE',
           language: 'es',
           requestedCategory: 'UTILITY',
           body: 'El pedido {{pedido}} ya está pagado.',
           footer: 'Gracias por tu compra.',
-          buttons: [{ type: 'QUICK_REPLY', text: 'Consultar pedido' }],
+          buttons: [
+            {
+              type: 'URL_DYNAMIC',
+              text: 'Consultar pedido',
+              destination: 'https://tienda.example/pedidos/',
+              exampleSuffix: 'pedido-42',
+            },
+          ],
           variableExamples: [{ variable: 'pedido', value: 'PED-42' }],
           variableBindings: [{ variable: 'pedido', source: 'ORDER_CODE' }],
         },
       });
+      expect(created.statusCode).toBe(201);
+      const initial = created.json<MarketingTemplateDraft>();
+      const legacyUpdate = {
+        name: initial.name,
+        language: initial.language,
+        requestedCategory: initial.requestedCategory,
+        body: initial.body,
+        header: null,
+        revision: initial.revision,
+      };
+      const update = (payload: object) =>
+        app.inject({
+          method: 'PUT',
+          url: `${url}/${initial.id}`,
+          payload,
+        });
+      expect(
+        (
+          await update({
+            ...legacyUpdate,
+            header: 'Texto',
+            mediaHeader: 'VIDEO',
+          })
+        ).statusCode,
+      ).toBe(400);
+      const preserved = await update(legacyUpdate);
+      expect(preserved.statusCode).toBe(200);
+      const draft = preserved.json<MarketingTemplateDraft>();
+      expect(draft).toMatchObject({ header: null, mediaHeader: 'IMAGE' });
       const foreignDraft = await prisma.marketingTemplateDraft.create({
         data: {
           tenantId: other.id,
@@ -201,6 +240,25 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
         parameterFormats: ['NAMED'],
         textButtons: true,
       });
+      expect((await review()).statusCode).toBe(422);
+      expect(reviewSimulator.submit).not.toHaveBeenCalled();
+
+      reviewSimulator.capabilities.mockResolvedValue({
+        categories: ['UTILITY'],
+        parameterFormats: ['NAMED'],
+        textButtons: true,
+        dynamicUrlButtons: true,
+        mediaHeaderFormats: ['VIDEO'],
+      });
+      expect((await review()).statusCode).toBe(422);
+      expect(reviewSimulator.submit).not.toHaveBeenCalled();
+      reviewSimulator.capabilities.mockResolvedValue({
+        categories: ['UTILITY'],
+        parameterFormats: ['NAMED'],
+        textButtons: true,
+        dynamicUrlButtons: true,
+        mediaHeaderFormats: ['IMAGE'],
+      });
       reviewSimulator.submit.mockRejectedValueOnce(
         new Error('synthetic upstream private diagnostic'),
       );
@@ -254,11 +312,23 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
         category: 'UTILITY',
         parameter_format: 'NAMED',
         components: [
+          {
+            type: 'HEADER',
+            format: 'IMAGE',
+            example: { header_handle: ['synthetic-review-image-v1'] },
+          },
           { type: 'BODY', text: draft.body },
           { type: 'FOOTER', text: draft.footer },
           {
             type: 'BUTTONS',
-            buttons: [{ type: 'QUICK_REPLY', text: 'Consultar pedido' }],
+            buttons: [
+              {
+                type: 'URL',
+                text: 'Consultar pedido',
+                url: 'https://tienda.example/pedidos/{{1}}',
+                example: ['https://tienda.example/pedidos/pedido-42'],
+              },
+            ],
           },
         ],
       });
@@ -281,6 +351,7 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
           parameterFormat: 'NAMED',
           body: draft.body,
           header: null,
+          mediaHeader: 'IMAGE',
           footer: draft.footer,
           buttons: draft.buttons,
           variableExamples: draft.variableExamples,
@@ -367,6 +438,62 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
         remoteTemplateId: 'remote-template-1',
       });
       expect(reconciled.reconciledAt).toBeInstanceOf(Date);
+
+      const otp = {
+        name: 'codigo_verificacion',
+        language: 'es',
+        requestedCategory: 'AUTHENTICATION',
+        body: '',
+        otpButtonText: 'Copiar código',
+        otpExpirationMinutes: 10,
+      };
+      for (const invalid of [{ otpExpirationMinutes: 91 }, { otp: '123456' }]) {
+        expect(
+          (
+            await app.inject({
+              method: 'POST',
+              url,
+              payload: { ...otp, ...invalid },
+            })
+          ).statusCode,
+        ).toBe(400);
+      }
+      const createdOtp = await app.inject({
+        method: 'POST',
+        url,
+        payload: otp,
+      });
+      expect(createdOtp.statusCode).toBe(201);
+      const authDraft = createdOtp.json<MarketingTemplateDraft>();
+      const reviewOtp = () =>
+        review(sender.id, authDraft.revision, 'OWNER', authDraft.id);
+      expect((await reviewOtp()).statusCode).toBe(422);
+      reviewSimulator.capabilities.mockResolvedValue({
+        categories: ['AUTHENTICATION'],
+        parameterFormats: [],
+        textButtons: false,
+      });
+      expect((await reviewOtp()).statusCode).toBe(200);
+      const authSubmission =
+        await prisma.marketingTemplateReviewSubmission.findFirstOrThrow({
+          where: { tenantId, draftId: authDraft.id },
+        });
+      expect(authSubmission.requestSnapshot).toMatchObject({
+        category: 'AUTHENTICATION',
+        components: [
+          { type: 'BODY', add_security_recommendation: true },
+          { type: 'FOOTER', code_expiration_minutes: 10 },
+          {
+            type: 'BUTTONS',
+            buttons: [
+              { type: 'OTP', otp_type: 'COPY_CODE', text: 'Copiar código' },
+            ],
+          },
+        ],
+      });
+      expect(JSON.stringify(authSubmission.requestSnapshot)).not.toContain(
+        '123456',
+      );
 
       const callsBeforePlanChange = reviewSimulator.submit.mock.calls.length;
       await prisma.tenant.update({
@@ -711,6 +838,22 @@ describe('Marketing template drafts (isolated PostgreSQL)', () => {
         },
       });
       expect(invalidLink.statusCode).toBe(400);
+      const invalidDynamicLink = await app.inject({
+        method: 'POST',
+        url,
+        payload: {
+          ...draft,
+          buttons: [
+            {
+              type: 'URL_DYNAMIC',
+              text: 'Ver tienda',
+              destination: 'https://example.test/?next=/',
+              exampleSuffix: 'pedido-42',
+            },
+          ],
+        },
+      });
+      expect(invalidDynamicLink.statusCode).toBe(400);
       const created = await app.inject({
         method: 'POST',
         url,

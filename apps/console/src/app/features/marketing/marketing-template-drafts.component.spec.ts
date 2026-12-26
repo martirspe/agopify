@@ -33,11 +33,34 @@ it('previews a commercial model and saves an editable copy only after explicit s
   select.value = 'codigo_verificacion';
   select.dispatchEvent(new Event('change', { bubbles: true }));
   await render();
-  expect(host.textContent).toContain('Requiere el formato de autenticación de WhatsApp');
-  expect(button('Usar modelo')).toBeUndefined();
+  button('Usar modelo')!.click();
+  await render();
+  expect(host.textContent).toContain('123456');
+  expect(host.querySelector('textarea')).toBeNull();
+  const expiration = host.querySelector<HTMLInputElement>('[formControlName="otpExpirationMinutes"]')!;
+  expiration.value = '91';
+  expiration.dispatchEvent(new Event('input', { bubbles: true }));
+  button('Guardar borrador')!.click();
+  await render();
+  expect(saveTemplateDraft).not.toHaveBeenCalled();
+  expiration.value = '5';
+  expiration.dispatchEvent(new Event('input', { bubbles: true }));
+  await render();
+  expect(host.textContent).toContain('Caduca en 5 minutos');
+  button('Guardar borrador')!.click();
+  await render();
+  expect(saveTemplateDraft).toHaveBeenCalledWith(expect.objectContaining({
+    requestedCategory: 'AUTHENTICATION', body: '', otpButtonText: 'Copiar código',
+    otpExpirationMinutes: 5, buttons: [], variableExamples: [], variableBindings: [],
+  }), undefined);
+  expect(JSON.stringify(saveTemplateDraft.mock.calls)).not.toContain('123456');
+  saveTemplateDraft.mockClear();
+  button('Explorar biblioteca')!.click();
+  await render();
+  const librarySelect = host.querySelector('select')!;
 
-  select.value = 'recuperacion_carrito';
-  select.dispatchEvent(new Event('change', { bubbles: true }));
+  librarySelect.value = 'recuperacion_carrito';
+  librarySelect.dispatchEvent(new Event('change', { bubbles: true }));
   await render();
   expect(host.textContent).toContain('Dejaste 2 unidades en tu carrito de Casa Lima');
   expect(host.textContent).toContain('Requiere consentimiento promocional vigente');
@@ -147,6 +170,14 @@ it('creates a local draft, preserves a rejected edit and sends the saved revisio
   click('Añadir ejemplo de variable');
   await render();
   input('text', 'Ver opciones');
+  const buttonType = host.querySelector<HTMLSelectElement>('[formControlName="type"]')!;
+  buttonType.value = 'URL_DYNAMIC';
+  buttonType.dispatchEvent(new Event('change', { bubbles: true }));
+  await render();
+  input('destination', 'https://tienda.example/pedidos/');
+  input('exampleSuffix', 'pedido-42');
+  await render();
+  expect(host.textContent).toContain('https://tienda.example/pedidos/pedido-42');
   input('variable', '1');
   input('value', 'Ana');
   const source = host.querySelector<HTMLSelectElement>('[formControlName="source"]')!;
@@ -166,10 +197,24 @@ it('creates a local draft, preserves a rejected edit and sends the saved revisio
   await render();
   expect(saveTemplateDraft).toHaveBeenLastCalledWith(expect.objectContaining({
     body: 'Texto local', header: 'Hola {{1}}', footer: 'Gracias',
-    buttons: [{ type: 'QUICK_REPLY', text: 'Ver opciones' }],
+    buttons: [{
+      type: 'URL_DYNAMIC', text: 'Ver opciones',
+      destination: 'https://tienda.example/pedidos/', exampleSuffix: 'pedido-42',
+    }],
     variableExamples: [{ variable: '1', value: 'Ana' }],
     variableBindings: [{ variable: '1', source: 'PRODUCT_METAFIELD', key: 'material', namespace: 'ficha' }],
   }), draft);
   expect(host.querySelector('[role="alert"]')?.textContent).toContain('El borrador cambió');
   expect(host.querySelector('textarea')?.value).toBe('Texto local');
+  const headerFormat = host.querySelector<HTMLSelectElement>('[formControlName="headerFormat"]')!;
+  headerFormat.value = 'VIDEO';
+  headerFormat.dispatchEvent(new Event('change', { bubbles: true }));
+  await render();
+  expect(host.querySelector('[formControlName="header"]')).toBeNull();
+  expect(host.textContent).toContain('Muestra sintética para la revisión simulada');
+  click('Guardar borrador');
+  await render();
+  expect(saveTemplateDraft).toHaveBeenLastCalledWith(expect.objectContaining({
+    header: null, mediaHeader: 'VIDEO',
+  }), draft);
 });
