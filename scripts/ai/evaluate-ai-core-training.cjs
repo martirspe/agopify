@@ -128,6 +128,12 @@ const CATALOGS = {
       variants: null,
     }),
   ],
+  tastingNotes: [
+    product('origin', 'Café de origen', 3000, {
+      descriptionShort: 'Valle Norte Altura (msnm): 1600 Variedad: Typica, Caturra y Bourbon Proceso: Lavado Tueste: Medio Notas: Fruta madura, canela y vainilla',
+      variants: null,
+    }),
+  ],
   grocery: [
     product('coffee', 'Café de Altura 250g', 2800, {
       categories: ['Café'],

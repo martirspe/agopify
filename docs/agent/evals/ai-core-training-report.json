@@ -2,7 +2,7 @@
   "mode": "ai-core-training-offline",
   "datasetVersion": "2026.12.03-training",
   "dataset": "ai-core-training",
-  "fixtureCount": 63,
+  "fixtureCount": 64,
   "gapsCovered": [
     "A1",
     "A2",
@@ -26,6 +26,7 @@
     "E9",
     "F1",
     "F2",
+    "F3",
     "F4",
     "G1",
     "G2",
@@ -36,15 +37,15 @@
     "footwear",
     "grocery"
   ],
-  "passCount": 63,
+  "passCount": 64,
   "failCount": 0,
   "metrics": {
     "context_retention": {
-      "samples": 49,
+      "samples": 50,
       "value": 1
     },
     "repeated_question_rate": {
-      "samples": 63,
+      "samples": 64,
       "value": 0
     },
     "intent_accuracy": {
@@ -56,15 +57,15 @@
       "value": 1
     },
     "price_accuracy": {
-      "samples": 39,
+      "samples": 40,
       "value": 1
     },
     "inventory_accuracy": {
-      "samples": 5,
+      "samples": 6,
       "value": 1
     },
     "hallucination_rate": {
-      "samples": 63,
+      "samples": 64,
       "value": 0
     },
     "tool_selection_accuracy": {
@@ -88,11 +89,11 @@
       "value": 1
     },
     "reply_ban_accuracy": {
-      "samples": 63,
+      "samples": 64,
       "value": 1
     },
     "checkout_accuracy": {
-      "samples": 42,
+      "samples": 43,
       "value": 1
     },
     "image_accuracy": {
@@ -102,6 +103,23 @@
   },
   "failures": [],
   "cases": [
+    {
+      "id": "F3-tasting-notes-before-truncation",
+      "gap": "F3",
+      "vertical": "grocery",
+      "failed": false,
+      "replyPreview": "¡Hola! 👋 Soy Vendedor, el asistente virtual de nuestra tienda. Tenemos estas opciones disponibles:\n• Café de origen por S/ 30.00. Viene de Valle Norte y tiene ",
+      "selectedProductId": null,
+      "metrics": {
+        "repeated_question_rate": 0,
+        "hallucination_rate": 0,
+        "price_accuracy": 1,
+        "inventory_accuracy": 1,
+        "context_retention": 1,
+        "reply_ban_accuracy": 1,
+        "checkout_accuracy": 1
+      }
+    },
     {
       "id": "A4-spelling-in-displayed-footwear",
       "gap": "A4",

@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildAgentContext, ConversationTurn } from './conversation-context';
+import { describeProduct } from './catalog-reply';
 import { SalesAgentRuntimeService } from './sales-agent-runtime.service';
 import { CatalogProductView, SalesAgentToolsService } from './sales-agent-tools.service';
 import { initialSalesState } from './sales-state';
@@ -15,6 +16,23 @@ const product: CatalogProductView = {
   productUrl: null, imageUrl: 'https://example.com/product.jpg', variants: [],
 };
 const closeScript = 'Ante señales de compra, deja de mostrar opciones: confirma cuál se lleva y pide el distrito para calcular el envío. Si duda entre dos, pregunta cuál le gustó más.';
+
+describe('catalog copy for chat', () => {
+  it.each([
+    ['Café Amazonas', 'Rodríguez de Mendoza Altura (msnm): 1600 Variedad: Typica, Caturra y Bourbon Proceso: Lavado Tueste: Medio Notas: Fruta madura, canela y vainilla',
+      'Viene de Rodríguez de Mendoza y tiene notas de fruta madura, canela y vainilla.'],
+    ['Café Cuzco', 'Quillabamba Altura (msnm): 1750 Variedad: Typica, Bourbon y Caturra Proceso: Lavado Tueste: Medio Notas: Durazno, caramelo, chocolate y miel',
+      'Viene de Quillabamba y tiene notas de durazno, caramelo, chocolate y miel.'],
+  ])('reads the notes before shortening the description of %s', (name, descriptionShort, expected) => {
+    expect(describeProduct({ ...product, name, descriptionShort, priceLabel: 'S/ 30.00' }))
+      .toBe(`${name} por S/ 30.00. ${expected}`);
+  });
+
+  it('preserves a regular description without adding punctuation after an ellipsis', () => {
+    expect(describeProduct({ ...product, descriptionShort: 'Aroma fresco…' }))
+      .toBe('Perfume de prueba por S/ 84.00. Aroma fresco…');
+  });
+});
 const discoverScript = 'Antes de recomendar, descubre la necesidad del cliente y pregunta qué producto busca.';
 const history: ConversationTurn[] = [
   { role: 'buyer', text: 'Busco un perfume' },

@@ -57,6 +57,8 @@ Missing IDs never shift an ordinal onto another product.
 
 ## Runtime guards
 
+- F3. En fichas con origen, altitud y notas de sabor, Ago lee las notas antes de acortar la descripción y presenta el origen y los sabores en una frase.
+
 - F3. Al pasar de una lista general a una categoría, Ago excluye las referencias ya mostradas en la consulta actual. Solo una invitación explícita a ver más productos permite continuar con un «sí». Las descripciones reúnen los datos de la ficha en frases breves y conservan el nombre comercial, las medidas y el precio publicado.
 
 - A4 y B4. Ago distingue la consulta por una categoría de la preferencia por un producto mostrado. Si una variante ortográfica con s o z identifica una única opción de la lista, conserva su referencia. Ante una objeción de precio, puede mostrar una alternativa relacionada, disponible y de menor precio en la misma moneda.

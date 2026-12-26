@@ -12,7 +12,20 @@ export function catalogPhrase(value: string): string {
 
 export function describeProduct(product: CatalogProductView, price = product.priceLabel): string {
   const name = catalogPhrase(product.name);
-  const description = truncateCatalogText(product.descriptionShort, 100) ?? '';
+  // Catalog labels may already have flattened several lines into one. Read the
+  // descriptive fields before shortening the text for a chat reply.
+  const source = product.descriptionShort ?? '';
+  const profile = /^([^:]{0,50}?)\s*altura\s*\(msnm\)\s*:\s*\d+.*?\bnotas\s*:\s*([^:…]+)$/isu.exec(source);
+  if (profile) {
+    const origin = catalogPhrase(profile[1]).replace(/[,.;\s]+$/, '');
+    const notes = catalogPhrase(profile[2]).replace(/[.\s]+$/, '');
+    if (notes && notes.length <= 90) {
+      const flavors = notes[0].toLowerCase() + notes.slice(1);
+      const intro = origin ? `Viene de ${origin} y tiene` : 'Tiene';
+      return `${name} por ${price}. ${intro} notas de ${flavors}.`;
+    }
+  }
+  const description = truncateCatalogText(source, 100) ?? '';
   const parts = description.split(/\s*(?:[|—–·•]|\s-\s)\s*|(?<=\d\s?(?:kg|g|ml|l|cm|mm|m))\.\s+/i);
   let measurement = '';
   let composition = '';
@@ -44,6 +57,6 @@ export function describeProduct(product: CatalogProductView, price = product.pri
   const size = measurement && !normalizeText(name).replace(/\s/g, '').includes(normalizeText(measurement).replace(/\s/g, ''))
     ? `, ${measurement}` : '';
   const detail = notes.join('. ');
-  const extra = detail ? ` ${detail[0].toUpperCase()}${detail.slice(1)}${/[.!?]$/.test(detail) ? '' : '.'}` : '';
+  const extra = detail ? ` ${detail[0].toUpperCase()}${detail.slice(1)}${/[.!?…]$/.test(detail) ? '' : '.'}` : '';
   return `${name}${composition}${size} por ${price}.${extra}`;
 }

@@ -8,6 +8,18 @@
   ],
   "cases": [
     {
+      "id": "F3-tasting-notes-before-truncation",
+      "gap": "F3",
+      "vertical": "grocery",
+      "catalog": "tastingNotes",
+      "text": "Muéstrame opciones",
+      "expected": {
+        "replyIncludes": ["Café de origen", "S/ 30.00", "Viene de Valle Norte y tiene notas de fruta madura, canela y vainilla."],
+        "replyExcludes": ["msnm", "Variedad", "Proceso", "Tueste", "…"],
+        "hasCheckout": false
+      }
+    },
+    {
       "id": "A4-spelling-in-displayed-footwear",
       "gap": "A4",
       "vertical": "footwear",
