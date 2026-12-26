@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago deriva al equipo las solicitudes de actualizar o editar pedidos existentes e informa al comprador que el cambio está por confirmar.
+
 - Ago responde consultas de precio y stock durante el checkout y conserva la selección pendiente.
 
 - Ago describe los cafés con su origen y sus notas de sabor en una frase breve.

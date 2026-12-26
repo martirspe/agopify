@@ -789,3 +789,9 @@ La regresión reproduce una consulta de precio durante la espera del distrito, s
 El 26 de diciembre de 2026 se desplegó `a362592` en producción. La API, el proxy y los controles internos quedaron saludables, y la ruta pública de salud devolvió HTTP 200. El bootstrap del host pidió sudo interactivo. La lectura inicial del hilo autorizado confirmó una línea pendiente en CHECKOUT y ningún pedido registrado. Se tomó una huella de la selección y del paso pendiente para contrastar la continuidad tras ambas consultas de WhatsApp.
 
 A las 18:26:12 UTC se verificaron los dos turnos reales en Puro Perú. El turno de las 18:25:42 respondió con el precio del Café Amazonas y el de las 18:25:57 con su disponibilidad. Ambos conservaron la etapa CHECKOUT y registraron recibo de lectura de WhatsApp. La huella de la selección, las líneas y el paso pendiente coincidió antes y después. No se solicitó el distrito en esas respuestas ni se registró un pedido durante la prueba.
+
+### Solicitudes de cambio de pedido registrado
+
+En el tramo final del hilo de prueba de Puro Perú, Ago creó un pedido, posteriormente consultó su estado y respondió con el resumen cuando el comprador preguntó por un cambio. La revisión encontró el pedido en estado DRAFT. Se amplió el reconocimiento de solicitudes explícitas de actualizar o editar. Ago informa que el equipo revisará el cambio, conserva el pedido y omite el enlace de pago en esa respuesta. La edición autónoma de pedidos registrados queda fuera de esta corrección.
+
+La suite del runtime aprobó 56 pruebas, incluida la derivación para pedidos en DRAFT, PENDING_PAYMENT y PAID. La corrección se verificó localmente y queda pendiente de despliegue.

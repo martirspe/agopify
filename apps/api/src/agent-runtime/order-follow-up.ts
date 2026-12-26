@@ -62,7 +62,7 @@ export function orderFollowUp(text: string, order: OrderFollowUp) {
           normalize(destination.department),
       ));
   const change =
-    /\b(?:cambia|cambiar|cambialo|corrige|corregir|modifica|modificar|agrega|agregar|quita|quitar|reemplaza|reemplazar|mejor (?:el|la) otr[oa])\b/.test(
+    /\b(?:cambia|cambiar|cambialo|cambiarlo|corrige|corregir|corregirlo|modifica|modificar|modificarlo|actualiza|actualizar|actualizalo|actualizarlo|edita|editar|editarlo|agrega|agregar|anade|anadir|quita|quitar|reemplaza|reemplazar|mejor (?:el|la) otr[oa])\b/.test(
       message,
     ) ||
     (parseBuyerQuantity(text) !== null &&
@@ -122,7 +122,9 @@ export function orderFollowUp(text: string, order: OrderFollowUp) {
   });
   if (change || address || otherLocation) {
     return reply(
-      'El equipo revisará los datos que indicaste y te responderá por aquí.',
+      change
+        ? 'El equipo revisará el cambio solicitado y te confirmará por aquí si puede aplicarlo. Tu pedido sigue como está.'
+        : 'El equipo revisará los datos que indicaste y te responderá por aquí.',
       true,
     );
   }

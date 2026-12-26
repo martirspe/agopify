@@ -693,6 +693,27 @@ describe('sales agent buyer replies', () => {
     expect(again.replyText.toLowerCase()).not.toContain('varios distritos');
   });
 
+  it.each(['DRAFT', 'PENDING_PAYMENT', 'PAID'])(
+    'routes an order update request for a %s order to the team without a payment link',
+    async (status) => {
+      const state = initialSalesState();
+      state.orderId = 'ord-update';
+      jest.spyOn(tools, 'existingOrder').mockResolvedValue({
+        id: state.orderId, status, checkoutUrl: 'https://pay.test/x',
+        items: [{ title: product.name, quantity: 1 }], destination: null,
+      });
+      const reply = await runtime.generateReply({
+        tenantId: 'tenant-1', conversationId: 'thread-1',
+        inboundText: '¿Puedo actualizar mi pedido?', salesState: state,
+      });
+      expect(reply.replyText).toContain('El equipo revisará el cambio solicitado');
+      expect(reply.escalate).toBe(true);
+      expect(reply.checkoutUrl).toBeUndefined();
+      expect(reply.salesState?.orderId).toBe(state.orderId);
+      expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     ['Protector solar', 'La Molina', 'Lima', 'Lima'],
     ['Zapatilla de trekking', 'Yanahuara', 'Arequipa', 'Es en Yanahuara, Arequipa'],
