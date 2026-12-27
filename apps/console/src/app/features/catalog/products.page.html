@@ -379,59 +379,16 @@
     }
     </div>
   } @else {
-    <div class="publish-frame">
-      <div class="publish-frame__overlay" aria-live="polite">
-        @if (editorPending() || saving()) {
-          <ds-save-bar
-            class="publish-frame__save"
-            animate.enter="console-overlay-enter"
-            animate.leave="console-overlay-leave"
-            placement="top"
-            layout="capsule"
-            formId="product-form"
-            [pending]="editorPending()"
-            [busy]="saving()"
-            [disabled]="deleting() || uploading()"
-            label="Guardar"
-            pendingText="Cambios sin guardar"
-          >
-            <ds-button
-              type="button"
-              variant="ghost"
-              [disabled]="saving() || deleting() || uploading()"
-              (click)="discardEditorChanges()"
-            >
-              Descartar
-            </ds-button>
-          </ds-save-bar>
-        }
-      </div>
-      <div class="publish-frame__scroll" (scroll)="updateEditorHeader(editorHeading, $event)">
+    <ds-page-frame (contentScroll)="updateEditorHeader(editorHeading, $event)">
       @if (editorPending() || saving()) {
-        <div class="publish-frame__mobile-save tw:items-center tw:justify-between"
-          role="group" aria-label="Cambios del producto" [attr.aria-busy]="saving()">
-          <ds-button variant="secondary" icon="x" label="Descartar cambios"
-            [disabled]="saving() || deleting() || uploading()" (click)="discardEditorChanges()" />
-          <span class="tw:sr-only" role="status">{{ saving() ? 'Guardando cambios…' : 'Cambios sin guardar' }}</span>
-          <ds-button type="submit" form="product-form" [variant]="saving() ? 'secondary' : 'primary'"
-            [label]="saving() ? 'Guardando cambios' : 'Guardar cambios'"
-            [disabled]="saving() || deleting() || uploading() || !editorPending()">
-            <span class="publish-frame__save-glyph" aria-hidden="true">
-              @if (saving()) {
-                <svg class="publish-frame__save-progress" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.75" opacity=".2" />
-                  <path d="M10 2.5a7.5 7.5 0 0 1 7.5 7.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-                </svg>
-              } @else {
-                <ds-icon name="check" [size]="0.9" />
-              }
-            </span>
-          </ds-button>
-        </div>
+        <ds-save-bar dsPageFrameSave formId="product-form"
+          [pending]="editorPending()" [busy]="saving()" [disabled]="deleting() || uploading()">
+          <ds-button type="button" variant="ghost" [disabled]="saving() || deleting() || uploading()"
+            (click)="discardEditorChanges()">Descartar</ds-button>
+        </ds-save-bar>
       }
       <ds-page-header class="publish-header"
         [class.publish-header--scrolled]="editorHeaderScrolled()"
-        [class.publish-header--pending]="editorPending() || saving()"
         [title]="isEditing() ? editorTitle() : 'Agregar producto'"
         icon="package"
         surface="transparent"
@@ -1790,8 +1747,7 @@
       </div>
     </fieldset>
     </form>
-      </div>
-    </div>
+    </ds-page-frame>
   }
 </section>
 <ng-template #classificationPicker let-field="field" let-heading="heading" let-query="query">

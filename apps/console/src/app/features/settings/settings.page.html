@@ -2,7 +2,6 @@
   @if (hasChanges() || saving()) {
     <ds-save-bar
       dsPageFrameSave
-      class="ds-page-frame__save"
       formId="settings-form"
       [pending]="hasChanges()"
       [busy]="saving()"

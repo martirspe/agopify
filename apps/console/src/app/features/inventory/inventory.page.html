@@ -1,16 +1,11 @@
 <ds-page-frame>
   @if (pendingCount() || saving()) {
-    <ds-action-bar
-      dsPageFrameSave
-      class="ds-page-frame__save"
-      label="Acciones del inventario"
-      layout="capsule"
-      [attr.aria-busy]="saving()"
-    >
-      <span dsActionStatus role="status">{{ saving() ? 'Guardando cambios…' : pendingCount() === 1 ? '1 cambio pendiente' : pendingCount() + ' cambios pendientes' }}</span>
+    <ds-save-bar dsPageFrameSave type="button"
+      [pending]="pendingCount() > 0" [busy]="saving()" [disabled]="hasInvalidQty() || exceedsSaveLimit()"
+      [pendingText]="pendingCount() === 1 ? '1 cambio pendiente' : pendingCount() + ' cambios pendientes'"
+      (save)="save()">
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="discard()">Descartar</ds-button>
-      <ds-button icon="check" type="button" [disabled]="saving() || hasInvalidQty() || exceedsSaveLimit()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar' }}</ds-button>
-    </ds-action-bar>
+    </ds-save-bar>
   }
   <ds-page-header title="Inventario" icon="layers">
     <div dsPageActions>

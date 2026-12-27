@@ -106,7 +106,7 @@ Jump table from domain to paths. API paths are under `apps/api/src/`, console pa
 - Constitution layering (Domain/Application/Infrastructure; `shared`/`design-system` folders in web) is not how the code is organised: API is controller → service → Prisma per module; the design system lives in `packages/`.
 - Buyer payments (flow B) use per-tenant encrypted Mercado Pago credentials (`payments/merchant-accounts.service.ts`); without them the store runs in simulator mode.
 - `docs/commerce/plan-tienda-web.md` is a proposal written before `apps/store` existed; when it disagrees with the code, the code wins.
-- Shipping settings are business-wide (`/shipping`, used by the agent and the store) but their columns still live on the `Storefront` row, created on first use by `storefront/storefront-row.ts`.
+- Shipping settings are business-wide (console `/settings/shipping`, used by the agent and the store) but their columns still live on the `Storefront` row, created on first use by `storefront/storefront-row.ts`.
 - CI builds API, web and store, installs the lockfile with `npm ci`, and runs API unit, theme/schema/runtime, console and store Angular tests. API/database E2E remains local Docker verification on the isolated test database.
 - Product and Selecta home purchase buttons add to the saved cart and await persistence before checkout. Explicit direct-selection URLs and LIVE checkout remain route-scoped.
 - Constitution catalog “disponibilidad booleana” is implemented as `Product.status` (DRAFT/ACTIVE/ARCHIVED) plus per-channel `ProductChannelListing` (STORE/WHATSAPP/INSTAGRAM). Public/agent `isAvailable` is computed sellability; merchant collection labels are `Collection` + denormalized `Product.categories`.

@@ -4,6 +4,10 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- La consola unifica Guardar y Descartar en una barra compartida que aparece al editar y se adapta al espacio disponible. Envíos muestra las opciones de entrega guardadas junto al formulario.
+
+- Los ajustes de Envíos están en Configuración. El despacho y el seguimiento de cada compra se gestionan desde el detalle del pedido.
+
 - Ago deriva al equipo las solicitudes de actualizar o editar pedidos existentes e informa al comprador que el cambio está por confirmar.
 
 - Ago responde consultas de precio y stock durante el checkout y conserva la selección pendiente.

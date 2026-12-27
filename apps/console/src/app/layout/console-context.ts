@@ -20,6 +20,7 @@ export const CONSOLE_CONTEXTS: ConsoleContext[] = [
     { label: 'Tu negocio', items: [
       { label: 'General', path: '/settings', icon: 'store' },
       { label: 'Equipo', path: '/team', icon: 'users' },
+      { label: 'Envíos', path: '/settings/shipping', icon: 'truck' },
     ] },
     { label: 'Suscripción', items: [
       { label: 'Tu plan', path: '/plans', icon: 'creditCard' },

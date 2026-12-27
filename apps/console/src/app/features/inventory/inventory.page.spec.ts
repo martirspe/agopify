@@ -82,7 +82,11 @@ describe('inventory editing and recovery', () => {
     fixture.detectChanges();
     expect(page.pendingCount()).toBe(2);
     expect(api.updateInventory).not.toHaveBeenCalled();
-    await page.save();
+    const dock = fixture.nativeElement.querySelector('ds-save-bar') as HTMLElement;
+    expect(dock.textContent).toContain('2 cambios pendientes');
+    const save = dock.querySelector<HTMLButtonElement>('button.ds-button--primary')!;
+    save.click();
+    await fixture.whenStable();
     expect(api.updateInventory).toHaveBeenCalledWith([
       { productId: 'shirt', variantId: 'small', stockQty: 10 },
       { productId: 'bag', stockQty: 10 },

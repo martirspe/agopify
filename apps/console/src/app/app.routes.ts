@@ -91,11 +91,6 @@ export const routes: Routes = [
           import('./features/catalog/catalog-import.page').then((m) => m.CatalogImportPage),
       },
       {
-        path: 'shipping', title: 'Envíos — Agopify',
-        loadComponent: () =>
-          import('./features/shipping/shipping.page').then((m) => m.ShippingPage),
-      },
-      {
         path: 'store', title: 'Tienda online — Agopify',
         loadComponent: () =>
           import('./features/store/store.page').then((m) => m.StorePage),
@@ -228,6 +223,11 @@ export const routes: Routes = [
         path: 'team', title: 'Equipo — Agopify',
         loadComponent: () =>
           import('./features/team/team.page').then((m) => m.TeamPage),
+      },
+      {
+        path: 'settings/shipping', title: 'Envíos — Agopify',
+        loadComponent: () =>
+          import('./features/shipping/shipping.page').then((m) => m.ShippingPage),
       },
       {
         path: 'settings', title: 'Ajustes del negocio — Agopify',

@@ -1129,9 +1129,9 @@ describe('catalog management', () => {
     page.productForm.controls.name.setValue('Nombre editado');
     page.productForm.controls.name.markAsDirty();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.publish-frame__overlay')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.ds-page-frame__overlay')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('ds-page-header')).toBeTruthy();
-    const bar = fixture.nativeElement.querySelector('.publish-frame__save.ds-save-bar--capsule') as HTMLElement | null;
+    const bar = fixture.nativeElement.querySelector('ds-save-bar.ds-save-bar--capsule') as HTMLElement | null;
     expect(bar).toBeTruthy();
     expect(bar?.classList.contains('ds-save-bar--top')).toBe(true);
     expect(bar?.textContent).toContain('Cambios sin guardar');
@@ -1143,10 +1143,10 @@ describe('catalog management', () => {
     expect(page.editorPending()).toBe(false);
     expect(page.editorOpen()).toBe(true);
     expect(fixture.nativeElement.querySelector('ds-save-bar')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.publish-frame__overlay')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.ds-page-frame__overlay')).toBeTruthy();
   });
 
-  it('connects the mobile save controls to the product form and disables them while saving', async () => {
+  it('connects the shared save controls to the product form and disables them while saving', async () => {
     const { page, fixture } = await setup();
     const original = product('mobile');
     page.products.set([original]);
@@ -1156,8 +1156,8 @@ describe('catalog management', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const actions = root.querySelector<HTMLElement>('.publish-frame__mobile-save')!;
-    const discard = actions.querySelector<HTMLButtonElement>('button[aria-label="Descartar cambios"]')!;
+    const actions = root.querySelector<HTMLElement>('ds-save-bar ds-action-bar')!;
+    const discard = actions.querySelector<HTMLButtonElement>('button[type="button"]')!;
     const save = actions.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(save.form?.id).toBe('product-form');
     expect(save.disabled).toBe(false);
@@ -1174,7 +1174,7 @@ describe('catalog management', () => {
     discard.click();
     fixture.detectChanges();
     expect(page.productForm.controls.name.value).toBe(original.name);
-    expect(root.querySelector('.publish-frame__mobile-save')).toBeNull();
+    expect(root.querySelector('ds-save-bar')).toBeNull();
   });
 
   it('keeps the editor open after saving and uses the saved version for the next update', async () => {

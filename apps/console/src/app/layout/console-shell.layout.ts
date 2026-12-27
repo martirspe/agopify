@@ -206,7 +206,6 @@ export class ConsoleShellLayout {
         { label: 'Pedidos', path: '/orders', icon: 'shoppingBag' },
         { label: 'Borradores', path: '/orders/drafts', icon: 'fileText', parentPath: '/orders' },
         { label: 'Pedidos abandonados', path: '/orders/abandoned', icon: 'clock', parentPath: '/orders' },
-        { label: 'Envíos', path: '/shipping', icon: 'truck', parentPath: '/orders' },
         { label: 'Productos', path: '/products', icon: 'package' },
         { label: 'Colecciones', path: '/products/collections', icon: 'layers', parentPath: '/products' },
         { label: 'Inventario', path: '/inventory', icon: 'layers', parentPath: '/products' },
@@ -263,13 +262,13 @@ export class ConsoleShellLayout {
     switchMap(() => this.tenants.getSetup().pipe(catchError(() => EMPTY))),
   ));
 
-  private isOperationalLinkVisible(path: string): boolean {
+  isNavigationLinkVisible(path: string): boolean {
     const setup = this.businessSetup();
     switch (path) {
       case '/appointments':
         return this.auth.isManager() && Boolean(setup?.hasBookableService || setup?.hasPendingBooking);
       case '/inventory':
-      case '/shipping':
+      case '/settings/shipping':
         return setup?.hasPhysicalProducts === true;
       default:
         return true;
@@ -285,7 +284,7 @@ export class ConsoleShellLayout {
         ...group.items.filter(
           (item) => (!item.managerOnly || this.auth.isManager()) &&
             (item.path !== '/marketing' || (this.planTier() !== null && this.planTier() !== 'GROW')) &&
-            this.isOperationalLinkVisible(item.path) &&
+            this.isNavigationLinkVisible(item.path) &&
             (!item.integration || this.integrations.isActive(item.integration)),
         ),
         ...(group.id === 'connect' && this.liveEnabled() && this.hasActiveLiveSession()
@@ -540,13 +539,6 @@ export class ConsoleShellLayout {
       icon: 'shoppingBag',
     },
     {
-      id: 'shipping',
-      label: 'Envíos',
-      hint: 'Delivery, agencias y recojo',
-      path: '/shipping',
-      icon: 'truck',
-    },
-    {
       id: 'plans',
       label: 'Planes',
       hint: 'Tu plan y límites',
@@ -610,7 +602,7 @@ export class ConsoleShellLayout {
       icon: item.icon,
     })));
     return actions.filter(action =>
-      this.isOperationalLinkVisible(action.path) &&
+      this.isNavigationLinkVisible(action.path) &&
       normalizeSearch(q).split(/\s+/).every(token => normalizeSearch(action.label + ' ' + action.hint).includes(token)),
     );
   });
@@ -621,14 +613,14 @@ export class ConsoleShellLayout {
       switch (filter) {
         case 'all': return true;
         case 'products': return ['/products', '/products/import', '/inventory', '/discounts'].includes(action.path);
-        case 'orders': return ['/orders', '/shipping'].includes(action.path);
+        case 'orders': return action.path === '/orders';
         case 'seller': return action.path.startsWith('/seller') || action.path === '/knowledge';
         case 'connections': return action.id.startsWith('integration-') || ['/channels', '/payments', '/integrations'].includes(action.path);
         case 'settings': return action.id.startsWith('context-') || ['/profile', '/help', '/plans', '/billing'].includes(action.path);
       }
     });
     const unique = [...new Map(sections.map(action => [action.path, action])).values()];
-    if (!q && filter === 'all') return this.paletteRecent().filter(action => this.isOperationalLinkVisible(action.path)).slice(0, 7);
+    if (!q && filter === 'all') return this.paletteRecent().filter(action => this.isNavigationLinkVisible(action.path)).slice(0, 7);
     const products: PaletteAction[] = (filter === 'all' || filter === 'products') && (q || filter === 'products') ? this.paletteProducts().filter(product => q.split(/\s+/).every(token => normalizeSearch(product.name + ' ' + (product.sku ?? '') + ' ' + (product.brand ?? '') + ' ' + (product.variants ?? []).map(variant => variant.sku ?? '').join(' ')).includes(token))).slice(0, 12).map(product => ({ id: `product-${product.id}`, label: product.name, hint: `Producto${product.sku ? ' · ' + product.sku : ''} · Ver en el catálogo`, path: '/products?q=' + encodeURIComponent(product.name), icon: 'package' })) : [];
     return [...products, ...unique.slice(0, 15)];
   });

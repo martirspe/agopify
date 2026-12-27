@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, ViewEncapsulation } from '@angular/core';
 import { DsButtonComponent } from '../button/ds-button.component';
 import { DsActionBarComponent } from '../action-bar/ds-action-bar.component';
 
@@ -20,7 +20,9 @@ export class DsSaveBarComponent {
   readonly pending = input(false);
   readonly busy = input(false);
   readonly disabled = input(false);
-  readonly label = input('Guardar cambios');
+  readonly label = input('Guardar');
+  readonly type = input<'submit' | 'button'>('submit');
+  readonly save = output<void>();
   readonly pendingText = input('Cambios sin guardar');
   readonly formId = input<string | null>(null);
   /** Top: contextual sticky (editors). Bottom: sticky footer for long forms. */

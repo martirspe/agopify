@@ -148,7 +148,7 @@ Los disparadores proyectados de `ds-menu` usan `ds-icon` con `name="chevronDown"
 | Historial de facturación | `ds-page-header`, `console-filter-bar`, `ds-select`, `console-list-panel`, `console-data-row`, `ds-disclosure` | Flujo A en `/billing`: filtros y página en URL; concepto, referencia, fecha de creación, importe y estado. Lista adaptable con columnas compartidas, exportación explícita de página y acceso de propietarios/administradores incluso con el plan vencido. Carga, error recuperable, vacío y falta de permisos diferenciados. |
 | FAQ/detalle opcional | `ds-disclosure` | `title` requerido, `group` opcional para acordeón nativo; contenido proyectado. Details/summary mantiene teclado y estado expandido sin ARIA duplicado; reduced motion. No poner acciones interactivas dentro del título. |
 | CTA sticky | `ds-action-bar` | `placement` top/bottom y `layout` dock (predeterminado) / capsule (solo dirty explícito). Las acciones de página van en `ds-page-header` `[dsPageActions]`: controles de 30 px con zona táctil ampliada, 11 px de relleno horizontal e iconos de 14 px. La acción primaria usa los tokens de CTA de consola. La acción principal de guardado se distingue por el fondo de la cápsula. |
-| Guardado | `ds-save-bar` | Cápsula oscura centrada con cambios pendientes. Delega su superficie y estados de interacción en `ds-action-bar` con `layout="capsule"`, el mismo patrón que usa Inventario. Los CTA de índice van en la cabecera. |
+| Guardado | `ds-save-bar` | Cápsula oscura centrada con cambios pendientes. Usa `ds-action-bar` con `layout="capsule"`. El botón principal envía el formulario por `formId` o emite `save` con `type="button"` para Inventario. Cada vista proyecta su acción de descarte. El estado se anuncia al editar o guardar. |
 | Feedback | `ds-empty-state`, `ds-banner`, `feedback-*` | Error recuperable, vacío con acción real, éxito y advertencia. No confundir fallo de carga con ausencia de datos. |
 | Editor enriquecido | `ds-rich-editor` | Ordena generación, estilo de bloque, formato, alineación, inserción, más acciones y HTML. El formato básico pasa a la barra desde 23 rem con puntero fino y 30 rem con puntero táctil. Alineación e inserción aparecen desde 34 y 46 rem respectivamente. Los tooltips se anclan a la caja del botón con una separación uniforme. El menú de color aplica texto o fondo mediante selector, código hexadecimal y muestras. Las acciones de filas y columnas se activan al situar el cursor en una tabla regular. El editor conserva el scroll interno, la vista HTML con resaltado y la aplicación de borradores por el consumidor. |
 | Menú anclado al campo | `ds-menu [matchTrigger]="true"` | El panel iguala el ancho del disparador y abre junto al disparador con una separación breve. Conserva foco, cierre y posicionamiento dentro de la ventana. |
@@ -191,7 +191,6 @@ Ayuda contextual: mantener visibles etiquetas, errores y consecuencias necesaria
   <ds-button type="button" variant="ghost" (click)="discardEditorChanges()">Descartar</ds-button>
 </ds-save-bar>
 
-<ds-save-bar [pending]="form.dirty" [busy]="saving()" label="Guardar envíos" />
 ```
 
 ## Campos numéricos de consola
@@ -259,7 +258,7 @@ Integraciones reutiliza ds-form-section, ds-select, ds-disclosure, ds-empty-stat
 
 Cobros compone estado, formulario y ayuda con ds-form-section, ds-select, console-field, ds-disclosure y ds-action-bar; no importa estilos de Tienda ni su stylesheet heredado. Estado de cuenta guardada separado del entorno seleccionado en el borrador. Siete pruebas añadidas y build web pendientes por bloqueo de revisión automática; sin aceptación visual mientras el navegador siga bloqueado. El stylesheet heredado de Cobros se conserva para Dominio, Medición y Equipo.
 
-Barra compartida aplicada a Producto, Inventario, Descuentos, WhatsApp, Instagram, Cobros, Dominio, Medición, Ajustes y Tienda; Vendedor IA y Envíos usan `ds-save-bar`. Envíos compone checkbox, sección, disclosure y campos DS. Se conservan handlers, tipos de botón, permisos y operaciones de cada consumidor.
+Producto, Inventario, Descuentos, Pedidos, Cobros, Dominio, Medición, Ajustes, Tienda, Mi cuenta, Vendedor IA y Envíos usan `ds-save-bar` en `ds-page-frame`. En espacios de menos de 56,25 rem, la barra ocupa una fila propia sobre la cabecera y adapta su altura al contenido. Colecciones usa la posición inferior junto al formulario.
 
 Tests de componentes verifican contrato con Angular forms, label, disabled, mixed, submit y busy; tests de Envíos verifican recuperación y guardado. Navegador bloqueado por política de URL en esta sesión: quedan pendientes capturas, medidas de sticky en scroll real, contraste visual y revisión móvil de esta migración. El resto de estilos heredados se migra por sección contra esta matriz.
 

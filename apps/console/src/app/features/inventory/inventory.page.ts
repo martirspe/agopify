@@ -13,7 +13,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, sig
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
+import { DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsSaveBarComponent, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageFrameComponent, DsPageHeaderComponent, DsSelectComponent } from '@agopify/ui';
 import { CatalogApiService, InventoryRow, InventoryUpdate } from '../../core/api/catalog-api.service';
 import { isLowStock } from '../../core/api/inventory-stock';
 
@@ -37,7 +37,7 @@ function validStockQuantity(value: string): boolean {
 @Component({
   selector: 'app-inventory-page',
   standalone: true,
-  imports: [DsCatalogFilterChipsComponent, DsCatalogFilterPanelComponent, DsCatalogIndexComponent, DsCatalogIndexControlsComponent, DsCatalogIndexQueryDirective, DsCatalogIndexSearchComponent, DsCatalogIndexSelectorComponent, DsCatalogIndexThumbnailComponent, DsCatalogIndexToolbarComponent, DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsActionBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnControlsComponent],
+  imports: [DsCatalogFilterChipsComponent, DsCatalogFilterPanelComponent, DsCatalogIndexComponent, DsCatalogIndexControlsComponent, DsCatalogIndexQueryDirective, DsCatalogIndexSearchComponent, DsCatalogIndexSelectorComponent, DsCatalogIndexThumbnailComponent, DsCatalogIndexToolbarComponent, DsQuantityComponent, DsNotifyDirective, DsToastComponent, DsLinkComponent, DsSaveBarComponent, DsPageFrameComponent, RouterLink, DsButtonComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsMenuComponent, DsModalDirective, DsPageHeaderComponent, DsSelectComponent, CatalogColumnControlsComponent],
   templateUrl: './inventory.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

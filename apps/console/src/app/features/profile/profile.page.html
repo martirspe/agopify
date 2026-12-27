@@ -2,7 +2,6 @@
   @if (!securityPage && (hasNameChanges() || savingName())) {
     <ds-save-bar
       dsPageFrameSave
-      class="ds-page-frame__save"
       formId="profile-name-form"
       [pending]="hasNameChanges()"
       [busy]="savingName()"

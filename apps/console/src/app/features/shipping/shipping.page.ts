@@ -32,7 +32,6 @@ const CARRIER_TIER_LABELS = ['Hasta 20 km', 'Hasta 100 km', 'Hasta 400 km', 'Has
   standalone: true,
   imports: [DsQuantityComponent, DsNotifyDirective, DsCheckboxComponent, DsFormSectionComponent, DsPageFrameComponent, DsSaveBarComponent, DsSelectComponent, ReactiveFormsModule, DsButtonComponent, DsEmptyStateComponent, DsIconComponent, DsPageHeaderComponent],
   templateUrl: './shipping.page.html',
-  styleUrl: './shipping.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShippingPage {

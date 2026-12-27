@@ -34,8 +34,10 @@ describe('shipping configuration feedback', () => {
     page.setOriginDepartment('Otro');
     page.form.markAsDirty();
     fixture.detectChanges();
-    const button = Array.from(fixture.nativeElement.querySelectorAll('ds-save-bar button') as NodeListOf<HTMLButtonElement>).find(item => item.textContent?.trim() === 'Descartar');
-    button?.click(); fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('ds-save-bar button[type="button"]') as HTMLButtonElement;
+    expect(button.textContent?.trim()).toBe('Descartar');
+    expect(button.disabled).toBe(false);
+    button.click(); fixture.detectChanges();
     expect(page.form.controls.olva.at(0).value).toBe(9);
     expect(page.form.controls.shippingOriginUbigeo.value).toBe('150101');
     expect(page.originDepartment()).toBe('Lima');
@@ -46,7 +48,9 @@ describe('shipping configuration feedback', () => {
   it('preserves edits after a failed save and can restore the saved configuration', async () => {
     const { fixture, page, api } = await setup();
     page.form.controls.olvaEnabled.setValue(false); page.form.markAsDirty(); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Cambios sin guardar');
+    const saveButton = fixture.nativeElement.querySelector('ds-save-bar button[type="submit"]') as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+    expect(saveButton.form?.id).toBe('shipping-form');
     api.update.mockRejectedValueOnce(new Error('offline'));
     await page.save(); fixture.detectChanges();
     expect(page.form.dirty).toBe(true);
@@ -97,12 +101,15 @@ describe('shipping configuration feedback', () => {
     api.update.mockImplementationOnce(() => new Promise(result => { resolve = result; }));
     page.form.controls.pickupEnabled.setValue(true);
     page.form.controls.pickupAddress.setValue('Local de prueba'); page.form.markAsDirty();
-    const saving = page.save(); fixture.detectChanges();
+    fixture.detectChanges();
+    const saveButton = fixture.nativeElement.querySelector('ds-save-bar button[type="submit"]') as HTMLButtonElement;
+    saveButton.click(); fixture.detectChanges();
+    expect(saveButton.disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('fieldset').disabled).toBe(true);
     await page.save(); expect(api.update).toHaveBeenCalledTimes(1);
     expect(api.update).toHaveBeenCalledWith(expect.objectContaining({ carrierRates: saved.carrierRates }));
     resolve({ ...saved, pickupEnabled: true, pickupAddress: 'Local de prueba', options: [...saved.options, { mode: 'PICKUP', label: 'Recojo en tienda', cents: 0, eta: 'Local de prueba', byDistance: false }] });
-    await saving; fixture.detectChanges();
+    await fixture.whenStable(); fixture.detectChanges();
     expect(page.form.pristine).toBe(true);
     await Promise.resolve();
     expect(TestBed.inject(DsToastService).politeAnnouncement()).toContain('Envíos actualizados');

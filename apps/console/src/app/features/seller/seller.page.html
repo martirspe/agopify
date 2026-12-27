@@ -2,7 +2,6 @@
   @if ((dirty() || saving()) && agentId()) {
     <ds-save-bar
       dsPageFrameSave
-      class="ds-page-frame__save"
       formId="seller-form"
       [pending]="dirty()"
       [busy]="saving()"

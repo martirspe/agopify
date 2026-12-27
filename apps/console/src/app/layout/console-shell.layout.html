@@ -180,11 +180,13 @@
     <div [class.tw:console-context-section]="!menu" [class.ds-menu-section]="!!menu">
       <p [class.ds-menu-heading]="!!menu">{{ group.label }}</p>
       @for (item of group.items; track item.path) {
-        <a [class.tw:console-context-link]="!menu" [class.ds-menu-panel-action]="!!menu"
-          [routerLink]="item.path" [attr.aria-current]="isContextActive(item) ? 'page' : null"
-          (click)="menu?.close()">
-          <ds-icon [name]="item.icon" [size]="1" [strokeWidth]="1.75" aria-hidden="true" /><span>{{ item.label }}</span>
-        </a>
+        @if (isNavigationLinkVisible(item.path)) {
+          <a [class.tw:console-context-link]="!menu" [class.ds-menu-panel-action]="!!menu"
+            [routerLink]="item.path" [attr.aria-current]="isContextActive(item) ? 'page' : null"
+            (click)="menu?.close()">
+            <ds-icon [name]="item.icon" [size]="1" [strokeWidth]="1.75" aria-hidden="true" /><span>{{ item.label }}</span>
+          </a>
+        }
       }
     </div>
   }

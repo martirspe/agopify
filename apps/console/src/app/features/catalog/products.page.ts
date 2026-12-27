@@ -40,6 +40,7 @@ import {
   DsMenuComponent,
   DsModalDirective,
   DsPageHeaderComponent,
+  DsPageFrameComponent,
   DsSaveBarComponent,
   DsSelectComponent,
 } from '@agopify/ui';
@@ -253,7 +254,8 @@ function toCents(amount: number): number {
     DsRichEditorComponent,
     DsFormSectionComponent,
     DsDisclosureComponent,
-    DsSaveBarComponent,
+    DsPageFrameComponent,
+  DsSaveBarComponent,
     ReactiveFormsModule,
     FormsModule,
     RouterLink,
@@ -1651,7 +1653,7 @@ export class ProductsPage {
     this.openCreate();
     afterNextRender(() => {
       if (!this.editorOpen() || this.editingId()) return;
-      const scroll = this.host.nativeElement.querySelector<HTMLElement>('.publish-frame__scroll');
+      const scroll = this.host.nativeElement.querySelector<HTMLElement>('.ds-page-frame__scroll');
       if (scroll) scroll.scrollTop = 0;
       scroll?.querySelector<HTMLInputElement>('input[formControlName="name"]')?.focus({ preventScroll: true });
     }, { injector: this.injector });
@@ -1689,10 +1691,7 @@ export class ProductsPage {
     if (!pending && !this.saving() && !this.uploading() && !this.deleting()) return true;
 
     const host = this.host.nativeElement;
-    const compact = host.ownerDocument.defaultView?.matchMedia?.('(width < 56.25rem)').matches;
-    const capsule = host.querySelector<HTMLElement>(
-      compact ? '.publish-frame__mobile-save' : '.publish-frame__save .ds-action-bar',
-    );
+    const capsule = host.querySelector<HTMLElement>('ds-save-bar .ds-action-bar');
     if (capsule) {
       const action = capsule.querySelector<HTMLButtonElement>('button[type="submit"]:enabled')
         ?? capsule.querySelector<HTMLButtonElement>('button:enabled');

@@ -258,7 +258,7 @@ export class GetStartedPage implements OnInit {
       body: 'Revisa los valores predeterminados que se configuraron según tu sucursal.',
       done: this.shippingReady(),
       cta: 'Revisar tarifas',
-      link: '/shipping',
+      link: '/settings/shipping',
       icon: 'truck',
     },
     {

@@ -2,7 +2,6 @@
   @if (editing() !== null && (editing() === 'new' || hasChanges() || saving())) {
     <ds-save-bar
       dsPageFrameSave
-      class="ds-page-frame__save"
       formId="discount-form"
       [pending]="editing() === 'new' || hasChanges()"
       [busy]="saving()"

@@ -30,62 +30,53 @@ ds-action-bar .ds-action-bar {
   box-shadow: var(--ds-shadow-dropdown);
 }
 
-/* Capsule layout — same geometry as ds-save-bar capsule (Admin contextual pill). */
 ds-action-bar.ds-action-bar--capsule {
-  top: var(--ds-context-capsule-offset);
   z-index: calc(var(--ds-z-sticky) + 6);
   display: flex;
   justify-content: center;
   width: 100%;
-  margin-block-start: calc(-1 * (var(--ds-console-page-header-height, 3.25rem) - var(--ds-space-2)));
-  margin-block-end: calc(-1 * var(--ds-save-capsule-height, 2.25rem));
   pointer-events: none;
   --ds-button-radius: var(--ds-radius-pill);
-  --ds-button-ghost-color: var(--ds-context-capsule-text, #eee);
-  --ds-touch-target: var(--ds-save-capsule-control, 1.75rem);
+  --ds-button-ghost-color: var(--ds-context-capsule-text);
+  --ds-touch-target: var(--ds-save-capsule-control);
 }
 ds-action-bar.ds-action-bar--capsule .ds-action-bar {
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
-  gap: 1.25rem;
+  justify-content: center;
+  gap: var(--ds-space-2) var(--ds-space-5);
   width: auto;
-  max-width: min(100%, 36rem);
-  min-height: var(--ds-save-capsule-height, 2.25rem);
-  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--ds-save-capsule-height);
+  padding: var(--ds-space-1) var(--ds-space-1) var(--ds-space-1) var(--ds-space-3);
   border-radius: var(--ds-radius-pill);
-  background: var(--ds-context-capsule-bg, #0a0a0a);
-  color: var(--ds-context-capsule-text, #eee);
-  box-shadow:
-    rgb(220 220 220 / 18%) 0 0 0 1px,
-    rgb(0 0 0 / 15%) 0 1px 2px 0,
-    rgb(0 0 0 / 15%) 0 3px 6px -3px,
-    rgb(0 0 0 / 72%) 0 24px 56px -12px;
+  background: var(--ds-context-capsule-bg);
+  color: var(--ds-context-capsule-text);
+  box-shadow: var(--ds-shadow-overlay);
   pointer-events: auto;
 }
 ds-action-bar.ds-action-bar--capsule .ds-action-bar-status {
   flex: 0 1 auto;
   padding: 0;
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-normal);
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
 }
 ds-action-bar.ds-action-bar--capsule .ds-action-bar-actions {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-  gap: 0.25rem;
+  flex: 0 1 auto;
+  justify-content: center;
+  gap: var(--ds-space-1);
 }
 ds-action-bar.ds-action-bar--capsule .ds-button {
   min-height: var(--ds-touch-target);
-  padding: 0 0.75rem;
+  padding: 0 var(--ds-space-3);
   border: 0;
   border-radius: var(--ds-radius-pill);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: var(--ds-console-type-compact);
+  font-weight: var(--ds-console-weight-medium);
   letter-spacing: 0;
 }
 ds-action-bar.ds-action-bar--capsule {
@@ -110,9 +101,9 @@ ds-action-bar .ds-action-bar-actions {
   min-width: 0;
 }
 ds-action-bar .ds-button {
-  min-height: var(--ds-action-control-height);
+  min-height: var(--ds-touch-target);
 }
-ds-action-bar .ds-button--primary {
+ds-action-bar.ds-action-bar--dock .ds-button--primary {
   background: var(--ds-color-primary);
   color: var(--ds-color-primary-contrast, var(--ds-color-ink));
 }
@@ -120,34 +111,23 @@ ds-action-bar .ds-button--primary {
   ds-action-bar .ds-action-bar {
     justify-content: center;
   }
-  ds-action-bar .ds-action-bar-status {
+  ds-action-bar.ds-action-bar--dock .ds-action-bar-status {
     flex-basis: 100%;
     text-align: center;
   }
   ds-action-bar .ds-action-bar-actions {
     justify-content: center;
   }
-
-  ds-action-bar.ds-action-bar--capsule .ds-action-bar {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--ds-space-2);
-  }
-
-  ds-action-bar.ds-action-bar--capsule .ds-action-bar-status {
-    flex-basis: auto;
-    text-align: start;
-    white-space: normal;
-  }
-
-  ds-action-bar.ds-action-bar--capsule .ds-action-bar-actions {
-    flex-wrap: wrap;
-    flex-shrink: 1;
-  }
 }
 
-@media (pointer: coarse) {
+@media (max-width: 40rem), (pointer: coarse) {
   ds-action-bar.ds-action-bar--capsule {
     --ds-touch-target: var(--ds-action-control-height);
+  }
+
+  ds-action-bar.ds-action-bar--capsule .ds-action-bar {
+    gap: var(--ds-space-1) var(--ds-space-2);
+    padding: var(--ds-space-1) var(--ds-space-2);
+    border-radius: var(--ds-radius-lg);
   }
 }

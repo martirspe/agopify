@@ -2,7 +2,6 @@
   @if (!loading() && !loadFailed() && active() && (hasChanges() || saving())) {
     <ds-save-bar
       dsPageFrameSave
-      class="ds-page-frame__save"
       formId="store-settings-form"
       [pending]="hasChanges()"
       [busy]="saving()"
@@ -382,7 +381,7 @@
           <p class="hint">
             Tu tienda y Ago usan las mismas formas de entrega y tarifas. Se configuran en Envíos.
           </p>
-          <a routerLink="/shipping" class="rail-link">
+          <a routerLink="/settings/shipping" class="rail-link">
             Configurar envíos <ds-icon name="chevronRight" [size]="1" />
           </a>
         </ds-form-section>

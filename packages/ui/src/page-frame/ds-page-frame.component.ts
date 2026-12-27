@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, output, ViewEncapsulation } from '@angular/core';
 
 /**
- * Console main frame — same geometry as Productos publish shell / Admin s-page:
- * absolute overlay for the dark save capsule; sibling scroll owns sticky header + body.
+ * The save region shares the header band on wide frames and takes its own row on narrow ones.
  *
  * Project save chrome with `[dsPageFrameSave]`; everything else (header + content)
  * goes into the default slot inside the scrollport.
@@ -16,7 +15,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       <div class="ds-page-frame__overlay" aria-live="polite">
         <ng-content select="[dsPageFrameSave]" />
       </div>
-      <div class="ds-page-frame__scroll">
+      <div class="ds-page-frame__scroll" (scroll)="contentScroll.emit($event)">
         <ng-content />
       </div>
     </div>
@@ -33,6 +32,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     }
 
     .ds-page-frame {
+      container: page-frame / inline-size;
       position: relative;
       display: flex;
       flex: 1 1 auto;
@@ -48,28 +48,30 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       pointer-events: none;
     }
 
-    .ds-page-frame__overlay > * {
-      pointer-events: auto;
-    }
-
-    /* Admin contextual save: absolute, top 8px, centered max-content. */
-    .ds-page-frame__save,
-    .ds-page-frame__save.ds-save-bar--capsule,
-    .ds-page-frame__save.ds-action-bar--capsule,
-    .ds-page-frame__overlay > ds-save-bar.ds-save-bar--capsule,
-    .ds-page-frame__overlay > ds-action-bar.ds-action-bar--capsule {
+    .ds-page-frame__overlay > [dsPageFrameSave] {
       position: absolute;
       inset-block-start: var(--ds-context-capsule-offset);
       inset-inline: 0;
       display: block;
       width: max-content;
-      max-width: calc(100% - 2 * var(--ds-space-4));
+      max-width: calc(100% - 2 * var(--ds-space-2));
       margin-inline: auto;
       margin-block-start: 0;
       margin-block-end: 0;
       pointer-events: auto;
-      white-space: nowrap;
       animation: ds-page-frame-save-in var(--ds-motion-fast, 120ms) var(--ds-ease-out, ease);
+    }
+
+    @container page-frame (width < 56.25rem) {
+      .ds-page-frame__overlay {
+        position: static;
+        flex: none;
+      }
+
+      .ds-page-frame__overlay > [dsPageFrameSave] {
+        position: static;
+        margin-block: var(--ds-space-2);
+      }
     }
 
     @keyframes ds-page-frame-save-in {
@@ -84,8 +86,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .ds-page-frame__save,
-      .ds-page-frame__overlay > ds-save-bar.ds-save-bar--capsule {
+      .ds-page-frame__overlay > [dsPageFrameSave] {
         animation: none;
       }
     }
@@ -114,4 +115,6 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
   host: { class: 'ds-page-frame-host' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DsPageFrameComponent {}
+export class DsPageFrameComponent {
+  readonly contentScroll = output<Event>();
+}

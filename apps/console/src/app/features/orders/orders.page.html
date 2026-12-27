@@ -1,7 +1,7 @@
 @if (createOpen) {
 <ds-page-frame>
   @if (draftPending() || saving()) {
-    <ds-save-bar dsPageFrameSave class="ds-page-frame__save tw:max-lg:top-[var(--ds-console-page-header-height,3.25rem)]!" formId="order-create-form"
+    <ds-save-bar dsPageFrameSave formId="order-create-form"
       [pending]="draftPending()" [busy]="saving()" [disabled]="!createForm.controls.items.length" label="Guardar borrador">
       <ds-button type="button" variant="ghost" [disabled]="saving()" (click)="requestCloseCreate()">Descartar</ds-button>
     </ds-save-bar>
@@ -10,7 +10,6 @@
     [showBack]="true" [backDisabled]="saving()" [backLabel]="'Volver a ' + title.toLowerCase()" (back)="requestCloseCreate()" />
 
   <form id="order-create-form" class="tw:console-detail-workspace tw:grid tw:gap-6 tw:pt-4 tw:pb-8"
-    [class.tw:max-lg:pt-16]="draftPending() || saving()"
     [formGroup]="createForm" (ngSubmit)="createOrder()" [attr.aria-busy]="saving()">
     @if (errorMessage(); as error) {
       <p role="alert" class="tw:feedback tw:feedback-danger tw:m-0">{{ error }}</p>

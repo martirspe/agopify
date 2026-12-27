@@ -271,14 +271,15 @@ describe('console navigation', () => {
     expect(link('/inventory')?.getAttribute('aria-current')).toBe('page');
     expect(link('/products')?.parentElement?.classList.contains('tw:console-nav-inline-branch')).toBe(true);
     expect(link('/products/collections')?.closest('ul')?.getAttribute('aria-label')).toBe('Productos');
-    expect(link('/shipping')).toBeNull();
+    expect(link('/settings/shipping')).toBeNull();
 
-    await router.navigateByUrl('/shipping');
+    await router.navigateByUrl('/orders/drafts');
     fixture.detectChanges();
     expect(link('/inventory')).toBeNull();
     expect(link('/orders')?.getAttribute('aria-expanded')).toBe('true');
     expect(link('/orders')?.parentElement?.classList.contains('tw:console-nav-inline-branch')).toBe(true);
-    expect(link('/shipping')?.getAttribute('aria-current')).toBe('page');
+    expect(link('/orders/drafts')?.getAttribute('aria-current')).toBe('page');
+    expect(link('/settings/shipping')).toBeNull();
 
     const icons = Array.from(navigation.querySelectorAll('a:not([class~="tw:console-nav-child"]) > ds-icon'));
     fixture.componentInstance.toggleNavigation();
@@ -290,12 +291,14 @@ describe('console navigation', () => {
     expect(link('/inventory')?.closest('[popover]')).not.toBeNull();
     expect(link('/orders')?.getAttribute('aria-expanded')).toBe('false');
     expect(link('/orders')?.hasAttribute('data-branch-active')).toBe(true);
-    expect(link('/shipping')?.getAttribute('aria-current')).toBe('page');
-    expect(link('/shipping')?.closest('[popover]')).not.toBeNull();
+    expect(link('/orders/drafts')?.getAttribute('aria-current')).toBe('page');
+    expect(link('/orders/drafts')?.closest('[popover]')).not.toBeNull();
   });
 
   it('uses live capabilities for specialized links and keeps pending appointments accessible', async () => {
     const { fixture, setupChanges, businessSetup } = await setup();
+    fixture.componentInstance.paletteQuery.set('envios');
+    expect(fixture.componentInstance.filteredPalette()).toContainEqual(expect.objectContaining({ path: '/settings/shipping' }));
     const paths = () => fixture.componentInstance.navGroups().flatMap(group => group.items.map(item => item.path));
     expect(paths()).not.toContain('/appointments');
     expect(paths()).toContain('/inventory');
@@ -304,7 +307,7 @@ describe('console navigation', () => {
     setupChanges.next();
     expect(paths()).toContain('/appointments');
     expect(paths()).not.toContain('/inventory');
-    expect(paths()).not.toContain('/shipping');
+    expect(fixture.componentInstance.filteredPalette()).toEqual([]);
     businessSetup.hasBookableService = false;
     businessSetup.hasPendingBooking = true;
     setupChanges.next();
@@ -510,23 +513,17 @@ describe('console navigation', () => {
     expect(global.querySelector('a[href="/store?seccion=identidad"]')).toBeNull();
   });
 
-  it('keeps inventory and shipping as independent operational destinations', async () => {
+  it('keeps inventory as an independent operational destination', async () => {
     const { fixture, router } = await setup();
-    for (const [route, sibling, label] of [
-      ['/inventory', '/products', 'Inventario'],
-      ['/shipping', '/orders', 'Envíos'],
-    ]) {
-      await router.navigateByUrl(route);
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      if (fixture.componentInstance.navCollapsed()) { fixture.componentInstance.toggleNavigation(); fixture.detectChanges(); await fixture.whenStable(); }
-      const nav = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
-      expect(nav.querySelector(`a[href="${sibling}"]`)?.getAttribute('aria-current')).toBeNull();
-      expect(nav.querySelector(`a[href="${route}"]`)?.getAttribute('aria-current')).toBe('page');
-      expect(fixture.componentInstance.currentLocation().label).toBe(label);
-      expect(fixture.componentInstance.contentHref()).toBe(`${route}#console-main`);
-    }
+    await router.navigateByUrl('/inventory');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const nav = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
+    expect(nav.querySelector('a[href="/products"]')?.getAttribute('aria-current')).toBeNull();
+    expect(nav.querySelector('a[href="/inventory"]')?.getAttribute('aria-current')).toBe('page');
+    expect(fixture.componentInstance.currentLocation().label).toBe('Inventario');
+    expect(fixture.componentInstance.contentHref()).toBe('/inventory#console-main');
   });
 
   it('navigates to inventory from the active branch of the rail', async () => {
@@ -635,11 +632,19 @@ describe('console navigation', () => {
     expect(fixture.componentInstance.filteredPalette()).toContainEqual(expect.objectContaining({ path: '/team' }));
     fixture.componentInstance.paletteQuery.set('datos legales');
     expect(fixture.componentInstance.filteredPalette()).toContainEqual(expect.objectContaining({ path: '/store?seccion=legal' }));
-    for (const route of ['/payments', '/shipping', '/channels', '/integrations']) {
+    for (const route of ['/payments', '/channels', '/integrations']) {
       expect(contextual.querySelector(`a[href="${route}"]`)).toBeNull();
     }
     const global = fixture.nativeElement.querySelector('#console-navigation') as HTMLElement;
     expect(global.querySelector('a[href="/orders"]')).not.toBeNull();
+    expect(global.querySelector('a[href="/settings/shipping"]')).toBeNull();
+    const shipping = contextual.querySelector<HTMLAnchorElement>('a[href="/settings/shipping"]')!;
+    shipping.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(router.url).toBe('/settings/shipping');
+    expect(shipping.getAttribute('aria-current')).toBe('page');
+    expect(fixture.componentInstance.currentLocation()).toEqual({ group: 'Configuración', label: 'Envíos' });
     await router.navigateByUrl('/billing');
     fixture.detectChanges();
     expect(contextual.querySelector('a[href="/billing"]')?.getAttribute('aria-current')).toBe('page');
@@ -705,7 +710,7 @@ describe('console navigation', () => {
     Array.from(filters.querySelectorAll('button')).find(button => button.textContent === 'Pedidos')!.click();
     fixture.detectChanges();
     expect(filters.hidden).toBe(true);
-    expect(shell.searchResults().map(action => action.path)).toEqual(['/orders', '/shipping']);
+    expect(shell.searchResults().map(action => action.path)).toEqual(['/orders']);
     shell.onPaletteQuery('sin coincidencias');
     fixture.detectChanges();
     expect(shell.searchResults()).toEqual([]);

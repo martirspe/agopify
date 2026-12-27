@@ -1,4 +1,14 @@
 <ds-action-bar [layout]="layout()" [label]="label()" [attr.aria-busy]="busy()">
   <span dsActionStatus role="status">{{ busy() ? 'Guardando cambios…' : pending() ? pendingText() : 'Configuración guardada' }}</span>
-  <ng-content /><ds-button type="submit" [form]="formId()" [busy]="busy()" [disabled]="disabled() || !pending()">{{ label() }}</ds-button>
+  <ng-content />
+  @if (type() === 'button') {
+    <ds-button type="button" [busy]="busy()" [disabled]="disabled() || !pending()" (click)="save.emit()">
+      {{ label() }}
+    </ds-button>
+  } @else {
+    <ds-button type="submit" [form]="formId()" [busy]="busy()" [disabled]="disabled() || !pending()"
+      [label]="busy() ? 'Guardando cambios' : null">
+      {{ label() }}
+    </ds-button>
+  }
 </ds-action-bar>
