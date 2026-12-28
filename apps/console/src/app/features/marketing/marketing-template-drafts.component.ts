@@ -71,6 +71,7 @@ export class MarketingTemplateDraftsComponent {
   protected readonly feedback = signal('');
   protected readonly mediaHeaderLabels = { IMAGE: 'Imagen', VIDEO: 'Vídeo', DOCUMENT: 'Documento' };
   protected readonly bindingOptions = Object.entries(bindingSources);
+  protected readonly bindingLabels = bindingSources;
   protected readonly library = commercialTemplateLibrary;
   protected readonly librarySelection = signal<(typeof commercialTemplateLibrary)[number] | null>(null);
   protected readonly copywriterCases = copywriterCases;
@@ -150,9 +151,9 @@ export class MarketingTemplateDraftsComponent {
     this.copyCta.set('');
   }
 
-  protected prepareCopy(useCase: string, detail: string) {
+  protected prepareCopy(useCase: string, detail: string, includeCustomerName: boolean) {
     this.clearCopyProposal();
-    const proposal = proposeCopy(useCase, detail);
+    const proposal = proposeCopy(useCase, detail, includeCustomerName);
     if (!proposal) {
       this.copyError.set('Usa hasta 240 caracteres y agrega las variables desde el editor.');
       return;

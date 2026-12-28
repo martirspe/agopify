@@ -4,6 +4,18 @@ import { expect, it, vi } from 'vitest';
 import { DsConfirmService } from '@agopify/ui';
 import { MarketingApiService } from '../../core/api/marketing-api.service';
 import { MarketingTemplateDraftsComponent } from './marketing-template-drafts.component';
+import { proposeCopy } from './ago-copywriter';
+
+it('keeps the existing customer binding when the model already greets by name', () => {
+  const result = proposeCopy('reactivacion_clientes', '', true);
+  expect(result?.tone).toContain('Cercano');
+  for (const variant of result?.variants ?? []) {
+    expect(variant.variableBindings?.filter(({ source }) => source === 'CUSTOMER_NAME'))
+      .toEqual([{ variable: 'cliente', source: 'CUSTOMER_NAME' }]);
+    expect(variant.body.match(/\{\{cliente\}\}/g)).toHaveLength(1);
+  }
+  expect(result?.variants).toHaveLength(2);
+});
 
 it('previews a commercial model and saves an editable copy only after explicit submit', async () => {
   const saveTemplateDraft = vi.fn(async content => ({ ...content, id: 'draft-1', revision: 1 }));
@@ -85,8 +97,13 @@ it('previews a commercial model and saves an editable copy only after explicit s
   const detail = host.querySelector<HTMLTextAreaElement>('textarea')!;
   detail.value = 'Consulta los plazos de entrega por aquí.';
   detail.dispatchEvent(new Event('input', { bubbles: true }));
+  host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
   button('Preparar variantes')!.click();
   await render();
+  expect(host.textContent).toContain('Tono recomendado');
+  expect(host.textContent).toContain('Servicial');
+  expect(host.textContent).toContain('Personalización sugerida');
+  expect(host.textContent).toContain('Hola, Ana.');
   expect(host.textContent).toContain('Dejaste 2 unidades');
   expect(host.textContent).toContain('¿Quieres continuar tu compra?');
   expect(host.textContent).toContain('Consulta los plazos de entrega por aquí.');
@@ -104,7 +121,7 @@ it('previews a commercial model and saves an editable copy only after explicit s
   expect(saveTemplateDraft).toHaveBeenCalledWith(expect.objectContaining({
     name: 'ago_recuperacion_carrito_b',
     buttons: [{ type: 'QUICK_REPLY', text: 'Retomar mi compra' }],
-    variableBindings: [{ variable: 'unidades', source: 'CART_QUANTITY' }, { variable: 'comercio', source: 'STORE_NAME' }],
+    variableBindings: [{ variable: 'unidades', source: 'CART_QUANTITY' }, { variable: 'comercio', source: 'STORE_NAME' }, { variable: 'cliente', source: 'CUSTOMER_NAME' }],
   }), undefined);
 });
 

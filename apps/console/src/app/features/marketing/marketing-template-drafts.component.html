@@ -236,10 +236,24 @@
               <textarea #copyDetail class="tw:console-field tw:w-full" maxlength="240"
                 (input)="clearCopyProposal()" placeholder="Añade una condición o un dato que puedas confirmar"></textarea>
             </label>
+            <label class="tw:flex tw:items-center tw:gap-2">
+              <input #includeCustomerName type="checkbox" (change)="clearCopyProposal()" />
+              Incluir el nombre del cliente en el saludo
+            </label>
             <div><ds-button variant="secondary" [disabled]="!!operation()"
-              (click)="prepareCopy(copyUseCase.value, copyDetail.value)">Preparar variantes</ds-button></div>
+              (click)="prepareCopy(copyUseCase.value, copyDetail.value, includeCustomerName.checked)">Preparar variantes</ds-button></div>
             @if (copyError()) { <ds-banner tone="critical">{{ copyError() }}</ds-banner> }
             @if (copyProposal(); as proposal) {
+              <p class="tw:m-0"><strong>Tono recomendado</strong> · {{ proposal.tone }}</p>
+              <div>
+                <h3 class="tw:m-0 tw:text-body tw:font-semibold">Personalización sugerida</h3>
+                <ul class="tw:my-0">
+                  @for (binding of proposal.bindings; track binding.variable) {
+                    <li>{{ bindingLabels[binding.source] }}</li>
+                  }
+                </ul>
+                <p class="tw:m-0 tw:text-caption tw:text-muted">Comprueba que cada destinatario tenga esos datos antes de usar la plantilla.</p>
+              </div>
               <p class="tw:m-0">{{ proposal.restriction }}</p>
               <label class="tw:grid tw:gap-1">Llamada a la acción
                 <ds-select><select #cta class="tw:console-field tw:w-full" (change)="copyCta.set(cta.value)">
