@@ -14,6 +14,7 @@ import {
   type WhatsAppTemplateValidation,
 } from '../../core/api/marketing-api.service';
 import { commercialTemplateLibrary } from './marketing-template-library';
+import { copywriterCases, proposeCopy } from './ago-copywriter';
 
 const emptyDraft: WhatsAppTemplateDraftContent = {
   name: '', language: 'es', requestedCategory: 'MARKETING', body: '', header: '', footer: '',
@@ -72,6 +73,11 @@ export class MarketingTemplateDraftsComponent {
   protected readonly bindingOptions = Object.entries(bindingSources);
   protected readonly library = commercialTemplateLibrary;
   protected readonly librarySelection = signal<(typeof commercialTemplateLibrary)[number] | null>(null);
+  protected readonly copywriterCases = copywriterCases;
+  protected readonly copywriterOpen = signal(false);
+  protected readonly copyProposal = signal<ReturnType<typeof proposeCopy>>(null);
+  protected readonly copyError = signal('');
+  protected readonly copyCta = signal('');
   protected readonly categoryLabels = { MARKETING: 'Marketing', UTILITY: 'Utilidad', AUTHENTICATION: 'Autenticación' };
   protected readonly editing = signal<WhatsAppTemplateDraft | 'new' | null>(null);
   protected readonly form = this.forms.group({
@@ -108,6 +114,8 @@ export class MarketingTemplateDraftsComponent {
   }
 
   protected edit(draft?: WhatsAppTemplateDraft) {
+    this.copywriterOpen.set(false);
+    this.clearCopyProposal();
     this.librarySelection.set(null);
     this.validation.set(null);
     this.error.set('');
@@ -134,6 +142,32 @@ export class MarketingTemplateDraftsComponent {
     if (this.operation()) return;
     this.edit();
     this.resetForm(content);
+  }
+
+  protected clearCopyProposal() {
+    this.copyProposal.set(null);
+    this.copyError.set('');
+    this.copyCta.set('');
+  }
+
+  protected prepareCopy(useCase: string, detail: string) {
+    this.clearCopyProposal();
+    const proposal = proposeCopy(useCase, detail);
+    if (!proposal) {
+      this.copyError.set('Usa hasta 240 caracteres y agrega las variables desde el editor.');
+      return;
+    }
+    this.copyProposal.set(proposal);
+  }
+
+  protected useCopy(variant: WhatsAppTemplateDraftContent) {
+    const proposal = this.copyProposal();
+    if (this.editing() || this.operation() || !proposal?.variants.includes(variant)) return;
+    const cta = this.copyCta();
+    this.useLibraryTemplate({
+      ...variant,
+      buttons: proposal.callsToAction.includes(cta) ? [{ type: 'QUICK_REPLY', text: cta }] : [],
+    });
   }
 
   protected issueMessage(code: string) {

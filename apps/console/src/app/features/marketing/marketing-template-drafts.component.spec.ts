@@ -79,6 +79,33 @@ it('previews a commercial model and saves an editable copy only after explicit s
     variableExamples: [{ variable: 'unidades', value: '2' }, { variable: 'comercio', value: 'Casa Lima' }],
     variableBindings: [{ variable: 'unidades', source: 'CART_QUANTITY' }, { variable: 'comercio', source: 'STORE_NAME' }],
   }), undefined);
+  saveTemplateDraft.mockClear();
+  button('Abrir Ago Copywriter')!.click();
+  await render();
+  const detail = host.querySelector<HTMLTextAreaElement>('textarea')!;
+  detail.value = 'Consulta los plazos de entrega por aquí.';
+  detail.dispatchEvent(new Event('input', { bubbles: true }));
+  button('Preparar variantes')!.click();
+  await render();
+  expect(host.textContent).toContain('Dejaste 2 unidades');
+  expect(host.textContent).toContain('¿Quieres continuar tu compra?');
+  expect(host.textContent).toContain('Consulta los plazos de entrega por aquí.');
+  const cta = host.querySelector<HTMLSelectElement>('select:has(option[value="Retomar mi compra"])')!;
+  cta.value = 'Retomar mi compra';
+  cta.dispatchEvent(new Event('change', { bubbles: true }));
+  button('Cargar variante B')!.click();
+  await render();
+  expect(saveTemplateDraft).not.toHaveBeenCalled();
+  expect(host.querySelector<HTMLInputElement>('[formControlName="name"]')?.value).toBe('ago_recuperacion_carrito_b');
+  expect(host.querySelector<HTMLTextAreaElement>('[formControlName="body"]')?.value)
+    .toContain('Hay {{unidades}} unidades en tu carrito de {{comercio}}');
+  button('Guardar borrador')!.click();
+  await render();
+  expect(saveTemplateDraft).toHaveBeenCalledWith(expect.objectContaining({
+    name: 'ago_recuperacion_carrito_b',
+    buttons: [{ type: 'QUICK_REPLY', text: 'Retomar mi compra' }],
+    variableBindings: [{ variable: 'unidades', source: 'CART_QUANTITY' }, { variable: 'comercio', source: 'STORE_NAME' }],
+  }), undefined);
 });
 
 it('creates a local draft, preserves a rejected edit and sends the saved revision', async () => {

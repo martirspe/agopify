@@ -212,12 +212,56 @@
     } @else if (drafts(); as saved) {
       <div class="tw:flex tw:flex-wrap tw:gap-2">
         <ds-button icon="plus" [disabled]="!!operation()" (click)="edit()">Nuevo borrador</ds-button>
+        <ds-button variant="secondary" [disabled]="!!operation()"
+          (click)="copywriterOpen.set(!copywriterOpen()); clearCopyProposal()">
+          {{ copywriterOpen() ? 'Cerrar Ago Copywriter' : 'Abrir Ago Copywriter' }}
+        </ds-button>
         <ds-button icon="fileText" variant="secondary" [disabled]="!!operation()"
           (click)="librarySelection.set(librarySelection() ? null : library[0])">
           {{ librarySelection() ? 'Cerrar biblioteca' : 'Explorar biblioteca' }}
         </ds-button>
         <ds-button icon="rotateCcw" variant="secondary" [disabled]="!!operation()" (click)="load()">Actualizar lista</ds-button>
       </div>
+      @if (copywriterOpen()) {
+        <ds-form-section title="Ago Copywriter" icon="pencil" density="compact">
+          <div class="tw:grid tw:min-w-0 tw:gap-3 tw:text-body">
+            <label class="tw:grid tw:gap-1">Objetivo del mensaje
+              <ds-select><select #copyUseCase class="tw:console-field tw:w-full" (change)="clearCopyProposal()">
+                @for (item of copywriterCases; track item.draft.name) {
+                  <option [value]="item.draft.name">{{ item.title }}</option>
+                }
+              </select></ds-select>
+            </label>
+            <label class="tw:grid tw:gap-1">Detalle comercial opcional
+              <textarea #copyDetail class="tw:console-field tw:w-full" maxlength="240"
+                (input)="clearCopyProposal()" placeholder="Añade una condición o un dato que puedas confirmar"></textarea>
+            </label>
+            <div><ds-button variant="secondary" [disabled]="!!operation()"
+              (click)="prepareCopy(copyUseCase.value, copyDetail.value)">Preparar variantes</ds-button></div>
+            @if (copyError()) { <ds-banner tone="critical">{{ copyError() }}</ds-banner> }
+            @if (copyProposal(); as proposal) {
+              <p class="tw:m-0">{{ proposal.restriction }}</p>
+              <label class="tw:grid tw:gap-1">Llamada a la acción
+                <ds-select><select #cta class="tw:console-field tw:w-full" (change)="copyCta.set(cta.value)">
+                  <option value="">Sin botón</option>
+                  @for (option of proposal.callsToAction; track option) { <option [value]="option">{{ option }}</option> }
+                </select></ds-select>
+              </label>
+              <div class="tw:grid tw:gap-3 tw:sm:grid-cols-2">
+                @for (variant of proposal.variants; track variant.name; let index = $index) {
+                  <div class="tw:grid tw:min-w-0 tw:gap-2 tw:rounded-lg tw:border tw:border-border tw:p-3">
+                    <h3 class="tw:m-0 tw:text-body tw:font-semibold">{{ index === 0 ? 'Variante A' : 'Variante B' }}</h3>
+                    <p class="tw:m-0 tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]">{{ previewText(variant.body, variant.variableExamples) }}</p>
+                    <div><ds-button variant="secondary" [disabled]="!!operation()" (click)="useCopy(variant)">
+                      {{ index === 0 ? 'Cargar variante A' : 'Cargar variante B' }}
+                    </ds-button></div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </ds-form-section>
+      }
       @if (librarySelection(); as selected) {
         <ds-form-section title="Biblioteca de plantillas" icon="fileText" density="compact"
           description="Elige un modelo, personalízalo y guárdalo como borrador. La aprobación corresponde a Meta.">
