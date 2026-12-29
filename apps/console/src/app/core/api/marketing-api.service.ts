@@ -165,6 +165,12 @@ export interface CampaignCostSimulation {
 }
 
 export interface CampaignSimulation {
+  experiment?: {
+    objective: CampaignDraft['objective'];
+    controlPercent: number;
+    sampleSize: number;
+    counts: Record<'A' | 'B' | 'CONTROL', number>;
+  };
   cost: CampaignCostSimulation;
   mode: 'SIMULATED';
   schedule: (CampaignSchedule & { scheduledAt: string }) | null;
@@ -332,9 +338,9 @@ export class MarketingApiService {
     ));
   }
 
-  simulateCampaign(campaign: MarketingCampaign) {
+  simulateCampaign(campaign: MarketingCampaign, experimentControlPercent?: number) {
     return firstValueFrom(this.http.post<CampaignSimulation>(
-      `${this.campaignUrl}/${encodeURIComponent(campaign.id)}/simulate`, { revision: campaign.revision },
+      `${this.campaignUrl}/${encodeURIComponent(campaign.id)}/simulate`, { revision: campaign.revision, experimentControlPercent },
     ));
   }
 

@@ -68,8 +68,11 @@ it('saves the selected configuration and simulates only the saved revision', asy
       executedAt: scheduledAt,
       result: { simulatedRecipients: 1, issues: [] },
     })),
-    simulateCampaign: vi.fn(async () => ({
+    simulateCampaign: vi.fn(async (_campaign: unknown, controlPercent?: number) => ({
       valid: true,
+      experiment: controlPercent === undefined ? undefined : {
+        controlPercent, sampleSize: 1, counts: { A: 1, B: 0, CONTROL: 0 },
+      },
       cost: {
         source: 'SYNTHETIC',
         currency: 'PEN',
@@ -255,6 +258,17 @@ it('saves the selected configuration and simulates only the saved revision', asy
   expect(Array.from(times, (input) => input.value)).toEqual(['22:00', '06:00', '00:00', '04:00']);
   expect(host.textContent).toContain('Hola Cliente de prueba');
   expect(host.textContent).toContain('Los envíos están desactivados');
+  const experiment = [...host.querySelectorAll('select')].find(select =>
+    [...select.options].some(option => option.textContent?.includes('10 % de control')),
+  )!;
+  experiment.selectedIndex = 2;
+  experiment.dispatchEvent(new Event('change'));
+  await render();
+  button('Validar borrador').click();
+  await render();
+  expect(api.simulateCampaign).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 2 }), 10);
+  expect(host.textContent).toContain('Distribución simulada de 1 destinatarios elegibles');
+  expect(host.textContent).toContain('Grupo A · 1 · Grupo B · 0');
   button('Pausar programación').click();
   await render();
   expect(api.controlCampaignSimulation).toHaveBeenCalledWith(

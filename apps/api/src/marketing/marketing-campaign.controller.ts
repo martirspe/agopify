@@ -35,6 +35,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { CurrentUser } from '../common/decorators/auth.decorators';
@@ -231,6 +232,13 @@ class CampaignControlDto extends CampaignRevisionDto {
   action!: 'pause' | 'resume' | 'cancel' | 'retry';
 }
 
+class CampaignPreviewDto extends CampaignRevisionDto {
+  @ApiPropertyOptional({ enum: [0, 10, 20] })
+  @ValidateIf((_body, value: unknown) => value !== undefined)
+  @IsIn([0, 10, 20])
+  experimentControlPercent?: number;
+}
+
 const managerMessage =
   'Solo el dueño o un administrador puede gestionar campañas.';
 
@@ -326,10 +334,15 @@ export class MarketingCampaignController {
   simulate(
     @CurrentUser() user: AuthUserPayload,
     @Param('id') id: string,
-    @Body() dto: CampaignRevisionDto,
+    @Body() dto: CampaignPreviewDto,
   ) {
     assertManager(user, managerMessage);
-    return this.campaigns.simulate(user.tenantId, id, dto.revision);
+    return this.campaigns.simulate(
+      user.tenantId,
+      id,
+      dto.revision,
+      dto.experimentControlPercent,
+    );
   }
 
   @Put(':id')

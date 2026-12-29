@@ -36,6 +36,7 @@ import {
 } from './marketing-campaign-schedule';
 
 import { simulateCampaignCost } from './marketing-campaign-cost';
+import { previewCampaignExperiment } from './marketing-campaign-experiment';
 
 const simulationJob = { select: { status: true, revision: true } } as const;
 
@@ -624,19 +625,37 @@ export class MarketingCampaignService {
     });
   }
 
-  async simulate(tenantId: string, id: string, revision: number) {
+  async simulate(
+    tenantId: string,
+    id: string,
+    revision: number,
+    experimentControlPercent?: number,
+  ) {
     const campaign = await this.read(tenantId, id);
     if (campaign.revision !== revision) {
       throw new ConflictException('El borrador de campaña cambió.');
     }
     const validation = await this.validateCampaign(campaign, 'PREVIEW');
-    const { response } = await this.applyFrequency(
+    const { response, recipientKeys } = await this.applyFrequency(
       this.prisma,
       campaign,
       validation,
       new Date(),
     );
-    return response;
+    if (experimentControlPercent === undefined || !response.valid)
+      return response;
+    return {
+      ...response,
+      experiment: {
+        objective: campaign.objective,
+        ...previewCampaignExperiment(
+          tenantId,
+          id,
+          recipientKeys,
+          experimentControlPercent,
+        ),
+      },
+    };
   }
 
   private async validateCampaign(

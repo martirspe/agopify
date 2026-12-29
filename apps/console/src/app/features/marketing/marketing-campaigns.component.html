@@ -159,6 +159,17 @@
           <p id="campaign-budget-error" class="tw:m-0 tw:text-body">Ingresa un importe desde 0 hasta 21 474 836,47, con un máximo de dos decimales.</p>
         }
         </fieldset>
+        @if (editing?.status === 'DRAFT') {
+          <label class="tw:grid tw:gap-1 tw:text-body">Vista previa A/B
+            <ds-select><select class="tw:console-field" [ngModel]="experimentControl()"
+              (ngModelChange)="experimentControl.set($event); simulation.set(null)">
+              <option [ngValue]="null">Validación habitual</option>
+              <option [ngValue]="0">A/B sin grupo de control</option>
+              <option [ngValue]="10">A/B con 10 % de control</option>
+              <option [ngValue]="20">A/B con 20 % de control</option>
+            </select></ds-select>
+          </label>
+        }
         <div class="tw:flex tw:flex-wrap tw:gap-2">
           @if (!editing || editing.status === 'DRAFT') {
           <ds-button [disabled]="busy() || invalidHours() || invalidRecurrence() || invalidFrequency() || budgetCents() === undefined || !draft.name.trim() || (scheduleEnabled && (!scheduleLocalDateTime || !scheduleTimeZone.trim()))" (click)="save()">Guardar borrador</ds-button>
@@ -225,6 +236,14 @@
       <ds-banner [tone]="result.valid ? 'success' : 'critical'">
         {{ result.valid ? 'Validación simulada aprobada.' : 'La validación simulada encontró problemas.' }} Los envíos están desactivados.
       </ds-banner>
+      @if (result.experiment; as experiment) {
+        <div class="tw:grid tw:gap-1 tw:text-body">
+          <p class="tw:m-0 tw:font-semibold">Distribución simulada de {{ experiment.sampleSize }} destinatarios elegibles</p>
+          <p class="tw:m-0">Grupo A · {{ experiment.counts.A }} · Grupo B · {{ experiment.counts.B }}
+            @if (experiment.controlPercent) { · Control · {{ experiment.counts.CONTROL }} }
+          </p>
+        </div>
+      }
       @if (result.schedule; as schedule) {
         <p class="tw:m-0 tw:text-body">
           Programación {{ schedule.localDateTime.replace('T', ' ') }} · {{ schedule.timeZone }}

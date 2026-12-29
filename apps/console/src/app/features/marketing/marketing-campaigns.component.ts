@@ -59,6 +59,7 @@ export class MarketingCampaignsComponent {
   protected readonly audiences = signal<MarketingAudience[]>([]);
   protected readonly templates = signal<WhatsAppMarketingTemplate[]>([]);
   protected readonly simulation = signal<CampaignSimulation | null>(null);
+  protected readonly experimentControl = signal<number | null>(null);
   protected readonly simulationInsights = simulationInsights;
   protected readonly productsOpen = signal(false);
   protected readonly executions = signal<CampaignSimulatedExecution[]>([]);
@@ -124,6 +125,7 @@ export class MarketingCampaignsComponent {
   }
 
   protected async edit(campaign: MarketingCampaign) {
+    this.experimentControl.set(null);
     this.productsOpen.set(false);
     this.editing = campaign;
     this.confirmCancel = false;
@@ -153,6 +155,7 @@ export class MarketingCampaignsComponent {
   }
 
   protected reset() {
+    this.experimentControl.set(null);
     this.productsOpen.set(false);
     this.editing = null;
     this.executions.set([]);
@@ -322,7 +325,10 @@ export class MarketingCampaignsComponent {
     if (!campaign || this.dirty) return;
     this.simulation.set(null);
     await this.run(async () => {
-      this.simulation.set(await this.api.simulateCampaign(campaign));
+      const control = this.experimentControl();
+      this.simulation.set(await (control === null
+        ? this.api.simulateCampaign(campaign)
+        : this.api.simulateCampaign(campaign, control)));
     }, 'No pudimos completar la validación simulada.');
   }
 

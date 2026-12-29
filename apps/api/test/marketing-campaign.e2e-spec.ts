@@ -198,12 +198,16 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
       expect(created.statusCode).toBe(201);
       const campaign = created.json<{ id: string; revision: number }>();
       const detail = url + '/' + campaign.id;
-      const simulate = (revision: number) =>
+      const simulate = (
+        revision: number,
+        experimentControlPercent?: number,
+        requestHeaders = headers,
+      ) =>
         app.inject({
           method: 'POST',
           url: detail + '/simulate',
-          headers,
-          payload: { revision },
+          headers: requestHeaders,
+          payload: { revision, experimentControlPercent },
         });
       expect((await simulate(2)).statusCode).toBe(409);
       const result = await simulate(campaign.revision);
@@ -216,11 +220,39 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
         audience: { revision: 1, selected: 2, eligible: 1, excluded: 1 },
         dispatch: { decision: 'DENY', reason: 'DISPATCH_DISABLED' },
       });
+      const experimentPreview = (await simulate(campaign.revision, 0)).json<{
+        experiment: {
+          sampleSize: number;
+          counts: { A: number; B: number; CONTROL: number };
+        };
+      }>();
+      expect(experimentPreview.experiment.sampleSize).toBe(1);
+      const { A, B, CONTROL } = experimentPreview.experiment.counts;
+      expect(A + B).toBe(1);
+      expect(CONTROL).toBe(0);
+      expect(
+        (await simulate(campaign.revision, 0)).json<typeof experimentPreview>()
+          .experiment,
+      ).toEqual(experimentPreview.experiment);
+      expect((await simulate(campaign.revision, 15)).statusCode).toBe(400);
+      expect(
+        (
+          await simulate(campaign.revision, 10, {
+            'x-fixture-tenant': other.id,
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        await prisma.marketingCampaignSimulation.count({
+          where: { campaignId: campaign.id },
+        }),
+      ).toBe(0);
       await prisma.channel.updateMany({
         where: { id: sender.id, tenantId: tenant.id },
         data: { marketingPaused: true },
       });
-      const paused = (await simulate(1)).json<unknown>();
+      const paused = (await simulate(1, 10)).json<Record<string, unknown>>();
+      expect(paused).not.toHaveProperty('experiment');
       expect(paused).toMatchObject({
         valid: false,
         issues: [{ code: 'MARKETING_PAUSED' }],
