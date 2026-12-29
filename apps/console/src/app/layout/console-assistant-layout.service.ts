@@ -11,7 +11,7 @@ import { ASSISTANT_CHAT_MENU_ITEMS, type AssistantComposerPlusItem } from '../fe
 import { ConsoleDictationSession } from '../features/get-started/console-dictation';
 import { ConsoleVoicePlayback } from '../features/get-started/console-voice-playback';
 
-const ASSISTANT_MODULES = new Set(['products', 'store', 'seller', 'channels', 'orders', 'integrations', 'billing', 'settings']);
+const ASSISTANT_MODULES = new Set(['products', 'store', 'seller', 'channels', 'orders', 'integrations', 'billing', 'settings', 'marketing']);
 
 /**
  * Global console assistant host: floating composer + dock/full

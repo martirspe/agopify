@@ -18,6 +18,7 @@ import { Public } from '../common/decorators/auth.decorators';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { RateLimit } from '../rate-limit/rate-limit.decorator';
 import { ConsoleAssistantService } from './console-assistant.service';
+import { AgoMarketingTools } from './ago-marketing-tools.service';
 import {
   CONSOLE_ASSISTANT_CONVERSATION_ID,
   ConsoleAssistantReplyDto,
@@ -43,7 +44,10 @@ class ConversationIdPipe implements PipeTransform<string, string> {
 @ApiBearerAuth()
 @Controller('console-assistant')
 export class ConsoleAssistantController {
-  constructor(private readonly assistant: ConsoleAssistantService) {}
+  constructor(
+    private readonly assistant: ConsoleAssistantService,
+    private readonly marketing: AgoMarketingTools,
+  ) {}
 
   @Get()
   state(@CurrentUser() user: AuthUserPayload) {
@@ -64,11 +68,15 @@ export class ConsoleAssistantController {
 
   @RateLimit('console-assistant-reply', 20)
   @Post('reply')
-  reply(
+  async reply(
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: ConsoleAssistantReplyDto,
   ) {
-    return this.assistant.reply(user.userId, user.tenantId, dto);
+    const result =
+      dto.currentModule === 'marketing'
+        ? await this.marketing.reply(user, dto.prompt)
+        : null;
+    return result ?? this.assistant.reply(user.userId, user.tenantId, dto);
   }
 
   @RateLimit('console-assistant-inbox-reply', 20)
@@ -102,7 +110,12 @@ export class ConsoleAssistantController {
     @Param('id', ConversationIdPipe) id: string,
     @Body() dto: UpsertConsoleAssistantConversationDto,
   ) {
-    return this.assistant.upsertConversation(user.userId, user.tenantId, id, dto);
+    return this.assistant.upsertConversation(
+      user.userId,
+      user.tenantId,
+      id,
+      dto,
+    );
   }
 
   @RateLimit('console-assistant-write', 60)
@@ -112,7 +125,12 @@ export class ConsoleAssistantController {
     @Param('id', ConversationIdPipe) id: string,
     @Body() dto: RenameConsoleAssistantConversationDto,
   ) {
-    return this.assistant.renameConversation(user.userId, user.tenantId, id, dto);
+    return this.assistant.renameConversation(
+      user.userId,
+      user.tenantId,
+      id,
+      dto,
+    );
   }
 
   @RateLimit('console-assistant-write', 60)

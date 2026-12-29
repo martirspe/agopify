@@ -41,6 +41,7 @@ const MODULE_GUIDANCE: Record<AssistantModule, string> = {
   integrations: 'Integraciones: explica dónde revisar las integraciones disponibles.',
   billing: 'Facturación: orienta sobre la suscripción de Agopify y su historial de pagos.',
   settings: 'Configuración: ayuda a localizar los ajustes del negocio.',
+  marketing: 'Marketing: para consultar datos, indica los comandos Resumen de marketing, Resultados de marketing o Borradores de campaña. El comerciante revisa las propuestas en Marketing.',
 };
 
 type AssistantAction = { id: string; label: string; link: string };

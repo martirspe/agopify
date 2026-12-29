@@ -19,7 +19,7 @@ export const CONSOLE_ASSISTANT_CONVERSATION_ID =
   /^[a-zA-Z0-9][a-zA-Z0-9_-]{7,63}$/;
 
 export const ASSISTANT_MODULES = [
-  'products', 'store', 'seller', 'channels', 'orders', 'integrations', 'billing', 'settings',
+  'products', 'store', 'seller', 'channels', 'orders', 'integrations', 'billing', 'settings', 'marketing',
 ] as const;
 export type AssistantModule = (typeof ASSISTANT_MODULES)[number];
 

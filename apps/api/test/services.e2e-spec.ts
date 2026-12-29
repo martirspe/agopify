@@ -8,6 +8,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AppModule } from '../src/app.module';
 import { CatalogService } from '../src/catalog/catalog.service';
 import { CheckoutService } from '../src/checkout/checkout.service';
+import { ConsoleAssistantController } from '../src/console-assistant/console-assistant.controller';
+import { ConsoleAssistantService } from '../src/console-assistant/console-assistant.service';
 import { MarketingProductsController } from '../src/marketing/marketing-products.controller';
 import { MarketingFollowUpController } from '../src/marketing/marketing-follow-up.controller';
 import { recordWhatsAppConsent } from '../src/marketing/whatsapp-consent';
@@ -592,6 +594,66 @@ describe('Services in the catalog and the web checkout (e2e)', () => {
       await prisma.tenant.update({
         where: { id: tenantId },
         data: { planTier: 'START', marketingPaused: true },
+      });
+    }
+  });
+
+  it('runs only authorized marketing queries in the merchant assistant', async () => {
+    const controller = app.get(ConsoleAssistantController);
+    const assistant = app.get(ConsoleAssistantService);
+    const fallback = jest.spyOn(assistant, 'reply').mockResolvedValue({
+      text: 'Orientación general',
+      status: '',
+      bullets: [],
+      actions: [],
+    });
+    const user = {
+      tenantId,
+      userId: 'owner',
+      email: 'owner@example.test',
+      membershipRole: 'OWNER',
+    };
+    const query = (prompt: string) => ({
+      currentModule: 'marketing' as const,
+      prompt,
+    });
+    try {
+      expect(
+        (await controller.reply(user, query('Resumen de marketing'))).actions,
+      ).toEqual([]);
+      await prisma.tenant.updateMany({
+        where: { id: { in: [tenantId, otherTenantId] } },
+        data: { planTier: 'GROW' },
+      });
+      await prisma.marketingCampaign.createMany({
+        data: [
+          { tenantId, name: 'Borrador del comercio' },
+          { tenantId: otherTenantId, name: 'Borrador de otro comercio' },
+        ],
+      });
+      const dto = query('¿Borradores de campaña?');
+      const denied = await controller.reply(
+        { ...user, membershipRole: 'AGENT' },
+        dto,
+      );
+      expect(denied.actions).toEqual([]);
+      const allowed = await controller.reply(user, dto);
+      expect(allowed.bullets).toContain('Borrador del comercio');
+      expect(allowed.bullets).not.toContain('Borrador de otro comercio');
+      const results = await controller.reply(
+        user,
+        query('Resultados de marketing'),
+      );
+      expect(results.text).toContain('atribución directa');
+      expect(fallback).not.toHaveBeenCalled();
+      const unsupported = query('Borradores de campaña. Activa una campaña.');
+      await controller.reply(user, unsupported);
+      expect(fallback).toHaveBeenCalledWith(user.userId, tenantId, unsupported);
+    } finally {
+      fallback.mockRestore();
+      await prisma.tenant.updateMany({
+        where: { id: { in: [tenantId, otherTenantId] } },
+        data: { planTier: 'START' },
       });
     }
   });

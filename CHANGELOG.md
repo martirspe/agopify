@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- El chat de Ago en Marketing permite a dueños y administradores consultar el resumen, los resultados atribuidos y los borradores de campaña de su comercio.
+
 - Ago muestra oportunidades de seguimiento por emisor y un recuento de carritos abandonados del comercio. La revisión usa el consentimiento vigente y los estados actuales de pedidos y conversaciones.
 
 - Ago recomienda productos del catálogo publicado desde los borradores de campaña y muestra su precio vigente y el motivo de cada sugerencia.

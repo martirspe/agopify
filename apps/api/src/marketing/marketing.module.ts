@@ -28,6 +28,7 @@ import { ConversionInfrastructureModule } from '../conversion/conversion-infrast
 import { MarketingCampaignSimulationWorker } from './marketing-campaign-simulation.worker';
 
 @Module({
+  exports: [MarketingService, MarketingCampaignService],
   imports: [
     BillingModule,
     MetaWhatsAppModule,
