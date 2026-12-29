@@ -233,8 +233,27 @@ export interface CampaignSimulatedExecution {
   };
 }
 
+export type MarketingProduct = Pick<import('@agopify/contracts').PublicProductCard,
+  'handle' | 'name' | 'priceCents' | 'currency' | 'priceVaries'>;
+export type ProductRecommendations = {
+  seed: MarketingProduct;
+  items: { product: MarketingProduct; reason: import('@agopify/contracts').StoreRecommendations['items'][number]['reason'] }[];
+};
+
 @Injectable({ providedIn: 'root' })
 export class MarketingApiService {
+  private readonly productsUrl = `${environment.apiBaseUrl}/marketing/products`;
+
+  searchProducts(q: string) {
+    return firstValueFrom(this.http.get<MarketingProduct[]>(this.productsUrl, { params: { q } }));
+  }
+
+  recommendProducts(handle: string) {
+    return firstValueFrom(this.http.get<ProductRecommendations>(`${this.productsUrl}/recommendations`, {
+      params: { handle },
+    }));
+  }
+
   dashboard(model: AttributionModel, windowDays: number, days: number, dimension: MarketingDimension) {
     return firstValueFrom(this.http.get<MarketingDashboard>(
       `${environment.apiBaseUrl}/marketing/dashboard`, { params: { model, windowDays, days, dimension } },

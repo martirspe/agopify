@@ -23,6 +23,14 @@
           <ds-banner>Programación cancelada. Puedes consultar el historial.</ds-banner>
         }
         <fieldset [disabled]="!!editing && editing.status !== 'DRAFT'" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
+        @if (!editing || (editing.status === 'DRAFT')) {
+          <div>
+            <ds-button variant="secondary" (click)="productsOpen.set(!productsOpen())">
+              {{ productsOpen() ? 'Ocultar recomendaciones' : 'Recomendar productos con Ago' }}
+            </ds-button>
+          </div>
+          @if (productsOpen()) { <app-ago-products /> }
+        }
         <label class="tw:grid tw:gap-1 tw:text-body">Nombre
           <input class="tw:console-field tw:w-full" [(ngModel)]="draft.name" (ngModelChange)="changed()" maxlength="120" />
         </label>

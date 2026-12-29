@@ -118,8 +118,37 @@ it('saves the selected configuration and simulates only the saved revision', asy
   fixture.detectChanges();
   button('Cargar campañas').click();
   await render();
+  const seed = { handle: 'polo', name: 'Polo', priceCents: 3000, currency: 'PEN', priceVaries: false };
+  const searchProducts = vi.fn(async () => [seed, { ...seed, handle: 'camisa', name: 'Camisa' }]);
+  const recommendProducts = vi.fn(async () => ({
+    seed,
+    items: [{ reason: 'bought-together', product: { ...seed, handle: 'bolso', name: 'Bolso', priceCents: 2590 } }],
+  }));
+  Object.assign(api, { searchProducts, recommendProducts });
+  button('Recomendar productos con Ago').click();
+  await render();
+  const query = host.querySelector<HTMLInputElement>('app-ago-products input')!;
+  query.value = ' Polo ';
+  query.dispatchEvent(new Event('input', { bubbles: true }));
+  await render();
+  button('Buscar productos').click();
+  await render();
+  expect(searchProducts).toHaveBeenCalledWith('Polo');
+  button('Ver recomendaciones').click();
+  await render();
+  expect(recommendProducts).toHaveBeenCalledWith('polo');
+  expect(host.textContent).toContain('Comprado junto al producto de referencia');
+  expect(host.textContent).toContain('Bolso');
+  expect(host.textContent).toContain('PEN');
+  const select = host.querySelector<HTMLSelectElement>('app-ago-products select')!;
+  select.value = 'camisa';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await render();
+  expect(host.textContent).not.toContain('Bolso');
+  expect(api.saveCampaign).not.toHaveBeenCalled();
   button('Editar Promo').click();
   await render();
+  expect(host.querySelector('app-ago-products')).toBeNull();
   expect(api.templateCatalog).toHaveBeenCalledWith('sender');
   const sender = [...host.querySelectorAll('select')].find((select) =>
     [...select.options].some((option) => option.textContent?.trim() === 'Segundo'),

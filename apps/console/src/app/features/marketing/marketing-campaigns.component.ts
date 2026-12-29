@@ -20,6 +20,7 @@ import {
   type WhatsAppMarketingTemplate,
 } from '../../core/api/marketing-api.service';
 import { MessagingApiService, type ChannelDto } from '../../core/api/messaging-api.service';
+import { AgoProductsComponent } from './ago-products.component';
 import { simulationInsights } from './ago-campaign-insights';
 
 const emptyDraft: CampaignDraft = {
@@ -38,6 +39,7 @@ const emptyDraft: CampaignDraft = {
 @Component({
   selector: 'app-marketing-campaigns',
   imports: [
+    AgoProductsComponent,
     CurrencyPipe,
     DatePipe,
     FormsModule,
@@ -58,6 +60,7 @@ export class MarketingCampaignsComponent {
   protected readonly templates = signal<WhatsAppMarketingTemplate[]>([]);
   protected readonly simulation = signal<CampaignSimulation | null>(null);
   protected readonly simulationInsights = simulationInsights;
+  protected readonly productsOpen = signal(false);
   protected readonly executions = signal<CampaignSimulatedExecution[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -121,6 +124,7 @@ export class MarketingCampaignsComponent {
   }
 
   protected async edit(campaign: MarketingCampaign) {
+    this.productsOpen.set(false);
     this.editing = campaign;
     this.confirmCancel = false;
     this.executions.set([]);
@@ -149,6 +153,7 @@ export class MarketingCampaignsComponent {
   }
 
   protected reset() {
+    this.productsOpen.set(false);
     this.editing = null;
     this.executions.set([]);
     this.resetSchedule();

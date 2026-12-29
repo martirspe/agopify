@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago recomienda productos del catálogo publicado desde los borradores de campaña y muestra su precio vigente y el motivo de cada sugerencia.
+
 - Ago compara periodos completos por moneda y señala segmentos con pedidos pendientes de pago y plantillas de Marketing con calidad baja.
 
 - Ago ofrece recomendaciones de revisión a partir del panel de Marketing, las métricas del emisor y la simulación de campaña.

@@ -14,6 +14,7 @@ import { RecommendationsService } from './recommendations.service';
 @Module({
   imports: [StorefrontModule, ConversionInfrastructureModule],
   controllers: [ConversionController, ConversionPublicController],
+  exports: [RecommendationsService],
   providers: [
     RecoveryMessagingService,
     RecoveryService,

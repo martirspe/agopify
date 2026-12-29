@@ -8,6 +8,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { AppModule } from '../src/app.module';
 import { CatalogService } from '../src/catalog/catalog.service';
 import { CheckoutService } from '../src/checkout/checkout.service';
+import { MarketingProductsController } from '../src/marketing/marketing-products.controller';
 import { OrdersService } from '../src/orders/orders.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -316,6 +317,86 @@ describe('Services in the catalog and the web checkout (e2e)', () => {
         trackingCode: 'X2',
       }),
     ).rejects.toThrow('Este pedido no tiene nada que enviar');
+  });
+
+  it('recommends only available published products from paid purchases in the current tenant', async () => {
+    const products = app.get(MarketingProductsController);
+    const user = {
+      tenantId,
+      userId: 'owner',
+      email: 'owner@example.test',
+      membershipRole: 'OWNER',
+    };
+    const seed = { handle: `polo-${run}` };
+    await expect(products.recommend(user, seed)).rejects.toThrow('Tu plan');
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { planTier: 'GROW' },
+    });
+    try {
+      await expect(
+        products.search({ ...user, membershipRole: 'AGENT' }, { q: 'Polo' }),
+      ).rejects.toThrow();
+      const create = (owner: string, handle: string, published: boolean) =>
+        catalog.create(owner, {
+          handle,
+          name: 'Bolso de prueba',
+          basePriceCents: 2500,
+          stockUnlimited: false,
+          stockQty: 4,
+          status: 'ACTIVE',
+          channelListings: [{ channel: 'STORE', isPublished: published }],
+        });
+      const bag = await create(tenantId, `bolso-${run}`, true);
+      const hidden = await create(tenantId, `oculto-${run}`, false);
+      const foreign = await create(otherTenantId, `ajeno-${run}`, true);
+      const query = { q: 'Bolso' };
+      expect(await products.search(user, query)).toEqual([
+        expect.objectContaining({ handle: bag.handle, priceCents: 2500 }),
+      ]);
+      for (const { handle } of [hidden, foreign]) {
+        await expect(products.recommend(user, { handle })).rejects.toThrow();
+      }
+      const order = await checkout.create(
+        { tenantId, isPreview: false },
+        {
+          checkoutKey: randomUUID(),
+          customer,
+          acceptTerms: true,
+          delivery: { mode: 'PICKUP' },
+          items: [
+            { ...seed, quantity: 1 },
+            { handle: bag.handle, quantity: 1 },
+          ],
+        },
+      );
+      expect((await products.recommend(user, seed)).items).toEqual([]);
+      await orders.updateStatus(tenantId, order.id, { status: 'PAID' });
+      await prisma.product.update({
+        where: { id: bag.id },
+        data: { basePriceCents: 2900 },
+      });
+      expect((await products.recommend(user, seed)).items).toMatchObject([
+        {
+          reason: 'bought-together',
+          product: { handle: bag.handle, priceCents: 2900 },
+        },
+      ]);
+      await prisma.product.update({
+        where: { id: bag.id },
+        data: { stockQty: 0 },
+      });
+      expect((await products.recommend(user, seed)).items).toEqual([]);
+      expect(await products.search(user, query)).toEqual([]);
+      await expect(
+        products.recommend(user, { handle: bag.handle }),
+      ).rejects.toThrow('Producto no disponible');
+    } finally {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { planTier: 'START' },
+      });
+    }
   });
 
   it('never sells another tenant service', async () => {

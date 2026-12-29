@@ -1,0 +1,38 @@
+<div class="tw:grid tw:min-w-0 tw:gap-2 tw:text-body">
+  <label class="tw:grid tw:gap-1">Buscar en el catálogo publicado
+    <input #query class="tw:console-field tw:w-full" type="search" maxlength="80" [disabled]="busy()"
+      (input)="products.set(null); report.set(null); error.set('')" (keydown.enter)="search(query.value)" />
+  </label>
+  <div><ds-button variant="secondary" [disabled]="busy() || !query.value.trim()"
+    (click)="search(query.value)">Buscar productos</ds-button></div>
+  @if (products(); as matches) {
+    @if (matches.length) {
+      <label class="tw:grid tw:min-w-0 tw:gap-1">Producto de referencia
+        <ds-select><select #seed class="tw:console-field tw:w-full" [disabled]="busy()" (change)="report.set(null); error.set('')">
+          @for (product of matches; track product.handle) {
+            <option [value]="product.handle">{{ product.name }} · {{ product.handle }}</option>
+          }
+        </select></ds-select>
+      </label>
+      <div><ds-button variant="secondary" [disabled]="busy()" (click)="recommend(seed.value)">
+        {{ report() ? 'Actualizar recomendaciones' : 'Ver recomendaciones' }}
+      </ds-button></div>
+    } @else {
+      <p class="tw:m-0">No hay productos disponibles entre los primeros 20 resultados. Prueba otra búsqueda.</p>
+    }
+  }
+  @if (busy()) { <p class="tw:m-0" role="status">Consultando el catálogo…</p> }
+  @if (error()) { <ds-banner tone="critical">{{ error() }}</ds-banner> }
+  @if (report(); as result) {
+    <h3 class="tw:m-0 tw:break-words tw:text-body tw:font-semibold">Recomendaciones para {{ result.seed.name }}</h3>
+    @for (item of result.items; track item.product.handle) {
+      <div class="tw:break-words">
+        <p class="tw:m-0">{{ item.product.name }} · @if (item.product.priceVaries) { Desde }
+          {{ item.product.priceCents / 100 | currency:item.product.currency:'code' }}</p>
+        <p class="tw:m-0">{{ reasons[item.reason] }}</p>
+      </div>
+    } @empty {
+      <p class="tw:m-0">Ago no encontró productos disponibles relacionados con esta selección.</p>
+    }
+  }
+</div>
