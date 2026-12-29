@@ -1396,6 +1396,8 @@ model MarketingCampaign {
   audienceId String?
   templateId String?
   templateWabaId String?
+  experimentTemplateId String?
+  experimentControlPercent Int?
   templateVariables Json @default("[]")
   headerMediaFormat MarketingTemplateMediaFormat?
   headerMediaUrl String?

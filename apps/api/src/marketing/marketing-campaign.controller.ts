@@ -123,7 +123,26 @@ class CampaignScheduleDto {
   remainingOccurrences?: number | null;
 }
 
+class CampaignExperimentDto {
+  @ApiProperty({ maxLength: 128 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  templateId!: string;
+
+  @ApiProperty({ enum: [0, 10, 20] })
+  @IsIn([0, 10, 20])
+  controlPercent!: number;
+}
+
 class CampaignDraftDto {
+  @ApiPropertyOptional({ type: CampaignExperimentDto, nullable: true })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CampaignExperimentDto)
+  experiment?: CampaignExperimentDto | null;
+
   @ApiProperty({ maxLength: 120 })
   @IsString()
   @MaxLength(120)

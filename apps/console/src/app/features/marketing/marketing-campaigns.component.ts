@@ -119,6 +119,7 @@ export class MarketingCampaignsComponent {
   protected async selectSender(senderId: string | null) {
     this.draft.senderId = senderId;
     this.draft.templateId = null;
+    if (this.draft.experiment) this.draft.experiment = null;
     this.resetContent();
     this.changed();
     await this.loadTemplates();
@@ -141,6 +142,12 @@ export class MarketingCampaignsComponent {
       senderId,
       audienceId,
       templateId,
+      ...(campaign.experimentTemplateId && {
+        experiment: {
+          templateId: campaign.experimentTemplateId,
+          controlPercent: campaign.experimentControlPercent ?? 0,
+        },
+      }),
       templateVariables: campaign.templateVariables ?? [],
       headerMediaFormat: campaign.headerMediaFormat ?? null,
       headerMediaUrl: campaign.headerMediaUrl ?? null,
@@ -185,9 +192,26 @@ export class MarketingCampaignsComponent {
 
   protected async selectTemplate(templateId: string | null) {
     this.draft.templateId = templateId;
+    if (!templateId || this.draft.experiment?.templateId === templateId) {
+      if (this.draft.experiment) this.draft.experiment = null;
+    }
     this.resetContent();
     this.changed();
     await this.loadContent();
+  }
+
+  protected selectExperimentTemplate(templateId: string | null) {
+    this.draft.experiment = templateId
+      ? { templateId, controlPercent: this.draft.experiment?.controlPercent ?? 0 }
+      : null;
+    this.experimentControl.set(null);
+    this.changed();
+  }
+
+  protected selectExperimentControl(controlPercent: number) {
+    if (!this.draft.experiment) return;
+    this.draft.experiment = { ...this.draft.experiment, controlPercent };
+    this.changed();
   }
 
   protected async loadContent() {

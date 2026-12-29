@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Los borradores de campaña guardan una segunda plantilla de Marketing y el porcentaje de control para la vista previa A/B.
+
 - La validación simulada de campañas muestra la distribución de la audiencia elegible entre grupos A/B y un grupo de control opcional.
 
 - La asistencia de Ago en Marketing usa comandos de solo lectura y tiene un interruptor de configuración independiente del despacho.

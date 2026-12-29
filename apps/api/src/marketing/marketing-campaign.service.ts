@@ -47,6 +47,7 @@ interface CampaignDraft {
   senderId?: string | null;
   audienceId?: string | null;
   templateId?: string | null;
+  experiment?: { templateId: string; controlPercent: number } | null;
   templateVariables?: CampaignVariableValue[];
   headerMediaFormat?: CampaignMediaFormat | null;
   headerMediaUrl?: string | null;
@@ -168,6 +169,9 @@ export class MarketingCampaignService {
           : (previous?.templateId ?? null)
         : draft.templateId;
     let templateWabaId = templateId ? (previous?.templateWabaId ?? null) : null;
+    let localCatalog:
+      | Awaited<ReturnType<MarketingTemplateCatalogService['inspect']>>
+      | undefined;
     if (
       draft.senderId &&
       senderChanged &&
@@ -189,13 +193,45 @@ export class MarketingCampaignService {
         throw new BadRequestException(
           'Selecciona un emisor para la plantilla.',
         );
-      const catalog = await this.catalog.inspect(tenantId, senderId);
-      if (!findTemplate(catalog.templates, templateId)) {
+      localCatalog = await this.catalog.inspect(tenantId, senderId);
+      if (!findTemplate(localCatalog.templates, templateId)) {
         throw new NotFoundException(
           'Plantilla no encontrada en el catálogo del emisor.',
         );
       }
-      templateWabaId = catalog.wabaId;
+      templateWabaId = localCatalog.wabaId;
+    }
+    const experimentTemplateId =
+      draft.experiment === undefined
+        ? (previous?.experimentTemplateId ?? null)
+        : (draft.experiment?.templateId ?? null);
+    const experimentControlPercent =
+      draft.experiment === undefined
+        ? (previous?.experimentControlPercent ?? null)
+        : (draft.experiment?.controlPercent ?? null);
+    if (experimentTemplateId !== null) {
+      if (!templateId || !senderId || experimentTemplateId === templateId) {
+        throw new BadRequestException(
+          'Selecciona dos plantillas distintas del mismo emisor para el experimento.',
+        );
+      }
+      localCatalog ??= await this.catalog.inspect(tenantId, senderId);
+      const primary = findTemplate(localCatalog.templates, templateId);
+      const alternative = findTemplate(
+        localCatalog.templates,
+        experimentTemplateId,
+      );
+      if (
+        templateWabaId !== localCatalog.wabaId ||
+        primary?.category !== 'MARKETING' ||
+        primary.status !== 'APPROVED' ||
+        alternative?.category !== 'MARKETING' ||
+        alternative.status !== 'APPROVED'
+      ) {
+        throw new BadRequestException(
+          'Selecciona dos plantillas de Marketing aprobadas del emisor.',
+        );
+      }
     }
     const selectionChanged =
       senderChanged || templateId !== (previous?.templateId ?? null);
@@ -333,6 +369,8 @@ export class MarketingCampaignService {
       audienceId,
       templateId,
       templateWabaId,
+      experimentTemplateId,
+      experimentControlPercent,
       templateVariables: templateVariables as Prisma.InputJsonValue,
       headerMediaFormat,
       headerMediaUrl,
@@ -642,17 +680,23 @@ export class MarketingCampaignService {
       validation,
       new Date(),
     );
-    if (experimentControlPercent === undefined || !response.valid)
-      return response;
+    const control =
+      campaign.experimentControlPercent ?? experimentControlPercent;
+    if (control === undefined || !response.valid) return response;
     return {
       ...response,
       experiment: {
         objective: campaign.objective,
+        ...(campaign.experimentTemplateId && {
+          templateIdA: campaign.templateId,
+          templateIdB: campaign.experimentTemplateId,
+          variantBPreview: validation.variantBPreview,
+        }),
         ...previewCampaignExperiment(
           tenantId,
           id,
           recipientKeys,
-          experimentControlPercent,
+          control,
         ),
       },
     };
@@ -679,6 +723,8 @@ export class MarketingCampaignService {
     }
     let hasSyntheticRate = false;
     let preview: ReturnType<typeof validateCampaignContent>['preview'] = null;
+    let variantBPreview: ReturnType<typeof validateCampaignContent>['preview'] =
+      null;
     const { senderId, audienceId, templateId, templateWabaId } = campaign;
     let audience: Awaited<
       ReturnType<MarketingAudienceService['previewForSender']>
@@ -757,6 +803,36 @@ export class MarketingCampaignService {
             });
           }
         }
+        if (campaign.experimentTemplateId) {
+          const alternative =
+            templateWabaId === catalog.wabaId
+              ? findTemplate(catalog.templates, campaign.experimentTemplateId)
+              : undefined;
+          if (
+            alternative?.category !== 'MARKETING' ||
+            alternative.status !== 'APPROVED'
+          ) {
+            issues.push({
+              code: 'EXPERIMENT_TEMPLATE_NOT_ELIGIBLE',
+              message:
+                'La variante B requiere una plantilla de Marketing aprobada del emisor.',
+            });
+          } else {
+            const content = validateCampaignContent(
+              campaignContentRequirements(alternative),
+              campaign.templateVariables,
+              campaign.headerMediaFormat,
+              campaign.headerMediaUrl,
+            );
+            issues.push(
+              ...content.issues.map((issue) => ({
+                code: `EXPERIMENT_${issue.code}`,
+                message: `Variante B · ${issue.message}`,
+              })),
+            );
+            variantBPreview = content.preview;
+          }
+        }
         if (audienceId) {
           try {
             audience = await this.audiences.previewForSender(
@@ -826,7 +902,15 @@ export class MarketingCampaignService {
             : scheduleHoursIssue(schedule);
       if (code) issues.push({ code, message: campaignScheduleMessages[code] });
     }
-    return { audience, hasSyntheticRate, schedule, preview, issues, warnings };
+    return {
+      audience,
+      hasSyntheticRate,
+      schedule,
+      preview,
+      variantBPreview,
+      issues,
+      warnings,
+    };
   }
 
   private async applyFrequency(

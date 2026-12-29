@@ -160,11 +160,17 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
         category: 'MARKETING',
         components: [{ type: 'BODY', text: 'Promoción de prueba' }],
       };
+      const alternative = {
+        ...template,
+        id: 'template-2',
+        name: 'promo_b',
+        components: [{ type: 'BODY', text: 'Promoción alternativa' }],
+      };
       await prisma.marketingTemplateCatalog.create({
         data: {
           tenantId: tenant.id,
           wabaId: '201',
-          templates: [template],
+          templates: [template, alternative],
           syncedAt: new Date(),
           syncStartedAt: new Date(),
         },
@@ -198,6 +204,96 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
       expect(created.statusCode).toBe(201);
       const campaign = created.json<{ id: string; revision: number }>();
       const detail = url + '/' + campaign.id;
+      const experiment = { templateId: alternative.id, controlPercent: 20 };
+      const saveExperiment = (configuration: typeof experiment) =>
+        app.inject({
+          method: 'POST',
+          url,
+          headers,
+          payload: { ...payload, experiment: configuration },
+        });
+      expect(
+        (await saveExperiment({ ...experiment, templateId: template.id }))
+          .statusCode,
+      ).toBe(400);
+      expect(
+        (await saveExperiment({ ...experiment, templateId: 'unknown' }))
+          .statusCode,
+      ).toBe(400);
+      expect(
+        (await saveExperiment({ ...experiment, controlPercent: 15 }))
+          .statusCode,
+      ).toBe(400);
+      const savedRun = await saveExperiment(experiment);
+      expect(savedRun.statusCode).toBe(201);
+      const savedExperiment = savedRun.json<{ id: string; revision: number }>();
+      const experimentUrl = `${url}/${savedExperiment.id}`;
+      const savedPreview = await app.inject({
+        method: 'POST',
+        url: `${experimentUrl}/simulate`,
+        headers,
+        payload: {
+          revision: savedExperiment.revision,
+          experimentControlPercent: 0,
+        },
+      });
+      expect(savedPreview.json()).toMatchObject({
+        valid: true,
+        experiment: {
+          templateIdA: template.id,
+          templateIdB: alternative.id,
+          controlPercent: 20,
+          variantBPreview: { body: 'Promoción alternativa' },
+        },
+        dispatch: { decision: 'DENY' },
+      });
+      const updateExperiment = (
+        revision: number,
+        edits: Record<string, unknown>,
+      ) =>
+        app.inject({
+          method: 'PUT',
+          url: experimentUrl,
+          headers,
+          payload: { ...payload, revision, ...edits },
+        });
+      const preserved = await updateExperiment(savedExperiment.revision, {
+        name: 'Renombrada',
+      });
+      expect(preserved.json()).toMatchObject({
+        revision: 2,
+        experimentTemplateId: alternative.id,
+        experimentControlPercent: 20,
+      });
+      expect(
+        (await updateExperiment(savedExperiment.revision, { experiment: null }))
+          .statusCode,
+      ).toBe(409);
+      await prisma.marketingTemplateCatalog.updateMany({
+        where: { tenantId: tenant.id, wabaId: '201' },
+        data: { templates: [template, { ...alternative, status: 'PAUSED' }] },
+      });
+      const blockedExperiment = await app.inject({
+        method: 'POST',
+        url: `${experimentUrl}/simulate`,
+        headers,
+        payload: { revision: 2 },
+      });
+      expect(blockedExperiment.json()).toMatchObject({
+        valid: false,
+        issues: [{ code: 'EXPERIMENT_TEMPLATE_NOT_ELIGIBLE' }],
+        dispatch: { decision: 'DENY' },
+      });
+      expect(
+        (await updateExperiment(2, { experiment: null })).json(),
+      ).toMatchObject({
+        revision: 3,
+        experimentTemplateId: null,
+        experimentControlPercent: null,
+      });
+      await prisma.marketingCampaign.delete({
+        where: { id: savedExperiment.id },
+      });
       const simulate = (
         revision: number,
         experimentControlPercent?: number,

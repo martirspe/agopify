@@ -124,6 +124,7 @@ export interface CampaignSchedule {
 }
 
 export interface CampaignDraft {
+  experiment?: { templateId: string; controlPercent: number } | null;
   name: string;
   description: string | null;
   objective: MarketingCampaignObjective | null;
@@ -138,7 +139,9 @@ export interface CampaignDraft {
   frequencyLimit?: number | null;
 }
 
-export interface MarketingCampaign extends Omit<CampaignDraft, 'schedule'> {
+export interface MarketingCampaign extends Omit<CampaignDraft, 'schedule' | 'experiment'> {
+  experimentTemplateId?: string | null;
+  experimentControlPercent?: number | null;
   budgetCents: number | null;
   scheduledAt: string | null;
   scheduleLocalDateTime: string | null;
@@ -170,6 +173,7 @@ export interface CampaignSimulation {
     controlPercent: number;
     sampleSize: number;
     counts: Record<'A' | 'B' | 'CONTROL', number>;
+    variantBPreview?: CampaignSimulation['preview'];
   };
   cost: CampaignCostSimulation;
   mode: 'SIMULATED';
