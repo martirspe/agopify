@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -10,6 +11,7 @@ import { CatalogService } from '../src/catalog/catalog.service';
 import { CheckoutService } from '../src/checkout/checkout.service';
 import { ConsoleAssistantController } from '../src/console-assistant/console-assistant.controller';
 import { ConsoleAssistantService } from '../src/console-assistant/console-assistant.service';
+import { MarketingService } from '../src/marketing/marketing.service';
 import { MarketingProductsController } from '../src/marketing/marketing-products.controller';
 import { MarketingFollowUpController } from '../src/marketing/marketing-follow-up.controller';
 import { recordWhatsAppConsent } from '../src/marketing/whatsapp-consent';
@@ -645,10 +647,29 @@ describe('Services in the catalog and the web checkout (e2e)', () => {
         query('Resultados de marketing'),
       );
       expect(results.text).toContain('atribución directa');
-      expect(fallback).not.toHaveBeenCalled();
+
       const unsupported = query('Borradores de campaña. Activa una campaña.');
-      await controller.reply(user, unsupported);
-      expect(fallback).toHaveBeenCalledWith(user.userId, tenantId, unsupported);
+      const guidance = await controller.reply(user, unsupported);
+      expect(guidance.text).toContain('Elige una consulta de Marketing');
+      expect(guidance.bullets).not.toContain('Borrador del comercio');
+      const overview = jest.spyOn(app.get(MarketingService), 'overview');
+      const config = jest
+        .spyOn(app.get(ConfigService), 'get')
+        .mockReturnValueOnce('false');
+      try {
+        const disabled = await controller.reply(user, dto);
+        expect(disabled.text).toContain('está desactivada');
+        expect(disabled.actions).toEqual([]);
+        expect(overview).not.toHaveBeenCalled();
+      } finally {
+        config.mockRestore();
+        overview.mockRestore();
+      }
+      expect(fallback).not.toHaveBeenCalled();
+      await controller.reply(user, { prompt: 'Orienta mi negocio' });
+      expect(fallback).toHaveBeenCalledWith(user.userId, tenantId, {
+        prompt: 'Orienta mi negocio',
+      });
     } finally {
       fallback.mockRestore();
       await prisma.tenant.updateMany({

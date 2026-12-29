@@ -25,6 +25,10 @@ class EnvironmentVariables {
 
   @IsOptional()
   @IsIn(['true', 'false'])
+  MARKETING_AGO_ASSISTANCE_ENABLED?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
   MARKETING_CAMPAIGN_SIMULATION_WORKER_ENABLED?: string;
 
   @IsOptional()

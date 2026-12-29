@@ -72,11 +72,10 @@ export class ConsoleAssistantController {
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: ConsoleAssistantReplyDto,
   ) {
-    const result =
-      dto.currentModule === 'marketing'
-        ? await this.marketing.reply(user, dto.prompt)
-        : null;
-    return result ?? this.assistant.reply(user.userId, user.tenantId, dto);
+    if (dto.currentModule === 'marketing') {
+      return this.marketing.reply(user, dto.prompt);
+    }
+    return this.assistant.reply(user.userId, user.tenantId, dto);
   }
 
   @RateLimit('console-assistant-inbox-reply', 20)

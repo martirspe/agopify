@@ -32,7 +32,7 @@ const INBOX_ASSISTANT_INSTRUCTIONS: Record<InboxAssistantReplyDto['action'], str
   question: 'Responde al operador en un máximo de tres frases breves. Contesta la pregunta usando el hilo y señala si falta información.',
 };
 
-const MODULE_GUIDANCE: Record<AssistantModule, string> = {
+const MODULE_GUIDANCE: Partial<Record<AssistantModule, string>> = {
   products: 'Catálogo: ayuda a encontrar productos o explica cómo publicar y organizar el catálogo.',
   store: 'Tienda web: guía sobre edición y publicación de la tienda.',
   seller: 'Ago: orienta sobre el perfil, el saludo y las pruebas del agente.',
@@ -41,7 +41,6 @@ const MODULE_GUIDANCE: Record<AssistantModule, string> = {
   integrations: 'Integraciones: explica dónde revisar las integraciones disponibles.',
   billing: 'Facturación: orienta sobre la suscripción de Agopify y su historial de pagos.',
   settings: 'Configuración: ayuda a localizar los ajustes del negocio.',
-  marketing: 'Marketing: para consultar datos, indica los comandos Resumen de marketing, Resultados de marketing o Borradores de campaña. El comerciante revisa las propuestas en Marketing.',
 };
 
 type AssistantAction = { id: string; label: string; link: string };

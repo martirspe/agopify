@@ -8,6 +8,10 @@ const BASE = {
 };
 
 describe('environment modes', () => {
+  it('accepts only boolean strings for the Ago Marketing assistance switch', () => {
+    expect(() => validateEnv({ ...BASE, MARKETING_AGO_ASSISTANCE_ENABLED: 'false' })).not.toThrow();
+    expect(() => validateEnv({ ...BASE, MARKETING_AGO_ASSISTANCE_ENABLED: 'other' })).toThrow(/MARKETING_AGO_ASSISTANCE_ENABLED/);
+  });
   it('rejects retired names even when the canonical key is also present, without exposing values', () => {
     expect(() => validateEnv({ ...BASE, CORS_ORIGINS: 'https://example.test', CORS_ORIGIN: 'private-sentinel' }))
       .toThrow('Retired environment variable names: CORS_ORIGIN');

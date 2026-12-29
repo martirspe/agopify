@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { MANAGER_ROLES } from '../common/roles';
 import type { AuthUserPayload } from '../common/types/auth-user';
 import { MarketingCampaignService } from '../marketing/marketing-campaign.service';
@@ -12,12 +13,20 @@ const commands = {
 } as const;
 
 type MarketingTool = (typeof commands)[keyof typeof commands];
+type AuditOutcome =
+  | 'ROLE_DENIED'
+  | 'DISABLED'
+  | 'PLAN_DENIED'
+  | 'UNSUPPORTED'
+  | 'COMPLETED'
+  | 'FAILED';
 
 @Injectable()
 export class AgoMarketingTools {
   private readonly logger = new Logger(AgoMarketingTools.name);
 
   constructor(
+    private readonly config: ConfigService,
     private readonly marketing: MarketingService,
     private readonly campaigns: MarketingCampaignService,
   ) {}
@@ -30,10 +39,21 @@ export class AgoMarketingTools {
       .trim()
       .replace(/^[¿¡]+|[?.!]+$/g, '')
       .replace(/\s+/g, ' ');
-    if (!Object.hasOwn(commands, command)) return null;
-    const tool = commands[command as keyof typeof commands];
-    const audit = { tool, tenantId: user.tenantId, userId: user.userId };
-    const status = 'Consulta de Marketing';
+    const tool = Object.hasOwn(commands, command)
+      ? commands[command as keyof typeof commands]
+      : null;
+    const status = 'Ago Marketing · Asistencia';
+    const audit = (outcome: AuditOutcome) => {
+      const entry = {
+        mode: 'ASSISTANCE',
+        tool,
+        tenantId: user.tenantId,
+        userId: user.userId,
+        outcome,
+      };
+      if (outcome === 'FAILED') this.logger.warn(entry);
+      else this.logger.log(entry);
+    };
     const denied = (text: string) => ({
       text,
       status,
@@ -41,32 +61,41 @@ export class AgoMarketingTools {
       actions: [],
     });
     if (!MANAGER_ROLES.includes(user.membershipRole)) {
-      this.logger.log({ ...audit, outcome: 'ROLE_DENIED' });
+      audit('ROLE_DENIED');
       return denied(
         'Solo el dueño o un administrador puede usar estas herramientas.',
       );
     }
+    if (
+      this.config.get<string>('MARKETING_AGO_ASSISTANCE_ENABLED') === 'false'
+    ) {
+      audit('DISABLED');
+      return denied('La asistencia de Ago en Marketing está desactivada.');
+    }
     try {
       const overview = await this.marketing.overview(user.tenantId);
       if (!overview.enabled) {
-        this.logger.log({ ...audit, outcome: 'PLAN_DENIED' });
+        audit('PLAN_DENIED');
         return denied('Tu plan no incluye Marketing.');
       }
       const result = await this.run(
-        tool,
+        tool ?? 'help',
         user.tenantId,
         overview.whatsapp.connectedSenders,
       );
-      this.logger.log({ ...audit, outcome: 'COMPLETED' });
+      audit(tool ? 'COMPLETED' : 'UNSUPPORTED');
       return {
         ...result,
+        text: tool
+          ? result.text
+          : 'Elige una consulta de Marketing. Revisa y guarda los cambios desde el editor correspondiente.',
         status,
         actions: [
           { id: 'marketing', label: 'Abrir Marketing', link: '/marketing' },
         ],
       };
     } catch (error) {
-      this.logger.warn({ ...audit, outcome: 'FAILED' });
+      audit('FAILED');
       throw error;
     }
   }
