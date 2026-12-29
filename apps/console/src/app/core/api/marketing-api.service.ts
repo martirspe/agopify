@@ -173,6 +173,55 @@ export interface CampaignSimulation {
 }
 
 
+export type AttributionSource = 'campaign' | 'automation';
+export type AttributionModel = 'DIRECT' | 'FIRST_TOUCH' | 'LAST_TOUCH';
+
+export interface AttributionReport {
+  model: AttributionModel;
+  windowDays?: number;
+  items: {
+    revision: number; currency: string; orders: number; conversions: number; grossCents: number;
+    refundedCents: number; netCents: number; assistedConversions?: number;
+  }[];
+}
+
+export type MarketingDimension = 'origin' | 'day' | 'channel' | 'account' | 'template' | 'segment' | 'variant';
+export type MarketingRevenue = AttributionReport['items'][number];
+export interface MarketingComparison {
+  since: string;
+  previousSince: string;
+  until: string;
+  current: MarketingRevenue[];
+  previous: MarketingRevenue[];
+}
+export interface MarketingDashboard {
+  since: string;
+  until: string;
+  simulations: { completed: number; blocked: number; matches: number };
+  totals: MarketingRevenue[];
+  items: (MarketingRevenue & { day?: string; name?: string; campaignId?: string; triggerId?: string; dimensionKey?: string | null })[];
+}
+
+export interface WhatsAppMessageMetrics {
+  since: string;
+  until: string;
+  accepted: number;
+  sent: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  withoutReceipt: number;
+  replies: number;
+  replied: number;
+  repliedDelivered: number;
+  buttonReplies: number;
+  buttonMessages: number;
+  buttonDelivered: number;
+  buttonRate: number | null;
+  deliveryRate: number | null;
+  readRate: number | null;
+  responseRate: number | null;
+}
 export interface CampaignSimulatedExecution {
   revision: number;
   scheduledAt: string;
@@ -186,6 +235,17 @@ export interface CampaignSimulatedExecution {
 
 @Injectable({ providedIn: 'root' })
 export class MarketingApiService {
+  dashboard(model: AttributionModel, windowDays: number, days: number, dimension: MarketingDimension) {
+    return firstValueFrom(this.http.get<MarketingDashboard>(
+      `${environment.apiBaseUrl}/marketing/dashboard`, { params: { model, windowDays, days, dimension } },
+    ));
+  }
+
+  comparison(model: AttributionModel, windowDays: number, days: number) {
+    return firstValueFrom(this.http.get<MarketingComparison>(
+      `${environment.apiBaseUrl}/marketing/dashboard/comparison`, { params: { model, windowDays, days } },
+    ));
+  }
   private readonly http = inject(HttpClient);
   private readonly draftsUrl = `${environment.apiBaseUrl}/marketing/whatsapp/template-drafts`;
 
@@ -299,6 +359,12 @@ export class MarketingApiService {
     return firstValueFrom(
       this.http.get<MarketingOverview>(`${environment.apiBaseUrl}/marketing/overview`),
     );
+  }
+
+  messageMetrics(channelId: string) {
+    return firstValueFrom(this.http.get<WhatsAppMessageMetrics>(
+      `${environment.apiBaseUrl}/marketing/whatsapp/${encodeURIComponent(channelId)}/message-metrics`,
+    ));
   }
 
   controls(channelId: string) {

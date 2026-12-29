@@ -26,6 +26,10 @@ export type MercadoPagoOrder = {
   country_code?: string;
   total_amount: string;
   total_paid_amount?: string;
+  total_refunded_amount?: string | number;
+  transactions?: {
+    refunds?: { id: string; amount: string | number; status: string }[];
+  };
   status: string;
   status_detail?: string;
 };

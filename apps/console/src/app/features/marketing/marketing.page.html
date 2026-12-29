@@ -45,12 +45,13 @@
           <a dsSectionActions icon="settings" dsLink variant="secondary" routerLink="/tracking">Ver configuración</a>
         </ds-form-section>
       </div>
+      <app-marketing-dashboard />
       <ds-form-section title="Emisores de WhatsApp" icon="users" description="Selecciona un emisor para consultar sus plantillas y administrar las pausas.">
         <div class="tw:grid tw:gap-3">
           @if (senders(); as channels) {
             @if (channels.length) {
               <label for="marketing-sender" class="tw:text-body">Emisor de WhatsApp</label>
-              <ds-select><select #sender id="marketing-sender" class="tw:console-field" [disabled]="busy() || !!catalogOperation()" (change)="selectSender(sender.value)">
+              <ds-select><select #sender id="marketing-sender" class="tw:console-field" [disabled]="busy() || !!catalogOperation() || messageMetrics() === 'loading'" (change)="selectSender(sender.value)">
                 <option value="">Selecciona un emisor</option>
                 @for (channel of channels; track channel.id) {
                   <option [value]="channel.id">{{ channel.displayName || 'Emisor ' + ($index + 1) }}</option>
@@ -68,6 +69,46 @@
         </div>
       </ds-form-section>
       @if (senderId()) {
+        <ds-form-section title="Mensajes del emisor" icon="chartColumn"
+          description="Conversaciones de WhatsApp de los últimos 30 días. Las respuestas requieren una referencia explícita al mensaje.">
+          @let report = messageMetrics();
+          <ds-button dsSectionActions variant="secondary" [disabled]="report === 'loading'" (click)="loadMessageMetrics()">
+            {{ report && report !== 'error' ? 'Actualizar métricas' : 'Consultar métricas' }}
+          </ds-button>
+          @if (report === 'loading') {
+            <p role="status" class="tw:m-0 tw:text-body">Consultando mensajes…</p>
+          } @else if (report === 'error') {
+            <ds-banner tone="critical">No pudimos cargar las métricas del emisor. Inténtalo de nuevo.</ds-banner>
+          } @else if (report) {
+            @if (!report.accepted) {
+              <p class="tw:m-0 tw:text-body">Sin mensajes salientes con identificador de WhatsApp en este periodo.</p>
+            } @else {
+              <div class="tw:grid tw:gap-2 tw:text-body">
+                <p class="tw:m-0 tw:text-caption tw:text-muted">{{ report.since | date:'dd/MM/yyyy HH:mm' }} – {{ report.until | date:'dd/MM/yyyy HH:mm' }}</p>
+                <p class="tw:m-0">Aceptados {{ report.accepted }} · Enviados {{ report.sent }} · Fallidos {{ report.failed }} · Sin acuse {{ report.withoutReceipt }}</p>
+                <p class="tw:m-0">Entregados {{ report.delivered }} de {{ report.accepted }} aceptados · {{ report.deliveryRate | percent:'1.0-2' }}</p>
+                <p class="tw:m-0">Lecturas confirmadas {{ report.read }} de {{ report.delivered }} entregados
+                  @if (report.readRate !== null) { · {{ report.readRate | percent:'1.0-2' }} }
+                </p>
+                <p class="tw:m-0">Respuestas {{ report.replies }} · Mensajes con respuesta {{ report.replied }}</p>
+                <p class="tw:m-0">Respuestas de botón {{ report.buttonReplies }} · Mensajes con interacción {{ report.buttonMessages }}</p>
+                <p class="tw:m-0">Con botón pulsado {{ report.buttonDelivered }} de {{ report.delivered }} entregados
+                  @if (report.buttonRate !== null) { · {{ report.buttonRate | percent:'1.0-2' }} }
+                </p>
+                <p class="tw:m-0">Con respuesta {{ report.repliedDelivered }} de {{ report.delivered }} entregados
+                  @if (report.responseRate !== null) { · {{ report.responseRate | percent:'1.0-2' }} }
+                </p>
+                @let recommendations = senderInsights(report);
+                @if (recommendations.length) {
+                  <h3 class="tw:m-0 tw:text-body tw:font-semibold">Recomendaciones de Ago</h3>
+                  <ul class="tw:my-0">
+                    @for (recommendation of recommendations; track recommendation) { <li>{{ recommendation }}</li> }
+                  </ul>
+                }
+              </div>
+            }
+          }
+        </ds-form-section>
         <ds-form-section title="Plantillas de WhatsApp" icon="fileText">
           <div class="tw:grid tw:min-w-0 tw:gap-3">
             @if (catalogOperation() === 'loading') {
@@ -85,6 +126,9 @@
               } @else if (!saved.templates.length) {
                 <p class="tw:m-0 tw:text-body tw:text-muted">Esta cuenta de WhatsApp no tiene plantillas.</p>
               } @else {
+                @if (qualityInsights(saved); as recommendation) {
+                  <ds-banner>Recomendación de Ago · {{ recommendation }}</ds-banner>
+                }
                 <div class="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2 tw:xl:grid-cols-4">
                   <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">
                     Buscar por nombre

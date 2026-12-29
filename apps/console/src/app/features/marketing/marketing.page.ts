@@ -1,15 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
+import { DatePipe, PercentPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DsBannerComponent, DsSelectComponent, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent } from '@agopify/ui';
-import { MarketingApiService, type MarketingControls, type MarketingOverview, type WhatsAppTemplateCatalog } from '../../core/api/marketing-api.service';
+import { MarketingApiService, type MarketingControls, type MarketingOverview, type WhatsAppMessageMetrics, type WhatsAppTemplateCatalog } from '../../core/api/marketing-api.service';
 import { MessagingApiService, type ChannelDto } from '../../core/api/messaging-api.service';
 import { MarketingAudiencesComponent } from './marketing-audiences.component';
 import { MarketingTemplateDraftsComponent } from './marketing-template-drafts.component';
 
 import { MarketingCampaignsComponent } from './marketing-campaigns.component';
+import { MarketingDashboardComponent } from './marketing-dashboard.component';
+import { qualityInsights, senderInsights } from './ago-campaign-insights';
 
 const TEMPLATE_PAGE_SIZE = 20;
 const templateCollator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
@@ -21,7 +23,7 @@ function normalizeTemplateQuery(value: string) {
 @Component({
   selector: 'app-marketing',
   host: { class: 'ds-page-frame-host' },
-  imports: [DsBannerComponent, DsSelectComponent, DatePipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent, MarketingAudiencesComponent, MarketingCampaignsComponent],
+  imports: [DsBannerComponent, DsSelectComponent, DatePipe, PercentPipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent, MarketingAudiencesComponent, MarketingCampaignsComponent, MarketingDashboardComponent],
   templateUrl: './marketing.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -36,6 +38,9 @@ export class MarketingPage {
   protected readonly overview = signal<MarketingOverview | 'loading' | 'error' | 'forbidden'>('loading');
   protected readonly senders = signal<ChannelDto[] | null>(null);
   protected readonly senderId = signal('');
+  protected readonly messageMetrics = signal<WhatsAppMessageMetrics | 'loading' | 'error' | null>(null);
+  protected readonly senderInsights = senderInsights;
+  protected readonly qualityInsights = qualityInsights;
   protected readonly controls = signal<MarketingControls | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -120,6 +125,7 @@ export class MarketingPage {
   protected async selectSender(channelId: string) {
     if (this.busy() || this.catalogOperation()) return;
     this.senderId.set(channelId);
+    this.messageMetrics.set(null);
     this.controls.set(null);
     this.feedback.set('');
     this.error.set('');
@@ -128,6 +134,17 @@ export class MarketingPage {
     this.catalogFeedback.set('');
     if (!channelId) return;
     await Promise.all([this.loadControls(channelId), this.loadCatalog()]);
+  }
+
+  protected async loadMessageMetrics() {
+    const channelId = this.senderId();
+    if (!channelId || this.messageMetrics() === 'loading') return;
+    this.messageMetrics.set('loading');
+    try {
+      this.messageMetrics.set(await this.api.messageMetrics(channelId));
+    } catch {
+      this.messageMetrics.set('error');
+    }
   }
 
   protected async loadCatalog(sync = false) {

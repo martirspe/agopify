@@ -1,4 +1,16 @@
-import { Controller, Get, Header } from '@nestjs/common';
+import {
+  Controller,
+  Body,
+  Get,
+  Header,
+  Param,
+  ParseEnumPipe,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
@@ -9,13 +21,145 @@ import {
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import { assertManager } from '../common/roles';
 import type { AuthUserPayload } from '../common/types/auth-user';
-import { MarketingService } from './marketing.service';
+import {
+  AttributionSource,
+  MarketingService,
+  type DashboardDimension,
+  dashboardDimensions,
+  type AttributionModel,
+} from './marketing.service';
+
+class AttributionQuery {
+  @IsOptional()
+  @IsIn(['DIRECT', 'FIRST_TOUCH', 'LAST_TOUCH'])
+  model?: AttributionModel;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(7)
+  windowDays?: number;
+}
+
+class ReferenceOptions {
+  @IsOptional()
+  @IsIn(['A', 'B'])
+  variant?: 'A' | 'B';
+}
+
+class DashboardQuery extends AttributionQuery {
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([7, 30, 90])
+  days?: number;
+
+  @IsOptional()
+  @IsIn(dashboardDimensions)
+  dimension?: DashboardDimension;
+}
 
 @ApiTags('marketing')
 @ApiBearerAuth()
 @Controller('marketing')
 export class MarketingController {
   constructor(private readonly marketing: MarketingService) {}
+
+  @Post('attribution/:source/:id/:revision/references')
+  @Header('Cache-Control', 'no-store')
+  issueReference(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('source', new ParseEnumPipe(AttributionSource))
+    source: AttributionSource,
+    @Param('id') id: string,
+    @Param('revision', ParseIntPipe) revision: number,
+    @Body() options: ReferenceOptions = {},
+  ) {
+    assertManager(
+      user,
+      'Solo el dueño o un administrador puede generar referencias.',
+    );
+    return this.marketing.issueReference(
+      user.tenantId,
+      user.userId,
+      source,
+      id,
+      revision,
+      options.variant,
+    );
+  }
+
+  @Get('attribution/:source/:id')
+  @Header('Cache-Control', 'no-store')
+  attribution(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('source', new ParseEnumPipe(AttributionSource))
+    source: AttributionSource,
+    @Param('id') id: string,
+    @Query() query: AttributionQuery,
+  ) {
+    assertManager(
+      user,
+      'Solo el dueño o un administrador puede consultar la atribución.',
+    );
+    return this.marketing.attribution(
+      user.tenantId,
+      source,
+      id,
+      query.model,
+      query.windowDays,
+    );
+  }
+
+  @Get('dashboard')
+  @Header('Cache-Control', 'no-store')
+  dashboard(
+    @CurrentUser() user: AuthUserPayload,
+    @Query() query: DashboardQuery,
+  ) {
+    assertManager(
+      user,
+      'Solo el dueño o un administrador puede consultar el panel.',
+    );
+    return this.marketing.dashboard(
+      user.tenantId,
+      query.model,
+      query.windowDays,
+      query.days,
+      query.dimension,
+    );
+  }
+
+  @Get('dashboard/comparison')
+  @Header('Cache-Control', 'no-store')
+  comparison(
+    @CurrentUser() user: AuthUserPayload,
+    @Query() query: DashboardQuery,
+  ) {
+    assertManager(
+      user,
+      'Solo el dueño o un administrador puede comparar resultados.',
+    );
+    return this.marketing.comparison(
+      user.tenantId,
+      query.model,
+      query.windowDays,
+      query.days,
+    );
+  }
+
+  @Get('whatsapp/:channelId/message-metrics')
+  @Header('Cache-Control', 'no-store')
+  messageMetrics(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('channelId') channelId: string,
+  ) {
+    assertManager(
+      user,
+      'Solo el dueño o un administrador puede ver Marketing.',
+    );
+    return this.marketing.messageMetrics(user.tenantId, channelId);
+  }
 
   @Get('overview')
   @Header('Cache-Control', 'no-store')

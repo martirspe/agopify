@@ -4,6 +4,10 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago compara periodos completos por moneda y señala segmentos con pedidos pendientes de pago y plantillas de Marketing con calidad baja.
+
+- Ago ofrece recomendaciones de revisión a partir del panel de Marketing, las métricas del emisor y la simulación de campaña.
+
 - La consola unifica Guardar y Descartar en una barra compartida que aparece al editar y se adapta al espacio disponible. Envíos muestra las opciones de entrega guardadas junto al formulario.
 
 - Los ajustes de Envíos están en Configuración. El despacho y el seguimiento de cada compra se gestionan desde el detalle del pedido.

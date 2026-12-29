@@ -20,6 +20,7 @@ import {
   type WhatsAppMarketingTemplate,
 } from '../../core/api/marketing-api.service';
 import { MessagingApiService, type ChannelDto } from '../../core/api/messaging-api.service';
+import { simulationInsights } from './ago-campaign-insights';
 
 const emptyDraft: CampaignDraft = {
   name: '',
@@ -56,6 +57,7 @@ export class MarketingCampaignsComponent {
   protected readonly audiences = signal<MarketingAudience[]>([]);
   protected readonly templates = signal<WhatsAppMarketingTemplate[]>([]);
   protected readonly simulation = signal<CampaignSimulation | null>(null);
+  protected readonly simulationInsights = simulationInsights;
   protected readonly executions = signal<CampaignSimulatedExecution[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal('');

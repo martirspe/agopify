@@ -270,6 +270,13 @@
           @for (warning of result.warnings; track warning.code) { <li>{{ warning.message }}</li> }
         </ul>
       }
+      @let recommendations = simulationInsights(result);
+      @if (recommendations.length) {
+        <h3 class="tw:m-0 tw:text-body tw:font-semibold">Recomendaciones de Ago para esta simulación</h3>
+        <ul class="tw:my-0 tw:text-body">
+          @for (recommendation of recommendations; track recommendation) { <li>{{ recommendation }}</li> }
+        </ul>
+      }
     }
   </div>
 </ds-form-section>

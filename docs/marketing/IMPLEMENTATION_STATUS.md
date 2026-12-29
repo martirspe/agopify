@@ -379,6 +379,22 @@ La Fase 1 cumple el criterio de salida en local. El resumen, el consentimiento y
 - Con datos sintéticos pasaron 68 pruebas unitarias, 13 de integración y ocho de consola. Se verificaron los límites de las franjas, el cruce de medianoche, la hora repetida por cambio de horario, la limpieza de campos y un worker que llegó durante el silencio. PostgreSQL aislado aplicó 69 migraciones y la integración usó Redis temporal.
 - Pasaron los builds de API y consola, TypeScript de API, ESLint focalizado, lint de consola y la validación y generación de Prisma. El build de consola conserva advertencias de tamaño. El control global de tipografía sigue fallando en `products.page.scss` (líneas 39 y 45). Queda pendiente la revisión visual en navegador.
 
+## Fase 7 · Ago Campaign Insights
+
+- Ago muestra recomendaciones en el informe del emisor cuando hay fallos confirmados, acuses pendientes, entregas sin lectura confirmada o entregas sin una respuesta vinculada. Usa los recuentos de la API del emisor y muestra el denominador cuando corresponde.
+- El panel usa los totales y filtros vigentes para orientar la revisión de pedidos sin conversión pagada, reembolsos y simulaciones bloqueadas. En la simulación individual señala el exceso de presupuesto y las exclusiones por frecuencia.
+- El análisis usa reglas deterministas de solo lectura. Las observaciones proceden del informe que el comerciante consultó y las recomendaciones remiten a controles y vistas existentes.
+- Pasaron las 12 pruebas iniciales de consola de Marketing y el control de tipografía. Se verificó que los cambios de filtros retiran las recomendaciones anteriores y que los acuses y las interacciones se interpretan con sus recuentos.
+
+## Fase 7 · Comparaciones históricas, calidad y segmentos
+
+- El panel consulta `GET /marketing/dashboard/comparison` bajo demanda con el modelo y la ventana de atribución seleccionados. La API exige permisos de gestión y plan con Marketing. Reutiliza los cálculos de pedidos, conversiones y ajustes del panel para dos intervalos consecutivos de 7, 30 o 90 días completos en UTC. El día en curso queda fuera de la comparación.
+- La consola compara ingresos netos y conversiones por moneda cuando hay al menos diez pedidos atribuidos en cada intervalo. El mínimo es una regla de presentación y la variación describe los datos observados. Los cambios de filtros invalidan el resultado.
+- En el desglose por segmento, Ago señala los pedidos sin conversión pagada cuando el segmento está identificado y reúne al menos diez pedidos en la moneda correspondiente. En el catálogo del emisor señala las plantillas de Marketing con calidad roja registrada.
+- Pasaron 43 pruebas de integración de Marketing y checkout, 13 de consola, los builds de API y consola, ESLint focalizado y tipografía. Se verificaron el límite entre periodos, el aislamiento por moneda, el mínimo de pedidos, los permisos y la limpieza al cambiar filtros. Se omitió la prueba de campañas con Redis. El build de consola conserva advertencias de tamaño. Los envíos permanecieron desactivados y se detuvo PostgreSQL temporal.
+
 ## Pendiente y reanudación
+
+Continuar la Fase 7 con las recomendaciones de productos. Después siguen el seguimiento, las herramientas autorizadas y la gobernanza de IA.
 
 El motor de audiencias cumple el criterio de audiencias verificables y aisladas por comercio en las pruebas sintéticas. Quedan pendientes las cargas representativas y los segmentos comerciales predefinidos sobre las reglas de recencia, frecuencia y gasto. La Fase 4 comenzó con los borradores de campaña. La Fase 2 mantiene pendientes las capacidades externas y los formatos avanzados. La verificación de subida de muestras multimedia y la aceptación por Meta requieren una cuenta de prueba autorizada. Un adaptador de escritura contra Meta requerirá capacidad de reconciliar solicitudes inciertas tras fallos de red, y solo debe conectarse en infraestructura autorizada. La verificación con cuentas reales permanece pendiente. La compatibilidad de los eventos de estado con entregas reales sigue pendiente. Las bajas históricas sin reentrega firmada necesitan otra fuente verificable antes de cualquier conciliación. Mantener el despacho de Marketing desactivado durante el desarrollo y las pruebas.

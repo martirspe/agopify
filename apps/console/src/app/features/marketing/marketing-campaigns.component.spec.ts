@@ -213,6 +213,7 @@ it('saves the selected configuration and simulates only the saved revision', asy
   );
   button('Validar borrador').click();
   await render();
+  expect(host.textContent).toContain('Exclusiones por frecuencia en la simulación · 1');
   expect(api.simulateCampaign).toHaveBeenCalledWith(expect.objectContaining({ revision: 2 }));
   expect(host.textContent).toContain('1 elegibles');
   expect(host.textContent).toContain('Excluidos por frecuencia 1');

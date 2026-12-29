@@ -243,6 +243,9 @@ model Tenant {
   marketingTemplateQualities MarketingTemplateQuality[]
   marketingTemplateCategories MarketingTemplateCategoryChange[]
   marketingCampaigns MarketingCampaign[]
+  marketingReferences MarketingReference[]
+  marketingAutomationEvents MarketingAutomationEvent[]
+  marketingAutomationTriggers MarketingAutomationTrigger[]
   marketingAudiences MarketingAudience[]
   marketingAudienceSnapshots MarketingAudienceSnapshot[]
   marketingTemplateDrafts MarketingTemplateDraft[]
@@ -815,6 +818,7 @@ model Channel {
   conversations Conversation[]
   appointmentSlots AppointmentSlot[]
   whatsappDeliveryReceipts WhatsAppDeliveryReceipt[]
+  whatsappButtonInteractions WhatsAppButtonInteraction[]
 
   @@unique([tenantId, type, externalId])
   @@index([tenantId, type])
@@ -1228,6 +1232,112 @@ model MarketingTemplateCategoryChange {
   @@id([tenantId, wabaId, remoteTemplateId])
 }
 
+enum MarketingAutomationEventType {
+  CUSTOMER_CREATED
+  CUSTOMER_UPDATED
+  PRODUCT_AVAILABLE
+  CART_CREATED
+  CART_ABANDONED
+  CHECKOUT_STARTED
+  ORDER_CREATED
+  ORDER_PAID
+  PAYMENT_PENDING
+  ORDER_SHIPPED
+  ORDER_DELIVERED
+  ORDER_CANCELLED
+  CONVERSATION_STARTED
+  CONVERSATION_ABANDONED
+  TAG_ADDED
+  LEAD_SCORE_UPDATED
+  SEGMENT_CHANGED
+  SCHEDULED_DATE
+  CUSTOM
+}
+
+/// Transaction-local catalog baseline. A deferred trigger removes it before commit.
+model MarketingAutomationEvent {
+  tenantId String
+  eventId String
+  type MarketingAutomationEventType
+  customName String @default("")
+  subjectKey String
+  schemaVersion Int @default(1)
+  facts Json @default("{}")
+  domainEvent Boolean @default(false)
+  domainPendingAt DateTime? @db.Timestamptz(3)
+  occurredAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  matches MarketingAutomationMatch[]
+
+  @@id([tenantId, eventId])
+}
+
+model MarketingAutomationTrigger {
+  id String @id @default(cuid())
+  tenantId String
+  name String
+  type MarketingAutomationEventType
+  customName String @default("")
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  matches MarketingAutomationMatch[]
+  actions Json @default("[]")
+  conditions Json @default("{\"mode\":\"ALL\",\"rules\":[]}")
+
+  @@unique([tenantId, id])
+  draftRevision Int @default(1)
+  publishedVersion Int?
+  versions MarketingAutomationVersion[] @relation("AutomationVersions")
+  published MarketingAutomationVersion? @relation("PublishedAutomationVersion", fields: [tenantId, id, publishedVersion], references: [tenantId, triggerId, version], onDelete: NoAction, onUpdate: NoAction, map: "MarketingAutomationTrigger_published_fkey")
+}
+
+model MarketingAutomationVersion {
+  tenantId String
+  triggerId String
+  version Int
+  draftRevision Int
+  name String
+  type MarketingAutomationEventType
+  customName String
+  conditions Json
+  actions Json
+  publishedAt DateTime @default(now())
+  trigger MarketingAutomationTrigger @relation("AutomationVersions", fields: [tenantId, triggerId], references: [tenantId, id], onDelete: Cascade)
+  activeFor MarketingAutomationTrigger[] @relation("PublishedAutomationVersion")
+  matches MarketingAutomationMatch[]
+
+  @@id([tenantId, triggerId, version])
+  @@unique([tenantId, triggerId, draftRevision], map: "MarketingAutomationVersion_revision_key")
+  @@index([tenantId, type, customName], map: "MarketingAutomationVersion_kind_idx")
+}
+
+enum MarketingAutomationExecutionStatus {
+  COMPLETED
+  WAITING
+  CANCELLED
+  EXPIRED
+}
+
+model MarketingAutomationMatch {
+  tenantId String
+  eventId String
+  triggerId String
+  version Int
+  publication MarketingAutomationVersion @relation(fields: [tenantId, triggerId, version], references: [tenantId, triggerId, version], onDelete: NoAction, onUpdate: NoAction, map: "MarketingAutomationMatch_publication_fkey")
+  actionResults Json @default("[]")
+  executionStatus MarketingAutomationExecutionStatus @default(COMPLETED)
+  resumeAt DateTime? @db.Timestamptz(3)
+  checkpoint Json?
+  evaluation Json @default("{\"passed\":true,\"checks\":[]}")
+  event MarketingAutomationEvent @relation(fields: [tenantId, eventId], references: [tenantId, eventId], onDelete: Cascade)
+  trigger MarketingAutomationTrigger @relation(fields: [tenantId, triggerId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, eventId, triggerId])
+  @@index([tenantId, triggerId, version], map: "MarketingAutomationMatch_version_idx")
+  @@index([executionStatus, resumeAt], map: "MarketingAutomationMatch_resume_idx")
+}
+
 enum MarketingCampaignObjective {
   GENERATE_SALES
   WIN_BACK_CUSTOMERS
@@ -1290,6 +1400,54 @@ model MarketingCampaign {
 enum MarketingCampaignSimulationStatus {
   COMPLETED
   BLOCKED
+}
+
+model MarketingReference {
+  tenantId String
+  id String @default(cuid())
+  tokenHash String
+  campaignId String?
+  triggerId String?
+  revision Int
+  issuedBy String
+  channel String?
+  accountId String?
+  templateKey String?
+  segmentId String?
+  variant String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders MarketingOrderAttribution[]
+  contacts MarketingOrderContact[]
+
+  @@id([tenantId, id])
+  @@unique([tenantId, tokenHash])
+  @@index([tenantId, campaignId, revision])
+  @@index([tenantId, triggerId, revision])
+}
+
+model MarketingOrderAttribution {
+  orderId String @id
+  tenantId String
+  referenceId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reference MarketingReference @relation(fields: [tenantId, referenceId], references: [tenantId, id], onDelete: Cascade)
+  contacts MarketingOrderContact[]
+
+  @@index([tenantId, referenceId])
+}
+
+model MarketingOrderContact {
+  orderId String
+  tenantId String
+  referenceId String
+  observedAt DateTime
+  attribution MarketingOrderAttribution @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+  reference MarketingReference @relation(fields: [tenantId, referenceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([orderId, referenceId, observedAt])
+  @@index([tenantId, referenceId, orderId], map: "MarketingOrderContact_origin_idx")
 }
 
 model MarketingCampaignSimulation {
@@ -1719,6 +1877,7 @@ model Order {
   redemption   CouponRedemption?
   events       PaymentEvent[]
   liveReservation LiveReservation?
+  marketingAttribution MarketingOrderAttribution?
   paymentReminders PaymentReminder[]
 
   @@unique([tenantId, code])
@@ -1736,6 +1895,17 @@ enum PaymentReminderStatus {
   SKIPPED
   FAILED
   EXPIRED
+}
+
+model WhatsAppButtonInteraction {
+  channelId String
+  externalId String
+  parentId String
+  occurredAt DateTime
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, externalId])
+  @@index([channelId, parentId])
 }
 
 model WhatsAppDeliveryReceipt {
@@ -1787,6 +1957,8 @@ model PaymentEvent {
   id        String   @id @default(cuid())
   orderId   String
   status    String
+  /// Cumulative verified reversal in the order currency.
+  refundedCents Int?
   detail    String?
   createdAt DateTime @default(now())
 

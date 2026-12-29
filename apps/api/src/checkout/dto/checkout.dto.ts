@@ -144,7 +144,32 @@ export class ShippingQuoteQueryDto {
   ubigeo!: string;
 }
 
+class CheckoutMarketingContactDto {
+  @Matches(/^[A-Za-z0-9_-]{32}$/)
+  token!: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(8640000000000000)
+  observedAt!: number;
+}
+
 export class CreateCheckoutDto {
+  @ApiPropertyOptional({ type: [CheckoutMarketingContactDto] })
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => CheckoutMarketingContactDto)
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  marketingContacts?: CheckoutMarketingContactDto[];
+
+  @ApiPropertyOptional({ description: 'Optional direct Marketing reference accepted by the buyer.' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{32}$/)
+  marketingRef?: string;
+
+
   @ApiPropertyOptional({ description: 'Signed LIVE stock reservation; prices and units come from the backend.' })
   @IsOptional()
   @Matches(/^[a-z0-9]{20,40}\.\d{13}\.[A-Za-z0-9_-]{43}$/)

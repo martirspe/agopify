@@ -27,6 +27,7 @@ import { releaseOrder, settlePaidOrder } from '../orders/settlement';
 import { reserveStock, withAllocations } from '../orders/stock';
 import { MANUAL_REVIEW_STATE } from '../payments/dto/manual-payment.dto';
 import { MerchantAccountsService } from '../payments/merchant-accounts.service';
+import { refundCents } from '../payments/mercadopago-refunds';
 import {
   type MercadoPagoOrder,
   MercadoPagoError,
@@ -48,6 +49,7 @@ import {
 import { OrderEmailService } from './order-email.service';
 import { ConfigService } from '@nestjs/config';
 import { recoveryId } from '../conversion/recovery-token';
+import { attributeCheckout } from '../marketing/marketing-attribution';
 import { fulfillmentSnapshot, orderFulfillment } from '../orders/digital-access';
 import { isIntegrationActive } from '../integrations/integration-state';
 import { liveBusinessEvent, liveReservationId, lockLiveReservation, releasePendingLiveReservation, reservedLine } from '../live/live-reservations';
@@ -224,6 +226,10 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
         serviceNote: dto.serviceNote?.trim() || null,
         coupon: dto.couponCode?.trim().toUpperCase() || null,
         ...(dto.liveReservationToken ? { liveReservation: dto.liveReservationToken } : {}),
+        ...(dto.marketingRef && !dto.liveReservationToken ? { marketingRef: dto.marketingRef } : {}),
+        ...(dto.marketingContacts && !dto.liveReservationToken ? {
+          marketingContacts: dto.marketingContacts.map(({ token, observedAt }) => [token, observedAt]),
+        } : {}),
       }),
     );
     const replay = await this.findReplay(
@@ -400,6 +406,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
           if (live) {
             await tx.liveReservation.updateMany({ where: { id: live.id, tenantId: access.tenantId, status: 'PENDING' }, data: { status: 'CHECKED_OUT', orderId: order.id } });
             await liveBusinessEvent(tx, live, 'live_checkout_created');
+          }
+          if (!live && (dto.marketingRef || dto.marketingContacts?.length)) {
+            await attributeCheckout(tx, order, dto.marketingRef, dto.marketingContacts);
           }
           if (dto.recoveryToken) {
             const cartId = recoveryId(this.config.getOrThrow<string>('JWT_ACCESS_SECRET'), access.tenantId, dto.recoveryToken);
@@ -771,13 +780,14 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
       });
       if (!order || order.paymentState === MANUAL_REVIEW_STATE) return;
       const attempt = await tx.payment.findFirst({
-        where: { tenantId, orderId: order.id, provider: 'mercadopago', externalId: providerOrder.id },
+        where: { tenantId, orderId: order.id, flow: 'COMMERCE_CHECKOUT', provider: 'mercadopago', externalId: providerOrder.id },
       });
       if (!attempt) return;
 
       const amountMatches =
         Number(providerOrder.total_amount) === order.totalCents / 100 &&
-        (!providerOrder.currency || providerOrder.currency === 'PEN');
+        (!providerOrder.currency || providerOrder.currency === order.currency) &&
+        attempt.amountCents === order.totalCents && attempt.currency === order.currency;
       const paid =
         providerOrder.status === 'processed' &&
         providerOrder.status_detail === 'accredited' &&
@@ -788,9 +798,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
       const failed = ['failed', 'canceled', 'cancelled', 'expired'].includes(
         providerOrder.status,
       );
-      const reversed = ['refunded', 'charged_back', 'chargeback'].includes(
+      const reversing = ['refunded', 'charged_back', 'chargeback', 'partially_refunded'].includes(
         providerOrder.status,
-      );
+      ) || ['partially_refunded', 'refunded'].includes(providerOrder.status_detail ?? '');
       const detail =
         providerOrder.status_detail?.slice(0, 100) ?? providerOrder.status;
 
@@ -832,13 +842,29 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      if (reversed) {
-        await tx.order.update({
-          where: { id: order.id },
-          data: { paymentState: 'refunded', paymentDetail: detail },
+      if (reversing) {
+        const amount = refundCents(providerOrder, order.totalCents);
+        if (!amount || attempt.status !== 'SUCCEEDED') return;
+        const previous = await tx.paymentEvent.findFirst({
+          where: {
+            orderId: order.id,
+            OR: [{ status: 'refunded' }, { refundedCents: { gte: amount } }],
+          },
+          select: { id: true },
         });
+        if (previous) return;
+        const full = amount === order.totalCents;
+        if (full) {
+          await tx.order.update({
+            where: { id: order.id },
+            data: { paymentState: 'refunded', paymentDetail: detail },
+          });
+        }
         await tx.paymentEvent.create({
-          data: { orderId: order.id, status: 'refunded', detail },
+          data: {
+            orderId: order.id, status: full ? 'refunded' : 'partially_refunded',
+            refundedCents: amount, detail,
+          },
         });
         return;
       }

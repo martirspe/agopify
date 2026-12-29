@@ -1,3 +1,4 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PlanLimitsService } from '../src/billing/plan-limits.service';
 import { MarketingService } from '../src/marketing/marketing.service';
@@ -71,6 +72,18 @@ describe('Marketing overview (isolated PostgreSQL)', () => {
         whatsapp: { connectedSenders: 2 },
         dispatch: { decision: 'DENY' },
       });
+      const sender = await prisma.channel.findFirstOrThrow({
+        where: { tenantId: a.id, type: 'WHATSAPP' },
+      });
+      const instagram = await prisma.channel.findFirstOrThrow({
+        where: { tenantId: a.id, type: 'INSTAGRAM' },
+      });
+      await expect(marketing.messageMetrics(b.id, sender.id)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(
+        marketing.messageMetrics(a.id, instagram.id),
+      ).rejects.toThrow(NotFoundException);
       await prisma.tenant.update({
         where: { id: a.id },
         data: { planTier: 'START' },
@@ -78,6 +91,17 @@ describe('Marketing overview (isolated PostgreSQL)', () => {
       await expect(marketing.overview(a.id)).resolves.toEqual({
         enabled: false,
         reason: 'PLAN_REQUIRED',
+      });
+      await expect(marketing.messageMetrics(a.id, sender.id)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(marketing.dashboard(a.id)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(marketing.dashboard(b.id)).resolves.toMatchObject({
+        totals: [],
+        items: [],
+        simulations: { completed: 0, blocked: 0, matches: 0 },
       });
     } finally {
       await prisma.tenant.deleteMany({ where: { slug: { in: slugs } } });

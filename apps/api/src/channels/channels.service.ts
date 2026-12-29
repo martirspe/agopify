@@ -246,6 +246,12 @@ export class ChannelsService {
         }
 
         for (const message of value?.messages ?? []) {
+          if (message.type === 'button' || message.type === 'interactive') {
+            if (signatureVerified) {
+              await this.recordButtonInteraction(phoneNumberId, message, connection);
+            }
+            continue;
+          }
           const content = message.type === 'text' && message.text?.body
             ? { text: message.text.body }
             : message.type === 'audio' && typeof message.id === 'string' && message.id &&
@@ -262,6 +268,10 @@ export class ChannelsService {
               contactName: contact?.profile?.name,
               ...content,
               externalMessageId: message.id,
+              ...(signatureVerified && typeof message.context?.id === 'string' &&
+                message.context.id.length <= 256 && message.context.id.trim() && {
+                replyToExternalId: message.context.id,
+              }),
               whatsappReceivedAt: signatureVerified && typeof message.timestamp === 'string' && /^\d{10}$/.test(message.timestamp)
                 ? Number(message.timestamp) * 1000 : undefined,
               ...(connection ? { tenantId: connection.tenantId, channelId: connection.channelId } : {}),
@@ -274,9 +284,44 @@ export class ChannelsService {
     return { processed: results.length, results };
   }
 
-  private async recordWhatsAppReceipts(
+  private async recordButtonInteraction(
     phoneNumberId: string,
-    statuses: Array<{ id?: string; status?: string }>,
+    message: {
+      id?: string;
+      timestamp?: string;
+      from: string;
+      context?: { id?: string };
+      button?: { payload?: string };
+      interactive?: { type?: string; button_reply?: { id?: string } };
+    },
+    connection?: { tenantId: string; channelId: string },
+  ) {
+    const button = message.button?.payload ??
+      (message.interactive?.type === 'button_reply' ? message.interactive.button_reply?.id : undefined);
+    const parentId = message.context?.id;
+    if ([message.id, parentId, button].some(value =>
+      typeof value !== 'string' || !value.trim() || value.length > 256
+    ) || typeof message.from !== 'string' || !/^\d{5,20}$/.test(message.from) ||
+      typeof message.timestamp !== 'string' || !/^\d{10}$/.test(message.timestamp)) return;
+    const occurredAt = new Date(Number(message.timestamp) * 1000);
+    if (occurredAt.getTime() > Date.now()) return;
+    const channel = await this.resolveReceiptChannel(phoneNumberId, connection);
+    if (!channel) return;
+    await this.prisma.$executeRaw`
+      INSERT INTO "WhatsAppButtonInteraction" ("channelId", "externalId", "parentId", "occurredAt")
+      SELECT ${channel.id}, ${message.id}, ${parentId}, ${occurredAt}
+      WHERE EXISTS (
+        SELECT 1 FROM "Conversation" c JOIN "Message" m ON m."conversationId" = c.id
+        WHERE c."tenantId" = ${channel.tenantId} AND c."channelId" = ${channel.id}
+          AND c."externalThreadId" = ${message.from} AND m.direction = 'OUTBOUND'
+          AND m."externalId" = ${parentId} AND date_trunc('second', m."createdAt") <= ${occurredAt}
+      )
+      ON CONFLICT ("channelId", "externalId") DO NOTHING
+    `;
+  }
+
+  private async resolveReceiptChannel(
+    phoneNumberId: string,
     connection?: { tenantId: string; channelId: string },
   ) {
     const channels = await this.prisma.channel.findMany({
@@ -284,16 +329,26 @@ export class ChannelsService {
         type: 'WHATSAPP', externalId: phoneNumberId,
         ...(connection && { id: connection.channelId, tenantId: connection.tenantId }),
       },
-      select: { id: true },
+      select: { id: true, tenantId: true },
       take: 2,
     });
-    if (channels.length !== 1) return;
+    return channels.length === 1 ? channels[0] : null;
+  }
+
+  private async recordWhatsAppReceipts(
+    phoneNumberId: string,
+    statuses: Array<{ id?: string; status?: string }>,
+    connection?: { tenantId: string; channelId: string },
+  ) {
+    const channel = await this.resolveReceiptChannel(phoneNumberId, connection);
+    if (!channel) return;
     for (const item of statuses) {
-      const rank = item.status === 'failed' ? 1 : item.status === 'delivered' ? 2 : item.status === 'read' ? 3 : 0;
-      if (!rank || typeof item.id !== 'string' || !item.id || item.id.length > 256) continue;
+      const rank = item.status === 'sent' ? 0 : item.status === 'failed' ? 1
+        : item.status === 'delivered' ? 2 : item.status === 'read' ? 3 : undefined;
+      if (rank === undefined || typeof item.id !== 'string' || !item.id.trim() || item.id.length > 256) continue;
       await this.prisma.$executeRaw`
         INSERT INTO "WhatsAppDeliveryReceipt" ("channelId", "externalId", "rank")
-        VALUES (${channels[0].id}, ${item.id}, ${rank})
+        VALUES (${channel.id}, ${item.id}, ${rank})
         ON CONFLICT ("channelId", "externalId") DO UPDATE
         SET "rank" = EXCLUDED."rank", "receivedAt" = CURRENT_TIMESTAMP
         WHERE "WhatsAppDeliveryReceipt"."rank" < EXCLUDED."rank"
@@ -394,6 +449,9 @@ type MetaWebhookPayload = {
           type?: string;
           text?: { body?: string };
           audio?: { id?: string };
+          button?: { payload?: string };
+          interactive?: { type?: string; button_reply?: { id?: string } };
+          context?: { id?: string };
         }>;
       };
     }>;

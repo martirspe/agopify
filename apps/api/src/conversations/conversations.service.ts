@@ -557,6 +557,7 @@ export class ConversationsService {
     contactName?: string;
     externalMessageId?: string;
     whatsappReceivedAt?: number;
+    replyToExternalId?: string;
   } & ({ text: string; audioMediaId?: never } | { audioMediaId: string; text?: never })) {
     const channel = await this.prisma.channel.findFirst({
       where: {
@@ -582,6 +583,7 @@ export class ConversationsService {
       audioMediaId: params.audioMediaId,
       externalMessageId: params.externalMessageId,
       whatsappReceivedAt: params.whatsappReceivedAt,
+      replyToExternalId: params.replyToExternalId,
       verifiedWebhook: Boolean(params.whatsappReceivedAt),
     });
   }
@@ -620,6 +622,7 @@ export class ConversationsService {
       audioMediaId?: string;
       externalMessageId?: string;
       whatsappReceivedAt?: number;
+      replyToExternalId?: string;
       verifiedWebhook?: boolean;
     },
   ) {
@@ -728,17 +731,22 @@ export class ConversationsService {
       },
     });
 
+    const metadata = {
+      ...(params.audioMediaId && { source: 'whatsapp_audio', mediaId: params.audioMediaId }),
+      ...(reminderCommand && !optOut && whatsappReceivedAt && {
+        whatsappReceivedAt, paymentReminderOrderId: readSalesState(conversation.salesState).orderId ?? null,
+      }),
+      ...(whatsappReceivedAt && params.replyToExternalId && {
+        whatsappReply: { externalId: params.replyToExternalId, receivedAt: whatsappReceivedAt },
+      }),
+    };
     const inbound = await tx.message.create({
       data: {
         conversationId: conversation.id,
         direction: 'INBOUND',
         authorType: 'BUYER',
         body: text,
-        ...(params.audioMediaId
-          ? { metadata: { source: 'whatsapp_audio', mediaId: params.audioMediaId } }
-          : reminderCommand && !optOut && whatsappReceivedAt
-            ? { metadata: { whatsappReceivedAt, paymentReminderOrderId: readSalesState(conversation.salesState).orderId ?? null } }
-            : {}),
+        ...(Object.keys(metadata).length && { metadata }),
         externalId: params.externalMessageId,
         inboundKey: params.externalMessageId ? `${channel.tenantId}/${channel.id}/${params.externalMessageId}` : undefined,
         enginePending: !reminderCommand && !marketingCommand,

@@ -1,0 +1,117 @@
+<ds-form-section title="Resultados de Marketing" icon="chartColumn"
+  description="Pedidos atribuidos por fecha de creación en UTC. El periodo incluye hoy.">
+  <ds-button dsSectionActions variant="secondary" [disabled]="busy()" (click)="load()">
+    {{ report() ? 'Actualizar informe' : 'Consultar informe' }}
+  </ds-button>
+  <div class="tw:flex tw:flex-wrap tw:gap-3">
+    <label class="tw:grid tw:gap-1 tw:text-body">Periodo
+      <ds-select><select #period class="tw:console-field" [disabled]="busy()" [value]="days()"
+        (change)="days.set(+period.value); reset()">
+        <option value="7">Últimos 7 días</option>
+        <option value="30">Últimos 30 días</option>
+        <option value="90">Últimos 90 días</option>
+      </select></ds-select>
+    </label>
+    <label class="tw:grid tw:gap-1 tw:text-body">Desglose
+      <ds-select><select #group class="tw:console-field" [disabled]="busy()" [value]="dimension()"
+        (change)="dimension.set($any(group.value)); reset()">
+        <option value="origin">Campaña o automatización</option>
+        <option value="day">Día</option>
+        <option value="channel">Canal configurado</option>
+        <option value="account">Cuenta de WhatsApp</option>
+        <option value="template">Plantilla</option>
+        <option value="segment">Segmento</option>
+        <option value="variant">Variante del enlace</option>
+      </select></ds-select>
+    </label>
+    <app-attribution-filters [busy]="busy()" [attributionModel]="model()" [windowDays]="windowDays()"
+      (attributionModelChange)="model.set($event); reset()" (windowDaysChange)="windowDays.set($event); reset()" />
+  </div>
+  @if (busy()) {
+    <p role="status" class="tw:m-0 tw:text-body">Consultando resultados…</p>
+  } @else if (error()) {
+    <ds-banner tone="critical">No pudimos cargar el informe. Vuelve a intentarlo.</ds-banner>
+  } @else if (report(); as data) {
+    <div class="tw:grid tw:min-w-0 tw:gap-3">
+      <p class="tw:m-0 tw:text-caption tw:text-muted">
+        {{ data.since | date:'dd/MM/yyyy':'UTC' }} – {{ data.until | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC
+      </p>
+      @for (total of data.totals; track total.currency) {
+        <div class="tw:grid tw:gap-1">
+          <h3 class="tw:m-0 tw:text-body tw:font-semibold">Total {{ total.currency }}</h3>
+          <ng-container [ngTemplateOutlet]="revenue" [ngTemplateOutletContext]="{ $implicit: total }" />
+        </div>
+      } @empty {
+        <p class="tw:m-0 tw:text-body">Sin pedidos atribuidos para este periodo y modelo.</p>
+      }
+      @if (data.items.length) {
+        <h3 class="tw:m-0 tw:text-body tw:font-semibold">{{ dimension() === 'day' ? 'Por día' : dimension() === 'origin' ? 'Por origen' : 'Datos del enlace' }}</h3>
+        @for (item of data.items.slice(0, visible()); track $index) {
+          <div class="tw:grid tw:min-w-0 tw:gap-1">
+            <p class="tw:m-0 tw:text-body tw:font-semibold tw:break-words">
+              @if (item.day) {
+                {{ item.day | date:'dd/MM/yyyy':'UTC' }}
+              } @else if (dimension() === 'origin') {
+                {{ item.campaignId ? 'Campaña' : 'Automatización' }} · {{ item.name || item.campaignId || item.triggerId }}
+                · {{ item.campaignId ? 'Revisión' : 'Versión' }} {{ item.revision }}
+              } @else {
+                {{ item.name || item.dimensionKey || 'Sin dato' }}
+              }
+              · {{ item.currency }}
+            </p>
+            <ng-container [ngTemplateOutlet]="revenue" [ngTemplateOutletContext]="{ $implicit: item }" />
+          </div>
+        }
+        @if (visible() < data.items.length) {
+          <div><ds-button variant="secondary" (click)="visible.set(visible() + 20)">Mostrar más</ds-button></div>
+        }
+      }
+      <h3 class="tw:m-0 tw:text-body tw:font-semibold">Simulaciones del periodo</h3>
+      <p class="tw:m-0 tw:text-body">
+        Campañas completadas {{ data.simulations.completed }} · Bloqueadas {{ data.simulations.blocked }}
+        · Coincidencias de automatización {{ data.simulations.matches }}
+      </p>
+      <div>
+        <ds-button variant="secondary" [disabled]="comparing()" (click)="compare()">Comparar periodos completos</ds-button>
+      </div>
+      @if (comparing()) {
+        <p role="status" class="tw:m-0 tw:text-body">Comparando resultados…</p>
+      } @else if (comparisonError()) {
+        <ds-banner tone="critical">No pudimos comparar los periodos. Vuelve a intentarlo.</ds-banner>
+      } @else if (comparison(); as history) {
+        <p class="tw:m-0 tw:text-body">Últimos {{ days() }} días completos frente a los {{ days() }} anteriores en UTC. Cada periodo requiere al menos 10 pedidos atribuidos por moneda.</p>
+        @for (pair of comparePeriods(history); track pair.current.currency) {
+          <div class="tw:grid tw:gap-1 tw:text-body">
+            <h3 class="tw:m-0 tw:font-semibold">{{ pair.current.currency }}</h3>
+            <p class="tw:m-0">Periodo anterior · {{ history.previousSince | date:'dd/MM/yyyy':'UTC' }} hasta el inicio del {{ history.since | date:'dd/MM/yyyy':'UTC' }}</p>
+            <ng-container [ngTemplateOutlet]="revenue" [ngTemplateOutletContext]="{ $implicit: pair.previous }" />
+            <p class="tw:m-0">Periodo reciente · {{ history.since | date:'dd/MM/yyyy':'UTC' }} hasta el inicio del {{ history.until | date:'dd/MM/yyyy':'UTC' }}</p>
+            <ng-container [ngTemplateOutlet]="revenue" [ngTemplateOutletContext]="{ $implicit: pair.current }" />
+            <p class="tw:m-0">Variación de ingresos netos {{ (pair.current.netCents - pair.previous.netCents) / 100 | currency:pair.current.currency }}</p>
+          </div>
+        } @empty {
+          <p class="tw:m-0 tw:text-body">Los periodos tienen pocos pedidos comparables. Amplía el periodo para revisar más datos.</p>
+        }
+      }
+      @let recommendations = dimension() === 'segment' ? dashboardInsights(data).concat(segmentInsights(data)) : dashboardInsights(data);
+      @if (recommendations.length) {
+        <h3 class="tw:m-0 tw:text-body tw:font-semibold">Recomendaciones de Ago</h3>
+        <ul class="tw:my-0 tw:text-body">
+          @for (recommendation of recommendations; track recommendation) { <li>{{ recommendation }}</li> }
+        </ul>
+      }
+    </div>
+  }
+</ds-form-section>
+<ng-template #revenue let-row>
+  <p class="tw:m-0 tw:text-body">
+    Pedidos {{ row.orders }} · Conversiones pagadas {{ row.conversions }}
+    @if (row.orders) { · {{ row.conversions / row.orders | percent:'1.0-2' }} de pedidos pagados }
+    @if (row.assistedConversions !== undefined) { · Conversiones asistidas {{ row.assistedConversions }} }
+  </p>
+  <p class="tw:m-0 tw:text-body">
+    Brutos {{ row.grossCents / 100 | currency:row.currency }}
+    · Reembolsos y contracargos {{ row.refundedCents / 100 | currency:row.currency }}
+    · Netos {{ row.netCents / 100 | currency:row.currency }}
+  </p>
+</ng-template>
