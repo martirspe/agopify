@@ -243,6 +243,11 @@
           </div>
         </ds-form-section>
       }
+      @if (controls(); as settings) {
+        @if (!busy() && !settings.tenantPaused && !settings.senderPaused) {
+          <app-ago-follow-up [channelId]="senderId()" />
+        }
+      }
       <app-marketing-template-drafts />
       <app-marketing-campaigns />
       <app-marketing-audiences />

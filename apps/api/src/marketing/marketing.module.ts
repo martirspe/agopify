@@ -6,6 +6,8 @@ import { BillingModule } from '../billing/billing.module';
 import { MetaWhatsAppModule } from '../channels/meta-whatsapp.module';
 import { MarketingController } from './marketing.controller';
 import { MarketingProductsController } from './marketing-products.controller';
+import { MarketingFollowUpController } from './marketing-follow-up.controller';
+import { MarketingFollowUpService } from './marketing-follow-up.service';
 import { ConversionModule } from '../conversion/conversion.module';
 import { StorefrontModule } from '../storefront/storefront.module';
 import { MarketingService } from './marketing.service';
@@ -37,6 +39,7 @@ import { MarketingCampaignSimulationWorker } from './marketing-campaign-simulati
   controllers: [
     MarketingController,
     MarketingProductsController,
+    MarketingFollowUpController,
     MarketingAudienceController,
     MarketingCampaignController,
     MarketingConsentController,
@@ -46,6 +49,7 @@ import { MarketingCampaignSimulationWorker } from './marketing-campaign-simulati
   ],
   providers: [
     MarketingService,
+    MarketingFollowUpService,
     MarketingAudienceService,
     MarketingCampaignService,
     MarketingCampaignSimulationWorker,

@@ -151,7 +151,11 @@ function summarize(conversations: CustomerConversation[], orders: CustomerOrder[
   };
 }
 
-function matchesSegment(customer: ReturnType<typeof summarize>, segment: CustomerSegment, cutoff: Date) {
+export function inactiveCustomerCutoff(now: Date) {
+  return new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+}
+
+export function matchesSegment(customer: ReturnType<typeof summarize>, segment: CustomerSegment, cutoff: Date) {
   switch (segment) {
     case 'no_purchase': return customer.paidOrderCount === 0;
     case 'pending_payment': return customer.pendingPayment;
@@ -320,7 +324,7 @@ export class CustomersService {
     const profiles = await this.profiles(tenantId);
     const search = normalizeSearch(query.q ?? '');
     const tokens = search.split(/\s+/).filter(Boolean);
-    const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    const cutoff = inactiveCustomerCutoff(new Date());
     const found = profiles.filter(profile => {
       const searchable = normalizeSearch([profile.name, ...profile.phones, ...profile.emails].join(' '));
       return tokens.every(token => searchable.includes(token) ||

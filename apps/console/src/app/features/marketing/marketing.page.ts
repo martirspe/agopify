@@ -11,6 +11,7 @@ import { MarketingTemplateDraftsComponent } from './marketing-template-drafts.co
 
 import { MarketingCampaignsComponent } from './marketing-campaigns.component';
 import { MarketingDashboardComponent } from './marketing-dashboard.component';
+import { AgoFollowUpComponent } from './ago-follow-up.component';
 import { qualityInsights, senderInsights } from './ago-campaign-insights';
 
 const TEMPLATE_PAGE_SIZE = 20;
@@ -23,7 +24,7 @@ function normalizeTemplateQuery(value: string) {
 @Component({
   selector: 'app-marketing',
   host: { class: 'ds-page-frame-host' },
-  imports: [DsBannerComponent, DsSelectComponent, DatePipe, PercentPipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent, MarketingAudiencesComponent, MarketingCampaignsComponent, MarketingDashboardComponent],
+  imports: [DsBannerComponent, DsSelectComponent, DatePipe, PercentPipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent, MarketingAudiencesComponent, MarketingCampaignsComponent, MarketingDashboardComponent, AgoFollowUpComponent],
   templateUrl: './marketing.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Ago muestra oportunidades de seguimiento por emisor y un recuento de carritos abandonados del comercio. La revisión usa el consentimiento vigente y los estados actuales de pedidos y conversaciones.
+
 - Ago recomienda productos del catálogo publicado desde los borradores de campaña y muestra su precio vigente y el motivo de cada sugerencia.
 
 - Ago compara periodos completos por moneda y señala segmentos con pedidos pendientes de pago y plantillas de Marketing con calidad baja.

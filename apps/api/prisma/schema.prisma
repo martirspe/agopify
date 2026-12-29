@@ -274,6 +274,8 @@ model Tenant {
   recoveryCarts      RecoveryCart[]
   recoveryDeliveries RecoveryDelivery[]
   storeBehavior     StoreBehaviorEvent[]
+  marketingCustomerTags MarketingCustomerTag[]
+  anonymousMarketingCarts AnonymousMarketingCart[]
   liveIntegration   LiveIntegration?
   liveCampaigns     LiveCampaign[]
   liveSessions      LiveSession[]
@@ -344,6 +346,7 @@ model RecoveryCart {
   consentVersion String
   revision Int @default(1)
   lastActivityAt DateTime @default(now())
+  marketingAbandonmentAt DateTime? @db.Timestamptz(3)
   expiresAt DateTime
   revokedAt DateTime?
   orderId String?
@@ -376,6 +379,20 @@ model RecoveryDelivery {
 }
 
 /// No email/phone/IP. Anonymous behavior is recorded only after explicit consent.
+model AnonymousMarketingCart {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String
+  sessionHash String
+  revision BigInt @default(0)
+  active Boolean @default(false)
+  checkoutStarted Boolean @default(false)
+  abandonAt DateTime? @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@unique([tenantId, sessionHash], map: "AnonymousMarketingCart_session_key")
+  @@index([expiresAt], map: "AnonymousMarketingCart_expiry_idx")
+}
+
 model StoreBehaviorEvent {
   id String @id @default(cuid())
   tenantId String
@@ -1060,6 +1077,7 @@ model Conversation {
   markedAsSale     Boolean            @default(false)
   markedUnattended Boolean            @default(false)
   lastInboundAt    DateTime?
+  marketingAbandonmentAt DateTime? @db.Timestamptz(3)
   paymentRemindersOptedOutAt DateTime?
   paymentRemindersIntervenedAt DateTime?
   salesState       Json               @default("{}")
@@ -1255,6 +1273,14 @@ enum MarketingAutomationEventType {
 }
 
 /// Transaction-local catalog baseline. A deferred trigger removes it before commit.
+model MarketingCatalogChange {
+  tenantId String
+  productId String
+  transactionId String
+  wasAvailable Boolean
+  @@id([tenantId, productId, transactionId])
+}
+
 model MarketingAutomationEvent {
   tenantId String
   eventId String
@@ -1818,6 +1844,15 @@ model OrderSequence {
   tenantId   String @id
   lastNumber BigInt
   tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model MarketingCustomerTag {
+  tenantId String
+  customerKey String
+  tag String
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@id([tenantId, customerKey, tag])
 }
 
 model Order {

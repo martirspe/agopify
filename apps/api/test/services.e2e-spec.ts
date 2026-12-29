@@ -9,6 +9,8 @@ import { AppModule } from '../src/app.module';
 import { CatalogService } from '../src/catalog/catalog.service';
 import { CheckoutService } from '../src/checkout/checkout.service';
 import { MarketingProductsController } from '../src/marketing/marketing-products.controller';
+import { MarketingFollowUpController } from '../src/marketing/marketing-follow-up.controller';
+import { recordWhatsAppConsent } from '../src/marketing/whatsapp-consent';
 import { OrdersService } from '../src/orders/orders.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -395,6 +397,201 @@ describe('Services in the catalog and the web checkout (e2e)', () => {
       await prisma.tenant.update({
         where: { id: tenantId },
         data: { planTier: 'START' },
+      });
+    }
+  });
+
+  it('reviews live follow-up cases under sender and consent controls without consuming events', async () => {
+    const followUp = app.get(MarketingFollowUpController);
+    const user = {
+      tenantId,
+      userId: 'owner',
+      email: 'owner@example.test',
+      membershipRole: 'OWNER',
+    };
+    const channel = await prisma.channel.create({
+      data: {
+        tenantId,
+        type: 'WHATSAPP',
+        healthStatus: 'CONNECTED',
+        externalId: randomUUID(),
+        marketingPaused: false,
+      },
+    });
+    const review = () => followUp.review(user, channel.id);
+    await expect(review()).rejects.toThrow();
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { planTier: 'GROW', marketingPaused: false },
+    });
+    try {
+      expect(() =>
+        followUp.review({ ...user, membershipRole: 'AGENT' }, channel.id),
+      ).toThrow();
+      await expect(
+        followUp.review({ ...user, tenantId: otherTenantId }, channel.id),
+      ).rejects.toThrow();
+      const inactiveAt = new Date(Date.now() - 100 * 86400000);
+      const contact = async (suffix: number, lastInboundAt = new Date()) => {
+        const threadId = `5199999990${suffix}`;
+        const thread = await prisma.conversation.create({
+          data: {
+            tenantId,
+            channelId: channel.id,
+            externalThreadId: threadId,
+            lastInboundAt,
+          },
+        });
+        const consent = (text: string, receivedAt: number) =>
+          recordWhatsAppConsent(prisma, {
+            tenantId,
+            threadId,
+            conversationId: thread.id,
+            messageId: randomUUID(),
+            receivedAt,
+            text,
+          });
+        await consent(
+          'Acepto recibir promociones por WhatsApp',
+          Date.now() - 1000,
+        );
+        return { id: thread.id, consent };
+      };
+      const lead = await contact(1);
+      const buyer = await contact(2);
+      const inactive = await contact(3, inactiveAt);
+      const synthetic = await contact(4);
+      const related = await catalog.create(tenantId, {
+        handle: `accesorio-${run}`,
+        name: 'Accesorio',
+        basePriceCents: 1200,
+        stockUnlimited: true,
+        status: 'ACTIVE',
+        channelListings: [{ channel: 'STORE', isPublished: true }],
+      });
+      await prisma.product.updateMany({
+        where: { tenantId, id: { in: [goodId, related.id] } },
+        data: { categories: ['Complementos'] },
+      });
+      await prisma.salesOpportunity.create({
+        data: { tenantId, conversationId: synthetic.id, score: 95 },
+      });
+      await prisma.marketingAutomationEvent.create({
+        data: {
+          tenantId,
+          eventId: randomUUID(),
+          type: 'LEAD_SCORE_UPDATED',
+          subjectKey: `conversation-${synthetic.id}`,
+          occurredAt: new Date(),
+          facts: { leadScore: 95 },
+        },
+      });
+      const order = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL agopify.marketing_conversation_events = 'on'`;
+        await tx.salesOpportunity.create({
+          data: { tenantId, conversationId: lead.id, score: 85 },
+        });
+        await tx.order.create({
+          data: {
+            tenantId,
+            conversationId: inactive.id,
+            status: 'COMPLETED',
+            createdAt: inactiveAt,
+          },
+        });
+        await tx.$executeRaw`SET LOCAL agopify.marketing_order_events = 'on'`;
+        return tx.order.create({
+          data: {
+            tenantId,
+            conversationId: buyer.id,
+            status: 'COMPLETED',
+            items: {
+              create: {
+                title: 'Polo',
+                productId: goodId,
+                unitCents: 5000,
+                totalCents: 5000,
+              },
+            },
+          },
+        });
+      });
+      const cart = await prisma.anonymousMarketingCart.create({
+        data: {
+          tenantId,
+          sessionHash: randomUUID(),
+          active: true,
+          expiresAt: new Date(Date.now() + 3600000),
+        },
+      });
+      await prisma.marketingAutomationEvent.create({
+        data: {
+          tenantId,
+          eventId: randomUUID(),
+          type: 'CART_ABANDONED',
+          domainEvent: true,
+          subjectKey: `anonymous-cart:${cart.id}`,
+          occurredAt: new Date(),
+        },
+      });
+      const pending = () =>
+        prisma.marketingAutomationEvent.count({
+          where: { tenantId, domainPendingAt: { not: null } },
+        });
+      const before = await pending();
+      const result = await review();
+      expect(result.dispatch.decision).toBe('DENY');
+      expect(result.carts).toBe(1);
+      expect(result.product).toMatchObject({
+        orderId: order.id,
+        name: 'Accesorio',
+        priceCents: 1200,
+      });
+      expect(result.items).toHaveLength(3);
+      expect(result.items).toEqual(
+        expect.arrayContaining([
+          { kind: 'LEAD', conversationId: lead.id, score: 85 },
+          {
+            kind: 'POST_SALE',
+            conversationId: buyer.id,
+            orderId: order.id,
+            code: order.code,
+          },
+          {
+            kind: 'REACTIVATION',
+            conversationId: inactive.id,
+            lastPurchase: inactiveAt,
+          },
+        ]),
+      );
+      expect(JSON.stringify(result)).not.toContain('519999999');
+      expect(await pending()).toBe(before);
+      await lead.consent('baja', Date.now());
+      await prisma.anonymousMarketingCart.update({
+        where: { id: cart.id },
+        data: { active: false },
+      });
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'CANCELLED' },
+      });
+      const updated = await review();
+      expect(updated.carts).toBe(0);
+      expect(updated.items.map((item) => item.kind)).toEqual(['REACTIVATION']);
+      await prisma.channel.update({
+        where: { id: channel.id },
+        data: { marketingPaused: true },
+      });
+      expect(await review()).toMatchObject({
+        blocked: true,
+        items: [],
+        carts: 0,
+        product: null,
+      });
+    } finally {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { planTier: 'START', marketingPaused: true },
       });
     }
   });

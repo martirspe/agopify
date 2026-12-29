@@ -1,0 +1,44 @@
+<ds-form-section title="Seguimiento de Ago" description="Revisa oportunidades del emisor con consentimiento vigente. Envíos desactivados.">
+  <ds-button dsSectionActions variant="secondary" [disabled]="busy()" (click)="load()">
+    {{ report() ? 'Actualizar seguimiento' : 'Consultar seguimiento' }}
+  </ds-button>
+  @if (busy()) { <p role="status" class="tw:m-0 tw:text-body">Revisando oportunidades…</p> }
+  @if (failed()) { <ds-banner tone="critical">No pudimos consultar el seguimiento. Inténtalo de nuevo.</ds-banner> }
+  @if (report(); as result) {
+    @if (result.blocked) {
+      <ds-banner>Revisa las pausas y la conexión del emisor para consultar el seguimiento.</ds-banner>
+    } @else {
+      <div class="tw:grid tw:gap-3 tw:text-body">
+        @if (result.carts) {
+          <p class="tw:m-0">Carritos aún abandonados en el comercio · {{ result.carts }}. Revisa la recuperación de carritos antes de preparar una campaña.</p>
+        }
+        @for (item of result.items; track item.conversationId) {
+          <div class="tw:grid tw:gap-1">
+            @switch (item.kind) {
+              @case ('LEAD') {
+                <p class="tw:m-0">Seguimiento de lead · {{ item.score }}/100. Revisa las dudas pendientes antes de proponer una compra.</p>
+              }
+              @case ('REACTIVATION') {
+                <p class="tw:m-0">Reactivación · Última compra el {{ item.lastPurchase | date:'mediumDate' }}. Revisa el historial para elegir una oferta pertinente.</p>
+              }
+              @case ('POST_SALE') {
+                <p class="tw:m-0">Posventa · Pedido {{ item.code }} entregado. Revisa si el cliente necesita ayuda.</p>
+                @if (result.product; as product) {
+                  @if (product.orderId === item.orderId) {
+                    <p class="tw:m-0 tw:break-words">Producto relacionado · {{ product.name }} · @if (product.priceVaries) { Desde }
+                      {{ product.priceCents / 100 | currency:product.currency:'code' }}</p>
+                  }
+                }
+                <a dsLink [routerLink]="['/orders', item.orderId]">Ver pedido {{ item.code }}</a>
+              }
+            }
+            <a dsLink routerLink="/messages" [queryParams]="{ conversation: item.conversationId }">Ver conversación</a>
+          </div>
+        }
+        @if (!result.carts && !result.items.length) {
+          <p class="tw:m-0">No hay oportunidades de seguimiento para revisar.</p>
+        }
+      </div>
+    }
+  }
+</ds-form-section>

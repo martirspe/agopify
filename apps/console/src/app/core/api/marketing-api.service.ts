@@ -17,6 +17,18 @@ export interface MarketingControls {
   dispatch: { decision: 'DENY'; blockers: string[] };
 }
 
+export interface MarketingFollowUp {
+  dispatch: MarketingControls['dispatch'];
+  blocked: boolean;
+  carts: number;
+  items: (
+    | { kind: 'LEAD'; conversationId: string; score: number }
+    | { kind: 'REACTIVATION'; conversationId: string; lastPurchase: string }
+    | { kind: 'POST_SALE'; conversationId: string; orderId: string; code: string }
+  )[];
+  product: (Pick<MarketingProduct, 'name' | 'currency' | 'priceCents' | 'priceVaries'> & { orderId: string }) | null;
+}
+
 export interface WhatsAppMarketingTemplate {
   id: string;
   name: string;
@@ -246,6 +258,12 @@ export class MarketingApiService {
 
   searchProducts(q: string) {
     return firstValueFrom(this.http.get<MarketingProduct[]>(this.productsUrl, { params: { q } }));
+  }
+
+  followUp(channelId: string) {
+    return firstValueFrom(this.http.get<MarketingFollowUp>(
+      `${environment.apiBaseUrl}/marketing/follow-up/${encodeURIComponent(channelId)}`,
+    ));
   }
 
   recommendProducts(handle: string) {

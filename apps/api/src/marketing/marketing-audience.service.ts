@@ -324,10 +324,20 @@ export class MarketingAudienceService {
     const ids = profiles.flatMap((profile) =>
       profile.conversationId ? [profile.conversationId] : [],
     );
+    const eligible = await this.eligibleConversations(tenantId, ids, senderId);
+    const eligibleRecipientKeys = [...new Set(eligible.values())].sort();
+    return { customerKeys, eligibleRecipientKeys };
+  }
+
+  async eligibleConversations(
+    tenantId: string,
+    ids: string[],
+    senderId?: string,
+  ) {
     const cutoff = this.retention.cutoff();
-    const eligibleRecipientKeys = await this.prisma.$transaction(
+    return this.prisma.$transaction(
       async (tx) => {
-        const recipients = new Set<string>();
+        const recipients = new Map<string, string>();
         for (const batch of batches(ids)) {
           const conversations = await tx.conversation.findMany({
             where: {
@@ -340,17 +350,17 @@ export class MarketingAudienceService {
                 healthStatus: 'CONNECTED',
               },
             },
-            select: { externalThreadId: true },
+            select: { id: true, externalThreadId: true },
           });
           for (const row of conversations) {
             const key =
               row.externalThreadId &&
               whatsappRecipientKey(tenantId, row.externalThreadId);
-            if (key) recipients.add(key);
+            if (key) recipients.set(row.id, key);
           }
         }
-        const eligible: string[] = [];
-        for (const batch of batches([...recipients])) {
+        const eligible = new Set<string>();
+        for (const batch of batches([...new Set(recipients.values())])) {
           const rows = await tx.$queryRaw<
             { recipientKey: string }[]
           >(Prisma.sql`
@@ -368,12 +378,12 @@ export class MarketingAudienceService {
             AND latest."evidenceErasedAt" IS NULL
             ${cutoff ? Prisma.sql`AND latest."occurredAt" > ${cutoff.toISOString()}::timestamptz AT TIME ZONE 'UTC'` : Prisma.empty}
         `);
-          for (const row of rows) eligible.push(row.recipientKey);
+          for (const row of rows) eligible.add(row.recipientKey);
         }
-        return eligible.sort();
+        return new Map([...recipients].filter(([, key]) => eligible.has(key)));
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
-    return { customerKeys, eligibleRecipientKeys };
+
   }
 }

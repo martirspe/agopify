@@ -33,7 +33,13 @@ describe('MarketingPage', () => {
       });
     const controls = vi.fn()
       .mockResolvedValueOnce({ tenantPaused: true, senderPaused: true, dispatch: { decision: 'DENY', blockers: ['TENANT_PAUSED'] } })
-      .mockResolvedValueOnce({ tenantPaused: false, senderPaused: true, dispatch: { decision: 'DENY', blockers: ['DISPATCH_DISABLED'] } });
+      .mockResolvedValueOnce({ tenantPaused: false, senderPaused: false, dispatch: { decision: 'DENY', blockers: ['DISPATCH_DISABLED'] } });
+    const followUp = vi.fn(async () => ({
+      blocked: false, carts: 1,
+      items: [{ kind: 'LEAD', conversationId: 'lead', score: 85 },
+        { kind: 'POST_SALE', conversationId: 'buyer', orderId: 'order', code: '1001' }],
+      product: { orderId: 'order', name: 'Bolso', priceCents: 2500, currency: 'PEN', priceVaries: false },
+    }));
     const setPaused = vi.fn().mockResolvedValue(undefined);
     const comparison = vi.fn(async () => ({
       previousSince: '2026-10-31T00:00:00Z', since: '2026-11-30T00:00:00Z', until: '2026-12-30T00:00:00Z',
@@ -49,7 +55,7 @@ describe('MarketingPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: MarketingApiService, useValue: { overview, dashboard, comparison, controls, setPaused, templateCatalog: async () => ({ templates: [], syncedAt: null }) } },
+        { provide: MarketingApiService, useValue: { overview, dashboard, comparison, controls, setPaused, followUp, templateCatalog: async () => ({ templates: [], syncedAt: null }) } },
         { provide: MessagingApiService, useValue: { listChannels: async () => [
           { id: 'wa', type: 'WHATSAPP', displayName: 'WhatsApp de prueba' },
           { id: 'ig', type: 'INSTAGRAM', displayName: 'Instagram de prueba' },
@@ -110,6 +116,22 @@ describe('MarketingPage', () => {
     expect(setPaused).toHaveBeenCalledWith(false, undefined);
     expect(controls).toHaveBeenCalledTimes(2);
     expect(host.textContent).toContain('Los envíos siguen desactivados.');
+    const review = host.querySelector('app-ago-follow-up')!;
+    expect(followUp).not.toHaveBeenCalled();
+    review.querySelector('button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(followUp).toHaveBeenCalledWith('wa');
+    expect(review.textContent).toContain('85/100');
+    expect(review.textContent).toContain('Bolso');
+    expect(review.textContent).toContain('Carritos aún abandonados');
+    expect(review.querySelector('a[href*="conversation=lead"]')).toBeTruthy();
+    expect(review.querySelector('a[href*="/orders/order"]')).toBeTruthy();
+    selector.value = '';
+    selector.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('app-ago-follow-up')).toBeNull();
   });
 
   it('retains the saved catalog on sync failure and replaces it on retry', async () => {
