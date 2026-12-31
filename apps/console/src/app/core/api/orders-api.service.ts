@@ -71,6 +71,7 @@ export type OrderDto = {
   status: OrderStatus;
   channel: string;
   paymentState?: string | null;
+  refundedCents?: number;
   expiresAt?: string | null;
   delivery: OrderDelivery | null;
   /** Buyer's preferred date for the services; the merchant confirms it in the chat. */
@@ -189,6 +190,29 @@ export class OrdersApiService {
       this.http.patch<OrderDto>(
         `${environment.apiBaseUrl}/orders/${orderId}/status`,
         trackingCode ? { status, trackingCode } : { status },
+      ).pipe(tap(() => this.ordersChanged.next())),
+    );
+  }
+
+  refundUnavailableInventory(orderId: string) {
+    return firstValueFrom(
+      this.http.post<OrderDto>(`${environment.apiBaseUrl}/orders/${orderId}/inventory-refund`, {})
+        .pipe(tap(() => this.ordersChanged.next())),
+    );
+  }
+
+  reconcileInventoryRefund(orderId: string) {
+    return firstValueFrom(
+      this.http.post<OrderDto>(`${environment.apiBaseUrl}/orders/${orderId}/inventory-refund/reconcile`, {})
+        .pipe(tap(() => this.ordersChanged.next())),
+    );
+  }
+
+  refundRemainingInventory(orderId: string, expectedRefundedCents: number) {
+    return firstValueFrom(
+      this.http.post<OrderDto>(
+        `${environment.apiBaseUrl}/orders/${orderId}/inventory-refund/remaining`,
+        { expectedRefundedCents },
       ).pipe(tap(() => this.ordersChanged.next())),
     );
   }

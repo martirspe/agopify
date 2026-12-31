@@ -64,6 +64,15 @@ describe('order list UX', () => {
     const api = { getPaymentProvider: async () => ({ mockMode: true }), listProducts: async () => [], list: vi.fn(async () => data),
       get: vi.fn(async (id: string): Promise<OrderDto> => ({ ...order('PAID'), id, trackingCode: 'TRACK-123' })), create: vi.fn(async () => order('DRAFT')),
       setInternalNote: vi.fn(async (_id: string, text: string) => ({ text })),
+      refundUnavailableInventory: vi.fn(async (id: string): Promise<OrderDto> => ({
+        ...order('CANCELLED'), id, paymentState: 'refunded',
+      })),
+      reconcileInventoryRefund: vi.fn(async (id: string): Promise<OrderDto> => ({
+        ...order('PENDING_PAYMENT'), id, paymentState: 'inventory_refund_pending', refundedCents: 250,
+      })),
+      refundRemainingInventory: vi.fn(async (id: string, _expectedRefundedCents: number): Promise<OrderDto> => ({
+        ...order('CANCELLED'), id, paymentState: 'refunded', refundedCents: 1000,
+      })),
       updateStatus: vi.fn(async (id: string, status: OrderDto['status']) => ({ ...order(status), id })) };
     TestBed.configureTestingModule({ imports: [OrdersPage], providers: [provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: params, paramMap: orderParams, snapshot: { queryParams: initial, queryParamMap: convertToParamMap(initial), data: { orderScope: scope, createDraft, orderDetail: detailPage } } } },
@@ -341,6 +350,97 @@ describe('order list UX', () => {
     const pending = { ...order('PENDING_PAYMENT'), paymentState: 'manual_review' };
     expect(page.canCollect(pending)).toBe(false);
     expect(page.nextActions(pending)).toContainEqual({ status: 'PAID', label: 'Confirmar abono' });
+  });
+
+  it('shows the inventory conflict and offers settlement without another collection', async () => {
+    const { page, fixture, api } = await setup({}, [], undefined, false, true);
+    const pending = { ...order('PENDING_PAYMENT'), paymentState: 'inventory_review' };
+    page.selected.set(pending);
+    fixture.detectChanges();
+    const view = fixture.nativeElement as HTMLElement;
+    expect(view.textContent).toContain('Inventario en revisión');
+    expect(view.textContent).not.toContain('Generar enlace de pago');
+    const action = Array.from(view.querySelectorAll('ds-button button'))
+      .find((button) => button.textContent?.trim() === 'Confirmar pedido') as HTMLButtonElement;
+    action.click();
+    fixture.detectChanges();
+    const dialog = view.querySelector('dialog')!;
+    expect(dialog.textContent).toContain('Si hay unidades disponibles');
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await fixture.whenStable();
+    expect(api.updateStatus).toHaveBeenCalledWith(pending.id, 'PAID', undefined);
+  });
+
+  it('confirms a full refund and keeps an unconfirmed result retryable', async () => {
+    const { page, fixture, api } = await setup({}, [], undefined, false, true);
+    const pending: OrderDto = {
+      ...order('PENDING_PAYMENT'), channel: 'WHATSAPP', paymentState: 'inventory_review',
+      payments: [{
+        id: 'captured', status: 'SUCCEEDED', provider: 'mercadopago', amountCents: 1000,
+        currency: 'PEN', checkoutUrl: null, externalId: '123', createdAt: '2026-10-07T12:00:00Z',
+      }],
+    };
+    api.refundUnavailableInventory.mockResolvedValueOnce({ ...pending, paymentState: 'inventory_refund_pending' });
+    api.refundUnavailableInventory.mockResolvedValueOnce({ ...pending, status: 'CANCELLED', paymentState: 'refunded' });
+    page.selected.set(pending);
+    fixture.detectChanges();
+    const view = fixture.nativeElement as HTMLElement;
+    const click = (label: string) => {
+      const button = Array.from(view.querySelectorAll<HTMLButtonElement>('ds-button button'))
+        .find((candidate) => candidate.textContent?.trim() === label)!;
+      button.click();
+      fixture.detectChanges();
+    };
+    click('Reembolsar pedido');
+    expect(api.refundUnavailableInventory).not.toHaveBeenCalled();
+    click('Confirmar reembolso');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(view.textContent).toContain('Reembolso pendiente');
+    expect(view.textContent).not.toContain('Generar enlace de pago');
+    click('Reintentar reembolso');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.refundUnavailableInventory.mock.calls).toEqual([[pending.id], [pending.id]]);
+    expect(view.textContent).toContain('Reembolsado');
+    expect(view.textContent).not.toContain('Pagado');
+  });
+
+  it('checks a partial refund without resubmitting the charge', async () => {
+    const { page, fixture, api } = await setup({}, [], undefined, false, true);
+    const pending: OrderDto = {
+      ...order('PENDING_PAYMENT'), channel: 'WHATSAPP', paymentState: 'inventory_refund_pending',
+      payments: [{
+        id: 'captured', status: 'SUCCEEDED', provider: 'mercadopago', amountCents: 1000,
+        currency: 'PEN', checkoutUrl: null, externalId: '123', createdAt: '2026-10-07T12:00:00Z',
+      }],
+    };
+    api.reconcileInventoryRefund.mockResolvedValueOnce({ ...pending, refundedCents: 250 });
+    page.selected.set(pending);
+    fixture.detectChanges();
+    const view = fixture.nativeElement as HTMLElement;
+    const button = Array.from(view.querySelectorAll<HTMLButtonElement>('ds-button button'))
+      .find((candidate) => candidate.textContent?.trim() === 'Consultar reembolso')!;
+    button.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.reconcileInventoryRefund).toHaveBeenCalledWith(pending.id);
+    expect(api.refundUnavailableInventory).not.toHaveBeenCalled();
+    expect(view.textContent).toContain('Reembolso parcial confirmado');
+    expect(view.textContent).toContain(page.formatMoney(750, 'PEN'));
+    expect(view.textContent).not.toContain('Reintentar reembolso');
+    const balance = Array.from(view.querySelectorAll<HTMLButtonElement>('ds-button button'))
+      .find((candidate) => candidate.textContent?.trim() === 'Reembolsar saldo')!;
+    balance.click();
+    fixture.detectChanges();
+    const dialog = view.querySelector('dialog')!;
+    expect(dialog.textContent).toContain(page.formatMoney(750, 'PEN'));
+    expect(api.refundRemainingInventory).not.toHaveBeenCalled();
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.refundRemainingInventory).toHaveBeenCalledWith(pending.id, 250);
+    expect(view.textContent).toContain('Reembolsado');
   });
 
   it('shows test mode only next to a collectable order', async () => {

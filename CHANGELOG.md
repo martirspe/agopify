@@ -4,6 +4,58 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- La demo de Impulso muestra las zapatillas en primer plano y conserva la vista lateral en la galería.
+
+- La galería móvil de Impulso aprovecha el ancho de la ficha y muestra cada foto con su proporción original.
+
+- Impulso muestra las fotos de producto completas, separa las imágenes editoriales del catálogo y simplifica el acceso por categoría.
+
+- Impulso aligera los títulos y reserva la fotografía de portada para su campaña. La demo incorpora fotos propias para la camisa, el pantalón y la primera historia.
+
+- Impulso alinea la navegación, la búsqueda y las cuadrículas editoriales, comparte los controles de tienda y muestra el estado de las preguntas frecuentes.
+
+- Impulso refina la portada, la cuadrícula de productos y los resúmenes del carrito, checkout y pedido.
+
+- Selecta mejora la jerarquía del estado y del resumen en la confirmación de pedido.
+
+- Selecta incorpora un resumen desplegable en el checkout móvil y alinea los importes y controles de entrega y pago con el carrito.
+
+- Selecta simplifica el resumen de la bolsa, adapta los controles de cantidad a pantallas pequeñas y respeta el stock de cada variante.
+
+- Selecta prioriza el nombre, la galería y los controles de compra en su ficha de producto y adapta su composición a móvil y escritorio.
+
+- El catálogo de Selecta alinea la cabecera y los filtros, muestra cuatro tarjetas por fila en pantallas amplias y compacta la búsqueda y los controles en móvil.
+
+- Selecta reorganiza su inicio para dar prioridad al acceso a la tienda y a la fotografía editorial en móvil y escritorio.
+
+- El borrador A/B estima cuántas observaciones evaluables necesita cada variante según la métrica principal y la diferencia mínima de interés.
+
+- Ago consulta automáticamente en Mercado Pago los reembolsos pendientes y actualiza el pedido aunque no llegue el webhook.
+
+- Pedidos permite al dueño o administrador reembolsar el saldo restante de un pedido de Ago después de una devolución parcial confirmada por Mercado Pago.
+
+- El historial A/B muestra resultados por segmento de compra del CRM cuando la revisión reúne suficiente evidencia para las métricas elegidas.
+
+- Pedidos permite consultar en Mercado Pago los reembolsos pendientes de Ago y muestra el importe devuelto y el saldo pendiente cuando la devolución es parcial.
+
+- El informe A/B compara variantes en la misma franja y sugiere cuál volver a probar cuando la métrica principal mejora sin una caída de la secundaria.
+
+- Pedidos permite reembolsar el cobro de Ago por falta de inventario y reintentar la misma devolución hasta que el proveedor la confirme.
+
+- Los experimentos A/B sugieren franjas de envío para cada variante cuando sus métricas verificadas reúnen suficiente muestra comparable.
+
+- Cuando vence una retención de Ago, el pedido vuelve a comprobar el inventario antes de liquidarse. Si el cobro ya se acreditó y faltan unidades, Pedidos permite revisar y confirmar la operación cuando haya stock.
+
+- Las campañas A/B muestran por revisión las exposiciones confirmadas, las métricas observadas y la suficiencia descriptiva de cada grupo.
+
+- Los pedidos nuevos de Ago con catálogo sincronizado comprueban el saldo al guardar y retienen las unidades durante 15 minutos.
+
+- La tienda y las reservas LIVE respetan las unidades retenidas por Ago tras confirmar un cambio de borrador sincronizado.
+
+- El historial A/B identifica la falta de exposiciones verificadas antes de comparar el rendimiento de los grupos.
+
+- Los experimentos de campaña conservan el objetivo, las métricas elegidas y la ventana de medición en el historial de simulaciones.
+
 - Los borradores de campaña guardan una segunda plantilla de Marketing y el porcentaje de control para la vista previa A/B.
 
 - La validación simulada de campañas muestra la distribución de la audiencia elegible entre grupos A/B y un grupo de control opcional.
@@ -14,11 +66,70 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 - Ago muestra oportunidades de seguimiento por emisor y un recuento de carritos abandonados del comercio. La revisión usa el consentimiento vigente y los estados actuales de pedidos y conversaciones.
 
+- Ago reserva durante 15 minutos las unidades de productos sincronizados tras confirmar un cambio de borrador. Si dos compradores confirman a la vez, Ago comprueba el saldo antes de aplicar cada cambio.
+
 - Ago recomienda productos del catálogo publicado desde los borradores de campaña y muestra su precio vigente y el motivo de cada sugerencia.
 
 - Ago compara periodos completos por moneda y señala segmentos con pedidos pendientes de pago y plantillas de Marketing con calidad baja.
 
 - Ago ofrece recomendaciones de revisión a partir del panel de Marketing, las métricas del emisor y la simulación de campaña.
+
+- Ago Copywriter recomienda un tono por caso de uso y permite personalizar el saludo con el nombre del cliente.
+
+- Ago Copywriter propone dos variantes de mensaje y llamadas a la acción para crear borradores revisables en el editor de WhatsApp.
+
+- Ago convierte descripciones de audiencias en reglas revisables en el editor de Marketing.
+
+- El constructor de Ago sugiere plantilla, fecha y presupuesto y admite objetivos de campaña combinados.
+
+- La consola de Marketing convierte una descripción breve en una propuesta de campaña revisable con Ago.
+
+- Marketing descuenta los reembolsos parciales confirmados de los ingresos netos atribuidos sin duplicar ajustes por reintentos.
+
+- Marketing registra respuestas verificables de botones de WhatsApp y permite desglosar pedidos por canal, cuenta, plantilla, segmento y variante del enlace.
+
+- Marketing incorpora un panel de resultados por origen, fecha y moneda con filtros de periodo y modelo de atribución.
+
+- Un comercio puede sincronizar el mismo producto desde dos conexiones Magento. Cada conexión conserva su inventario y las importaciones existentes mantienen su URL.
+
+- Los borradores con Magento MSI verifican el saldo vendible de cada variante en el stock asignado al sitio web de la tienda.
+
+- Marketing muestra reversiones completas e ingresos netos atribuidos en los tres modelos de atribución.
+
+- Marketing incorpora atribución de primer y último contacto, ventanas de uno a siete días y conversiones asistidas.
+
+- Marketing vincula pedidos y conversiones pagadas de la tienda a campañas y automatizaciones mediante enlaces verificables de siete días.
+
+- Marketing muestra los estados de WhatsApp y las respuestas con referencia explícita por emisor durante los últimos 30 días.
+
+- Marketing muestra destinatarios únicos, procesamientos y costes simulados por campaña, además de coincidencias y objetivos por versión de automatización.
+
+- Marketing incorpora eventos de inicio de checkout, etiquetas de clientes, cambios de segmento y fechas programadas al simulador de automatizaciones.
+
+- Ago verifica en origen el precio y el stock de los productos sincronizados al proponer y confirmar cambios de un borrador. Si cambia el precio, solicita una nueva confirmación.
+
+- El constructor de Marketing admite objetivos simulados y ramas que enlazan distintos pasos según el resultado de una condición.
+
+- Ago permite agregar, sustituir o quitar productos, ajustar cantidades por línea y cambiar el destino de entrega en borradores elegibles. El comprador confirma el pedido completo con el total recalculado.
+
+- La consola de Marketing incorpora un constructor visual para editar, publicar y simular automatizaciones.
+
+- Ago prepara y aplica cambios de cantidad confirmados por el comprador en borradores de chat elegibles. El comprador ve el nuevo total antes de autorizarlo.
+
+- Las automatizaciones simuladas de eventos de dominio comprueban las condiciones vigentes al reanudarse después de una espera.
+
+- Marketing simula automatizaciones al recuperar disponibilidad de un producto, iniciar o abandonar una conversación y cambiar la puntuación de una oportunidad comercial.
+
+- Marketing simula eventos de carritos anónimos con permiso opcional y cambios de perfiles del CRM derivados de pedidos y vínculos confirmados.
+
+- Marketing puede simular automatizaciones a partir de carritos recuperables guardados o abandonados y de altas o cambios de perfil en el CRM.
+
+- Marketing puede simular automatizaciones a partir de cambios confirmados en pedidos, con captura y procesamiento desactivados por defecto.
+
+- Marketing ofrece seis automatizaciones preconfiguradas que los administradores pueden copiar a borradores editables para simulación.
+
+- Cuando un comprador pide cambiar un pedido registrado, Ago le indica qué datos enviar en el mismo chat para que el equipo revise el producto, la cantidad o la entrega.
+- Ago retoma el checkout cuando el comprador confirma «solo lo disponible» tras una oferta de stock parcial.
 
 - La consola unifica Guardar y Descartar en una barra compartida que aparece al editar y se adapta al espacio disponible. Envíos muestra las opciones de entrega guardadas junto al formulario.
 
@@ -26,9 +137,23 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 - Ago deriva al equipo las solicitudes de actualizar o editar pedidos existentes e informa al comprador que el cambio está por confirmar.
 
+- Marketing permite editar borradores y publicar versiones inmutables de las automatizaciones simuladas. Cada ejecución conserva la versión con la que empezó.
+
+- Las automatizaciones simuladas guardan su progreso durante las esperas y pueden reanudarse desde PostgreSQL tras reiniciar el worker.
+
+- Marketing permite probar secuencias de acciones de automatización con datos sintéticos y consultar el resultado persistido de cada paso.
+
 - Ago responde consultas de precio y stock durante el checkout y conserva la selección pendiente.
 
+- Marketing evalúa condiciones de los disparadores con eventos sintéticos. El resultado distingue reglas cumplidas, incumplidas y datos ausentes, y muestra qué disparadores quedan habilitados para continuar.
+
+- Marketing permite registrar disparadores y probarlos con eventos sintéticos. La API conserva las coincidencias por comercio y devuelve el mismo resultado ante entregas duplicadas.
+
+- El worker de campañas simuladas recupera lotes pendientes a partir de PostgreSQL tras perder la cola y cierra los trabajos que ya tienen un resultado persistido.
+
 - Ago describe los cafés con su origen y sus notas de sabor en una frase breve.
+
+- Marketing permite fijar un cupo diario por campaña y programar lotes de destinatarios en modo simulado. La consola muestra el cupo utilizado, los pendientes y la próxima ejecución.
 
 - Marketing permite configurar ventanas de envío y horarios silenciosos diarios en campañas simuladas. La vista previa y la ejecución respetan la zona horaria de la campaña y priorizan el horario silencioso.
 

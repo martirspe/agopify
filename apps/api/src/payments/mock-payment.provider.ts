@@ -5,6 +5,7 @@ import {
   CreateCheckoutResult,
   NormalizedWebhookEvent,
   PaymentProviderPort,
+  RefundPaymentInput,
 } from './payment-provider.port';
 
 /**
@@ -28,6 +29,10 @@ export class MockPaymentProvider extends PaymentProviderPort {
       checkoutUrl: `${base}/payments/mock-checkout/${input.paymentId}`,
       raw: { mode: 'mock', amountCents: input.amountCents, currency: input.currency },
     };
+  }
+
+  refundPayment(input: RefundPaymentInput) {
+    return Promise.resolve({ amountCents: input.amountCents, reference: `mock:refund:${input.paymentId}` });
   }
 
   parseEvent(payload: unknown): NormalizedWebhookEvent {

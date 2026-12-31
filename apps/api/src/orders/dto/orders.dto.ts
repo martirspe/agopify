@@ -29,6 +29,14 @@ export class SetOrderArchivedDto {
   archived!: boolean;
 }
 
+export class RefundRemainingDto {
+  @ApiProperty({ description: 'Confirmed cumulative refund shown to the operator, in cents.' })
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  expectedRefundedCents!: number;
+}
+
 export class CustomOrderItemDto {
   @ApiProperty()
   @IsBoolean()

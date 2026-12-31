@@ -59,6 +59,91 @@ describe('Marketing audiences (isolated PostgreSQL)', () => {
     await prisma.$disconnect();
   });
 
+  it('emits only changes between snapshots and deduplicates customer tags by tenant', async () => {
+    const tenants = await Promise.all(
+      [1, 2].map(() =>
+        prisma.tenant.create({
+          data: {
+            slug: randomUUID(),
+            name: 'Comercio sintético',
+            planTier: 'GROW',
+            planTrial: false,
+          },
+        }),
+      ),
+    );
+    const [owner, other] = tenants;
+    try {
+      const customers = await Promise.all(
+        ['A', 'B'].map((name) =>
+          prisma.manualCustomer.create({ data: { tenantId: owner.id, name } }),
+        ),
+      );
+      const [first, second] = customers.map(
+        (customer) => `manual-${customer.id}`,
+      );
+      const tag = (tenantId: string, role = 'OWNER') =>
+        app.inject({
+          method: 'POST',
+          url: `/marketing/audiences/customers/${first}/tags`,
+          headers: { 'x-fixture-tenant': tenantId, 'x-fixture-role': role },
+          payload: { tag: 'vip' },
+        });
+      expect((await tag(other.id)).statusCode).toBe(404);
+      expect((await tag(owner.id, 'AGENT')).statusCode).toBe(403);
+      const audience = await service.save(owner.id, 'Segmento', {
+        members: [first],
+      });
+      await service.snapshot(owner.id, audience.id, audience.revision);
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL agopify.marketing_segment_events = 'on'`;
+        await tx.$executeRaw`SET LOCAL agopify.marketing_customer_events = 'on'`;
+        for (const customerKeys of [[second], [second]]) {
+          await tx.marketingAudienceSnapshot.create({
+            data: {
+              tenantId: owner.id,
+              audienceId: audience.id,
+              revision: audience.revision,
+              rules: { members: customerKeys },
+              customerKeys,
+              eligibleRecipientKeys: [],
+            },
+          });
+        }
+        await tx.marketingCustomerTag.create({
+          data: { tenantId: owner.id, customerKey: first, tag: 'vip' },
+        });
+      });
+      expect((await tag(owner.id)).json<unknown>()).toMatchObject({
+        added: false,
+      });
+      const events = await prisma.marketingAutomationEvent.findMany({
+        where: { tenantId: owner.id, domainEvent: true },
+        select: { type: true, subjectKey: true, facts: true },
+      });
+      expect(events).toHaveLength(3);
+      expect(events).toContainEqual({
+        type: 'TAG_ADDED',
+        subjectKey: first,
+        facts: { tag: 'vip' },
+      });
+      expect(events).toContainEqual({
+        type: 'SEGMENT_CHANGED',
+        subjectKey: `segment:${audience.id}:${first}`,
+        facts: { inSegment: false },
+      });
+      expect(events).toContainEqual({
+        type: 'SEGMENT_CHANGED',
+        subjectKey: `segment:${audience.id}:${second}`,
+        facts: { inSegment: true },
+      });
+    } finally {
+      await prisma.tenant.deleteMany({
+        where: { id: { in: tenants.map((tenant) => tenant.id) } },
+      });
+    }
+  });
+
   it('evaluates nested rules, preserves a snapshot and respects consent and tenant isolation', async () => {
     const slugs = [randomUUID(), randomUUID()];
     const [owner, other] = await Promise.all(
@@ -227,13 +312,15 @@ describe('Marketing audiences (isolated PostgreSQL)', () => {
         headers,
       });
       expect(search.statusCode).toBe(200);
-      expect(search.json()).toMatchObject({
-        page: 2,
-        total: 250,
-        items: expect.arrayContaining([
-          expect.objectContaining({ name: 'Cliente de lote' }),
-        ]),
-      });
+      const page = search.json<{
+        page: number;
+        total: number;
+        items: { name: string }[];
+      }>();
+      expect(page).toMatchObject({ page: 2, total: 250 });
+      expect(page.items).toContainEqual(
+        expect.objectContaining({ name: 'Cliente de lote' }),
+      );
     } finally {
       await prisma.tenant.deleteMany({ where: { slug: { in: slugs } } });
     }

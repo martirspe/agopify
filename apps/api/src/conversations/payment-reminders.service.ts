@@ -206,6 +206,7 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
           order: { OR: [
             { status: { not: 'PENDING_PAYMENT' } },
             { archivedAt: { not: null } },
+            { paymentState: { in: ['inventory_review', 'inventory_refund_pending'] } },
           ] },
         },
         data: { status: 'CANCELLED', reason: 'ORDER_NO_LONGER_PENDING' },
@@ -368,7 +369,7 @@ export class PaymentRemindersService implements OnModuleInit, OnModuleDestroy {
         id, tenantId: scope.tenantId, conversationId: scope.conversationId,
         channel: 'WHATSAPP', status: 'PENDING_PAYMENT', archivedAt: null,
         totalCents: { gt: 0 }, stockState: { not: 'released' },
-        OR: [{ paymentState: null }, { paymentState: { notIn: ['processing', 'review'] } }],
+        OR: [{ paymentState: null }, { paymentState: { notIn: ['processing', 'review', 'inventory_review', 'inventory_refund_pending'] } }],
         payments: { none: { tenantId: scope.tenantId, flow: 'COMMERCE_CHECKOUT', status: 'SUCCEEDED' } },
       },
       select: { id: true, expiresAt: true, createdAt: true },

@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { DsBannerComponent, DsButtonComponent, DsFormSectionComponent, DsSelectComponent } from '@agopify/ui';
 import { MarketingApiService, type MarketingAudience, type MarketingAudiencePreview } from '../../core/api/marketing-api.service';
+import { proposeAudience } from './ago-audience-proposal';
 
 type Condition = { kind: 'condition'; excluded: boolean; field: string; op: 'gte' | 'lte'; number: number; text: string; currency: string; flag: boolean };
 type Group = { kind: 'group'; excluded: boolean; mode: 'all' | 'any'; children: RuleNode[] };
@@ -77,6 +78,9 @@ export class MarketingAudiencesComponent {
   protected readonly error = signal('');
   protected readonly feedback = signal('');
   protected readonly preview = signal<MarketingAudiencePreview | null>(null);
+  protected readonly agoProposal = signal<ReturnType<typeof proposeAudience> | null>(null);
+  protected agoDescription = '';
+  protected rulesEdited = false;
   protected editing: MarketingAudience | null = null;
   protected name = '';
   protected root: Group = group();
@@ -100,8 +104,25 @@ export class MarketingAudiencesComponent {
   }
 
   protected changed() {
+    this.rulesEdited = true;
     this.preview.set(null);
     this.error.set('');
+  }
+
+  protected prepareAgoRules() {
+    if (!this.agoDescription.trim() || this.agoDescription.length > 600) return;
+    this.agoProposal.set(proposeAudience(this.agoDescription));
+  }
+
+  protected applyAgoRules() {
+    const proposal = this.agoProposal();
+    if (!proposal?.rules || this.editing || this.kind !== 'dynamic' || this.rulesEdited) return;
+    const root = decode(proposal.rules);
+    if (root.kind !== 'group') return;
+    this.root = root;
+    this.agoProposal.set(null);
+    this.agoDescription = '';
+    this.changed();
   }
 
   protected add(parent: Group, nested = false) {
@@ -173,6 +194,9 @@ export class MarketingAudiencesComponent {
     this.query = '';
     this.results.set(null);
     this.changed();
+    this.rulesEdited = false;
+    this.agoProposal.set(null);
+    this.agoDescription = '';
     this.feedback.set('');
   }
 

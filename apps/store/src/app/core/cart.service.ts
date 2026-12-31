@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { AnalyticsService } from './analytics.service';
+import { ConversionSession } from './conversion-session.service';
 import { TemplateDemo } from './template-demo';
 import { subtractPurchased } from './checkout-context';
 
@@ -26,6 +27,7 @@ const STORAGE_PREFIX = 'agopify-cart:';
 @Injectable({ providedIn: 'root' })
 export class CartService {
   private readonly analytics = inject(AnalyticsService);
+  private readonly conversion = inject(ConversionSession);
   private readonly demo = inject(TemplateDemo);
   private storageKey: string | null = null;
   private readonly destroy = inject(DestroyRef);
@@ -50,6 +52,7 @@ export class CartService {
 
   /** Call only in the browser (after render). */
   load(slug: string): void {
+    if (!this.demo.active) this.conversion.captureMarketingReference();
     this.storageKey = this.demo.template ? `${STORAGE_PREFIX}demo:${this.demo.template}` : `${STORAGE_PREFIX}${slug}`;
     try {
       const storage = this.demo.active ? sessionStorage : localStorage;
@@ -174,7 +177,14 @@ export class CartService {
         if (raw) this.readStored(JSON.parse(raw));
       } catch { /* Use the currently displayed bag. */ }
     }
+    const previous = this.lines();
     this.lines.update(change);
+    if (this.storageKey && !this.demo.active && previous !== this.lines()) {
+      this.conversion.init();
+      if (this.conversion.cartConsent()) {
+        this.conversion.recordCart(this.lines().length ? 'ACTIVE' : 'EMPTY');
+      }
+    }
     if (this.storageKey) {
       try {
         const storage = this.demo.active ? sessionStorage : localStorage;

@@ -931,7 +931,7 @@ export class LiveService {
       totalCents: offer.livePriceCents * dto.quantity,
     };
     const [stocked] = await withAllocations(tx, [line]);
-    await reserveStock(tx, [stocked]);
+    await reserveStock(tx, tenantId, [stocked]);
     const reservation = await tx.liveReservation.create({
       data: {
         tenantId,

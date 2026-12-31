@@ -54,6 +54,10 @@ type MagentoProduct = {
   }>;
 };
 
+type CatalogScope = { rest: string; stockId: number | null };
+
+class MagentoRouteUnavailable extends Error {}
+
 @Injectable()
 export class MagentoAdapter implements CommercePlatformAdapter {
   readonly platform = 'magento' as const;
@@ -132,14 +136,18 @@ export class MagentoAdapter implements CommercePlatformAdapter {
         'gt',
       );
     }
-    const payload = await this.requestJson<{
-      items?: MagentoProduct[];
-      total_count?: number;
-    }>(origin, context.credentials, `/rest/V1/products?${params.toString()}`);
+    const signal = AbortSignal.timeout(15_000);
+    const rest = this.catalogPath(context.credentials);
+    const [scope, payload] = await Promise.all([
+      this.catalogScope(origin, context.credentials, rest, signal),
+      this.requestJson<{ items?: MagentoProduct[]; total_count?: number }>(
+        origin, context.credentials, `${rest}/products?${params.toString()}`, signal,
+      ),
+    ]);
     const items: ExternalProduct[] = [];
     for (const item of payload.items ?? []) {
       items.push(
-        await this.toExternalHydrated(origin, context.credentials, item),
+        await this.toExternalHydrated(origin, context.credentials, item, scope),
       );
     }
     const hasMore = page * pageSize < (payload.total_count ?? items.length);
@@ -157,13 +165,14 @@ export class MagentoAdapter implements CommercePlatformAdapter {
   ): Promise<ExternalProduct | null> {
     const origin = await this.origin(context.credentials, context.baseUrl);
     try {
-      const item = await this.requestJson<MagentoProduct>(
-        origin,
-        context.credentials,
-        `/rest/V1/products/${encodeURIComponent(externalId)}`,
-        signal,
-      );
-      return await this.toExternalHydrated(origin, context.credentials, item, signal);
+      const rest = this.catalogPath(context.credentials);
+      const [scope, item] = await Promise.all([
+        this.catalogScope(origin, context.credentials, rest, signal),
+        this.requestJson<MagentoProduct>(
+          origin, context.credentials, `${rest}/products/${encodeURIComponent(externalId)}`, signal,
+        ),
+      ]);
+      return await this.toExternalHydrated(origin, context.credentials, item, scope, signal);
     } catch {
       return null;
     }
@@ -187,10 +196,16 @@ export class MagentoAdapter implements CommercePlatformAdapter {
     origin: URL,
     credentials: IntegrationCredentials,
     item: MagentoProduct,
+    scope: CatalogScope,
     signal?: AbortSignal,
   ): Promise<ExternalProduct> {
     const base = this.toExternal(item, origin);
-    if (item.type_id !== 'configurable') return base;
+    if (item.type_id !== 'configurable') {
+      if (scope.stockId !== null) {
+        base.inventory = [await this.msiInventory(origin, credentials, scope, item, signal)];
+      }
+      return base;
+    }
     if (!item.sku) {
       if (signal) throw new Error('Checkout variants unavailable');
       return base;
@@ -199,7 +214,7 @@ export class MagentoAdapter implements CommercePlatformAdapter {
       const children = await this.requestJson<MagentoProduct[]>(
         origin,
         credentials,
-        `/rest/V1/configurable-products/${encodeURIComponent(item.sku)}/children`,
+        `${scope.rest}/configurable-products/${encodeURIComponent(item.sku)}/children`,
         signal,
       );
       if (signal && !children.length) throw new Error('No checkout variants');
@@ -207,9 +222,18 @@ export class MagentoAdapter implements CommercePlatformAdapter {
         item.extension_attributes?.configurable_product_options?.map(
           (option) => option.label,
         ) ?? [];
-      base.variants = children.map((child) => {
+      base.variants = await Promise.all(children.map(async (child) => {
         const priceCents = Math.round(Number(child.price ?? 0) * 100);
-        const stock = child.extension_attributes?.stock_item;
+        let stock = child.extension_attributes?.stock_item;
+        if (scope.stockId === null && child.sku && typeof stock?.qty !== 'number') {
+          const inventory = await this.requestJson<NonNullable<typeof stock>>(
+            origin,
+            credentials,
+            `${scope.rest}/stockItems/${encodeURIComponent(child.sku)}`,
+            signal,
+          ).catch(() => undefined);
+          if (inventory) stock = inventory;
+        }
         const options = optionLabels
           .map((label) => {
             const code = label
@@ -232,15 +256,15 @@ export class MagentoAdapter implements CommercePlatformAdapter {
             options.length > 0
               ? options
               : [{ name: 'SKU', value: child.sku || String(child.id) }],
-          inventory: [
+          inventory: scope.stockId !== null ? [await this.msiInventory(origin, credentials, scope, child, signal)] : [
             {
               quantity: stock?.qty,
               availableQuantity: stock?.qty,
-              isAvailable: Boolean(stock?.is_in_stock ?? true),
+              isAvailable: child.status !== 2 && Boolean(stock?.is_in_stock ?? true),
             },
           ],
         };
-      });
+      }));
       if (base.variants.length) {
         base.priceCents = Math.min(
           ...base.variants.map((variant) => variant.priceCents ?? 0),
@@ -258,6 +282,69 @@ export class MagentoAdapter implements CommercePlatformAdapter {
       /* Keep configurable parent when children cannot be loaded. */
     }
     return base;
+  }
+
+  private catalogPath(credentials: IntegrationCredentials) {
+    const storeCode = credentials.storeCode?.trim();
+    if (storeCode && !/^[a-z][a-z0-9_]*$/i.test(storeCode)) throw new Error('Invalid Magento store code');
+    return storeCode ? `/rest/${encodeURIComponent(storeCode)}/V1` : '/rest/V1';
+  }
+
+  private async catalogScope(
+    origin: URL,
+    credentials: IntegrationCredentials,
+    rest: string,
+    signal?: AbortSignal,
+  ): Promise<CatalogScope> {
+    const storeCode = credentials.storeCode?.trim();
+    const [websites, configs] = await Promise.all([
+      this.requestJson<Array<{ id: number; code: string }>>(
+        origin, credentials, '/rest/V1/store/websites', signal,
+      ),
+      storeCode ? this.requestJson<Array<{ code: string; website_id: number }>>(
+        origin, credentials, `${rest}/store/storeConfigs`, signal,
+      ) : [],
+    ]);
+    const storefronts = websites.filter(({ id }) => id > 0);
+    let website = storefronts.length === 1 ? storefronts[0] : undefined;
+    if (storeCode) {
+      const store = configs.find(({ code }) => code === storeCode);
+      website = storefronts.find(({ id }) => id === store?.website_id);
+    }
+    if (!website?.code) throw new Error('Magento sales channel unavailable');
+    try {
+      const stock = await this.requestJson<{ stock_id: number }>(
+        origin, credentials, `${rest}/inventory/stock-resolver/website/${encodeURIComponent(website.code)}`, signal,
+      );
+      if (!Number.isSafeInteger(stock.stock_id) || stock.stock_id <= 0) throw new Error('Invalid Magento stock');
+      return { rest, stockId: stock.stock_id };
+    } catch (error) {
+      if (error instanceof MagentoRouteUnavailable) return { rest, stockId: null };
+      throw error;
+    }
+  }
+
+  private async msiInventory(
+    origin: URL,
+    credentials: IntegrationCredentials,
+    scope: CatalogScope,
+    product: MagentoProduct,
+    signal?: AbortSignal,
+  ) {
+    if (product.status === 2 || !product.sku) return { isAvailable: false, availableQuantity: 0 };
+    try {
+      const quantity = await this.requestJson<number>(
+        origin, credentials,
+        `${scope.rest}/inventory/get-product-salable-quantity/${encodeURIComponent(product.sku)}/${scope.stockId}`,
+        signal,
+      );
+      if (!Number.isFinite(quantity)) return { isAvailable: false };
+      const availableQuantity = Math.max(0, Math.floor(quantity));
+      return { isAvailable: availableQuantity > 0, availableQuantity };
+    } catch {
+      // A failed MSI request cannot authorize any quantity from the legacy stock endpoint.
+      return { isAvailable: false };
+    }
   }
 
   private toExternal(item: MagentoProduct, origin: URL): ExternalProduct {
@@ -328,6 +415,10 @@ export class MagentoAdapter implements CommercePlatformAdapter {
       signal,
     });
     if (!response.ok) {
+      if (response.status === 404 && path.includes('/inventory/stock-resolver/')) {
+        const body = await response.json().catch(() => null) as { message?: string } | null;
+        if (body?.message === 'Request does not match any route.') throw new MagentoRouteUnavailable();
+      }
       throw new Error(`Magento HTTP ${response.status}`);
     }
     return (await response.json()) as T;

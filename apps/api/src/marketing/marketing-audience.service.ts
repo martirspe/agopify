@@ -5,10 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MarketingPurchaseSegment, Prisma } from '@prisma/client';
 import {
   CustomersService,
   CUSTOMER_CHANNELS,
+  matchesSegment,
+  inactiveCustomerCutoff,
 } from '../customers/customers.service';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -264,15 +266,34 @@ export class MarketingAudienceService {
       tenantId,
       parseSelection(audience.rules),
     );
-    return this.prisma.marketingAudienceSnapshot.create({
-      data: {
-        tenantId,
-        audienceId: id,
-        revision,
-        rules: audience.rules as Prisma.InputJsonValue,
-        ...result,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw<{ revision: number }[]>`
+        SELECT revision FROM "MarketingAudience"
+        WHERE "tenantId" = ${tenantId} AND id = ${id} FOR UPDATE
+      `;
+      if (current?.revision !== revision)
+        throw new ConflictException('La audiencia cambió.');
+      return tx.marketingAudienceSnapshot.create({
+        data: {
+          tenantId,
+          audienceId: id,
+          revision,
+          rules: audience.rules as Prisma.InputJsonValue,
+          customerKeys: result.customerKeys,
+          eligibleRecipientKeys: result.eligibleRecipientKeys,
+        },
+      });
     });
+  }
+
+  async addTag(tenantId: string, key: string, tag: string) {
+    await this.assertAccess(tenantId);
+    const profile = await this.customers.get(tenantId, key);
+    const { count } = await this.prisma.marketingCustomerTag.createMany({
+      data: { tenantId, customerKey: profile.key, tag },
+      skipDuplicates: true,
+    });
+    return { customerKey: profile.key, tag, added: count === 1 };
   }
 
   async customersPage(tenantId: string, q: string, page: number) {
@@ -301,6 +322,7 @@ export class MarketingAudienceService {
       revision: audience.revision,
       selected: result.customerKeys.length,
       eligibleRecipientKeys: result.eligibleRecipientKeys,
+      purchaseSegments: result.purchaseSegments,
     };
   }
 
@@ -326,7 +348,26 @@ export class MarketingAudienceService {
     );
     const eligible = await this.eligibleConversations(tenantId, ids, senderId);
     const eligibleRecipientKeys = [...new Set(eligible.values())].sort();
-    return { customerKeys, eligibleRecipientKeys };
+    const purchaseSegments = new Map<string, MarketingPurchaseSegment | null>();
+    if (senderId) {
+      const cutoff = inactiveCustomerCutoff(now);
+      for (const profile of profiles) {
+        const key =
+          profile.conversationId && eligible.get(profile.conversationId);
+        if (!key) continue;
+        const segment = Object.values(MarketingPurchaseSegment).find((value) =>
+          matchesSegment(profile, value, cutoff),
+        );
+        const previous = purchaseSegments.get(key);
+        purchaseSegments.set(
+          key,
+          previous === undefined || previous === segment
+            ? (segment ?? null)
+            : null,
+        );
+      }
+    }
+    return { customerKeys, eligibleRecipientKeys, purchaseSegments };
   }
 
   async eligibleConversations(
@@ -384,6 +425,5 @@ export class MarketingAudienceService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
-
   }
 }

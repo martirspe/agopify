@@ -85,14 +85,7 @@ export class StrideHomePage {
       ? left
       : null;
   });
-  readonly categories = computed(() =>
-    (this.store()?.categories ?? []).slice(0, 3).map((name) => ({
-      name,
-      image:
-        this.products().find((p) => p.categories.includes(name) && p.imageUrl)
-          ?.imageUrl ?? null,
-    })),
-  );
+  readonly categories = computed(() => (this.store()?.categories ?? []).slice(0, 3));
   readonly faq = computed(() => {
     const store = this.store();
     return store
@@ -116,12 +109,7 @@ export class StrideHomePage {
       : null;
   });
   readonly heroImage = computed(() =>
-    this.image(
-      'hero',
-      'image',
-      this.store()?.heroImageUrl ??
-        this.products().find((p) => p.imageUrl)?.imageUrl,
-    ),
+    this.image('hero', 'image', this.store()?.heroImageUrl),
   );
 
   constructor() {

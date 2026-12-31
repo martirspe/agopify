@@ -71,10 +71,14 @@ async function expand(tx: Prisma.TransactionClient, lines: StockLine[]): Promise
  * Stock lives on the variant when the variant tracks it, otherwise on the product.
  * Products with `stockUnlimited` are never tracked.
  */
-async function target(tx: Prisma.TransactionClient, line: StockLine) {
+async function target(
+  tx: Prisma.TransactionClient,
+  line: StockLine,
+  tenantId?: string,
+) {
   if (!line.productId) return null;
   const product = await tx.product.findUnique({
-    where: { id: line.productId },
+    where: { id: line.productId, tenantId },
     select: { id: true, stockUnlimited: true, stockQty: true },
   });
   if (!product) return null;
@@ -89,19 +93,92 @@ async function target(tx: Prisma.TransactionClient, line: StockLine) {
   return product.stockQty != null ? { kind: 'product' as const, id: product.id } : null;
 }
 
-/** Atomically takes units for a pending web order; throws 409 when they ran out. */
-export async function reserveStock(tx: Prisma.TransactionClient, lines: StockLine[]) {
-  for (const line of await expand(tx, lines)) {
-    const where = await target(tx, line);
+export function activeDraftHold(
+  tenantId: string,
+  now: Date,
+): Prisma.OrderWhereInput {
+  return {
+    tenantId,
+    stockState: 'none',
+    status: { in: ['DRAFT', 'PENDING_PAYMENT'] },
+    archivedAt: null,
+    draftHoldUntil: { gt: now },
+  };
+}
+
+export async function lockStockProducts(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  productIds: string[],
+) {
+  if (!productIds.length) return;
+  await tx.$queryRaw`SELECT id FROM "Product" WHERE "tenantId" = ${tenantId} AND id IN (${Prisma.join(productIds)}) ORDER BY id FOR NO KEY UPDATE`;
+}
+
+export class InsufficientStockConflict extends ConflictException {
+  constructor() {
+    super('No quedan suficientes unidades. Actualiza tu carrito.');
+  }
+}
+
+/** Atomically takes units while preserving other orders' active draft holds. */
+export async function reserveStock(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  lines: StockLine[],
+  settlingOrderId?: string,
+) {
+  const expanded = await expand(tx, lines);
+  const productIds = [
+    ...new Set(expanded.flatMap(({ productId }) => (productId ? [productId] : []))),
+  ];
+  if (!productIds.length) return;
+  await lockStockProducts(tx, tenantId, productIds);
+  const holds = await tx.orderItem.findMany({
+    where: {
+      order: {
+        ...activeDraftHold(tenantId, new Date()),
+        ...(settlingOrderId ? { id: { not: settlingOrderId } } : {}),
+      },
+      OR: [
+        { productId: { in: productIds } },
+        ...productIds.map((productId) => ({
+          allocations: { array_contains: [{ productId }] },
+        })),
+      ],
+    },
+    select: { productId: true, variantId: true, quantity: true, allocations: true },
+  });
+  const heldByTarget = new Map<string, number>();
+  for (const hold of holds) {
+    const pieces = stockAllocationSnapshot(hold.allocations);
+    const heldLines = pieces
+      ? pieces.map(({ productId, quantity }) => ({
+          productId,
+          quantity,
+          variantId: null,
+        }))
+      : [hold];
+    for (const line of heldLines) {
+      if (!line.productId || !productIds.includes(line.productId)) continue;
+      const where = await target(tx, line, tenantId);
+      if (!where) continue;
+      const key = `${where.kind}:${where.id}`;
+      heldByTarget.set(key, (heldByTarget.get(key) ?? 0) + line.quantity);
+    }
+  }
+  for (const line of expanded) {
+    const where = await target(tx, line, tenantId);
     if (!where) continue;
-    const condition = { id: where.id, stockQty: { gte: line.quantity } };
+    const held = heldByTarget.get(`${where.kind}:${where.id}`) ?? 0;
+    const condition = { id: where.id, stockQty: { gte: line.quantity + held } };
     const data = { stockQty: { decrement: line.quantity } };
     const { count } =
       where.kind === 'variant'
         ? await tx.productVariant.updateMany({ where: condition, data })
         : await tx.product.updateMany({ where: condition, data });
     if (count === 0) {
-      throw new ConflictException('No quedan suficientes unidades. Actualiza tu carrito.');
+      throw new InsufficientStockConflict();
     }
   }
 }

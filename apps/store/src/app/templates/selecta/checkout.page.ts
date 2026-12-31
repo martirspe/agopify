@@ -64,6 +64,7 @@ export class SelectaCheckoutPage {
   readonly demo = inject(TemplateDemo);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly conversion = inject(ConversionSession);
+  readonly acceptAttribution = signal(false);
   readonly recommendationHandles = computed(() => this.items().map((item) => item.handle));
   private readonly api = inject(StoreApiService);
   private readonly route = inject(ActivatedRoute);
@@ -86,6 +87,7 @@ export class SelectaCheckoutPage {
     consent: [false, Validators.requiredTrue],
   });
 
+  readonly summaryOpen = signal(false);
   readonly busy = signal(false);
   readonly reservedOrder = signal<PublicOrder | null>(null);
   readonly reserveOrder = () => this.prepare();
@@ -253,6 +255,7 @@ export class SelectaCheckoutPage {
     effect(() => {
       if (checkoutTracked || !this.ready() || !this.lines().length) return;
       checkoutTracked = true;
+      if (!this.direct) untracked(() => this.conversion.beginCartCheckout());
       untracked(() => analytics.beginCheckoutFromCart(this.lines().map((line) => ({ ...line, key: `${line.handle}::${line.variantId ?? ''}`, currency: line.product?.currency ?? 'PEN', imageUrl: line.product?.imageUrl ?? null })), this.store()?.currency ?? 'PEN'));
     });
     effect(() => {
@@ -432,7 +435,9 @@ export class SelectaCheckoutPage {
       this.reservationStorageKey.set(this.checkoutStorageKey());
       const order = await this.api.checkout({
         checkoutKey: this.checkoutKey(),
+        anonymousCart: this.direct ? undefined : this.conversion.checkoutCart(),
         recoveryToken: this.conversion.checkoutToken(),
+        marketingContacts: this.conversion.checkoutContacts(this.acceptAttribution()),
         items: this.items(),
         customer: { name: v.name.trim(), email: v.email.trim(), phone: v.phone },
         ...(needsDelivery && choice

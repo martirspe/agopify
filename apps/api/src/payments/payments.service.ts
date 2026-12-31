@@ -6,16 +6,25 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PaymentStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { InboxEventsService } from '../conversations/inbox-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderNotificationsService } from '../orders/order-notifications.service';
-import { settlePaidOrder } from '../orders/settlement';
+import { applyInventoryRefund, INVENTORY_REFUND_PENDING_STATE, INVENTORY_REVIEW_STATE, settlePaidOrder } from '../orders/settlement';
 import { MANUAL_REVIEW_STATE } from './dto/manual-payment.dto';
 import { MerchantAccountsService, MerchantCredentials } from './merchant-accounts.service';
 import { MercadoPagoPaymentProvider } from './mercadopago.provider';
 import { MockPaymentProvider } from './mock-payment.provider';
-import { NormalizedWebhookEvent, PaymentProviderPort } from './payment-provider.port';
+import { NormalizedWebhookEvent, PaymentProviderPort, type VerifiedRefund } from './payment-provider.port';
+
+type CapturedPayment = {
+  tenantId: string;
+  id: string;
+  provider: string;
+  externalId: string;
+  amountCents: number;
+  currency: string;
+};
 
 @Injectable()
 export class PaymentsService {
@@ -86,11 +95,17 @@ export class PaymentsService {
     const payment = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${params.orderId} AND "tenantId" = ${params.tenantId} FOR UPDATE`;
       const fresh = await tx.order.findFirstOrThrow({ where: { id: params.orderId, tenantId: params.tenantId } });
-      if (fresh.paymentState === MANUAL_REVIEW_STATE || (fresh.publicToken && fresh.paymentKey)) {
+      if (fresh.paymentState === MANUAL_REVIEW_STATE ||
+          fresh.paymentState === INVENTORY_REVIEW_STATE ||
+          fresh.paymentState === INVENTORY_REFUND_PENDING_STATE ||
+          (fresh.publicToken && fresh.paymentKey)) {
         throw new BadRequestException('Ya hay un pago en curso para este pedido.');
       }
       if (fresh.status !== 'DRAFT' && fresh.status !== 'PENDING_PAYMENT') {
         throw new BadRequestException('Este pedido ya no admite pagos.');
+      }
+      if (fresh.totalCents !== params.amountCents || fresh.currency !== params.currency) {
+        throw new BadRequestException('El total del pedido cambió. Vuelve a generar el enlace con el pedido actualizado.');
       }
       const existing = await tx.payment.findUnique({ where: { idempotencyKey } });
       return existing ?? tx.payment.create({
@@ -127,23 +142,69 @@ export class PaymentsService {
       credentials,
     );
 
-    const updated = await this.prisma.payment.update({
-      where: { id: payment.id },
-      data: {
-        provider: checkout.provider,
-        externalId: checkout.externalId,
-        checkoutUrl: checkout.checkoutUrl,
-        rawPayload: checkout.raw as Prisma.InputJsonValue,
-        status: 'PENDING',
-      },
-    });
-    if (order.status === 'DRAFT') {
-      await this.prisma.order.update({
-        where: { id: order.id },
-        data: { status: 'PENDING_PAYMENT' },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} AND "tenantId" = ${params.tenantId} FOR UPDATE`;
+      const updated = await tx.payment.updateMany({
+        where: { id: payment.id, tenantId: params.tenantId, status: { not: 'SUCCEEDED' } },
+        data: {
+          provider: checkout.provider,
+          externalId: checkout.externalId,
+          checkoutUrl: checkout.checkoutUrl,
+          rawPayload: checkout.raw as Prisma.InputJsonValue,
+          status: 'PENDING',
+        },
       });
+      if (updated.count) {
+        await tx.order.updateMany({
+          where: { id: order.id, tenantId: params.tenantId, status: 'DRAFT' },
+          data: { status: 'PENDING_PAYMENT' },
+        });
+      }
+      return tx.payment.findUniqueOrThrow({ where: { id: payment.id, tenantId: params.tenantId } });
+    });
+  }
+
+  async refundCapturedPayment(payment: CapturedPayment, refundedCents = 0): Promise<VerifiedRefund | null> {
+    const keyParts = ['ago-inventory-refund', payment.tenantId, payment.id];
+    if (refundedCents) keyParts.push('remaining', String(refundedCents));
+    const input = {
+      paymentId: payment.id,
+      externalId: payment.externalId,
+      amountCents: payment.amountCents,
+      currency: payment.currency,
+      refundedCents,
+      idempotencyKey: createHash('sha256')
+        .update(JSON.stringify(keyParts))
+        .digest('hex'),
+    };
+    if (!refundedCents && payment.provider === this.mock.name && this.accounts.simulatorAllowed()) {
+      return this.mock.refundPayment(input);
     }
-    return updated;
+    if (payment.provider !== this.mercadoPago.name) return null;
+    try {
+      const credentials = await this.accounts.credentials(payment.tenantId);
+      return await this.mercadoPago.refundPayment(input, credentials);
+    } catch {
+      // A timeout can follow acceptance. The pending order and provider key survive the retry.
+      return null;
+    }
+  }
+
+  async reconcileInventoryRefund(payment: CapturedPayment) {
+    if (payment.provider !== this.mercadoPago.name) {
+      throw new BadRequestException('El pedido no tiene un reembolso pendiente de Mercado Pago.');
+    }
+    const { tenantId } = payment;
+    const credentials = await this.accounts.credentials(tenantId);
+    if (!credentials) throw new BadRequestException('Conecta la cuenta de Mercado Pago para consultar el reembolso.');
+    const event = await this.mercadoPago.fetchPaymentEvent(payment.externalId, credentials).catch(() => {
+      throw new BadRequestException('No se pudo verificar el reembolso en Mercado Pago. Vuelve a intentarlo.');
+    });
+    if (event.externalReference !== payment.id || event.externalId !== payment.externalId ||
+        event.currency !== payment.currency || event.amountCents !== payment.amountCents) {
+      throw new BadRequestException('Los datos del cobro no coinciden con Mercado Pago.');
+    }
+    if (event.refundedCents) await this.applyEvent(event, tenantId);
   }
 
   /** Checkout Pro notification (`type=payment`) for a tenant, already signature-checked. */
@@ -198,41 +259,67 @@ export class PaymentsService {
 
     const payment = await this.prisma.payment.findFirst({
       where: { tenantId, flow: 'COMMERCE_CHECKOUT', provider: event.provider, OR: orFilters },
+      include: { order: { select: { conversationId: true } } },
     });
     if (!payment) {
       this.logger.warn('Payment notification for an unknown payment');
       return { ok: true, ignored: true };
     }
-    if (
-      payment.status === event.status ||
-      (payment.status === 'SUCCEEDED' && event.status !== 'SUCCEEDED')
-    ) {
-      return { ok: true, idempotent: true, paymentId: payment.id };
-    }
-
-    const { updated, settled } = await this.prisma.$transaction(async (tx) => {
+    const { updated, order, settled, idempotent } = await this.prisma.$transaction(async (tx) => {
+      const conversationId = payment.order?.conversationId;
+      if (conversationId && event.status === 'SUCCEEDED') {
+        await tx.$queryRaw`SELECT id FROM "Conversation" WHERE id = ${conversationId} AND "tenantId" = ${tenantId} FOR NO KEY UPDATE`;
+      }
+      if (payment.orderId) {
+        // Manual transitions take the order lock before touching payments or stock.
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${payment.orderId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+      }
+      await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ${payment.id} AND "tenantId" = ${tenantId} FOR UPDATE`;
+      const current = await tx.payment.findUniqueOrThrow({ where: { id: payment.id, tenantId } });
+      if (
+        current.orderId && current.status === 'SUCCEEDED' && current.amountCents > 0 &&
+        event.refundedCents && event.refundedCents <= current.amountCents &&
+        event.amountCents === current.amountCents && event.currency === current.currency &&
+        event.externalReference === current.id && event.externalId && event.externalId === current.externalId
+      ) {
+        const order = await tx.order.findFirst({
+          where: { id: current.orderId, tenantId, currency: current.currency, paymentState: INVENTORY_REFUND_PENDING_STATE },
+          include: { items: true },
+        });
+        if (order && order.totalCents === current.amountCents && await applyInventoryRefund(tx, order, {
+          paymentId: current.id,
+          amountCents: event.refundedCents, reference: `mercadopago:payment:${event.externalId}`,
+        })) {
+          return { updated: current, order, settled: false, idempotent: false };
+        }
+      }
+      if (current.status === event.status || current.status === 'SUCCEEDED') {
+        return { updated: current, order: null, settled: false, idempotent: true };
+      }
       const next = await tx.payment.update({
-        where: { id: payment.id },
+        where: { id: current.id, tenantId },
         data: {
-          status: event.status as PaymentStatus,
-          externalId: event.externalId ?? payment.externalId,
+          status: event.status,
+          externalId: event.externalId ?? current.externalId,
           rawPayload: event.raw as Prisma.InputJsonValue,
         },
       });
-      if (payment.orderId && event.status === 'SUCCEEDED') {
+      if (current.orderId && event.status === 'SUCCEEDED') {
         const order = await tx.order.findUnique({
-          where: { id: payment.orderId },
+          where: { id: current.orderId, tenantId },
           include: { items: true },
         });
-        if (order && (await settlePaidOrder(tx, order, `${event.provider}:${event.externalId ?? ''}`))) {
-          return { updated: next, settled: { id: order.id, conversationId: order.conversationId } };
+        if (order) {
+          const settled = await settlePaidOrder(tx, order, `${event.provider}:${event.externalId ?? ''}`, true);
+          return { updated: next, order, settled, idempotent: false };
         }
       }
-      return { updated: next, settled: null };
+      return { updated: next, order: null, settled: false, idempotent: false };
     });
-    if (settled?.conversationId) {
-      this.inboxEvents.publish(tenantId, settled.conversationId, 'conversation');
-      await this.notifications.paymentConfirmed(tenantId, settled.id);
+    if (idempotent) return { ok: true, idempotent, paymentId: updated.id };
+    if (order?.conversationId) {
+      this.inboxEvents.publish(tenantId, order.conversationId, 'conversation');
+      if (settled) await this.notifications.paymentConfirmed(tenantId, order.id);
     }
     return { ok: true, paymentId: updated.id, status: updated.status };
   }

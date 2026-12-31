@@ -2,7 +2,12 @@
   <div class="wrap pdp">
     <a routerLink="/tienda" class="breadcrumb"><app-icon name="back" /> Volver a la tienda</a>
     <div class="pdp-main">
-      <section class="gallery" aria-label="Galería del producto">
+      <div class="product-intro">
+        <p class="eyebrow">{{ categoryOf(p) }}@if (p.brand) { · {{ p.brand }}} · {{ isService() ? 'Servicio' : isDigital() ? 'Digital' : p.format === 'set' ? 'Set' : 'Individual' }}</p>
+        <h1>{{ p.name }}</h1>
+        <p class="summary">{{ p.descriptionShort }}</p>
+      </div>
+      <section class="gallery tw:min-w-0" aria-label="Galería del producto">
         <div class="gallery-main">
           <button type="button" class="zoom-image" (click)="dialog.showModal()" aria-label="Ampliar imagen">
             @if (selected() < 0) {
@@ -11,22 +16,28 @@
               <app-photo [src]="photo.url" [alt]="photo.alt || p.name" />
             }
           </button>
-          <div class="gallery-controls">
-            <button type="button" (click)="step(-1)" [disabled]="totalPhotos() <= 1" aria-label="Imagen anterior"><app-icon name="prev" /></button>
-            <span>{{ selected() + 1 + (montage() ? 1 : 0) }} / {{ totalPhotos() || 1 }}</span>
-            <button type="button" (click)="step(1)" [disabled]="totalPhotos() <= 1" aria-label="Imagen siguiente"><app-icon name="next" /></button>
+          @if (totalPhotos() > 1) {
+            <div class="gallery-controls">
+              <button type="button" (click)="step(-1)" aria-label="Imagen anterior"><app-icon name="prev" /></button>
+              <span aria-live="polite" aria-atomic="true">{{ selected() + 1 + (montage() ? 1 : 0) }} / {{ totalPhotos() }}</span>
+              <button type="button" (click)="step(1)" aria-label="Imagen siguiente"><app-icon name="next" /></button>
+            </div>
+          }
+        </div>
+        @if (caption() && caption() !== p.name) {
+          <p class="image-caption">{{ caption() }}</p>
+        }
+        @if (totalPhotos() > 1) {
+          <div class="thumbs">
+            @if (montage()) {
+              <button type="button" (click)="selected.set(-1)" [class.selected]="selected() < 0" aria-label="Vista del set" [attr.aria-pressed]="selected() < 0"><app-product-image [product]="p" /></button>
+            }
+            @for (photo of photos(); track photo.url; let i = $index) {
+              <button type="button" (click)="selected.set(i)" [class.selected]="selected() === i" [attr.aria-label]="'Foto ' + (i + 1)" [attr.aria-pressed]="selected() === i"><app-photo [src]="photo.url" [alt]="photo.alt || p.name" /></button>
+            }
           </div>
-        </div>
-        <p class="image-caption">{{ caption() }}</p>
-        <div class="thumbs">
-          @if (montage()) {
-            <button type="button" (click)="selected.set(-1)" [class.selected]="selected() < 0" aria-label="Vista del set" [attr.aria-pressed]="selected() < 0"><app-product-image [product]="p" /></button>
-          }
-          @for (photo of photos(); track photo.url; let i = $index) {
-            <button type="button" (click)="selected.set(i)" [class.selected]="selected() === i" [attr.aria-label]="'Foto ' + (i + 1)" [attr.aria-pressed]="selected() === i"><app-photo [src]="photo.url" [alt]="photo.alt || p.name" /></button>
-          }
-        </div>
-        <dialog #dialog (keydown.arrowleft)="step(-1)" (keydown.arrowright)="step(1)">
+        }
+        <dialog #dialog aria-label="Galería ampliada" (keydown.arrowleft)="step(-1)" (keydown.arrowright)="step(1)">
           <button type="button" class="dialog-close" (click)="dialog.close()" aria-label="Cerrar imagen"><app-icon name="close" /></button>
           @if (selected() < 0) {
             <div class="dialog-set"><app-product-image [product]="p" /></div>
@@ -38,9 +49,6 @@
       </section>
 
       <section class="product-info" storeSection="product">
-        <p class="eyebrow">{{ categoryOf(p) }}@if (p.brand) { · {{ p.brand }}} · {{ isService() ? 'Servicio' : isDigital() ? 'Digital' : p.format === 'set' ? 'Set' : 'Individual' }}</p>
-        <h1>{{ p.name }}</h1>
-        <p class="summary">{{ p.descriptionShort }}</p>
         <p class="price">
           {{ price() | money }}
           @if (p.format === 'set' && saving(p) > 0) {
@@ -68,6 +76,39 @@
             Disponible para {{ deliveryLabel() }}
           }
         </p>
+        @if (p.hasVariants) {
+          <div class="product-variant">
+            <label for="selecta-product-option">Elige una opción</label>
+            <ds-select><select id="selecta-product-option" (change)="pickVariant($any($event.target).value)">
+              @for (v of p.variants; track v.id) {
+                <option [value]="v.id" [selected]="variantId() === v.id" [disabled]="!v.isAvailable">{{ v.label }}{{ v.isAvailable ? '' : ' · agotado' }}</option>
+              }
+            </select></ds-select>
+          </div>
+        }
+        @if (canBuy()) {
+          <div class="buy-row">
+            <div class="quantity" role="group" aria-label="Cantidad">
+              <button type="button" (click)="qty.set(qty() - 1)" [disabled]="qty() <= 1" aria-label="Reducir cantidad"><app-icon name="minus" /></button>
+              <span aria-live="polite" aria-atomic="true">{{ qty() }}</span>
+              <button type="button" (click)="qty.set(qty() + 1)" [disabled]="qty() >= quantityLimit()" aria-label="Aumentar cantidad"><app-icon name="plus" /></button>
+            </div>
+            @if (online()) {
+              <button type="button" class="button" [disabled]="buying()" (click)="buyNow()">{{ buying() ? 'Abriendo compra…' : isService() ? 'Solicitar servicio' : 'Comprar ahora' }} <app-icon name="arrow" /></button>
+            } @else {
+              <button type="button" class="button" (click)="add(p)"><app-icon name="bag" />Agregar al carrito</button>
+            }
+          </div>
+          @if (online()) {
+            <button type="button" class="button secondary full" (click)="add(p)"><app-icon name="bag" />Agregar al carrito</button>
+          }
+        }
+        <div class="added-panel" role="status" [class.show]="added()">
+          @if (added()) {
+            <app-icon name="success" /><span>{{ added() }}</span>
+            <a routerLink="/carrito" class="text-link">Ver mi carrito ({{ cart.count() }}) <app-icon name="arrow" /></a>
+          }
+        </div>
         @if (p.descriptionFull && p.descriptionFull.trim() !== p.descriptionShort?.trim()) {
           <ds-rich-text class="description" [value]="p.descriptionFull" />
         }
@@ -88,39 +129,6 @@
           </ul>
           }
         }
-        @if (p.hasVariants) {
-          <label class="select-field">
-            <span>Elige una opción</span>
-            <ds-select><select aria-label="Opción del producto" (change)="pickVariant($any($event.target).value)">
-              @for (v of p.variants; track v.id) {
-                <option [value]="v.id" [selected]="variantId() === v.id" [disabled]="!v.isAvailable">{{ v.label }}{{ v.isAvailable ? '' : ' · agotado' }}</option>
-              }
-            </select></ds-select>
-          </label>
-        }
-        @if (canBuy()) {
-          <div class="buy-row">
-            <div class="quantity">
-              <button type="button" (click)="qty.set(qty() - 1)" [disabled]="qty() <= 1" aria-label="Reducir cantidad"><app-icon name="minus" /></button>
-              <span>{{ qty() }}</span>
-              <button type="button" (click)="qty.set(qty() + 1)" [disabled]="qty() >= maxUnits(p)" aria-label="Aumentar cantidad"><app-icon name="plus" /></button>
-            </div>
-            @if (online()) {
-              <button type="button" class="button" [disabled]="buying()" (click)="buyNow()">{{ buying() ? 'Abriendo compra…' : isService() ? 'Solicitar servicio' : 'Comprar ahora' }} <app-icon name="arrow" /></button>
-            } @else {
-              <button type="button" class="button" (click)="add(p)"><app-icon name="bag" />Agregar al carrito</button>
-            }
-          </div>
-          @if (online()) {
-            <button type="button" class="button secondary full" (click)="add(p)"><app-icon name="bag" />Agregar al carrito</button>
-          }
-        }
-        <div class="added-panel" role="status" [class.show]="added()">
-          @if (added()) {
-            <app-icon name="success" /><span>{{ added() }}</span>
-            <a routerLink="/carrito" class="text-link">Ver mi carrito ({{ cart.count() }}) <app-icon name="arrow" /></a>
-          }
-        </div>
         @if (upsell(); as s) {
           <aside class="offer-card">
             <p class="offer-kicker">COMPLETA EL RITUAL</p>
@@ -249,7 +257,7 @@
     <store-recommendations [handles]="[p.handle]" context="product" />
   </div>
   @if (canBuy() && online()) {
-    <div class="mobile-buy">
+    <div class="mobile-buy tw:tabular-nums">
       <strong>{{ price() | money }}</strong>
       <button type="button" class="button" [disabled]="buying()" (click)="buyNow()">{{ buying() ? 'Abriendo compra…' : isService() ? 'Solicitar servicio' : 'Comprar ahora' }} <app-icon name="arrow" /></button>
     </div>

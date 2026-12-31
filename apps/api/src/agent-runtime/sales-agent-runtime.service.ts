@@ -80,6 +80,7 @@ import {
   PROMPT_INJECTION_REFUSAL,
 } from './prompt-injection';
 import { orderFollowUp, type OrderFollowUp } from './order-follow-up';
+import { chatDraftReply, draftConfirmationCode } from './chat-draft-reply';
 import { extractBuyerIntents } from './buyer-intents';
 import { recordSecurityEvent } from './security-events';
 
@@ -211,6 +212,10 @@ const WELCOME_QUESTION = '¿Buscas algo en particular o prefieres que te recomie
 const EMOJI = /(?:[#*\d]\uFE0F?\u20E3|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}(?=\uFE0F))\uFE0F?)(?:\p{Emoji_Modifier}|[\u{E0020}-\u{E007F}])*|\u200D(?=\p{Extended_Pictographic})/gu;
 const CONFIRMED_PAYMENT_STATUSES = ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'];
 
+function isPartialCheckoutConfirmation(text: string): boolean {
+  return /^solo lo disponible[.!\s]*$/.test(normalizeText(text).trim());
+}
+
 type FaqMatch = { id: string; question: string; answer: string };
 type JourneyView = {
   title: string;
@@ -242,7 +247,11 @@ export class SalesAgentRuntimeService {
       : [];
     const asksPrice = intents.includes('price_inquiry');
     const asksStock = intents.includes('stock_inquiry');
+    const confirmsPartialCheckout =
+      current?.pendingLines.some((line) => line.offeredForPartialCheckout) &&
+      isPartialCheckoutConfirmation(params.inboundText);
     const checkoutInquiry = (asksPrice || asksStock) &&
+      !confirmsPartialCheckout &&
       intents.every((intent) => ['price_inquiry', 'stock_inquiry', 'product_search', 'greeting'].includes(intent)) &&
       !asksAboutDiscount(params.inboundText) &&
       !this.tools.wantsPurchase(params.inboundText) &&
@@ -328,6 +337,9 @@ export class SalesAgentRuntimeService {
     const mode = params.mode ?? 'production';
     const history = (params.history ?? []).slice(-Number(params.salesState ? this.config.get('SALES_RECENT_MESSAGES_LIMIT', HISTORY_LIMIT) : HISTORY_LIMIT));
     const state = params.salesState;
+    const draftEditProposal = state?.draftEditProposal;
+    if (state) delete state.draftEditProposal;
+    const draftConfirmation = draftConfirmationCode(params.inboundText);
     const openProductNeed = isOpenProductNeed(params.inboundText);
     const cancelAsked = wantsCancelOrder(params.inboundText);
     const refs = this.tools.extractProductRefs(params.inboundText);
@@ -514,6 +526,13 @@ export class SalesAgentRuntimeService {
         };
       }
     }
+    if (draftConfirmation && !state?.orderId) {
+      return {
+        replyText: 'Esa confirmación ya no está disponible. Dime qué cambio necesitas y revisamos tu pedido.',
+        escalate: false, usedCatalog: false, usedAi: false, pauseOnHandoff: agent.pauseOnHandoff,
+        tools: [], images: [], trace: { lane: 'fast', validation: 'deterministic' },
+      };
+    }
     if (state?.orderId) {
       const simulated = mode !== 'production' && state.orderId.startsWith('pg_order_');
       const existing: OrderFollowUp | null = simulated
@@ -528,13 +547,32 @@ export class SalesAgentRuntimeService {
             ...(state.previewOrder?.id === state.orderId ? state.previewOrder : {}),
           }
         : await this.tools.existingOrder(params.tenantId, params.conversationId, state.orderId);
-      if (existing?.status === 'CANCELLED') {
+      if (existing?.status === 'CANCELLED' && !(
+        existing.refundState === 'refunded' && orderFollowUp(params.inboundText, existing).orderRelated
+      )) {
         state.orderId = undefined;
         state.orderDraftHash = undefined;
         state.paymentStatus = undefined;
         state.stage = 'DISCOVERY';
+        if (draftConfirmation) {
+          return {
+            replyText: 'El pedido está cancelado. Si quieres una nueva compra, dime qué producto necesitas.',
+            escalate: false, usedCatalog: false, usedAi: false, pauseOnHandoff: agent.pauseOnHandoff,
+            tools: [], images: [], trace: { lane: 'fast', validation: 'deterministic' },
+          };
+        }
       } else {
         if (existing) state.paymentStatus = existing.status;
+        if (existing && state && mode === 'production' && params.conversationId && params.assertOwned) {
+          const reply = await chatDraftReply({
+            text: params.inboundText,
+            scope: { tenantId: params.tenantId, conversationId: params.conversationId, orderId: existing.id },
+            channelId: params.channelId, order: existing, state, pending: draftEditProposal,
+            confirmation: draftConfirmation, pauseOnHandoff: agent.pauseOnHandoff,
+            assertOwned: params.assertOwned, tools: this.tools,
+          });
+          if (reply) return reply;
+        }
         const paid = existing && CONFIRMED_PAYMENT_STATUSES.includes(existing.status);
         if (photoAskedEarly && existing) {
           const orderProductIds = [...new Set(existing.items.flatMap(({ productId }) => productId ? [productId] : []))];
@@ -1453,7 +1491,7 @@ export class SalesAgentRuntimeService {
           (line, index) => line.offeredForPartialCheckout === Boolean(candidates[index]),
         );
         acceptsPartialCheckout = unchanged &&
-          /^solo lo disponible[.!\s]*$/.test(normalizeText(params.inboundText).trim());
+          isPartialCheckoutConfirmation(params.inboundText);
         if (!acceptsPartialCheckout) {
           state.pendingLines = pendingLines.map((line, index) => ({
             ...line,

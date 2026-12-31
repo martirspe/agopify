@@ -6,7 +6,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { newReference } from './marketing-attribution';
+import { newReference, refundAmount } from './marketing-attribution';
 import { publicWhatsAppMetadata } from '../channels/whatsapp-metadata';
 
 export enum AttributionSource {
@@ -42,12 +42,6 @@ type AttributedRevenue = {
   refundedCents: number;
   netCents: number;
 };
-
-// Payment events survive changes to the order's current payment state.
-const refundAmount = Prisma.sql`LEAST(o."totalCents", COALESCE((
-  SELECT max(CASE WHEN e.status = 'refunded' THEN o."totalCents" ELSE e."refundedCents" END)
-  FROM "PaymentEvent" e WHERE e."orderId" = o.id AND e.status IN ('refunded', 'partially_refunded')
-), 0))`;
 
 type MarketingOverview =
   | { enabled: false; reason?: 'PLAN_REQUIRED' }

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PlanTier } from '@prisma/client';
+import { PlanTier, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   currentPeriodStart,
@@ -57,8 +57,11 @@ const plus = (quota: number | null, extra: number) => (quota === null ? null : q
 export class PlanLimitsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getPlanState(tenantId: string): Promise<PlanState> {
-    const tenant = await this.prisma.tenant.findUnique({
+  async getPlanState(
+    tenantId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<PlanState> {
+    const tenant = await db.tenant.findUnique({
       where: { id: tenantId },
       select: { planTier: true, planTrial: true, planExpiresAt: true, suspendedAt: true },
     });
@@ -198,8 +201,11 @@ export class PlanLimitsService {
     }
   }
 
-  async canAccessMarketing(tenantId: string): Promise<boolean> {
-    const state = await this.getPlanState(tenantId);
+  async canAccessMarketing(
+    tenantId: string,
+    db?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const state = await this.getPlanState(tenantId, db);
     return state.status === 'ACTIVE' && planIncludesMarketing(state.plan.id);
   }
 

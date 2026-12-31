@@ -115,6 +115,10 @@ export class SelectaProductPage {
     () => this.product()?.variants.find((v) => v.id === this.variantId()) ?? null,
   );
   readonly price = computed(() => this.variant()?.priceCents ?? this.product()?.priceCents ?? 0);
+  readonly quantityLimit = computed(() => {
+    const product = this.product();
+    return product ? maxUnits(product, this.variant()) : 1;
+  });
   readonly isService = computed(() => this.product()?.kind === 'SERVICE');
   readonly isDigital = computed(() => this.product()?.kind === 'DIGITAL');
   readonly serviceSummary = computed(() => serviceSummary(this.product()?.service));
@@ -139,7 +143,7 @@ export class SelectaProductPage {
     if (!product || !this.canBuy() || this.buying()) return;
     this.buying.set(true);
     try {
-      await this.cart.add(bagLine(product, this.variant()), this.qty(), Math.min(this.variant()?.stockLeft ?? maxUnits(product), 10));
+      await this.cart.add(bagLine(product, this.variant()), this.qty(), this.quantityLimit());
       await this.router.navigate(['/checkout']);
     } finally {
       this.buying.set(false);
@@ -165,7 +169,6 @@ export class SelectaProductPage {
 
   readonly stockOf = stockOf;
   readonly scarcity = scarcity;
-  readonly maxUnits = maxUnits;
   readonly categoryOf = category;
 
   constructor() {
@@ -188,7 +191,7 @@ export class SelectaProductPage {
 
   add(p: Product): void {
     if (!this.canBuy()) return;
-    this.cart.add(bagLine(p, this.variant()), this.qty(), Math.min(this.variant()?.stockLeft ?? maxUnits(p), 10));
+    this.cart.add(bagLine(p, this.variant()), this.qty(), this.quantityLimit());
     this.added.set('Añadido a tu bolsa.');
   }
 

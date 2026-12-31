@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -47,6 +48,7 @@ const SORT_OPTIONS: Array<{ value: PublicProductSort; label: string }> = [
 @Component({
   selector: "store-catalog-page",
   imports: [
+    NgTemplateOutlet,
     DsSelectComponent,
     RouterLink,
     DsIconComponent,

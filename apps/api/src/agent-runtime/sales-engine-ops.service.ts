@@ -196,7 +196,7 @@ export class SalesEngineOpsService {
           count(*) FILTER (WHERE r.rank = 2)::integer AS delivered,
           count(*) FILTER (WHERE r.rank = 3)::integer AS read,
           count(*) FILTER (WHERE r.rank = 1)::integer AS failed,
-          count(*) FILTER (WHERE r.rank IS NULL)::integer AS "withoutReceipt"
+          count(*) FILTER (WHERE r.rank IS NULL OR r.rank = 0)::integer AS "withoutReceipt"
         FROM accepted_turns t
         JOIN "Conversation" c ON c.id = t."conversationId" AND c."tenantId" = ${tenantId}
         JOIN "Channel" ch ON ch.id = c."channelId" AND ch."tenantId" = ${tenantId}

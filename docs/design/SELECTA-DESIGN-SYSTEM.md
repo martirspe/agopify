@@ -29,7 +29,7 @@ Selecta comparte una identidad visual desde inicio hasta confirmación y documen
 | Estados | Foco visible, disabled nativo, errores legibles y movimiento reducido. Ninguna interacción depende solo de hover. |
 | Responsive | Roles constantes; cambia la composición. Nombre de tarjeta pasa al tamaño de subtítulo en móvil, con el mismo token para inicio y tienda. |
 
-La portada superpone el contenido sobre la imagen en escritorio y tablet. La altura se adapta al texto editable y la fotografía cubre toda la sección. En móvil, imagen y contenido se apilan. La franja de compra distribuye uniformemente los mensajes disponibles.
+La portada divide el ancho entre texto y fotografía desde 48 rem. En móvil, el texto y la acción principal preceden a la fotografía. La altura se adapta al contenido editable. La franja de compra distribuye uniformemente los mensajes disponibles.
 
 El pie destaca el mensaje editable del comercio con la tipografía editorial y agrupa la navegación del comerciante, compra y políticas. Los contactos y redes aparecen únicamente si están configurados. La franja inferior separa los créditos y la nota editable mediante el borde semántico. En tablet la identidad precede a la navegación; en móvil los grupos usan dos columnas y los enlaces conservan la altura táctil compartida. El libro de reclamaciones mantiene su enlace configurado y su alternativa al centro legal.
 

@@ -104,7 +104,8 @@ export const selectaProductResolver: ResolveFn<boolean> = async (route) => {
 export const category = (p: Product) => p.categories[0] ?? 'Otros';
 export const photos = (p: Product): PublicMedia[] => p.media.filter((m) => m.kind !== 'related');
 export const stockOf = (p: Product) => (p.isAvailable ? (p.stockLeft ?? MAX_UNITS) : 0);
-export const maxUnits = (p: Product) => Math.min(stockOf(p), MAX_UNITS);
+export const maxUnits = (p: Product, variant?: PublicVariant | null) =>
+  Math.min(variant?.stockLeft ?? stockOf(p), MAX_UNITS);
 
 /** Cart line for the shared store cart. */
 export function bagLine(p: Product, variant: PublicVariant | null = null): Omit<CartLine, 'key' | 'quantity'> {

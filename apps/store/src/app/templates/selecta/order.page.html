@@ -138,23 +138,45 @@
       </div>
     </section>
   } @else {
-    <section class="wrap confirmation">
-      <div class="status-icon"><app-icon [name]="statusIcon()" /></div>
-      <p class="eyebrow">TU PEDIDO</p>
-      <h1>{{ title() }}</h1>
-      <p aria-live="polite">{{ message() }}</p>
-      <p class="order-reference">#{{ o.code }}</p>
-      @if (manualReview()) {
-        <p>Tiempo de revisión restante: <strong>{{ countdown() }}</strong></p>
-        <button class="button" type="button" [disabled]="busy()" (click)="checkStatus()">Actualizar estado</button>
-      }
-      @if (o.paymentState === 'manual_expired' || o.paymentState === 'manual_cancelled') {
-        <p>Si ya pagaste, contacta con la tienda e indica el número de pedido y el número de operación.</p>
-      }
-      <div class="confirmation-card">
-        @for (item of o.items; track $index) {
-          <div class="total-line"><span>{{ item.title }} × {{ item.quantity }}</span><strong>{{ item.totalCents | money }}</strong></div>
+    <section class="wrap confirmation order-confirmation" aria-labelledby="order-title">
+      <div class="order-status">
+        <div class="order-status-icon" [class.is-paid]="paid() && !refunded()" [class.is-ended]="ended() || refunded()">
+          <app-icon [name]="statusIcon()" />
+        </div>
+        <p class="order-reference tw:tabular-nums">Pedido #{{ o.code }}</p>
+        <h1 id="order-title">{{ title() }}</h1>
+        <p aria-live="polite">{{ message() }}</p>
+        @if (manualReview()) {
+          <p>Tiempo de revisión restante: <strong>{{ countdown() }}</strong></p>
+          <button class="button" type="button" [disabled]="busy()" (click)="checkStatus()">Actualizar estado</button>
         }
+        @if (o.paymentState === 'manual_expired' || o.paymentState === 'manual_cancelled') {
+          <p>Si ya pagaste, contacta con la tienda e indica el número de pedido y el número de operación.</p>
+        }
+        @if (o.paymentState === 'paid_late') {
+            <p class="notice">Recibimos un pago después de la cancelación. La tienda te contactará para coordinar la entrega o la devolución.</p>
+          }
+        @if (processing()) {
+          <button type="button" class="button" [disabled]="busy()" (click)="checkStatus()">{{ busy() ? 'Consultando…' : 'Consultar estado' }}</button>
+        }
+        @if (ended()) {
+          <a class="button" routerLink="/carrito">Volver al carrito <app-icon name="arrow" /></a>
+        }
+        @if (errorMessage(); as text) {
+          <p class="error" role="alert">{{ text }}</p>
+        }
+        <a class="text-link" routerLink="/">Volver a la tienda <app-icon name="arrow" /></a>
+      </div>
+      <section class="confirmation-card order-receipt tw:tabular-nums" aria-labelledby="receipt-title">
+        <h2 id="receipt-title">Resumen del pedido</h2>
+        <ul class="receipt-items">
+          @for (item of o.items; track $index) {
+            <li class="receipt-line">
+              <span>{{ item.title }}<small>{{ item.quantity }} {{ item.quantity === 1 ? 'unidad' : 'unidades' }}</small></span>
+              <strong>{{ item.totalCents | money }}</strong>
+            </li>
+          }
+        </ul>
         @if (o.discountCents > 0) {
           <div class="total-line discount-line"><span>Descuento@if (o.couponCode) { · {{ o.couponCode }}}</span><strong>−{{ o.discountCents | money }}</strong></div>
         }
@@ -162,9 +184,11 @@
           <div class="total-line"><span>Entrega · {{ delivery.label }}</span><strong>{{ o.shippingCents === 0 ? 'Gratis' : (o.shippingCents | money) }}</strong></div>
         }
         <div class="total-line grand-total"><strong>Total</strong><strong>{{ o.totalCents | money }}</strong></div>
-        @if (paid()) {
+      </section>
+      @if (paid()) {
+        <section class="order-details" aria-label="Detalles de la compra">
           @if (o.delivery; as delivery) {
-            <h3>Tu entrega</h3>
+            <h2>Tu entrega</h2>
             @if (delivery.address) {
               <p>{{ delivery.address }}</p>
             }
@@ -173,7 +197,7 @@
             }
           }
           @if (hasDigital()) {
-            <h3>Tu acceso digital</h3>
+            <h2>Tu acceso digital</h2>
             @for (access of o.digitalAccess; track $index) {
               <p>
                 <strong>{{ access.title }}</strong> ·
@@ -189,34 +213,21 @@
             }
           }
           @if (o.serviceNote || hasServices()) {
-            <h3>Tu reserva</h3>
+            <h2>Tu reserva</h2>
             @if (o.serviceNote) {
               <p>Fecha preferida: {{ o.serviceNote }}</p>
             }
             <p>Te escribiremos para confirmar el día y la hora del servicio.</p>
           }
-          <p>Confirmación para {{ o.customer.email }}</p>
+          @if (o.customer.email) { <p>Confirmación para {{ o.customer.email }}</p> }
           @if (o.trackingCode) {
             <p>Seguimiento: {{ o.trackingCode }}</p>
           }
           @if (logistics(); as step) {
             <p>{{ step }}</p>
           }
-        }
-        @if (o.paymentState === 'paid_late') {
-          <p class="notice">Recibimos un pago después de la cancelación. La tienda te contactará para coordinar la entrega o la devolución.</p>
-        }
-      </div>
-      @if (processing()) {
-        <button type="button" class="button" [disabled]="busy()" (click)="checkStatus()">{{ busy() ? 'Consultando…' : 'Consultar estado' }}</button>
+        </section>
       }
-      @if (ended()) {
-        <a class="button" routerLink="/carrito">Volver al carrito <app-icon name="arrow" /></a>
-      }
-      @if (errorMessage(); as text) {
-        <p class="error" role="alert">{{ text }}</p>
-      }
-      <a class="text-link" routerLink="/">Volver a la selección <app-icon name="arrow" /></a>
     </section>
   }
 } @else if (errorMessage(); as text) {

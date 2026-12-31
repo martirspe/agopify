@@ -3,6 +3,9 @@ import type { MarketingCampaignRecurrence } from '@prisma/client';
 export type DailyHours = { start: string; end: string };
 
 export interface CampaignScheduleInput {
+  dailyLimit?: number | null;
+  batchSize?: number | null;
+  batchIntervalMinutes?: number | null;
   window?: DailyHours | null;
   quietHours?: DailyHours | null;
   recurrence?: MarketingCampaignRecurrence | null;
@@ -105,6 +108,64 @@ export function scheduleHoursIssue(
   if (quietHours && containsTime(quietHours, time))
     return 'SCHEDULE_QUIET_HOURS';
   if (window && !containsTime(window, time)) return 'SCHEDULE_OUTSIDE_WINDOW';
+  return null;
+}
+
+export function localDay(instant: Date, timeZone: string) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone,
+    dateStyle: 'short',
+  }).format(instant);
+}
+
+export function nextBatch(
+  schedule: CampaignScheduleInput,
+  now: Date,
+  exhausted: boolean,
+) {
+  const { timeZone, window, quietHours } = schedule;
+  const minute = 60_000;
+  const earliest =
+    Math.ceil(now.getTime() / minute) * minute +
+    (schedule.batchIntervalMinutes ?? 1) * minute;
+  const formatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone,
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  });
+  const first = formatter.format(earliest).replace(' ', 'T');
+  const today = localDay(now, timeZone);
+  const tomorrow = Date.parse(today + 'T00:00Z') + 86_400_000;
+  let candidate = Date.parse(first + 'Z');
+  if (exhausted) candidate = Math.max(candidate, tomorrow);
+
+  // Advance in civil time and round-trip each allowed candidate through the IANA zone.
+  const deadline = candidate + 3 * 86_400_000;
+  while (candidate < deadline) {
+    const localDateTime = new Date(candidate).toISOString().slice(0, 16);
+    const time = localDateTime.slice(11);
+    const boundary =
+      quietHours && containsTime(quietHours, time)
+        ? quietHours.end
+        : window && !containsTime(window, time)
+          ? window.start
+          : null;
+    if (boundary) {
+      const date = localDateTime.slice(0, 10);
+      candidate = Date.parse(date + 'T' + boundary + 'Z');
+      if (boundary <= time) candidate += 86_400_000;
+      continue;
+    }
+    const resolved = resolveCampaignSchedule({ localDateTime, timeZone });
+    if (!resolved.issue && resolved.scheduledAt.getTime() >= earliest) {
+      return {
+        scheduledAt: resolved.scheduledAt,
+        scheduleLocalDateTime: localDateTime,
+      };
+    }
+    candidate += minute;
+  }
   return null;
 }
 

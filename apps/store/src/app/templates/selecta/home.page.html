@@ -3,11 +3,11 @@
   @switch (item.type) {
   @case ('hero') {
   <section class="hero editorial-hero" [class.editorial-hero--text-only]="!heroImage()" storeSection="hero">
-    <div class="hero-copy">
+    <div class="hero-copy tw:grid tw:content-center tw:justify-items-start">
       @if (c.heroEyebrow) {
         <p class="eyebrow" storeEditText="hero.eyebrow" [editValue]="c.heroEyebrow"></p>
       }
-      <h1>@if (c.heroTitle) {<span storeEditText="hero.title" editKind="multiline" [editValue]="c.heroTitle"></span><br />}@if (c.heroEmphasis) {<em storeEditText="hero.emphasis" [editValue]="c.heroEmphasis"></em>}</h1>
+      <h1>@if (c.heroTitle) {<span storeEditText="hero.title" editKind="multiline" [editValue]="c.heroTitle"></span>@if (c.heroEmphasis) {<br />}}@if (c.heroEmphasis) {<em storeEditText="hero.emphasis" [editValue]="c.heroEmphasis"></em>}</h1>
       @if (c.heroText) {
         <p storeEditText="hero.text" editKind="multiline" [editValue]="c.heroText"></p>
       }
@@ -15,12 +15,12 @@
         <a class="button" routerLink="/tienda"><span storeEditText="hero.cta" [editValue]="c.heroCta"></span> <app-icon name="arrow" /></a>
       }
       @if (c.heroNote) {
-        <div class="hero-note"><span class="line"></span><span storeEditText="hero.note" [editValue]="c.heroNote"></span></div>
+        <div class="hero-note"><span storeEditText="hero.note" [editValue]="c.heroNote"></span></div>
       }
     </div>
     <div class="hero-photo">
       @if (heroImage(); as src) {
-        <img [src]="src" [alt]="store()?.displayName" width="1024" height="1024" fetchpriority="high" storeEditImage="hero.image" [editValue]="src" />
+        <img [src]="src" alt="" width="1024" height="1024" fetchpriority="high" storeEditImage="hero.image" [editValue]="src" />
       }
       @if (c.heroPhotoNote) {
         <span class="photo-note" storeEditText="hero.photoNote" [editValue]="c.heroPhotoNote"></span>
@@ -28,7 +28,7 @@
     </div>
   </section>
 
-  <div class="trust-strip">
+  <div class="trust-strip wrap">
     <span><app-icon name="shield" />{{ online() ? 'Compra sin crear cuenta' : 'Pide sin crear cuenta' }}</span>
     @if (online()) {
       @if (store()?.checkout?.publicKey) {
@@ -46,12 +46,14 @@
   @case ('collection') {
   <section id="coleccion" class="collection home-selection wrap">
     @if (categoryLinks().length) {
-      <nav class="category-discovery" aria-label="Explorar por categoría">
+      <nav class="category-discovery tw:mb-(--ds-space-10)" aria-label="Explorar por categoría">
         @for (category of categoryLinks(); track category.value) {
           <a class="category-discovery__link" routerLink="/tienda" [queryParams]="{ categoria: category.value }">
-            <div class="category-discovery__media">
-              @if (category.image) { <img [src]="category.image" alt="" width="480" height="480" loading="lazy" /> }
-            </div>
+            @if (category.image) {
+              <div class="category-discovery__media">
+                <img [src]="category.image" alt="" width="480" height="480" loading="lazy" />
+              </div>
+            }
             <span>{{ category.label }} <app-icon name="arrow" /></span>
           </a>
         }
@@ -161,7 +163,6 @@
       @for (f of c.faq; track f.question; let i = $index) {
         <details name="faq" [attr.open]="i === 0 ? '' : null">
           <summary>
-            <span class="faq-num" aria-hidden="true">{{ (i + 1).toString().padStart(2, '0') }}</span>
             <span class="faq-q">{{ f.question }}</span>
             <span class="faq-toggle" aria-hidden="true"></span>
           </summary>
@@ -171,7 +172,6 @@
     </div>
     <div class="funnel-close">
       <div class="funnel-close-copy">
-        <p class="eyebrow">TU PRÓXIMA ELECCIÓN</p>
         <h2>Encuentra tu próximo favorito</h2>
         <p>Explora la selección, conoce cada detalle y elige lo que va contigo.</p>
       </div>

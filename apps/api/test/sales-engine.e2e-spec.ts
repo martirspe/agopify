@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import {
   FastifyAdapter,
@@ -10,6 +11,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import Redis from 'ioredis';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { OrdersService } from '../src/orders/orders.service';
+import { PaymentsService } from '../src/payments/payments.service';
+import { InventoryRefundReconciliationWorker } from '../src/payments/inventory-refund-reconciliation.worker';
+import { MerchantAccountsService } from '../src/payments/merchant-accounts.service';
+import { reserveStock } from '../src/orders/stock';
 import { ConversationsService } from '../src/conversations/conversations.service';
 import { SalesGatewayService } from '../src/conversations/sales-gateway.service';
 import { LeadScoringService } from '../src/agent-runtime/lead-scoring.service';
@@ -21,6 +27,7 @@ import { WHATSAPP_AUDIO_RETRY, WHATSAPP_AUDIO_UNREADABLE } from '../src/conversa
 import { SalesConversationLock } from '../src/agent-runtime/sales-lock.service';
 import { SalesMemoryService } from '../src/agent-runtime/sales-memory.service';
 import { CatalogSyncWriterService } from '../src/commerce-integrations/catalog-sync-writer.service';
+import { CommerceSyncService } from '../src/commerce-integrations/commerce-sync.service';
 import { CommerceCredentialsService } from '../src/commerce-integrations/commerce-credentials.service';
 import { MagentoAdapter } from '../src/commerce-integrations/adapters/magento.adapter';
 import { normalizeExternalProduct } from '../src/commerce-integrations/product-normalizer';
@@ -53,6 +60,8 @@ describe('AI Sales Engine integration (e2e)', () => {
   let redis: Redis;
   let tenantA: string,
     tenantB: string,
+    draftTenant: string,
+    draftChannel: string,
     channelA: string,
     channelB: string,
     productA: string,
@@ -61,7 +70,8 @@ describe('AI Sales Engine integration (e2e)', () => {
   const run = randomBytes(6).toString('hex');
   let number = 0;
   const phoneA = `sales-phone-${run}-a`,
-    phoneB = `sales-phone-${run}-b`;
+    phoneB = `sales-phone-${run}-b`,
+    draftPhone = `sales-phone-${run}-draft`;
   const webhookSecret = randomBytes(32).toString('hex');
   const webhook = (channel: 'whatsapp' | 'instagram', body: object, signed = true) => {
     const payload = JSON.stringify(body);
@@ -158,6 +168,17 @@ describe('AI Sales Engine integration (e2e)', () => {
       });
     const a = await tenant('a'),
       b = await tenant('b');
+    const drafts = await prisma.tenant.create({
+      data: {
+        slug: `sales-${run}-draft`, name: 'Draft fixture',
+        channels: { create: {
+          type: 'WHATSAPP', externalId: draftPhone, displayName: 'Fixture', healthStatus: 'CONNECTED',
+        } },
+      },
+      include: { channels: true },
+    });
+    draftTenant = drafts.id;
+    draftChannel = drafts.channels[0].id;
     tenantA = a.id;
     tenantB = b.id;
     channelA = a.channels[0].id;
@@ -192,7 +213,7 @@ describe('AI Sales Engine integration (e2e)', () => {
     config?.set('OPENAI_API_KEY', '');
     if (prisma && tenantA)
       await prisma.tenant.deleteMany({
-        where: { id: { in: [tenantA, tenantB] } },
+        where: { id: { in: [tenantA, tenantB, draftTenant] } },
       });
     jest.restoreAllMocks();
     await app?.close();
@@ -1550,7 +1571,128 @@ describe('AI Sales Engine integration (e2e)', () => {
         ]);
         return;
       }
-      if (shouldOrder) return;
+      if (shouldOrder) {
+        const order = await prisma.order.findFirstOrThrow({
+          where: { tenantId: tenantB, conversationId: conversation.id },
+        });
+        expect(order.draftHoldUntil?.getTime()).toBeGreaterThan(Date.now());
+        expect(await prisma.productVariant.findUniqueOrThrow({
+          where: { id: variant.id },
+        })).toMatchObject({ stockQty: 2 });
+        if (change === 'fresh') {
+          // Competing orders and physical reservations use the same two units.
+          const lines = [{ productId: imported.productId, variantId: variant.id, quantity: 2 }];
+          await expect(prisma.$transaction((tx) => reserveStock(tx, tenantB, lines)))
+            .rejects.toThrow('No quedan suficientes unidades');
+          await prisma.order.update({
+            where: { id: order.id, tenantId: tenantB },
+            data: { draftHoldUntil: new Date(0) },
+          });
+          const green = await prisma.productVariant.findFirstOrThrow({
+            where: { productId: imported.productId, option1Value: 'Verde' },
+          });
+          const competingLines = [
+            { productId: imported.productId, variantId: green.id, quantity: 1 },
+            ...lines,
+          ];
+          const competitors = await Promise.all(['51900000090', '51900000091'].map(async (buyer) => {
+            await inbound(buyer, 'Lo quiero, pásame el link. Envío a San Borja, Lima', undefined, phoneB);
+            const competing = await prisma.conversation.findFirstOrThrow({
+              where: { tenantId: tenantB, channelId: channelB, externalThreadId: buyer },
+            });
+            await prisma.conversation.update({
+              where: { id: competing.id, tenantId: tenantB },
+              data: { salesState: { ...state, pendingLines: competingLines } },
+            });
+            return competing.id;
+          }));
+          const ordersService = app.get(OrdersService);
+          const create = ordersService.create.bind(ordersService);
+          let release!: () => void;
+          const ready = new Promise<void>((resolve) => { release = resolve; });
+          let attempts = 0;
+          const barrier = jest.spyOn(ordersService, 'create').mockImplementation(async (...args) => {
+            if (++attempts === 2) release();
+            await Promise.race([ready, delay(10_000, undefined, { ref: false })]);
+            return create(...args);
+          });
+          try {
+            await Promise.all(competitors.map((id) => gateway.process(tenantB, id)));
+          } finally {
+            barrier.mockRestore();
+          }
+          expect(attempts).toBe(2);
+          const competingOrders = await prisma.order.findMany({
+            where: { tenantId: tenantB, conversationId: { in: competitors } },
+            include: { items: true, payments: true },
+          });
+          expect(competingOrders).toHaveLength(1);
+          expect(competingOrders[0].items).toHaveLength(2);
+          expect(competingOrders[0].items).toEqual(expect.arrayContaining([
+            expect.objectContaining({ productId: imported.productId, variantId: variant.id, quantity: 2 }),
+            expect.objectContaining({ variantId: green.id, quantity: 1 }),
+          ]));
+          expect(competingOrders[0].draftHoldUntil?.getTime()).toBeGreaterThan(Date.now());
+          const other = competingOrders[0];
+          const initialPayment = await prisma.payment.findFirstOrThrow({
+            where: { orderId: order.id, tenantId: tenantB, provider: 'mock' },
+          });
+          const activeHold = await prisma.order.create({
+            data: {
+              tenantId: tenantB,
+              draftHoldUntil: new Date(Date.now() + 60_000),
+              items: { create: { ...lines[0], quantity: 1, unitCents: 2000, totalCents: 2000, title: 'Retención vigente' } },
+            },
+          });
+          await prisma.order.update({
+            where: { id: other.id, tenantId: tenantB },
+            data: { draftHoldUntil: new Date(0) },
+          });
+          const payments = app.get(PaymentsService);
+          const otherPayment = other.payments[0];
+          const approve = (id: string) => payments.simulateMockPayment(tenantB, id);
+          await Promise.all([approve(initialPayment.id), approve(otherPayment.id), approve(otherPayment.id)]);
+          const [settled, review] = await Promise.all([order.id, other.id].map((id) =>
+            prisma.order.findUniqueOrThrow({
+              where: { id, tenantId: tenantB },
+              include: { payments: true, events: true },
+            }),
+          ));
+          expect(settled).toMatchObject({ status: 'PAID', stockState: 'sold', paymentState: null });
+          expect(review).toMatchObject({ status: 'PENDING_PAYMENT', stockState: 'none', paymentState: 'inventory_review' });
+          expect(review.payments).toEqual([expect.objectContaining({ status: 'SUCCEEDED' })]);
+          expect(review.events.map(({ status }) => status)).toEqual(['inventory_review']);
+          expect(settled.events.filter(({ status }) => status === 'paid')).toHaveLength(1);
+          expect(await prisma.productVariant.findUniqueOrThrow({ where: { id: variant.id } }))
+            .toMatchObject({ stockQty: 1 });
+          expect(await prisma.productVariant.findUniqueOrThrow({ where: { id: green.id } }))
+            .toMatchObject({ stockQty: 2 });
+          await expect(ordersService.createPaymentLink(tenantB, other.id)).rejects.toThrow('Ya hay un pago en curso');
+          const reviewedConversation = await prisma.conversation.findUniqueOrThrow({
+            where: { id: other.conversationId!, tenantId: tenantB },
+          });
+          await inbound(reviewedConversation.externalThreadId!, 'Pásame el link para pagar', undefined, phoneB);
+          await gateway.process(tenantB, reviewedConversation.id);
+          expect(send.mock.calls.at(-1)?.[2]).toContain('No necesitas volver a pagar');
+          await expect(ordersService.updateStatus(tenantB, other.id, { status: 'PAID' }))
+            .rejects.toThrow('no tiene unidades suficientes');
+          await prisma.order.update({
+            where: { id: activeHold.id, tenantId: tenantB },
+            data: { draftHoldUntil: new Date(0) },
+          });
+          await prisma.productVariant.update({
+            where: { id: variant.id, product: { tenantId: tenantB } },
+            data: { stockQty: { increment: 1 } },
+          });
+          expect(await ordersService.updateStatus(tenantB, other.id, { status: 'PAID' }))
+            .toMatchObject({ status: 'PAID', stockState: 'sold', paymentState: null });
+          expect(await prisma.productVariant.findUniqueOrThrow({ where: { id: variant.id } }))
+            .toMatchObject({ stockQty: 0 });
+          expect(await prisma.productVariant.findUniqueOrThrow({ where: { id: green.id } }))
+            .toMatchObject({ stockQty: 1 });
+        }
+        return;
+      }
       expect(send).toHaveBeenCalledWith(
         expect.anything(),
         expect.anything(),
@@ -1629,6 +1771,720 @@ describe('AI Sales Engine integration (e2e)', () => {
     expect(await redis.get(`wa:lock:${tenantA}:replacement`)).toBe('other');
     await redis.del(`wa:lock:${tenantA}:replacement`);
   });
+  // Draft edits introduce their own products and must not change the search fixtures.
+  const draftInbound = (thread: string, text: string) => inbound(thread, text, undefined, draftPhone);
+  it('confirms draft quantity, additions, replacements, removal and delivery without a duplicate write', async () => {
+    const thread = '51900000060';
+    await draftInbound(thread, 'Cambia la cantidad a 3');
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: draftTenant, channelId: draftChannel, externalThreadId: thread },
+    });
+    await prisma.storefront.upsert({
+      where: { tenantId: draftTenant },
+      create: { tenantId: draftTenant, displayName: 'Draft fixture', pickupEnabled: true, pickupAddress: 'Local central' },
+      update: { pickupEnabled: true, pickupAddress: 'Local central' },
+    });
+    const product = await prisma.product.create({
+      data: {
+        tenantId: draftTenant, handle: 'draft-edit-fixture', name: 'Cuaderno',
+        basePriceCents: 2500, stockUnlimited: false, stockQty: 5, status: 'ACTIVE',
+        channelListings: { create: { channel: 'WHATSAPP', isPublished: true } },
+      },
+    });
+    const order = await prisma.order.create({
+      data: {
+        tenantId: draftTenant, conversationId: conversation.id, channel: 'WHATSAPP',
+        subtotalCents: 2500, totalCents: 2500, delivery: { mode: 'PICKUP' },
+        items: { create: { productId: product.id, title: product.name, quantity: 1, unitCents: 2500, totalCents: 2500 } },
+      },
+      include: { items: true },
+    });
+    await prisma.conversation.update({
+      where: { id: conversation.id, tenantId: draftTenant },
+      data: { salesState: { ...initialSalesState(), orderId: order.id } },
+    });
+    await gateway.process(draftTenant, conversation.id);
+    expect(await prisma.order.findUnique({ where: { id: order.id }, include: { items: true } })).toEqual(order);
+    const proposal = await prisma.message.findFirstOrThrow({
+      where: { conversationId: conversation.id, authorType: 'SALES_AGENT' },
+    });
+    expect(proposal.body).toContain('3 × Cuaderno');
+    expect(proposal.body).toContain('S/ 75.00');
+    const confirmation = /Confirmo cambio [a-f0-9]{8}/.exec(proposal.body)?.[0];
+    expect(confirmation).toBeDefined();
+    expect((await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: draftTenant, id: conversation.id },
+    })).salesState).toMatchObject({ draftEditProposal: { offer: { orderId: order.id } } });
+    await draftInbound(thread, confirmation!);
+    await gateway.process(draftTenant, conversation.id);
+    expect(send.mock.calls.at(-1)?.[2]).toContain('Actualicé tu pedido');
+    await draftInbound(thread, confirmation!);
+    await gateway.process(draftTenant, conversation.id);
+    expect(await prisma.order.findUnique({ where: { id: order.id }, include: { items: true, payments: true } }))
+      .toMatchObject({ status: 'DRAFT', totalCents: 7500, stockState: 'none', payments: [],
+        items: [{ id: order.items[0].id, quantity: 3, unitCents: 2500, totalCents: 7500 }],
+      });
+    expect(await prisma.message.count({
+      where: { conversationId: conversation.id, authorType: 'SYSTEM',
+        metadata: { path: ['kind'], equals: 'order_draft_updated' },
+      },
+    })).toBe(1);
+
+    const [ruler, pencil] = await Promise.all([
+      prisma.product.create({ data: {
+        tenantId: draftTenant, handle: 'draft-edit-ruler', name: 'Regla de prueba',
+        basePriceCents: 800, status: 'ACTIVE',
+        channelListings: { create: { channel: 'WHATSAPP', isPublished: true } },
+      } }),
+      prisma.product.create({ data: {
+        tenantId: draftTenant, handle: 'draft-edit-pencil', name: 'Lápiz de prueba',
+        basePriceCents: 500, status: 'ACTIVE',
+        channelListings: { create: { channel: 'WHATSAPP', isPublished: true } },
+      } }),
+    ]);
+    await prisma.storefront.update({
+      where: { tenantId: draftTenant },
+      data: { deliveryEnabled: true, shippingOriginUbigeo: '150122', freeShippingFromCents: null,
+        carrierRates: { olva: [900, 900, 900, 900, 900] },
+      },
+    });
+    const confirmEdit = async (request: string, expectedText: string) => {
+      send.mockClear();
+      await draftInbound(thread, request);
+      await gateway.process(draftTenant, conversation.id);
+      const text = send.mock.calls.at(-1)?.[2] ?? '';
+      expect(text).toContain(expectedText);
+      const code = /Confirmo cambio [a-f0-9]{8}/.exec(text)?.[0];
+      expect(code).toBeDefined();
+      await draftInbound(thread, code!);
+      await gateway.process(draftTenant, conversation.id);
+    };
+    await confirmEdit('Agrega 2 de Regla de prueba', '2 × Regla de prueba');
+    const lineNumber = async (productId: string) =>
+      (await prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }))
+        .findIndex((item) => item.productId === productId) + 1;
+    await confirmEdit(`Reemplaza la línea ${await lineNumber(ruler.id)} por Lápiz de prueba`, '2 × Lápiz de prueba');
+    await confirmEdit('Cambia la entrega a San Borja, Lima | Av. de prueba 42', 'Av. de prueba 42');
+    await confirmEdit(`Quita la línea ${await lineNumber(product.id)}`, 'S/ 19.00');
+
+    expect(await prisma.order.findUnique({ where: { id: order.id }, include: { items: true, payments: true } }))
+      .toMatchObject({
+        status: 'DRAFT', stockState: 'none', totalCents: 1900, shippingCents: 900, payments: [],
+        delivery: { district: 'San Borja', address: 'Av. de prueba 42' },
+        items: [{ productId: pencil.id, quantity: 2, unitCents: 500 }],
+      });
+  });
+
+  it.each(['price', 'stock'] as const)('revalidates synchronized draft %s at the origin before applying an edit', async (change) => {
+    const thread = change === 'price' ? '51900000061' : '51900000062';
+    const integration = await prisma.commerceIntegration.create({
+      data: {
+        tenantId: draftTenant, platform: 'MAGENTO', name: `Draft ${change} fixture`,
+        status: 'CONNECTED', authenticationType: 'API_KEY',
+        encryptedCredentials: app.get(CommerceCredentialsService).seal({ accessToken: 'synthetic-fixture' }),
+      },
+    });
+    const source = {
+      id: `draft-${change}-fixture`, title: `Libreta de prueba ${change}`, priceCents: 1000,
+      inventory: [{ availableQuantity: 5, isAvailable: true }],
+    };
+    const imported = await app.get(CatalogSyncWriterService).upsertNormalizedProduct(
+      draftTenant, integration.id, normalizeExternalProduct(source, {
+        tenantId: draftTenant, integrationId: integration.id, platform: 'magento',
+      }),
+    );
+    await prisma.storefront.upsert({
+      where: { tenantId: draftTenant },
+      create: { tenantId: draftTenant, displayName: 'Draft fixture', pickupEnabled: true, pickupAddress: 'Local central' },
+      update: { pickupEnabled: true, pickupAddress: 'Local central' },
+    });
+    await draftInbound(thread, 'Cambia la cantidad a 2');
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: draftTenant, channelId: draftChannel, externalThreadId: thread },
+    });
+    const order = await prisma.order.create({
+      data: {
+        tenantId: draftTenant, conversationId: conversation.id, channel: 'WHATSAPP',
+        subtotalCents: 1000, totalCents: 1000, delivery: { mode: 'PICKUP' },
+        items: { create: { productId: imported.productId, title: source.title,
+          quantity: 1, unitCents: 1000, totalCents: 1000 } },
+      },
+    });
+    await prisma.conversation.update({
+      where: { id: conversation.id, tenantId: draftTenant },
+      data: { salesState: { ...initialSalesState(), orderId: order.id } },
+    });
+    const lookup = jest.spyOn(app.get(MagentoAdapter), 'fetchProductById').mockResolvedValue(source);
+    const process = async () => {
+      await gateway.process(draftTenant, conversation.id);
+      const text = send.mock.calls.at(-1)?.[2] ?? '';
+      return /Confirmo cambio [a-f0-9]{8}/.exec(text)?.[0];
+    };
+    try {
+      const original = await process();
+      expect(original).toBeDefined();
+      lookup.mockResolvedValue(change === 'price'
+        ? { ...source, priceCents: 1200 }
+        : { ...source, inventory: [{ availableQuantity: 1, isAvailable: true }] });
+      await draftInbound(thread, original!);
+      const revised = await process();
+      const where = { id: order.id, tenantId: draftTenant, conversationId: conversation.id };
+      expect(await prisma.order.findFirstOrThrow({ where })).toEqual(order);
+      if (change === 'stock') {
+        expect(revised).toBeUndefined();
+        expect(send.mock.calls.at(-1)?.[2]).toContain('El equipo revisará el cambio');
+        expect(await prisma.conversation.findFirstOrThrow({
+          where: { id: conversation.id, tenantId: draftTenant },
+        })).toMatchObject({ markedUnattended: true, agentEnabled: false });
+        expect(await prisma.order.findFirstOrThrow({ where, include: { items: true, payments: true } }))
+          .toMatchObject({ items: [{ quantity: 1 }], payments: [] });
+        expect(lookup).toHaveBeenCalledTimes(2);
+        return;
+      }
+      expect(send.mock.calls.at(-1)?.[2]).toContain('El precio cambió');
+      expect(revised).toBeDefined();
+      expect(revised).not.toBe(original);
+      expect(send.mock.calls.at(-1)?.[2]).toContain('S/ 24.00');
+      await draftInbound(thread, revised!);
+      await process();
+      expect(await prisma.order.findFirstOrThrow({ where, include: { items: true, payments: true } }))
+        .toMatchObject({ totalCents: 2400, payments: [], items: [{ quantity: 2, unitCents: 1200 }] });
+      // Initial quote, stale confirmation, revised quote and final confirmation.
+      expect(lookup).toHaveBeenCalledTimes(4);
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  it.each(['website', 'concurrent'] as const)('revalidates Magento MSI draft stock (%s)', async (scenario) => {
+    const origin = 'https://93.184.216.34';
+    const sku = 'msi-notebook';
+    const title = 'Cuaderno MSI';
+    const children = [
+      { id: 2, sku: 'msi-blue', name: 'Azul', status: 1, price: 15.5,
+        extension_attributes: { stock_item: { qty: 90, is_in_stock: true } } },
+      { id: 3, sku: 'msi-red', name: 'Rojo', status: 1, price: 21,
+        extension_attributes: { stock_item: { qty: 90, is_in_stock: true } } },
+    ];
+    const blueReservations = { base: scenario === 'concurrent' ? 9 : 3, outlet: 2 };
+    const channels = {
+      default: `sales-phone-${run}-msi-default`,
+      outlet: `sales-phone-${run}-msi-outlet`,
+    };
+    const reads: string[] = [];
+    const rest = jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.origin !== origin) return nativeFetch(input, init);
+      reads.push(url.pathname);
+      if (url.pathname === '/rest/V1/store/websites') {
+        return Response.json([{ id: 1, code: 'base' }, { id: 2, code: 'outlet' }]);
+      }
+      const match = /^\/rest\/(default|outlet)\/V1(\/.*)$/.exec(url.pathname);
+      if (!match) throw new Error('Unexpected Magento request');
+      const [, store, path] = match;
+      const website = store === 'default' ? 'base' : 'outlet';
+      const stock = website === 'base' ? 3 : 4;
+      if (path === '/store/storeConfigs') {
+        return Response.json([{ code: store, website_id: website === 'base' ? 1 : 2 }]);
+      }
+      if (path === `/inventory/stock-resolver/website/${website}`) return Response.json({ stock_id: stock });
+      if (path === `/products/${sku}`) return Response.json({ id: 1, sku, name: title, status: 1, type_id: 'configurable' });
+      if (path === `/configurable-products/${sku}/children`) return Response.json(children);
+      if (path === `/inventory/get-product-salable-quantity/msi-blue/${stock}`) {
+        return Response.json((website === 'base' ? 12 : 5) - blueReservations[website]);
+      }
+      if (path === `/inventory/get-product-salable-quantity/msi-red/${stock}`) return Response.json(website === 'base' ? 7 : 3);
+      throw new Error('Unexpected Magento inventory endpoint');
+    });
+    let fixtureTenantId: string | undefined;
+    try {
+      const tenant = await prisma.tenant.create({
+        data: {
+          slug: `sales-${run}-msi`, name: 'MSI fixture',
+          channels: {
+            create: Object.entries(channels).map(([displayName, externalId]) => ({
+              type: 'WHATSAPP', externalId, displayName, healthStatus: 'CONNECTED',
+            })),
+          },
+          storefront: { create: { displayName: 'MSI fixture', pickupEnabled: true, pickupAddress: 'Local central' } },
+        },
+        include: { channels: true },
+      });
+      fixtureTenantId = tenant.id;
+      const prepare = async (storeCode: keyof typeof channels) => {
+        const tenantId = tenant.id;
+        const phone = channels[storeCode];
+        const channel = tenant.channels.find(({ externalId }) => externalId === phone)!;
+        const credentials = { accessToken: 'synthetic-fixture', storeCode };
+        const integration = await prisma.commerceIntegration.create({
+          data: {
+            tenantId, platform: 'MAGENTO', name: `MSI ${storeCode}`, baseUrl: origin,
+            status: 'CONNECTED', authenticationType: 'API_KEY',
+            encryptedCredentials: app.get(CommerceCredentialsService).seal(credentials),
+          },
+        });
+        const adapter = app.get(MagentoAdapter);
+        const context = { tenantId, integrationId: integration.id, baseUrl: origin, credentials, configuration: {} };
+        const external = await adapter.fetchProductById(context, sku);
+        expect(external?.variants?.map(({ inventory }) => inventory?.[0]?.availableQuantity))
+          .toEqual(storeCode === 'default' ? [12 - blueReservations.base, 7] : [3, 3]);
+        const writer = app.get(CatalogSyncWriterService);
+        const normalized = adapter.normalizeProduct(external!, context);
+        const imported = await writer.upsertNormalizedProduct(tenantId, integration.id, normalized);
+        expect(imported.operation).toBe('created');
+        const productWhere = { id: imported.productId, tenantId };
+        const { handle } = await prisma.product.findUniqueOrThrow({ where: productWhere });
+        expect(await writer.upsertNormalizedProduct(tenantId, integration.id, normalized))
+          .toMatchObject({ operation: 'unchanged', productId: imported.productId });
+        expect(await prisma.product.findUniqueOrThrow({ where: productWhere })).toMatchObject({ handle });
+        const blue = await prisma.productVariant.findFirstOrThrow({
+          where: { productId: imported.productId, combinationKey: 'SKU=msi-blue' },
+        });
+        if (storeCode === 'outlet') {
+          await prisma.$transaction([
+            prisma.productVariant.update({ where: { id: blue.id }, data: { stockQty: { decrement: 1 } } }),
+            prisma.order.create({ data: { tenantId, stockState: 'held', items: { create: {
+              productId: imported.productId, variantId: blue.id, title: `${title} (msi-blue)`,
+              quantity: 1, unitCents: 1550, totalCents: 1550,
+            } } } }),
+          ]);
+        }
+        return { tenantId, phone, channel, blue, handle, imported };
+      };
+      const propose = async (store: Awaited<ReturnType<typeof prepare>>, thread: string) => {
+        const { tenantId, phone, channel, blue, handle, imported } = store;
+        await inbound(thread, 'Cambia la cantidad a 2', undefined, phone);
+        const conversation = await prisma.conversation.findFirstOrThrow({
+          where: { tenantId, channelId: channel.id, externalThreadId: thread },
+        });
+        const order = await prisma.order.create({
+          data: {
+            tenantId, conversationId: conversation.id, channel: 'WHATSAPP',
+            subtotalCents: 1550, totalCents: 1550, delivery: { mode: 'PICKUP' },
+            items: { create: { productId: imported.productId, variantId: blue.id, title: `${title} (msi-blue)`,
+              quantity: 1, unitCents: 1550, totalCents: 1550 } },
+          },
+        });
+        await prisma.conversation.update({
+          where: { id: conversation.id, tenantId },
+          data: { salesState: { ...initialSalesState(), orderId: order.id } },
+        });
+        await gateway.process(tenantId, conversation.id);
+        const proposal = send.mock.calls.at(-1)?.[2] ?? '';
+        expect(proposal).toContain('2 × Cuaderno MSI (msi-blue)');
+        expect(proposal).toContain('S/ 31.00');
+        const code = /Confirmo cambio [a-f0-9]{8}/.exec(proposal)?.[0];
+        expect(code).toBeDefined();
+        return { tenantId, phone, thread, conversation, order, blue, handle, code: code! };
+      };
+      const main = await prepare('default');
+      const base = await propose(main, '51900000063');
+      if (scenario === 'concurrent') {
+        const other = await propose(main, '51900000065');
+        const drafts = [base, other];
+        for (const draft of drafts) await inbound(draft.thread, draft.code, undefined, draft.phone);
+
+        // Both turns must finish their origin checks before either can commit.
+        const sync = app.get(CommerceSyncService);
+        const verify = sync.verifyDraftSelection.bind(sync);
+        let release!: () => void;
+        const ready = new Promise<void>(resolve => { release = resolve; });
+        let completed = 0;
+        const barrier = jest.spyOn(sync, 'verifyDraftSelection').mockImplementation(async (...args) => {
+          const evidence = await verify(...args);
+          if (++completed === 2) release();
+          await Promise.race([ready, delay(10_000, undefined, { ref: false })]);
+          return evidence;
+        });
+        try {
+          await Promise.all(drafts.map(({ conversation }) => gateway.process(tenant.id, conversation.id)));
+        } finally {
+          barrier.mockRestore();
+        }
+        expect(completed).toBe(2);
+        const orders = await prisma.order.findMany({
+          where: { tenantId: tenant.id, id: { in: drafts.map(({ order }) => order.id) } },
+          include: { items: true, payments: true }, orderBy: { totalCents: 'asc' },
+        });
+        expect(orders.map(({ totalCents }) => totalCents)).toEqual([1550, 3100]);
+        expect(orders.map(({ items }) => items[0].quantity)).toEqual([1, 2]);
+        expect(orders.every(({ payments, items }) => !payments.length && items[0].variantId === base.blue.id)).toBe(true);
+        expect(await prisma.conversation.count({ where: { tenantId: tenant.id, markedUnattended: true } })).toBe(1);
+        const [rejected, winner] = orders;
+        expect(rejected.draftHoldUntil).toBeNull();
+        expect(winner.draftHoldUntil!.getTime()).toBeGreaterThan(Date.now());
+        const webLines = [{ productId: base.blue.productId, variantId: base.blue.id, quantity: 2 }];
+        const reserveWebStock = () => prisma.$transaction((tx) => reserveStock(tx, tenant.id, webLines));
+        await expect(reserveWebStock()).rejects.toThrow('No quedan suficientes unidades');
+        const tools = app.get(SalesAgentToolsService);
+        const quote = (order: typeof winner, quantity: number) => tools.quoteChatDraftEdit(
+          { tenantId: tenant.id, conversationId: order.conversationId!, orderId: order.id },
+          { kind: 'quantity', line: 1, quantity },
+        );
+        // The winner may resize its own hold. A different draft must wait for expiry.
+        expect(await quote(winner, 3)).toMatchObject({ totalCents: 4650 });
+        await prisma.conversation.update({
+          where: { id: rejected.conversationId!, tenantId: tenant.id },
+          data: { agentEnabled: true, markedUnattended: false, status: 'OPEN' },
+        });
+        expect(await quote(rejected, 2)).toBeNull();
+        await prisma.order.update({
+          where: { id: winner.id, tenantId: tenant.id }, data: { draftHoldUntil: new Date(0) },
+        });
+        expect(await quote(rejected, 2)).toMatchObject({ totalCents: 3100 });
+        await reserveWebStock();
+        expect(await prisma.productVariant.findUniqueOrThrow({
+          where: { id: base.blue.id },
+        })).toMatchObject({ stockQty: 1 });
+        return;
+      }
+      const outlet = await propose(await prepare('outlet'), '51900000064');
+      expect(base.blue.productId).not.toBe(outlet.blue.productId);
+      expect(base.handle).toBe('magento-msi-notebook-cuaderno-msi');
+      expect(outlet.handle).toMatch(new RegExp(`^${base.handle}-[a-f0-9]{24}$`));
+      expect(await prisma.product.count({ where: { tenantId: tenant.id, sku } })).toBe(2);
+      // MSI still reports two salable units. The separate local hold leaves only one.
+      blueReservations.outlet += 1;
+      for (const draft of [outlet, base]) {
+        await inbound(draft.thread, draft.code, undefined, draft.phone);
+        await gateway.process(draft.tenantId, draft.conversation.id);
+        const committed = draft === base;
+        expect(send.mock.calls.at(-1)?.[2]).toContain(committed ? 'Actualicé tu pedido' : 'El equipo revisará el cambio');
+        expect(await prisma.order.findFirstOrThrow({
+          where: { id: draft.order.id, tenantId: draft.tenantId }, include: { items: true, payments: true },
+        })).toMatchObject({
+          totalCents: committed ? 3100 : 1550, payments: [],
+          items: [{ variantId: draft.blue.id, quantity: committed ? 2 : 1, unitCents: 1550 }],
+        });
+        expect(await prisma.conversation.findFirstOrThrow({
+          where: { id: draft.conversation.id, tenantId: draft.tenantId },
+        })).toMatchObject({ markedUnattended: !committed, agentEnabled: committed });
+      }
+      for (const [store, stock] of [['default', 3], ['outlet', 4]]) {
+        for (const variant of ['msi-blue', 'msi-red']) {
+          expect(reads.filter((path) => path === `/rest/${store}/V1/inventory/get-product-salable-quantity/${variant}/${stock}`))
+            .toHaveLength(3);
+        }
+      }
+      expect(reads.some((path) => path.includes('/stockItems/'))).toBe(false);
+    } finally {
+      rest.mockRestore();
+      if (fixtureTenantId) await prisma.tenant.delete({ where: { id: fixtureTenantId } });
+    }
+  });
+
+  it.each(['stale', 'updated', 'partial', 'balance', 'balance-retry', 'automatic'] as const)('refunds a captured expired Ago order exactly once after a lost response (%s provider snapshot)', async (snapshot) => {
+    const suffix = { stale: '120', updated: '121', partial: '122', balance: '123', 'balance-retry': '124', automatic: '125' }[snapshot];
+    const balanceScenario = snapshot === 'balance' || snapshot === 'balance-retry';
+    const thread = `51900000${suffix}`;
+    const providerId = `700000${suffix}`;
+    await inbound(thread, '¿Cuál es el estado de mi pedido?');
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: tenantA, channelId: channelA, externalThreadId: thread },
+    });
+    const product = await prisma.product.create({
+      data: {
+        tenantId: tenantA, name: 'Producto sin reposición', handle: `refund-${snapshot}-${run}`,
+        status: 'ACTIVE', stockQty: 0, stockUnlimited: false, basePriceCents: 2000,
+      },
+    });
+    const order = await prisma.order.create({
+      data: {
+        tenantId: tenantA, conversationId: conversation.id, channel: 'WHATSAPP',
+        status: 'PENDING_PAYMENT', draftHoldUntil: new Date(0),
+        totalCents: 2000, subtotalCents: 2000,
+        items: { create: { productId: product.id, title: product.name, quantity: 1, unitCents: 2000, totalCents: 2000 } },
+      },
+    });
+    const payment = await prisma.payment.create({
+      data: {
+        tenantId: tenantA, orderId: order.id, flow: 'COMMERCE_CHECKOUT', provider: 'mercadopago',
+        amountCents: 2000, currency: 'PEN', idempotencyKey: `${run}-refund-${snapshot}`,
+      },
+    });
+    await prisma.conversation.update({
+      where: { id: conversation.id, tenantId: tenantA },
+      data: { salesState: { ...initialSalesState(), stage: 'PAYMENT_PENDING', orderId: order.id } },
+    });
+    const actor = await prisma.user.create({
+      data: {
+        email: `refund-${snapshot}-${run}@example.test`, passwordHash: 'fixture',
+        memberships: { create: [{ tenantId: tenantA, role: 'AGENT' }, { tenantId: tenantB, role: 'ADMIN' }] },
+      },
+    });
+    const token = (tenantId: string) => new JwtService().sign(
+      { sub: actor.id, tenantId, membershipRole: 'ADMIN' },
+      { secret: config.getOrThrow<string>('JWT_ACCESS_SECRET') },
+    );
+    const refund = (tenantId = tenantA, reconcile = false) => app.inject({
+      method: 'POST', url: `/orders/${order.id}/inventory-refund${reconcile ? '/reconcile' : ''}`,
+      headers: { authorization: `Bearer ${token(tenantId)}` },
+    });
+    const remaining = (expectedRefundedCents: number, tenantId = tenantA) => app.inject({
+      method: 'POST', url: `/orders/${order.id}/inventory-refund/remaining`,
+      headers: { authorization: `Bearer ${token(tenantId)}` },
+      payload: { expectedRefundedCents },
+    });
+    const credentials = { accessToken: 'synthetic-refund-key', webhookSecret, publicKey: 'fixture', liveMode: false };
+    const notify = (requestId: string, signed = true) => {
+      const ts = String(Date.now());
+      const signature = createHmac('sha256', credentials.webhookSecret)
+        .update(`id:${providerId};request-id:${requestId};ts:${ts};`).digest('hex');
+      return app.inject({
+        method: 'POST', url: `/webhooks/mercadopago/${tenantA}`,
+        payload: { type: 'payment', data: { id: providerId } },
+        headers: {
+          'x-request-id': requestId,
+          'x-signature': `ts=${ts},v1=${signed ? signature : '0'.repeat(64)}`,
+        },
+      });
+    };
+    const account = jest.spyOn(app.get(MerchantAccountsService), 'credentials').mockResolvedValue(credentials);
+    const providerKeys: string[] = [];
+    const issuedRefunds = new Map<string, number>();
+    let reportedAmount = 20;
+    let cumulative = 0;
+    let paymentReads = 0;
+    let providerUnavailable = false;
+    const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.origin !== 'https://api.mercadopago.com') return nativeFetch(input, init);
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer synthetic-refund-key' });
+      if (url.pathname === `/v1/payments/${providerId}`) {
+        paymentReads++;
+        if (providerUnavailable) return new Response(null, { status: 503 });
+        const amount = snapshot === 'updated' && issuedRefunds.size > 0 ? 20 : cumulative;
+        return Response.json({
+          id: Number(providerId), external_reference: payment.id, currency_id: 'PEN',
+          transaction_amount: reportedAmount, transaction_amount_refunded: amount,
+          status: amount === 20 ? 'refunded' : 'approved',
+          status_detail: amount > 0 && amount < 20 ? 'partially_refunded' : undefined,
+        });
+      }
+      expect(url.pathname).toBe(`/v1/payments/${providerId}/refunds`);
+      expect(init?.method).toBe('POST');
+      const balance = init?.body !== '{}';
+      if (balance) {
+        expect(balanceScenario).toBe(true);
+        expect(init?.body).toBe('{"amount":14.75}');
+      }
+      const idempotencyKey = new Headers(init?.headers).get('X-Idempotency-Key')!;
+      expect(idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
+      providerKeys.push(idempotencyKey);
+      if (!issuedRefunds.has(idempotencyKey)) {
+        issuedRefunds.set(idempotencyKey, balance ? 42002 : 42001);
+        if (!balance || snapshot === 'balance-retry') {
+          throw new Error('Simulated lost refund response after acceptance');
+        }
+      }
+      return Response.json({
+        id: issuedRefunds.get(idempotencyKey), payment_id: Number(providerId), amount: balance ? 14.75 : 20, status: 'approved',
+      });
+    });
+    try {
+      expect((await notify(`${run}-${snapshot}-capture`, false)).statusCode).toBe(401);
+      expect((await notify(`${run}-${snapshot}-capture`)).statusCode).toBe(200);
+      expect((await refund()).statusCode).toBe(403);
+      expect((await refund(tenantB)).statusCode).toBe(404);
+      expect((await refund(tenantA, true)).statusCode).toBe(403);
+      expect((await refund(tenantB, true)).statusCode).toBe(404);
+      expect((await remaining(525)).statusCode).toBe(403);
+      expect((await remaining(525, tenantB)).statusCode).toBe(404);
+      expect(providerKeys).toHaveLength(0);
+      await prisma.membership.update({
+        where: { tenantId_userId: { tenantId: tenantA, userId: actor.id } }, data: { role: 'ADMIN' },
+      });
+      reportedAmount = 19;
+      expect((await refund()).json()).toMatchObject({ paymentState: 'inventory_refund_pending' });
+      expect((await refund(tenantA, true)).statusCode).toBe(400);
+      expect(providerKeys).toHaveLength(0);
+      reportedAmount = 20;
+      const pending = await refund();
+      expect(pending.statusCode).toBe(201);
+      expect(pending.json()).toMatchObject({ status: 'PENDING_PAYMENT', paymentState: 'inventory_refund_pending' });
+      await expect(app.get(OrdersService).updateStatus(tenantA, order.id, { status: 'PAID' }))
+        .rejects.toThrow('Resuelve el cobro en revisión');
+      await expect(app.get(OrdersService).createPaymentLink(tenantA, order.id))
+        .rejects.toThrow('Ya hay un pago en curso');
+
+      if (snapshot === 'automatic') {
+        const worker = app.get(InventoryRefundReconciliationWorker);
+        const replica = new InventoryRefundReconciliationWorker(config, prisma, app.get(PaymentsService));
+        const makeDue = () => prisma.order.update({
+          where: { id: order.id, tenantId: tenantA },
+          data: { refundCheckAt: new Date(0) },
+        });
+        const readsBeforeDue = paymentReads;
+        await worker.reconcile();
+        expect(paymentReads).toBe(readsBeforeDue);
+        await makeDue();
+        providerUnavailable = true;
+        const readsBeforeFailure = paymentReads;
+        await Promise.all([worker.reconcile(), replica.reconcile()]);
+        expect(paymentReads).toBe(readsBeforeFailure + 1);
+        await worker.reconcile();
+        expect(paymentReads).toBe(readsBeforeFailure + 1);
+        providerUnavailable = false;
+        cumulative = 5.25;
+        await makeDue();
+        await worker.reconcile();
+        expect(await app.get(OrdersService).getById(tenantA, order.id))
+          .toMatchObject({ paymentState: 'inventory_refund_pending', refundedCents: 525 });
+        cumulative = 20;
+        await makeDue();
+        const readsBeforeCompletion = paymentReads;
+        await Promise.all([worker.reconcile(), replica.reconcile()]);
+        expect(paymentReads).toBe(readsBeforeCompletion + 1);
+        expect(await app.get(OrdersService).getById(tenantA, order.id))
+          .toMatchObject({ status: 'CANCELLED', paymentState: 'refunded', refundedCents: 2000, refundCheckAt: null });
+        await worker.reconcile();
+        expect(paymentReads).toBe(readsBeforeCompletion + 1);
+        expect((await notify(`${run}-late-refund`)).statusCode).toBe(200);
+        expect(providerKeys).toHaveLength(1);
+      }
+      if (balanceScenario) {
+        cumulative = 5.25;
+        expect((await refund(tenantA, true)).json()).toMatchObject({ refundedCents: 525 });
+        expect((await remaining(300)).statusCode).toBe(409);
+        cumulative = 3;
+        expect((await remaining(525)).json()).toMatchObject({ refundedCents: 525 });
+        expect(providerKeys).toHaveLength(1);
+        cumulative = 5.25;
+        if (snapshot === 'balance-retry') {
+          expect((await remaining(525)).json()).toMatchObject({
+            paymentState: 'inventory_refund_pending', refundedCents: 525,
+          });
+        }
+        const confirmations = await Promise.all([remaining(525), remaining(525)]);
+        expect(confirmations.map(({ statusCode }) => statusCode)).toEqual([201, 201]);
+        expect((await remaining(525)).json()).toMatchObject({ paymentState: 'refunded', refundedCents: 2000 });
+        expect(new Set(providerKeys.slice(1)).size).toBe(1);
+        expect(providerKeys[1]).not.toBe(providerKeys[0]);
+        const count = providerKeys.length;
+        expect((await remaining(525)).json()).toMatchObject({ status: 'CANCELLED' });
+        expect(providerKeys).toHaveLength(count);
+      }
+      if (snapshot === 'partial') {
+        const reconcile = () => refund(tenantA, true);
+        expect((await reconcile()).json()).toMatchObject({ paymentState: 'inventory_refund_pending', refundedCents: 0 });
+        cumulative = 5.25;
+        const observations = await Promise.all([reconcile(), reconcile(), notify(`${run}-partial-1`)]);
+        expect(observations.map(({ statusCode }) => statusCode)).toEqual([201, 201, 200]);
+        expect(observations[0].json()).toMatchObject({ refundedCents: 525, status: 'PENDING_PAYMENT' });
+        cumulative = 3;
+        expect((await refund()).json()).toMatchObject({ refundedCents: 525 });
+        cumulative = 10;
+        expect((await notify(`${run}-partial-2`)).statusCode).toBe(200);
+        expect((await reconcile()).json()).toMatchObject({ refundedCents: 1000 });
+        expect(providerKeys).toHaveLength(1);
+        await inbound(thread, '¿Cuánto me devolvieron?');
+        await gateway.process(tenantA, conversation.id);
+        expect(send.mock.calls.at(-1)?.[2]).toContain('devolución parcial');
+        cumulative = 20;
+        const closed = await Promise.all([reconcile(), notify(`${run}-partial-final`)]);
+        expect(closed[0].json()).toMatchObject({ paymentState: 'refunded', refundedCents: 2000 });
+        expect(closed[1].statusCode).toBe(200);
+      }
+      if (snapshot === 'updated') {
+        const notifications = await Promise.all([notify(`${run}-refund-1`), notify(`${run}-refund-2`)]);
+        expect(notifications.map(({ statusCode }) => statusCode)).toEqual([200, 200]);
+        expect((await notify(`${run}-refund-1`)).json()).toMatchObject({ duplicate: true });
+        expect(await prisma.order.findUniqueOrThrow({ where: { id: order.id, tenantId: tenantA } }))
+          .toMatchObject({ status: 'CANCELLED', paymentState: 'refunded' });
+      }
+      const results = await Promise.all([refund(), refund()]);
+      for (const result of results) {
+        expect(result.statusCode).toBe(201);
+        expect(result.json()).toMatchObject({ status: 'CANCELLED', paymentState: 'refunded', stockState: 'none' });
+      }
+      const after = providerKeys.length;
+      expect(snapshot === 'stale' || balanceScenario ? after > 1 : after === 1).toBe(true);
+      expect(issuedRefunds.size).toBe(balanceScenario ? 2 : 1);
+      expect((await refund()).json()).toMatchObject({ status: 'CANCELLED', paymentState: 'refunded' });
+      expect(providerKeys).toHaveLength(after);
+      const events = await prisma.paymentEvent.findMany({ where: { orderId: order.id } });
+      expect(events).toHaveLength(snapshot === 'partial' || balanceScenario ? 5 : snapshot === 'automatic' ? 4 : 3);
+      expect(events.filter(({ status }) => status === 'remaining_refund_requested')).toHaveLength(balanceScenario ? 1 : 0);
+      expect(events.filter(({ status }) => status === 'partially_refunded')
+        .map(({ refundedCents }) => refundedCents).sort()).toEqual(snapshot === 'partial' ? [1000, 525] : balanceScenario || snapshot === 'automatic' ? [525] : []);
+      expect(events).toEqual(expect.arrayContaining([
+        expect.objectContaining({ status: 'inventory_review' }),
+        expect.objectContaining({ status: 'inventory_refund_pending' }),
+        expect.objectContaining({ status: 'refunded', refundedCents: 2000 }),
+      ]));
+      expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }))
+        .toMatchObject({ status: 'SUCCEEDED' });
+      expect(await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).toMatchObject({ stockQty: 0 });
+      await inbound(thread, '¿Ya confirmaron el reembolso?');
+      await gateway.process(tenantA, conversation.id);
+      expect(send.mock.calls.at(-1)?.[2]).toContain('Se confirmó el reembolso');
+    } finally {
+      fetchMock.mockRestore();
+      account.mockRestore();
+      await prisma.$transaction([
+        prisma.webhookEvent.deleteMany({ where: { tenantId: tenantA, providerId } }),
+        prisma.payment.delete({ where: { id: payment.id, tenantId: tenantA } }),
+        prisma.order.delete({ where: { id: order.id, tenantId: tenantA } }),
+        prisma.product.delete({ where: { id: product.id, tenantId: tenantA } }),
+        prisma.conversation.delete({ where: { id: conversation.id, tenantId: tenantA } }),
+        prisma.user.delete({ where: { id: actor.id } }),
+      ]);
+    }
+  });
+
+  it('guides a registered order change and keeps the buyer detail in the paused thread', async () => {
+    const thread = '51900000059';
+    await inbound(thread, '¿Puedo actualizar mi pedido?');
+    const conversation = await prisma.conversation.findFirstOrThrow({
+      where: { tenantId: tenantA, channelId: channelA, externalThreadId: thread },
+    });
+    const orderWhere = { tenantId: tenantA, conversationId: conversation.id };
+    const order = await prisma.order.create({
+      data: {
+        ...orderWhere,
+        channel: 'WHATSAPP',
+        status: 'DRAFT',
+        subtotalCents: 15000,
+        totalCents: 15000,
+        items: {
+          create: {
+            productId: productA,
+            title: 'Zapatilla negra',
+            quantity: 1,
+            unitCents: 15000,
+            totalCents: 15000,
+          },
+        },
+      },
+      include: { items: true, payments: true },
+    });
+    await prisma.conversation.update({
+      where: { id: conversation.id, tenantId: tenantA },
+      data: { salesState: { ...initialSalesState(), orderId: order.id } },
+    });
+
+    await gateway.process(tenantA, conversation.id);
+    const reply = await prisma.message.findFirstOrThrow({
+      where: { conversationId: conversation.id, direction: 'OUTBOUND' },
+    });
+    expect(reply.body).toContain('cuántas unidades quieres en total');
+    expect(reply.body).toContain('el nuevo distrito o dirección');
+    expect(await prisma.conversation.findUnique({ where: { id: conversation.id } }))
+      .toMatchObject({ markedUnattended: true, agentEnabled: false, status: 'PAUSED' });
+
+    const detail = 'Quiero 2 unidades de la zapatilla negra';
+    await inbound(thread, detail);
+    await gateway.process(tenantA, conversation.id);
+    expect(await prisma.message.count({
+      where: { conversationId: conversation.id, direction: 'INBOUND', body: detail },
+    })).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await prisma.order.findMany({
+      where: orderWhere,
+      include: { items: true, payments: true },
+    })).toEqual([order]);
+  });
+
   it('paused conversations and operator takeover suppress the automatic reply', async () => {
     await inbound('paused', 'Busco zapatillas');
     const c = await prisma.conversation.findFirstOrThrow({

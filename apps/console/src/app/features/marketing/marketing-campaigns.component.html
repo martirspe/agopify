@@ -22,8 +22,39 @@
         } @else if (editing?.status === 'CANCELLED') {
           <ds-banner>Programación cancelada. Puedes consultar el historial.</ds-banner>
         }
-        <fieldset [disabled]="!!editing && editing.status !== 'DRAFT'" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
-        @if (!editing || (editing.status === 'DRAFT')) {
+        @if (editing?.batchAnchor) {
+          <p class="tw:m-0 tw:text-body">Hay lotes pendientes. Para editar la campaña, cancela la programación.</p>
+        }
+        <fieldset [disabled]="!!editing && (editing.status !== 'DRAFT' || !!editing.batchAnchor)" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:border-0 tw:p-0">
+        @if (canApplyAgoProposal()) {
+          <div class="tw:grid tw:gap-2">
+            <label class="tw:grid tw:gap-1 tw:text-body">Propuesta de campaña con Ago
+              <textarea class="tw:console-field tw:w-full" [(ngModel)]="agoBrief"
+                (ngModelChange)="agoProposal.set(null)" maxlength="1000"
+                placeholder='Quiero recuperar clientes de la audiencia "Clientes inactivos"'></textarea>
+            </label>
+            <div><ds-button variant="secondary" [disabled]="!agoBrief.trim()" (click)="prepareAgoProposal()">Preparar propuesta</ds-button></div>
+            @if (agoProposal(); as proposal) {
+              <div class="tw:grid tw:gap-1 tw:text-body">
+                <p class="tw:m-0">Objetivo sugerido · {{ proposal.objective ? proposal.name : 'Por confirmar' }}</p>
+                @if (proposal.secondaryObjectives.length) {
+                  <p class="tw:m-0">Objetivos secundarios · {{ proposal.secondaryObjectives.join(', ') }}</p>
+                }
+                <p class="tw:m-0">Audiencia · {{ agoAudience()?.name ?? 'Por seleccionar' }}</p>
+                <p class="tw:m-0">Plantilla de WhatsApp · {{ agoTemplate()?.template?.name ?? 'Por seleccionar' }}</p>
+                <p class="tw:m-0">Fecha sugerida · {{ proposal.localDateTime?.replace('T', ' ') ?? 'Por confirmar' }} · America/Lima</p>
+                @if (proposal.budget) {
+                  <p class="tw:m-0">Presupuesto máximo indicado · {{ +proposal.budget | currency:'PEN' }}</p>
+                } @else {
+                  <p class="tw:m-0">Presupuesto sugerido disponible tras simular con la audiencia y la plantilla seleccionadas.</p>
+                }
+                <p class="tw:m-0">Mide destinatarios elegibles y conversiones atribuidas. Envíos desactivados.</p>
+                <div><ds-button variant="secondary" (click)="applyAgoProposal()">Cargar en el borrador</ds-button></div>
+              </div>
+            }
+          </div>
+        }
+        @if (!editing || (editing.status === 'DRAFT' && !editing.batchAnchor)) {
           <div>
             <ds-button variant="secondary" (click)="productsOpen.set(!productsOpen())">
               {{ productsOpen() ? 'Ocultar recomendaciones' : 'Recomendar productos con Ago' }}
@@ -78,12 +109,58 @@
           @if (draft.experiment; as experiment) {
             <label class="tw:grid tw:gap-1 tw:text-body">Grupo de control del experimento
               <ds-select><select class="tw:console-field tw:w-full" [ngModel]="experiment.controlPercent"
-                (ngModelChange)="selectExperimentControl($event)">
+                (ngModelChange)="updateExperiment({ controlPercent: $event })">
                 <option [ngValue]="0">Sin grupo de control</option>
                 <option [ngValue]="10">10 %</option>
                 <option [ngValue]="20">20 %</option>
               </select></ds-select>
             </label>
+            <label class="tw:grid tw:gap-1 tw:text-body">Duración de medición (días)
+              <input class="tw:console-field tw:w-full" type="number" min="1" max="90" step="1"
+                [ngModel]="experiment.durationDays" (ngModelChange)="updateExperiment({ durationDays: $event })" />
+            </label>
+            <label class="tw:grid tw:gap-1 tw:text-body">Métrica principal del experimento
+              <ds-select><select class="tw:console-field tw:w-full" [ngModel]="experiment.primaryMetric"
+                (ngModelChange)="updateExperiment({ primaryMetric: $event })">
+                @for (option of experimentMetricOptions; track option[0]) {
+                  <option [ngValue]="option[0]">{{ option[1] }}</option>
+                }
+              </select></ds-select>
+            </label>
+            <label class="tw:grid tw:gap-1 tw:text-body">Métrica secundaria del experimento
+              <ds-select><select class="tw:console-field tw:w-full" [ngModel]="experiment.secondaryMetric"
+                (ngModelChange)="updateExperiment({ secondaryMetric: $event })">
+                <option [ngValue]="null">Sin métrica secundaria</option>
+                @for (option of experimentMetricOptions; track option[0]) {
+                  <option [ngValue]="option[0]" [disabled]="option[0] === experiment.primaryMetric">{{ option[1] }}</option>
+                }
+              </select></ds-select>
+            </label>
+            @if (invalidExperiment()) {
+              <p class="tw:m-0 tw:text-body">Indica entre 1 y 90 días completos y elige métricas distintas.</p>
+            }
+            @for (metric of [experiment.primaryMetric]; track metric) {
+              <fieldset class="tw:grid tw:gap-2">
+                <legend class="tw:text-body tw:font-semibold">Planificar muestra A/B</legend>
+                @let monetary = metric === 'NET_REVENUE';
+                <label class="tw:grid tw:gap-1 tw:text-body">
+                  {{ monetary ? 'Desviación estándar del ingreso neto por destinatario' : 'Tasa base de destinatarios con resultado (%)' }}
+                  <input class="tw:console-field tw:w-full" type="number" min="0" [attr.max]="monetary ? null : 100"
+                    step="any" ngModel #sampleBaseline="ngModel" [ngModelOptions]="{ standalone: true }" />
+                </label>
+                <label class="tw:grid tw:gap-1 tw:text-body">
+                  {{ monetary ? 'Diferencia mínima de ingreso neto por destinatario' : 'Diferencia mínima (puntos porcentuales)' }}
+                  <input class="tw:console-field tw:w-full" type="number" min="0" [attr.max]="monetary ? null : 100"
+                    step="any" ngModel #sampleEffect="ngModel" [ngModelOptions]="{ standalone: true }" />
+                </label>
+                <p class="tw:m-0 tw:text-body">Estimación para A y B con igual tamaño, 95 % de confianza y 80 % de potencia. Usa datos de la métrica principal.
+                  @if (monetary) { Indica ambos importes en la misma moneda. }
+                </p>
+                @if (experimentSampleSize(monetary, sampleBaseline.value, sampleEffect.value); as perVariant) {
+                  <p aria-live="polite" class="tw:m-0 tw:text-body">Planifica al menos {{ perVariant }} observaciones evaluables por variante.</p>
+                }
+              </fieldset>
+            }
           }
         }
         @if (contentError()) {
@@ -144,6 +221,24 @@
           @if (invalidHours()) {
             <p role="alert" class="tw:m-0 tw:text-body">Completa ambas horas de cada franja con valores distintos o deja las dos vacías.</p>
           }
+          <label class="tw:grid tw:gap-1 tw:text-body">Máximo de destinatarios por día (opcional)
+            <input type="number" class="tw:console-field tw:w-full" min="1" max="100000" step="1"
+              [(ngModel)]="dailyLimit" (ngModelChange)="changed()" placeholder="Sin límite" />
+          </label>
+          <div class="tw:grid tw:gap-2 tw:sm:grid-cols-2">
+            <label class="tw:grid tw:gap-1 tw:text-body">Destinatarios por lote
+              <input type="number" class="tw:console-field tw:w-full" min="1" max="1000" step="1"
+                [(ngModel)]="batchSize" (ngModelChange)="changed()" placeholder="Opcional" />
+            </label>
+            <label class="tw:grid tw:gap-1 tw:text-body">Minutos entre lotes
+              <input type="number" class="tw:console-field tw:w-full" min="1" max="1440" step="1"
+                [(ngModel)]="batchIntervalMinutes" (ngModelChange)="changed()" placeholder="Opcional" />
+            </label>
+          </div>
+          <p class="tw:m-0 tw:text-caption tw:text-muted">El cupo se renueva a medianoche en la zona de la campaña. Los lotes pendientes se programan dentro del horario permitido.</p>
+          @if (invalidBatch()) {
+            <p role="alert" class="tw:m-0 tw:text-body">Usa un límite diario de 1 a 100 000. Para dividir la audiencia, indica entre 1 y 1000 destinatarios y entre 1 y 1440 minutos.</p>
+          }
           <label class="tw:grid tw:gap-1 tw:text-body">Repetición
             <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="recurrence" (ngModelChange)="changed()">
               <option [ngValue]="null">Una sola vez</option>
@@ -195,7 +290,7 @@
         }
         <div class="tw:flex tw:flex-wrap tw:gap-2">
           @if (!editing || editing.status === 'DRAFT') {
-          <ds-button [disabled]="busy() || invalidHours() || invalidRecurrence() || invalidFrequency() || budgetCents() === undefined || !draft.name.trim() || (scheduleEnabled && (!scheduleLocalDateTime || !scheduleTimeZone.trim()))" (click)="save()">Guardar borrador</ds-button>
+          <ds-button [disabled]="busy() || !!editing?.batchAnchor || invalidBatch() || invalidHours() || invalidRecurrence() || invalidFrequency() || invalidExperiment() || budgetCents() === undefined || !draft.name.trim() || (scheduleEnabled && (!scheduleLocalDateTime || !scheduleTimeZone.trim()))" (click)="save()">Guardar borrador</ds-button>
           <ds-button variant="secondary" [disabled]="busy() || dirty || !editing" (click)="simulate()">Validar borrador</ds-button>
           @if (editing?.simulationJob?.status === 'FAILED') {
             <ds-button variant="secondary" [disabled]="busy() || dirty" (click)="controlSimulation('retry')">Reintentar simulación</ds-button>
@@ -226,6 +321,8 @@
     }
     @if (busy()) { <p role="status" class="tw:m-0 tw:text-body">Procesando campaña…</p> }
     @if (editing; as campaign) {
+      <app-marketing-attribution source="campaign" [originId]="campaign.id"
+        [revision]="campaign.status === 'DRAFT' && !dirty ? campaign.revision : null" />
       <div class="tw:grid tw:gap-2">
         @if (campaign.simulationJob?.status === 'FAILED') {
           <ds-banner tone="critical">La simulación se detuvo por un fallo técnico. Puedes volver a ponerla en cola.</ds-banner>
@@ -233,6 +330,25 @@
           <p class="tw:m-0 tw:text-body">Simulación pendiente · Revisión {{ campaign.revision }}</p>
         }
         <div><ds-button variant="secondary" [disabled]="busy()" (click)="loadExecutions(campaign.id, true)">Recargar ejecuciones</ds-button></div>
+        @if (metrics(); as report) {
+          <div class="tw:grid tw:gap-1 tw:text-body">
+            <p class="tw:m-0">Historial completo de simulaciones · {{ report.completed }} completadas · {{ report.blocked }} bloqueadas</p>
+            <p class="tw:m-0">Destinatarios únicos {{ report.uniqueRecipients }} · Procesamientos simulados {{ report.processed }}</p>
+            @for (cost of report.costs; track cost.currency) {
+              <p class="tw:m-0">Coste simulado {{ cost.totalCents / 100 | currency:cost.currency }}</p>
+            }
+            @if (report.unpriced) {
+              <p class="tw:m-0">{{ report.unpriced }} procesamientos sin tarifa disponible</p>
+            }
+            @if (report.latestAudience; as audience) {
+              <p class="tw:m-0">Audiencia de la revisión {{ audience.revision }} · {{ audience.selected }} seleccionados · {{ audience.excluded }} excluidos</p>
+              <p class="tw:m-0">
+                {{ audience.eligible }} elegibles de {{ audience.selected }} seleccionados
+                @if (report.eligibilityRate !== null) { · {{ report.eligibilityRate | percent:'1.0-2' }} }
+              </p>
+            }
+          </div>
+        }
         @for (execution of executions(); track execution.revision) {
           <div class="tw:grid tw:min-w-0 tw:gap-1">
             <p class="tw:m-0 tw:text-body">
@@ -240,8 +356,130 @@
               · Revisión {{ execution.revision }} · {{ execution.executedAt | date:'yyyy-MM-dd HH:mm':'UTC' }} UTC
             </p>
             <p class="tw:m-0 tw:text-body">{{ execution.result.simulatedRecipients }} destinatarios simulados · Envíos desactivados</p>
+            @if (execution.result.experiment; as experiment) {
+              <p class="tw:m-0 tw:text-body">A/B · {{ objectiveLabel(experiment.objective) }} · Muestra {{ experiment.sampleSize }}
+                · A {{ experiment.counts.A }} · B {{ experiment.counts.B }}
+                @if (experiment.controlPercent) { · Control {{ experiment.counts.CONTROL }} }
+              </p>
+              @if (experiment.measurement; as measurement) {
+                <p class="tw:m-0 tw:text-body">{{ experimentMetrics[measurement.primaryMetric] }} · {{ measurement.durationDays }} días
+                  @if (measurement.secondaryMetric; as secondary) { · Secundaria {{ experimentMetrics[secondary] }} }
+                  @if (measurement.endsAt) { · Hasta {{ measurement.endsAt | date:'yyyy-MM-dd HH:mm':'UTC' }} UTC }
+                </p>
+                <p class="tw:m-0 tw:text-body">La muestra simulada no permite comparar el rendimiento de los grupos.</p>
+                <div>
+                  <ds-button variant="secondary" [disabled]="busy()" (click)="loadExperimentObservations(execution.revision)">Consultar métricas observadas</ds-button>
+                </div>
+                @if (experimentObservations(); as observation) {
+                  @if (observation.revision === execution.revision) {
+                    <div aria-live="polite" class="tw:grid tw:gap-1 tw:text-body">
+                      <p class="tw:m-0">Resultados descriptivos · Mínimo {{ observation.minimumPerGroup }} observaciones por grupo</p>
+                      @for (group of observation.groups; track group.group) {
+                        <div>
+                          <p class="tw:m-0">{{ group.group === 'CONTROL' ? 'Control' : group.group }} · {{ group.assigned }} asignados
+                            · {{ group.verifiedExposures }} exposiciones verificadas
+                            @if (group.group !== 'CONTROL' && group.sampleSize !== group.verifiedExposures) {
+                              · {{ group.sampleSize }} con evidencia para las métricas elegidas
+                            }
+                            · {{ experimentSampleStatus[group.sampleStatus] }}</p>
+                          @if (group.observed; as observed) {
+                            <p class="tw:m-0">{{ observed.replies }} respuestas · {{ observed.buttonInteractions }} interacciones de botón
+                              @if (observed.conversions !== null) { · {{ observed.conversions }} conversiones atribuidas }
+                              @else { · Sin referencias de atribución verificadas }
+                              @for (revenue of observed.revenue ?? []; track revenue.currency) {
+                                · {{ revenue.netCents / 100 | currency:revenue.currency:'code' }} netos
+                              }
+                            </p>
+                          }
+                        </div>
+                      }
+                      @if (observation.segments?.length || observation.unclassifiedAssignments) {
+                        <p class="tw:m-0 tw:font-semibold">Segmentos al asignar la revisión</p>
+                        @for (segment of observation.segments ?? []; track segment.segment) {
+                          <div>
+                            <p class="tw:m-0">{{ purchaseSegments[segment.segment] }} · {{ segment.verifiedExposures }} exposiciones verificadas de {{ segment.assigned }} asignaciones
+                              @if (segment.sampleSize !== segment.verifiedExposures) {
+                                · {{ segment.sampleSize }} con atribución verificable
+                              }
+                            </p>
+                            @if (segment.observed; as observed) {
+                              <p class="tw:m-0">{{ observed.replies }} respuestas · {{ observed.buttonInteractions }} interacciones de botón
+                                @if (observed.conversions !== null) {
+                                  · {{ observed.conversions }} conversiones en {{ segment.attributableExposures }} exposiciones con atribución
+                                } @else { · Sin referencias de atribución verificadas }
+                                @for (revenue of observed.revenue ?? []; track revenue.currency) {
+                                  · {{ revenue.netCents / 100 | currency:revenue.currency:'code' }} netos
+                                }
+                              </p>
+                            } @else if (!observation.windowClosed) {
+                              <p class="tw:m-0">Ventana de medición abierta.</p>
+                            } @else {
+                              <p class="tw:m-0">Muestra insuficiente · Se requieren {{ observation.minimumPerGroup }} exposiciones evaluables en este segmento.</p>
+                            }
+                          </div>
+                        }
+                        @if (observation.unclassifiedAssignments) {
+                          <p class="tw:m-0">Asignaciones sin segmento registrado · {{ observation.unclassifiedAssignments }}</p>
+                        }
+                      }
+                      @if (observation.timing; as timingPolicy) {
+                        <p class="tw:m-0">Horario por variante · Seguimiento de {{ timingPolicy.followUpHours }} horas desde la entrega. Mínimo {{ timingPolicy.minimumPerBand }} exposiciones evaluables y {{ timingPolicy.minimumDays }} fechas por franja, con {{ timingPolicy.minimumOutcomes }} exposiciones con resultado en la franja sugerida.</p>
+                        @for (timing of timingPolicy.groups; track timing.group) {
+                          @if (timing.status === 'RECOMMENDED') {
+                            <div>
+                              <p class="tw:m-0">Variante {{ timing.group }} · Franja sugerida {{ formatExperimentHour(timing.startHour) }}–{{ formatExperimentHour(timing.endHour) }} ({{ timingPolicy.timeZone }})</p>
+                              <p class="tw:m-0">{{ timing.sampleSize }} exposiciones evaluables en {{ timing.days }} fechas · {{ timing.comparedBands }} franjas comparadas
+                                @if (timingPolicy.reviewedRevisions > 1) { · {{ timingPolicy.reviewedRevisions }} revisiones consultadas }
+                                @if (timing.currency) {
+                                  · {{ timing.score / 100 | currency:timing.currency:'code' }} netos por exposición frente a {{ timing.comparisonScore / 100 | currency:timing.currency:'code' }} en la siguiente franja
+                                } @else {
+                                  · {{ timing.score | percent:'1.0-1' }} con el resultado principal frente a {{ timing.comparisonScore | percent:'1.0-1' }} en la siguiente franja
+                                }
+                              </p>
+                            </div>
+                          } @else {
+                            <p class="tw:m-0">Variante {{ timing.group }} · {{ experimentTimingStatus[timing.status] }}</p>
+                          }
+                        }
+                        @for (comparison of timingPolicy.comparisons ?? []; track comparison.startHour) {
+                          <div class="tw:grid tw:gap-1">
+                            <p class="tw:m-0">{{ formatExperimentHour(comparison.startHour) }}–{{ formatExperimentHour(comparison.endHour) }} ({{ timingPolicy.timeZone }})
+                              @if (comparison.suggestedVariant) {
+                                · Vuelve a probar la variante {{ comparison.suggestedVariant }} en esta franja.
+                              } @else {
+                                · La mejora en la métrica principal coincide con una caída en la secundaria.
+                              }
+                            </p>
+                            @for (variant of ['A', 'B']; track variant) {
+                              @let result = variant === 'A' ? comparison.A : comparison.B;
+                              <p class="tw:m-0">{{ variant }} · {{ result.sampleSize }} exposiciones
+                                · {{ experimentMetrics[measurement.primaryMetric] }}
+                                @if (measurement.primaryMetric === 'NET_REVENUE') {
+                                  {{ result.primary / 100 | currency:comparison.currency!:'code' }} por exposición
+                                } @else { {{ result.primary | percent:'1.0-2' }} }
+                                @if (measurement.secondaryMetric; as secondary) {
+                                  @if (result.secondary !== null) {
+                                    · {{ experimentMetrics[secondary] }}
+                                    @if (secondary === 'NET_REVENUE') {
+                                      {{ result.secondary / 100 | currency:comparison.currency!:'code' }} por exposición
+                                    } @else { {{ result.secondary | percent:'1.0-2' }} }
+                                  }
+                                }
+                              </p>
+                            }
+                          </div>
+                        }
+                      }
+                    </div>
+                  }
+                }
+              }
+            }
+            @if (execution.result.batch; as batch) {
+              <p class="tw:m-0 tw:text-body">Lote de {{ batch.size }} · {{ batch.pending }} pendientes</p>
+            }
             @if (execution.result.nextSchedule; as next) {
-              <p class="tw:m-0 tw:text-body">Siguiente fecha {{ next.localDateTime.replace('T', ' ') }} · {{ next.timeZone }}</p>
+              <p class="tw:m-0 tw:text-body">{{ next.batchAnchor ? 'Siguiente lote' : 'Siguiente fecha' }} {{ next.localDateTime.replace('T', ' ') }} · {{ next.timeZone }}</p>
             }
             @if (execution.result.audience?.excludedByFrequency) {
               <p class="tw:m-0 tw:text-body">Excluidos por frecuencia {{ execution.result.audience?.excludedByFrequency }}</p>
@@ -268,6 +506,14 @@
           @if (experiment.variantBPreview; as variant) {
             <p class="tw:m-0 tw:whitespace-pre-wrap tw:break-words">Variante B · {{ variant.body }}</p>
           }
+          @if (experiment.measurement; as measurement) {
+            <p class="tw:m-0">Objetivo · {{ objectiveLabel(experiment.objective) }} · {{ experimentMetrics[measurement.primaryMetric] }}
+              @if (measurement.secondaryMetric; as secondary) { · Secundaria {{ experimentMetrics[secondary] }} }
+            </p>
+            <p class="tw:m-0">Medición prevista · {{ measurement.durationDays }} días
+              @if (measurement.endsAt) { · Hasta {{ measurement.endsAt | date:'yyyy-MM-dd HH:mm':'UTC' }} UTC }
+            </p>
+          }
         </div>
       }
       @if (result.schedule; as schedule) {
@@ -278,6 +524,12 @@
           @if (schedule.window; as window) { · Ventana de envío {{ window.start }}–{{ window.end }} }
           @if (schedule.quietHours; as quiet) { · Horario silencioso {{ quiet.start }}–{{ quiet.end }} }
         </p>
+      }
+      @if (result.batch; as batch) {
+        <p class="tw:m-0 tw:text-body">Próximo lote de {{ batch.size }} · {{ batch.pending }} pendientes</p>
+        @if (batch.dailyLimit) {
+          <p class="tw:m-0 tw:text-body">Cupo del {{ batch.day }} · {{ batch.used }} de {{ batch.dailyLimit }} utilizados</p>
+        }
       }
       @if (result.audience; as audience) {
         <p class="tw:m-0 tw:text-body">{{ audience.selected }} seleccionados · {{ audience.eligible }} elegibles · {{ audience.excluded }} excluidos</p>
@@ -295,6 +547,11 @@
             </p>
           } @else {
             <p class="tw:m-0">Estimación no disponible para esta selección.</p>
+          }
+          @if (cost.estimate; as estimate) {
+            @if (estimate.totalCents > 0 && estimate.totalCents <= 2147483647 && editing?.status === 'DRAFT' && !editing?.batchAnchor) {
+              <div><ds-button variant="secondary" [disabled]="busy()" (click)="useSimulatedBudget(estimate.totalCents)">Usar coste simulado como presupuesto</ds-button></div>
+            }
           }
           @if (cost.budgetCents !== null) {
             <p class="tw:m-0">Presupuesto máximo {{ cost.budgetCents / 100 | currency:cost.currency }}</p>

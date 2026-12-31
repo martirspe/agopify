@@ -5,6 +5,7 @@ import {
   Header,
   HttpCode,
   Param,
+  ParseIntPipe,
   Post,
   Put,
   Query,
@@ -18,6 +19,7 @@ import {
 import {
   MarketingCampaignObjective,
   MarketingCampaignRecurrence,
+  MarketingExperimentMetric,
   MarketingTemplateMediaFormat,
 } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -85,6 +87,27 @@ class DailyHoursDto {
 }
 
 class CampaignScheduleDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 100000, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  dailyLimit?: number | null;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 1000, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  batchSize?: number | null;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 1440, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  batchIntervalMinutes?: number | null;
+
   @ApiPropertyOptional({ type: DailyHoursDto, nullable: true })
   @IsOptional()
   @IsObject()
@@ -133,6 +156,26 @@ class CampaignExperimentDto {
   @ApiProperty({ enum: [0, 10, 20] })
   @IsIn([0, 10, 20])
   controlPercent!: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 90, default: 7 })
+  @ValidateIf((_body, value: unknown) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  durationDays?: number;
+
+  @ApiPropertyOptional({
+    enum: MarketingExperimentMetric,
+    default: 'CONVERSIONS',
+  })
+  @ValidateIf((_body, value: unknown) => value !== undefined)
+  @IsEnum(MarketingExperimentMetric)
+  primaryMetric?: MarketingExperimentMetric;
+
+  @ApiPropertyOptional({ enum: MarketingExperimentMetric, nullable: true })
+  @IsOptional()
+  @IsEnum(MarketingExperimentMetric)
+  secondaryMetric?: MarketingExperimentMetric | null;
 }
 
 class CampaignDraftDto {
@@ -325,6 +368,16 @@ export class MarketingCampaignController {
     );
   }
 
+  @Get(':id/simulation-metrics')
+  @Header('Cache-Control', 'no-store')
+  simulationMetrics(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+  ) {
+    assertManager(user, managerMessage);
+    return this.campaigns.simulationMetrics(user.tenantId, id);
+  }
+
   @Get(':id/simulated-executions')
   @Header('Cache-Control', 'no-store')
   simulatedExecutions(
@@ -333,6 +386,17 @@ export class MarketingCampaignController {
   ) {
     assertManager(user, managerMessage);
     return this.campaigns.simulatedExecutions(user.tenantId, id);
+  }
+
+  @Get(':id/experiment-observations/:revision')
+  @Header('Cache-Control', 'no-store')
+  experimentObservations(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Param('revision', ParseIntPipe) revision: number,
+  ) {
+    assertManager(user, managerMessage);
+    return this.campaigns.experimentObservations(user.tenantId, id, revision);
   }
 
   @Post(':id/simulated-executions')

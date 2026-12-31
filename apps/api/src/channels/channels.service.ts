@@ -347,11 +347,15 @@ export class ChannelsService {
         : item.status === 'delivered' ? 2 : item.status === 'read' ? 3 : undefined;
       if (rank === undefined || typeof item.id !== 'string' || !item.id.trim() || item.id.length > 256) continue;
       await this.prisma.$executeRaw`
-        INSERT INTO "WhatsAppDeliveryReceipt" ("channelId", "externalId", "rank")
-        VALUES (${channel.id}, ${item.id}, ${rank})
+        INSERT INTO "WhatsAppDeliveryReceipt" ("channelId", "externalId", "rank", "firstDeliveredAt")
+        VALUES (${channel.id}, ${item.id}, ${rank}, CASE WHEN ${rank} >= 2 THEN CURRENT_TIMESTAMP END)
         ON CONFLICT ("channelId", "externalId") DO UPDATE
-        SET "rank" = EXCLUDED."rank", "receivedAt" = CURRENT_TIMESTAMP
+        SET "rank" = GREATEST("WhatsAppDeliveryReceipt"."rank", EXCLUDED."rank"),
+            "receivedAt" = CASE WHEN "WhatsAppDeliveryReceipt"."rank" < EXCLUDED."rank"
+              THEN CURRENT_TIMESTAMP ELSE "WhatsAppDeliveryReceipt"."receivedAt" END,
+            "firstDeliveredAt" = COALESCE("WhatsAppDeliveryReceipt"."firstDeliveredAt", EXCLUDED."firstDeliveredAt")
         WHERE "WhatsAppDeliveryReceipt"."rank" < EXCLUDED."rank"
+          OR ("WhatsAppDeliveryReceipt"."firstDeliveredAt" IS NULL AND EXCLUDED."firstDeliveredAt" IS NOT NULL)
       `;
     }
   }

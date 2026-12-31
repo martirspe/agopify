@@ -144,6 +144,7 @@ export class OrdersPage {
   readonly noteDraft = signal<string | null>(null);
   readonly noteError = signal(false);
   readonly pendingOrderAction = signal<OrderAction | null>(null);
+  readonly refundConfirmation = signal(false);
   readonly detailLoading = signal(false);
   readonly detailFailed = signal(false);
   readonly detailId = signal('');
@@ -535,6 +536,9 @@ export class OrdersPage {
   });
 
   private listPaymentFilterValue(order: OrderDto): string {
+    if (order.paymentState === 'refunded' || order.paymentState === 'inventory_refund_pending') {
+      return order.paymentState;
+    }
     return order.paymentState === 'manual_review' ? 'manual_review' : this.latestPayment(order)?.status ?? 'none';
   }
 
@@ -565,6 +569,9 @@ export class OrdersPage {
   }
 
   listPaymentLabel(order: OrderDto): string {
+    if (order.paymentState === 'refunded') return 'Reembolsado';
+    if (order.paymentState === 'inventory_refund_pending') return 'Reembolso pendiente';
+    if (order.paymentState === 'inventory_review') return 'Inventario en revisión';
     if (order.paymentState === 'manual_review') return 'En revisión';
     const payment = this.latestPayment(order);
     if (payment) return this.paymentLabel(payment.status);
@@ -957,6 +964,7 @@ export class OrdersPage {
     const request = ++this.detailRequest;
     this.detailId.set(orderId);
     this.pendingOrderAction.set(null);
+    this.refundConfirmation.set(false);
     this.noteDraft.set(null);
     this.internalNote.set('');
     this.selected.set(null);
@@ -1066,7 +1074,42 @@ export class OrdersPage {
   }
 
   canCollect(order: OrderDto): boolean {
-    return order.paymentState !== 'manual_review' && (order.status === 'DRAFT' || order.status === 'PENDING_PAYMENT');
+    return order.paymentState !== 'manual_review' && order.paymentState !== 'inventory_review' &&
+      order.paymentState !== 'inventory_refund_pending' &&
+      (order.status === 'DRAFT' || order.status === 'PENDING_PAYMENT');
+  }
+
+  canRefundInventory(order: OrderDto): boolean {
+    return this.auth.isManager() &&
+      (order.paymentState === 'inventory_review' || order.paymentState === 'inventory_refund_pending');
+  }
+
+  async refundInventory(order: OrderDto, reconcileOnly = false): Promise<void> {
+    if (this.saving() || !this.canRefundInventory(order)) return;
+    const request = this.detailRequest;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    try {
+      const updated = reconcileOnly
+        ? await this.api.reconcileInventoryRefund(order.id)
+        : order.refundedCents
+          ? await this.api.refundRemainingInventory(order.id, order.refundedCents)
+          : await this.api.refundUnavailableInventory(order.id);
+      if (request !== this.detailRequest) return;
+      this.selected.set(updated);
+      this.refundConfirmation.set(false);
+      if (updated.paymentState === 'refunded') this.notifications.success('Reembolso confirmado');
+      else if (!reconcileOnly && order.refundedCents) {
+        this.errorMessage.set('El saldo sigue pendiente de confirmación. Consulta el reembolso antes de volver a solicitarlo.');
+      }
+      else if (reconcileOnly) this.notifications.success('El reembolso sigue pendiente de confirmación');
+    } catch (error) {
+      if (request === this.detailRequest) {
+        this.errorMessage.set(this.apiMessage(error) ?? 'No pudimos verificar el reembolso. Vuelve a intentarlo.');
+      }
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   async simulatePay(order: OrderDto): Promise<void> {
@@ -1290,6 +1333,14 @@ export class OrdersPage {
     }
   }
 
+  paymentRecordLabel(order: OrderDto, payment: OrderDto['payments'][number]): string {
+    if (payment.status === 'SUCCEEDED' &&
+        (order.paymentState === 'refunded' || order.paymentState === 'inventory_refund_pending')) {
+      return this.listPaymentLabel(order);
+    }
+    return this.paymentLabel(payment.status);
+  }
+
   orderSubtotal(order: OrderDto): number {
     return order.items.reduce((sum, item) => sum + item.totalCents, 0);
   }
@@ -1300,6 +1351,10 @@ export class OrdersPage {
   }
 
   orderPaymentLabel(order: OrderDto): string {
+    if (order.paymentState === 'refunded' || order.paymentState === 'inventory_refund_pending') {
+      return this.listPaymentLabel(order);
+    }
+    if (order.paymentState === 'inventory_review') return 'Pago recibido · Inventario en revisión';
     if (order.paymentState === 'manual_review') return 'Pago en revisión';
     if (this.orderPaidTotal(order) !== null || ['PAID', 'FULFILLING', 'SHIPPED', 'COMPLETED'].includes(order.status)) return 'Pagado';
     if (order.status === 'CANCELLED') return 'Cobro cerrado';
@@ -1332,6 +1387,11 @@ export class OrdersPage {
   }
 
   nextActions(order: OrderDto): OrderAction[] {
+    if (order.paymentState === 'inventory_refund_pending') return [];
+    if (order.paymentState === 'inventory_review' &&
+        (order.status === 'DRAFT' || order.status === 'PENDING_PAYMENT')) {
+      return [{ status: 'PAID', label: 'Confirmar pedido' }];
+    }
     const pickup = this.isPickup(order);
     const ship: { status: OrderStatus; label: string } = {
       status: 'SHIPPED',

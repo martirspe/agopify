@@ -1,6 +1,6 @@
 import type { MercadoPagoOrder } from './mercadopago.client';
 
-function cents(value: unknown): number | null {
+export function cents(value: unknown): number | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const match = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(String(value));
   if (!match) return null;

@@ -10,6 +10,7 @@ import { MarketingAudiencesComponent } from './marketing-audiences.component';
 import { MarketingTemplateDraftsComponent } from './marketing-template-drafts.component';
 
 import { MarketingCampaignsComponent } from './marketing-campaigns.component';
+import { MarketingAutomationsComponent } from './marketing-automations.component';
 import { MarketingDashboardComponent } from './marketing-dashboard.component';
 import { AgoFollowUpComponent } from './ago-follow-up.component';
 import { qualityInsights, senderInsights } from './ago-campaign-insights';
@@ -24,11 +25,12 @@ function normalizeTemplateQuery(value: string) {
 @Component({
   selector: 'app-marketing',
   host: { class: 'ds-page-frame-host' },
-  imports: [DsBannerComponent, DsSelectComponent, DatePipe, PercentPipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent, MarketingAudiencesComponent, MarketingCampaignsComponent, MarketingDashboardComponent, AgoFollowUpComponent],
+  imports: [DsBannerComponent, DsSelectComponent, DatePipe, PercentPipe, RouterLink, DsButtonComponent, DsEmptyStateComponent, DsFormSectionComponent, DsLinkComponent, DsPageFrameComponent, DsPageHeaderComponent, MarketingTemplateDraftsComponent, MarketingAudiencesComponent, MarketingCampaignsComponent, MarketingAutomationsComponent, MarketingDashboardComponent, AgoFollowUpComponent],
   templateUrl: './marketing.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketingPage {
+  protected readonly automationsOpen = signal(false);
   private readonly api = inject(MarketingApiService);
   private readonly messaging = inject(MessagingApiService);
   private readonly router = inject(Router);

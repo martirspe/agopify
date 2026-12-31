@@ -33,7 +33,7 @@
         [editValue]="c.hero.text"
       ></p>
       } @if (c.hero.cta) {
-      <a class="stride-button stride-button--accent" routerLink="/tienda"
+      <a class="store-btn store-btn--primary stride-button stride-button--accent" routerLink="/tienda"
         ><span storeEditText="hero.cta" [editValue]="c.hero.cta"></span
         ><ds-icon name="arrowRight" [size]="1.1"
       /></a>
@@ -87,7 +87,7 @@
     </div>
     @if (loading()) {
     <div
-      class="store-grid"
+      class="tw:grid tw:grid-cols-2 tw:lg:grid-cols-4 stride-selection-grid"
       role="status"
       aria-label="Cargando productos"
       aria-busy="true"
@@ -104,12 +104,12 @@
       <ds-icon name="alert" [size]="2" />
       <h3>No pudimos cargar la selección</h3>
       <p>Inténtalo nuevamente para ver los productos disponibles.</p>
-      <button class="stride-button" type="button" (click)="retry()">
+      <button class="store-btn store-btn--primary stride-button" type="button" (click)="retry()">
         Reintentar <ds-icon name="arrowRight" [size]="1" />
       </button>
     </div>
     } @else if (products().length) {
-    <div class="store-grid">
+    <div class="tw:grid tw:grid-cols-2 tw:lg:grid-cols-4 stride-selection-grid">
       @for (product of products().slice(0, 4); track product.handle) {
       <store-product-card [product]="product" /> }
     </div>
@@ -128,12 +128,12 @@
   </section>
   } @case ('editorial') {
   <section
-    class="stride-editorial stride-section"
+    class="tw:grid tw:grid-cols-1 tw:lg:grid-cols-2 stride-editorial stride-section"
     storeSection="editorial"
     aria-label="Explora la tienda"
   >
-    @for (card of c.editorial; track card.n) { @let photo = image('editorial',
-    'image' + card.n, products()[card.n]?.imageUrl);
+    @for (card of c.editorial; track card.n) {
+    @let photo = image('editorial', 'image' + card.n);
     <article
       class="stride-editorial__card"
       [class.stride-editorial__card--photo]="photo"
@@ -204,34 +204,21 @@
       ></h2>
       }
     </div>
-    <div class="stride-categories">
-      @for (category of categories(); track category.name) {
+    <nav class="tw:grid tw:grid-cols-1 tw:sm:grid-flow-col tw:sm:auto-cols-fr stride-categories" aria-label="Categorías de la tienda">
+      @for (category of categories(); track category) {
       <a
         class="stride-category"
         routerLink="/tienda"
-        [queryParams]="{ categoria: category.name }"
-        ><div>
-          @if (category.image) {
-          <img
-            [src]="category.image"
-            [alt]="category.name"
-            width="600"
-            height="700"
-            loading="lazy"
-          />
-          }@else {
-          <span class="stride-category__letter" aria-hidden="true"
-            >{{ category.name.charAt(0) }}</span
-          >
-          }
-        </div>
-        <span
-          >{{ category.name }} <ds-icon name="arrowRight" [size]="1.1" /></span
-      ></a>
+        [queryParams]="{ categoria: category }"
+      >
+        <span>{{ category }}</span>
+        <ds-icon name="arrowRight" [size]="1.1" />
+      </a>
       }
-    </div>
+    </nav>
   </section>
   } } @case ('spotlight') { @if (spotlight(); as product) {
+  @let campaign = image('spotlight', 'image');
   <section class="stride-spotlight stride-section" storeSection="spotlight">
     <div class="stride-spotlight__copy">
       @if (c.spotlight.eyebrow) {
@@ -259,7 +246,7 @@
       ></p>
       }@if (c.spotlight.cta) {
       <a
-        class="stride-button stride-button--paper"
+        class="store-btn store-btn--primary stride-button stride-button--paper"
         [routerLink]="['/producto', product.handle]"
         ><span
           storeEditText="spotlight.cta"
@@ -268,17 +255,26 @@
         ><ds-icon name="arrowRight" [size]="1.1"
       /></a>
       }
+      <span class="stride-spotlight__available">
+        @if (scarcity(); as left) {
+          <ds-icon name="check" [size]="1" />
+          {{ left === 1 ? 'Queda' : 'Quedan' }} {{ left }} {{ left === 1 ? 'unidad' : 'unidades' }} en total · Revisa tus opciones
+        } @else {
+          Revisa las opciones disponibles
+        }
+      </span>
     </div>
+    @if (campaign || editing()) {
     <div class="stride-spotlight__media">
-      @if (image('spotlight', 'image', product.imageUrl); as src) {
+      @if (campaign) {
       <img
-        [src]="src"
+        [src]="campaign"
         [alt]="product.name"
         width="900"
         height="750"
         loading="lazy"
         storeEditImage="spotlight.image"
-        [editValue]="src"
+        [editValue]="campaign"
       />
       }@else if (editing()) {
       <button
@@ -289,14 +285,9 @@
       >
         Agregar imagen de campaña
       </button>
-      }@else { <ds-icon name="shoppingBag" [size]="6" /> }<span
-        class="stride-spotlight__available"
-        >@if (scarcity(); as left) { <ds-icon name="check" [size]="1" />{{ left
-        === 1 ? 'Queda' : 'Quedan' }} {{ left }} {{ left === 1 ? 'unidad' :
-        'unidades' }} en total · Revisa tus opciones } @else { Revisa las opciones
-        disponibles }</span
-      >
+      }
     </div>
+    }
   </section>
   } } @case ('stories') {
   <section class="stride-section" storeSection="stories">
@@ -307,11 +298,10 @@
         >Ver la tienda <ds-icon name="arrowRight" [size]="1"
       /></a>
     </div>
-    <div class="stride-stories">
+    <div class="tw:grid tw:grid-cols-1 tw:lg:grid-cols-2 stride-stories">
       @for (card of c.stories.cards; track card.n) {
       <article class="stride-story">
-        @if (image('stories', 'image' + card.n, products()[card.n +
-        3]?.imageUrl); as src) {
+        @if (image('stories', 'image' + card.n); as src) {
         <img
           [src]="src"
           alt=""
@@ -394,7 +384,6 @@
   <section class="stride-faq stride-section" storeSection="faq">
     @if (c.faq.title) {
     <div>
-      <p class="stride-eyebrow">ANTES DE TU PRÓXIMO PASO</p>
       <h2 storeEditText="faq.title" [editValue]="c.faq.title"></h2>
     </div>
     }
@@ -402,7 +391,9 @@
       @for (answer of faq(); track $index) {
       <details>
         <summary>
-          {{ answer.question }}<ds-icon name="plus" [size]="1.1" />
+          {{ answer.question }}
+          <ds-icon class="stride-faq__expand" name="plus" [size]="1.1" />
+          <ds-icon class="stride-faq__collapse" name="minus" [size]="1.1" />
         </summary>
         <p>{{ answer.answer }}</p>
       </details>
@@ -420,7 +411,7 @@
       [editValue]="c.closing.text"
     ></p>
     }@if (c.closing.cta) {
-    <a class="stride-button" routerLink="/tienda"
+    <a class="store-btn store-btn--primary stride-button" routerLink="/tienda"
       ><span storeEditText="closing.cta" [editValue]="c.closing.cta"></span
       ><ds-icon name="arrowRight" [size]="1.1"
     /></a>
@@ -472,7 +463,7 @@
         [editValue]="b.text"
       ></p>
       }@if (b.cta) {
-      <a class="stride-button" routerLink="/tienda"
+      <a class="store-btn store-btn--primary stride-button" routerLink="/tienda"
         ><span [storeEditText]="item.id + '.cta'" [editValue]="b.cta"></span
         ><ds-icon name="arrowRight" [size]="1"
       /></a>

@@ -1,9 +1,27 @@
 import { TestBed } from '@angular/core/testing';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { MarketingApiService } from '../../core/api/marketing-api.service';
 import { MarketingAudiencesComponent } from './marketing-audiences.component';
+import { proposeAudience } from './ago-audience-proposal';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('converts strict thresholds, exclusions and disjunctions without dropping unknown clauses', () => {
+  expect(proposeAudience('Clientes que compraron hace más de 60 días o excluir gasto de prueba')).toHaveProperty('error');
+  expect(proposeAudience('Compraron hace más de 60 días o excluir gastaron menos de S/ 15,50')).toMatchObject({
+    rules: { any: [
+      { field: 'daysSincePurchase', op: 'gte', value: 61 },
+      { not: { field: 'spend', op: 'lte', value: 1549, currency: 'PEN' } },
+    ] },
+  });
+  expect(proposeAudience('Nombre contiene "Ana y Luis" y por WhatsApp')).toMatchObject({
+    rules: { all: [{ field: 'name', value: 'Ana y Luis' }, { field: 'channel', value: 'WHATSAPP' }] },
+  });
+  expect(proposeAudience('Por WhatsApp y sin pagos pendientes o por Instagram')).toHaveProperty('error');
+});
 
 it('previews CRM counts, saves a segment and requests a local snapshot', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   const audience = { id: 'fixture', name: 'Compradores', revision: 1, rules: { field: 'paidOrders', op: 'gte', value: 1 } };
   const api = {
     previewAudience: vi.fn(async () => ({ contacts: 5, eligibleRecipients: 2, customerKeys: [] })),
@@ -71,4 +89,24 @@ it('previews CRM counts, saves a segment and requests a local snapshot', async (
   click('Vista previa');
   await render();
   expect(api.previewAudience).toHaveBeenLastCalledWith({ members: ['manual-1'] });
+  click('Nueva audiencia');
+  await render();
+  const brief = host.querySelector<HTMLTextAreaElement>('textarea')!;
+  brief.value = 'Clientes con al menos 2 compras y sin pagos pendientes';
+  brief.dispatchEvent(new Event('input', { bubbles: true }));
+  await render();
+  click('Interpretar descripción');
+  await render();
+  expect(host.textContent).toContain('Compras pagadas ≥ 2');
+  const previewCalls = api.previewAudience.mock.calls.length;
+  click('Cargar reglas en el editor');
+  await render();
+  expect(api.previewAudience).toHaveBeenCalledTimes(previewCalls);
+  expect(api.saveAudience).toHaveBeenCalledTimes(1);
+  click('Vista previa');
+  await render();
+  expect(api.previewAudience).toHaveBeenLastCalledWith({ all: [
+    { field: 'paidOrders', op: 'gte', value: 2 },
+    { field: 'pendingPayment', value: false },
+  ] });
 });

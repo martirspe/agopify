@@ -1,8 +1,28 @@
+<ng-template #catalogHeader>
+  <header class="catalog__header">
+    <div class="catalog__navigation">
+      <nav class="catalog__breadcrumb" aria-label="Ruta de navegación">
+        <a routerLink="/">Inicio</a>
+        <ds-icon name="chevronRight" [size]="0.8" />
+        <span aria-current="page">Tienda</span>
+      </nav>
+      <a class="catalog__collections" routerLink="/colecciones">Ver colecciones</a>
+    </div>
+    @if (store()?.template !== "selecta") {
+      <p class="store-eyebrow">Toda la tienda</p>
+    }
+    <h1>{{ heading() }}</h1>
+  </header>
+</ng-template>
+
 <section
   class="store-container catalog"
   [class.catalog--selecta]="store()?.template === 'selecta'"
   [class.catalog--stride]="store()?.template === 'stride'"
 >
+  @if (store()?.template === "selecta") {
+    <ng-container [ngTemplateOutlet]="catalogHeader" />
+  }
   <div class="catalog__layout" [attr.aria-busy]="loading()">
     <aside class="catalog__sidebar" aria-label="Filtros de la tienda">
       <div class="catalog__filter-heading">
@@ -29,18 +49,9 @@
       }
     </aside>
     <div class="catalog__main">
-      <header class="catalog__header">
-        <div class="catalog__navigation">
-          <nav class="catalog__breadcrumb" aria-label="Ruta de navegación">
-            <a routerLink="/">Inicio</a>
-            <ds-icon name="chevronRight" [size]="0.8" />
-            <span aria-current="page">Tienda</span>
-          </nav>
-          <a class="catalog__collections" routerLink="/colecciones">Ver colecciones</a>
-        </div>
-        <p class="store-eyebrow">Toda la tienda</p>
-        <h1>{{ heading() }}</h1>
-      </header>
+      @if (store()?.template !== "selecta") {
+        <ng-container [ngTemplateOutlet]="catalogHeader" />
+      }
       <form
         class="catalog__search"
         role="search"
@@ -53,7 +64,7 @@
             type="search"
             maxlength="80"
             [value]="q() || ''"
-            placeholder="Nombre, uso o característica"
+            [placeholder]="store()?.template === 'stride' ? 'Nombre o uso' : 'Nombre, uso o característica'"
         /></label>
         <button
           class="store-btn store-btn--primary"
@@ -133,7 +144,7 @@
             <ds-icon name="list" [size]="1" />Lista
           </button>
         </div>
-        <p class="catalog__count" aria-live="polite" aria-atomic="true">
+        <p class="catalog__count tw:tabular-nums" aria-live="polite" aria-atomic="true">
           @if (loading()) {
             Actualizando…
           } @else if (list(); as result) {
@@ -302,7 +313,7 @@
     (click)="closeBackdrop($event)"
     (close)="restoreScrolling()"
   >
-    <header>
+    <header class="catalog__drawer-header">
       <h2 id="catalog-filter-title">Filtros</h2>
       <button
         type="button"
@@ -314,7 +325,7 @@
       </button>
     </header>
     @if (list(); as result) {
-      <fieldset [disabled]="loading()">
+      <fieldset class="catalog__drawer-filters" [disabled]="loading()">
         <store-catalog-filters
           prefix="catalog-mobile"
           [facets]="result.facets"
@@ -328,7 +339,7 @@
         />
       </fieldset>
     }
-    <footer>
+    <footer class="catalog__drawer-actions">
       <button type="button" class="catalog__clear" (click)="clearFilters()">
         Limpiar filtros</button
       ><button

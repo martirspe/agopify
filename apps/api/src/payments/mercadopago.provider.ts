@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { MerchantCredentials } from './merchant-accounts.service';
-import { mercadoPago } from './mercadopago.client';
+import { mercadoPago, type MercadoPagoPayment } from './mercadopago.client';
+import { cents } from './mercadopago-refunds';
 import {
   CreateCheckoutInput,
   CreateCheckoutResult,
   NormalizedWebhookEvent,
   PaymentProviderPort,
+  RefundPaymentInput,
 } from './payment-provider.port';
 
 /** Checkout Pro preferences charged to the tenant's own account. */
@@ -74,9 +76,49 @@ export class MercadoPagoPaymentProvider extends PaymentProviderPort {
           ? Math.round(payment.transaction_amount * 100)
           : undefined,
       currency: payment.currency_id,
+      refundedCents: verifiedRefundCents(payment),
       raw: payment,
     };
   }
+
+  async refundPayment(input: RefundPaymentInput, credentials: MerchantCredentials | null) {
+    if (!credentials) return null;
+    const payment = await mercadoPago.getPayment(credentials.accessToken, input.externalId);
+    if (String(payment.id) !== input.externalId ||
+        payment.external_reference !== input.paymentId ||
+        payment.currency_id !== input.currency ||
+        cents(payment.transaction_amount) !== input.amountCents) return null;
+    const amountCents = verifiedRefundCents(payment);
+    const previous = input.refundedCents ?? 0;
+    if (amountCents && amountCents !== previous) {
+      return { amountCents, reference: `mercadopago:payment:${input.externalId}` };
+    }
+    if (previous) {
+      if (amountCents !== previous || previous >= input.amountCents) return null;
+    } else if (payment.status !== 'approved' || payment.status_detail === 'partially_refunded' ||
+               (payment.transaction_amount_refunded ?? 0) !== 0) return null;
+    const balance = input.amountCents - previous;
+    const refund = await mercadoPago.refundPayment(
+      credentials.accessToken, input.externalId, input.idempotencyKey,
+      previous ? balance : undefined,
+    );
+    if (refund.status !== 'approved' ||
+        String(refund.payment_id) !== input.externalId ||
+        cents(refund.amount) !== balance ||
+        !/^\d{1,20}$/.test(String(refund.id))) return null;
+    return { amountCents: input.amountCents, reference: `mercadopago:refund:${refund.id}` };
+  }
+}
+
+function verifiedRefundCents(payment: MercadoPagoPayment): number | undefined {
+  const total = cents(payment.transaction_amount);
+  const amount = cents(payment.transaction_amount_refunded);
+  if (!total || !amount) return undefined;
+  if (payment.status === 'refunded' && amount === total) return amount;
+  if (payment.status === 'approved' && payment.status_detail === 'partially_refunded' && amount < total) {
+    return amount;
+  }
+  return undefined;
 }
 
 function mapPaymentStatus(status?: string): NormalizedWebhookEvent['status'] {

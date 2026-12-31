@@ -1,14 +1,20 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { StoreRecommendations } from '@agopify/contracts';
+import type {
+  AnonymousCartActivity,
+  StoreRecommendations,
+} from '@agopify/contracts';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   PRODUCT_INCLUDE,
   StoreAccess,
 } from '../storefront/storefront-public.service';
 import { storefrontProductWhere } from '../catalog/product-visibility';
-import { toProductCard, toStoreProductRecord } from '../storefront/storefront-mapper';
+import {
+  toProductCard,
+  toStoreProductRecord,
+} from '../storefront/storefront-mapper';
 import { BehaviorEventDto, RecommendationQueryDto } from './dto/conversion.dto';
 import { ConversionInfrastructure } from './conversion-infrastructure.service';
 import { RecommendationVectors } from './recommendation-vector.service';
@@ -32,6 +38,27 @@ export class RecommendationsService {
       sessionId,
     );
   }
+  async recordAnonymousCart(access: StoreAccess, dto: AnonymousCartActivity) {
+    if (access.isPreview || dto.consent !== (dto.action !== 'FORGET')) {
+      return { recorded: false };
+    }
+    const hash = this.hash(access.tenantId, dto.sessionId);
+    if (dto.action === 'CHECKOUT') {
+      const [result] = await this.prisma.$queryRaw<{ recorded: boolean }[]>`
+        SELECT record_marketing_checkout_started(
+          ${access.tenantId}, ${hash}, ${dto.revision}::bigint
+        ) AS recorded
+      `;
+      return result;
+    }
+    const [result] = await this.prisma.$queryRaw<{ recorded: boolean }[]>`
+      SELECT record_marketing_anonymous_cart(
+        ${access.tenantId}, ${hash}, ${dto.revision}::bigint, ${dto.action}
+      ) AS recorded
+    `;
+    return result;
+  }
+
   async record(
     access: StoreAccess,
     dto: BehaviorEventDto,

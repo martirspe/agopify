@@ -32,6 +32,14 @@ class EnvironmentVariables {
   MARKETING_CAMPAIGN_SIMULATION_WORKER_ENABLED?: string;
 
   @IsOptional()
+  @IsIn(['true', 'false'])
+  MARKETING_AUTOMATION_SIMULATION_WORKER_ENABLED?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  MARKETING_AUTOMATION_DOMAIN_EVENTS_ENABLED?: string;
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(3650)

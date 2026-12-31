@@ -223,7 +223,7 @@ export class CatalogSyncWriterService {
       }
     }
 
-    const created = await this.prisma.$transaction(async tx => {
+    const createProduct = (handle: string) => this.prisma.$transaction(async tx => {
       const result = await tx.product.create({ data: {
         tenantId,
         handle,
@@ -269,6 +269,16 @@ export class CatalogSyncWriterService {
       }
       for (const write of this.variantWrites(tenantId, result.id, product, tx)) await write;
       return result;
+    });
+    const created = await createProduct(handle).catch((error: unknown) => {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+          error.code !== 'P2002' || !isDeepStrictEqual(error.meta?.target, ['tenantId', 'handle'])) {
+        throw error;
+      }
+      // Retry after rollback, keeping each connection's product and inventory separate.
+      const sourceHash = copyHash([integrationId, product.source.externalProductId]);
+      const suffix = `-${sourceHash.slice(0, 24)}`;
+      return createProduct(`${handle.slice(0, 120 - suffix.length)}${suffix}`);
     });
     const importedPhotos = await this.syncMedia(tenantId, created.id, product);
     return {

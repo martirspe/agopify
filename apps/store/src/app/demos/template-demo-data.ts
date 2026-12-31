@@ -161,7 +161,7 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       "Camisa de algodón",
       "Prendas",
       11900,
-      "fashion-hero",
+      "cotton-shirt",
       {
         benefits: ["Una pieza versátil para cada día"],
         attributes: [
@@ -176,7 +176,7 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       "Zapatillas de lona",
       "Calzado",
       14900,
-      "sneakers",
+      renderer === "stride" ? "canvas-sneakers-detail" : "sneakers",
       {
         benefits: ["Líneas sencillas para combinar a tu manera"],
         attributes: [
@@ -185,8 +185,9 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
         ],
       },
       ["37", "38", "39", "40"],
+      renderer === "stride" ? "canvas-sneakers" : undefined,
     ),
-    product("bolso-lona", "Bolso de lona", "Accesorios", 6900, "tote", {
+    product("bolso-lona", "Bolso de lona", "Accesorios", 6900, renderer === "stride" ? "canvas-tote" : "tote", {
       benefits: ["Lleva lo esencial contigo"],
       attributes: [
         { name: "Material", value: "Algodón" },
@@ -198,7 +199,7 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       "Pantalón de corte recto",
       "Prendas",
       13900,
-      "fashion-hero",
+      "straight-trousers",
       {
         benefits: ["Una silueta cómoda para tus planes"],
         attributes: [{ name: "Color", value: "Negro" }],
@@ -299,8 +300,9 @@ export function demoStore(template: StoreTemplate): StorefrontView {
           : {}),
         ...(renderer === "stride"
           ? {
-              editorial: { image1: media("tote"), image2: media("sneakers") },
-              stories: { image1: media("fashion-hero"), image2: media("tote") },
+              editorial: { image1: media("fashion-look"), image2: media("fashion-arrivals") },
+              spotlight: { image: media("sneaker-campaign") },
+              stories: { image1: media("fashion-story"), image2: media("fashion-details") },
             }
           : {}),
       },
@@ -462,7 +464,7 @@ export function demoResponse(
   query = new URLSearchParams(),
 ): unknown | null {
   const products = demoProducts(template);
-  if (template === 'stride' && path === `/orders/${STRIDE_DEMO_ORDER.id}` &&
+  if ((template === 'stride' || template === 'selecta') && path === `/orders/${STRIDE_DEMO_ORDER.id}` &&
       query.get('token') === STRIDE_DEMO_ORDER.token) {
     const item = products[0];
     return {

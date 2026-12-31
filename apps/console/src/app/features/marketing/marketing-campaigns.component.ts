@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, PercentPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -12,16 +12,22 @@ import {
   MarketingApiService,
   type MarketingAudience,
   type CampaignDraft,
+  type ExperimentMetric,
   type CampaignRecurrence,
   type CampaignContentRequirements,
+  type CampaignExperimentObservations,
   type CampaignSimulation,
   type CampaignSimulatedExecution,
+  type CampaignSimulationMetrics,
   type MarketingCampaign,
   type WhatsAppMarketingTemplate,
 } from '../../core/api/marketing-api.service';
 import { MessagingApiService, type ChannelDto } from '../../core/api/messaging-api.service';
+import { MarketingAttributionComponent } from './marketing-attribution.component';
 import { AgoProductsComponent } from './ago-products.component';
+import { proposeCampaign } from './ago-campaign-proposal';
 import { simulationInsights } from './ago-campaign-insights';
+import { experimentSampleSize } from './experiment-sample-size';
 
 const emptyDraft: CampaignDraft = {
   name: '',
@@ -39,8 +45,10 @@ const emptyDraft: CampaignDraft = {
 @Component({
   selector: 'app-marketing-campaigns',
   imports: [
+    MarketingAttributionComponent,
     AgoProductsComponent,
     CurrencyPipe,
+    PercentPipe,
     DatePipe,
     FormsModule,
     DsBannerComponent,
@@ -60,9 +68,41 @@ export class MarketingCampaignsComponent {
   protected readonly templates = signal<WhatsAppMarketingTemplate[]>([]);
   protected readonly simulation = signal<CampaignSimulation | null>(null);
   protected readonly experimentControl = signal<number | null>(null);
+  protected readonly experimentMetrics: Record<ExperimentMetric, string> = {
+    CONVERSIONS: 'Conversiones',
+    NET_REVENUE: 'Ingresos netos atribuidos',
+    REPLIES: 'Respuestas verificadas',
+    BUTTON_INTERACTIONS: 'Interacciones de botón verificadas',
+  };
+  protected readonly experimentMetricOptions = Object.entries(this.experimentMetrics);
+  protected readonly experimentSampleSize = experimentSampleSize;
   protected readonly simulationInsights = simulationInsights;
   protected readonly productsOpen = signal(false);
   protected readonly executions = signal<CampaignSimulatedExecution[]>([]);
+  protected readonly experimentObservations = signal<CampaignExperimentObservations | null>(null);
+  protected readonly experimentSampleStatus = {
+    NO_VERIFIED_EXPOSURES: 'Sin exposiciones verificadas',
+    WINDOW_OPEN: 'Ventana de medición abierta',
+    INSUFFICIENT_SAMPLE: 'Muestra insuficiente',
+    DESCRIPTIVE_MINIMUM_MET: 'Mínimo descriptivo alcanzado',
+    CONTROL_OUTCOMES_UNAVAILABLE: 'Sin resultados verificables para el control',
+  };
+  protected readonly purchaseSegments = {
+    no_purchase: 'Sin compra pagada',
+    first_purchase: 'Primera compra',
+    returning: 'Compradores recurrentes',
+  };
+  protected readonly experimentTimingStatus = {
+    WINDOW_OPEN: 'La ventana de medición sigue abierta.',
+    INSUFFICIENT_SAMPLE: 'Muestra insuficiente en franjas comparables.',
+    MIXED_CURRENCIES: 'Los ingresos observados usan monedas distintas.',
+    NO_CLEAR_LEADER: 'Los resultados no distinguen una franja.',
+  };
+
+  protected formatExperimentHour(hour: number): string {
+    return `${String(hour).padStart(2, '0')}:00`;
+  }
+  protected readonly metrics = signal<CampaignSimulationMetrics | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly requirements = signal<CampaignContentRequirements | null>(null);
@@ -74,6 +114,9 @@ export class MarketingCampaignsComponent {
   protected confirmCancel = false;
   protected budget = '';
   protected scheduleEnabled = false;
+  protected dailyLimit: number | null = null;
+  protected batchSize: number | null = null;
+  protected batchIntervalMinutes: number | null = null;
   protected recurrence: CampaignRecurrence | null = null;
   protected remainingOccurrences: number | null = 2;
   protected scheduleLocalDateTime = '';
@@ -85,6 +128,9 @@ export class MarketingCampaignsComponent {
   protected draft = { ...emptyDraft };
   protected editing: MarketingCampaign | null = null;
   protected dirty = true;
+  protected agoBrief = '';
+  protected readonly agoProposal = signal<ReturnType<typeof proposeCampaign> | null>(null);
+  protected readonly agoTemplate = signal<{ senderId: string; template: WhatsAppMarketingTemplate } | null>(null);
   protected readonly objectives = [
     { id: 'GENERATE_SALES', label: 'Generar ventas' },
     { id: 'WIN_BACK_CUSTOMERS', label: 'Recuperar clientes' },
@@ -94,6 +140,10 @@ export class MarketingCampaignsComponent {
     { id: 'RECOVER_OPPORTUNITIES', label: 'Recuperar oportunidades' },
     { id: 'CUSTOM', label: 'Objetivo personalizado' },
   ] as const;
+
+  protected objectiveLabel(objective: CampaignDraft['objective']) {
+    return this.objectives.find(option => option.id === objective)?.label ?? 'Por definir';
+  }
 
   protected async load(page = 1) {
     await this.run(async () => {
@@ -116,6 +166,77 @@ export class MarketingCampaignsComponent {
     this.simulation.set(null);
   }
 
+  protected async prepareAgoProposal() {
+    if (!this.agoBrief.trim() || this.agoBrief.length > 1000) return;
+    const proposal = proposeCampaign(this.agoBrief);
+    this.agoProposal.set(proposal);
+    this.agoTemplate.set(null);
+    const senders = this.senders().filter((sender) => sender.healthStatus === 'CONNECTED' &&
+      (!proposal.senderName || sender.displayName?.localeCompare(proposal.senderName, 'es', { sensitivity: 'base' }) === 0));
+    if (senders.length !== 1) return;
+    const sender = senders[0];
+    await this.run(async () => {
+      const catalog = await this.api.templateCatalog(sender.id);
+      const eligible = catalog.templates.filter((template) =>
+        template.status === 'APPROVED' && template.category === 'MARKETING' &&
+        (!proposal.templateName || template.name.localeCompare(proposal.templateName, 'es', { sensitivity: 'base' }) === 0),
+      );
+      if (eligible.length !== 1) return;
+      const template = eligible[0];
+      const requirements = await this.api.campaignContentRequirements(sender.id, template.id);
+      if (requirements.supported && this.agoProposal() === proposal) {
+        this.agoTemplate.set({ senderId: sender.id, template });
+      }
+    }, 'No pudimos consultar el catálogo local para la propuesta.');
+  }
+
+  protected canApplyAgoProposal() {
+    return !this.editing && !this.draft.name && !this.draft.description &&
+      !this.draft.objective && !this.draft.senderId && !this.draft.audienceId &&
+      !this.draft.templateId && !this.scheduleEnabled && !this.budget &&
+      !this.draft.frequencyLimit;
+  }
+
+  protected agoAudience() {
+    const name = this.agoProposal()?.description.match(/\baudiencia\s+["«]([^"»]+)["»]/i)?.[1];
+    if (!name) return null;
+    const matches = this.audiences().filter((audience) =>
+      audience.name.localeCompare(name.trim(), 'es', { sensitivity: 'base' }) === 0,
+    );
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  protected async applyAgoProposal() {
+    const proposal = this.agoProposal();
+    if (!proposal || !this.canApplyAgoProposal()) return;
+    const { name, objective, description, budget, localDateTime } = proposal;
+    const suggestion = this.agoTemplate();
+    this.draft = { ...this.draft, name, objective, description, audienceId: this.agoAudience()?.id ?? null };
+    this.budget = budget;
+    if (localDateTime) {
+      this.scheduleEnabled = true;
+      this.scheduleLocalDateTime = localDateTime;
+      this.scheduleTimeZone = 'America/Lima';
+    }
+    this.agoProposal.set(null);
+    this.agoTemplate.set(null);
+    this.agoBrief = '';
+    this.changed();
+    if (suggestion) {
+      await this.selectSender(suggestion.senderId);
+      if (this.draft.senderId === suggestion.senderId && this.templates().some((template) =>
+        template.id === suggestion.template.id && template.status === 'APPROVED' && template.category === 'MARKETING',
+      )) await this.selectTemplate(suggestion.template.id);
+    }
+  }
+
+  protected useSimulatedBudget(cents: number) {
+    if (!this.editing || this.editing.status !== 'DRAFT' || this.editing.batchAnchor ||
+      cents <= 0 || cents > 2147483647) return;
+    this.budget = (cents / 100).toFixed(2);
+    this.changed();
+  }
+
   protected async selectSender(senderId: string | null) {
     this.draft.senderId = senderId;
     this.draft.templateId = null;
@@ -131,6 +252,8 @@ export class MarketingCampaignsComponent {
     this.editing = campaign;
     this.confirmCancel = false;
     this.executions.set([]);
+    this.experimentObservations.set(null);
+    this.metrics.set(null);
     this.resetSchedule(campaign);
     this.resetBudget(campaign);
     const { name, description, objective, senderId, audienceId, templateId } = campaign;
@@ -146,6 +269,9 @@ export class MarketingCampaignsComponent {
         experiment: {
           templateId: campaign.experimentTemplateId,
           controlPercent: campaign.experimentControlPercent ?? 0,
+          durationDays: campaign.experimentDurationDays ?? 7,
+          primaryMetric: campaign.experimentPrimaryMetric ?? 'CONVERSIONS',
+          secondaryMetric: campaign.experimentSecondaryMetric ?? null,
         },
       }),
       templateVariables: campaign.templateVariables ?? [],
@@ -166,6 +292,8 @@ export class MarketingCampaignsComponent {
     this.productsOpen.set(false);
     this.editing = null;
     this.executions.set([]);
+    this.experimentObservations.set(null);
+    this.metrics.set(null);
     this.resetSchedule();
     this.resetBudget();
     this.resetContent();
@@ -202,16 +330,26 @@ export class MarketingCampaignsComponent {
 
   protected selectExperimentTemplate(templateId: string | null) {
     this.draft.experiment = templateId
-      ? { templateId, controlPercent: this.draft.experiment?.controlPercent ?? 0 }
+      ? {
+          controlPercent: 0, durationDays: 7, primaryMetric: 'CONVERSIONS', secondaryMetric: null,
+          ...this.draft.experiment, templateId,
+        }
       : null;
     this.experimentControl.set(null);
     this.changed();
   }
 
-  protected selectExperimentControl(controlPercent: number) {
+  protected updateExperiment(fields: Partial<NonNullable<CampaignDraft['experiment']>>) {
     if (!this.draft.experiment) return;
-    this.draft.experiment = { ...this.draft.experiment, controlPercent };
+    this.draft.experiment = { ...this.draft.experiment, ...fields };
     this.changed();
+  }
+
+  protected invalidExperiment() {
+    const experiment = this.draft.experiment;
+    return !!experiment && (!Number.isInteger(experiment.durationDays) ||
+      experiment.durationDays < 1 || experiment.durationDays > 90 ||
+      experiment.primaryMetric === experiment.secondaryMetric);
   }
 
   protected async loadContent() {
@@ -254,6 +392,9 @@ export class MarketingCampaignsComponent {
 
   private resetSchedule(campaign?: MarketingCampaign) {
     this.scheduleEnabled = !!campaign?.scheduledAt;
+    this.dailyLimit = campaign?.dailyLimit ?? null;
+    this.batchSize = campaign?.batchSize ?? null;
+    this.batchIntervalMinutes = campaign?.batchIntervalMinutes ?? null;
     this.recurrence = campaign?.recurrence ?? null;
     this.remainingOccurrences = campaign?.remainingOccurrences ?? 2;
     this.scheduleLocalDateTime = campaign?.scheduleLocalDateTime ?? '';
@@ -275,6 +416,18 @@ export class MarketingCampaignsComponent {
 
   private resetBudget(campaign?: MarketingCampaign) {
     this.budget = campaign?.budgetCents == null ? '' : (campaign.budgetCents / 100).toFixed(2);
+  }
+
+  protected invalidBatch() {
+    if (!this.scheduleEnabled) return false;
+    const valid = (value: number | null, max: number) =>
+      value === null || (Number.isInteger(value) && value >= 1 && value <= max);
+    return (
+      !valid(this.dailyLimit, 100000) ||
+      !valid(this.batchSize, 1000) ||
+      !valid(this.batchIntervalMinutes, 1440) ||
+      (this.batchSize === null) !== (this.batchIntervalMinutes === null)
+    );
   }
 
   protected invalidFrequency() {
@@ -300,12 +453,14 @@ export class MarketingCampaignsComponent {
   }
 
   protected async save() {
-    if (this.editing && this.editing.status !== 'DRAFT') return;
+    if (this.editing && (this.editing.status !== 'DRAFT' || this.editing.batchAnchor)) return;
     const budgetCents = this.budgetCents();
     if (
       budgetCents === undefined ||
       this.invalidFrequency() ||
+      this.invalidBatch() ||
       this.invalidHours() ||
+      this.invalidExperiment() ||
       this.invalidRecurrence()
     )
       return;
@@ -315,6 +470,11 @@ export class MarketingCampaignsComponent {
         ? {
             localDateTime: this.scheduleLocalDateTime,
             timeZone: this.scheduleTimeZone.trim(),
+            ...(this.dailyLimit && { dailyLimit: this.dailyLimit }),
+            ...(this.batchSize && {
+              batchSize: this.batchSize,
+              batchIntervalMinutes: this.batchIntervalMinutes,
+            }),
             ...(window.start && { window: { start: window.start, end: window.end } }),
             ...(quietHours.start && {
               quietHours: { start: quietHours.start, end: quietHours.end },
@@ -356,9 +516,21 @@ export class MarketingCampaignsComponent {
     }, 'No pudimos completar la validación simulada.');
   }
 
+  private async loadMetrics(id: string) {
+    this.metrics.set(null);
+    if (!this.executions().length) return;
+    try {
+      this.metrics.set(await this.api.campaignSimulationMetrics(id));
+    } catch {
+      this.error.set('No pudimos cargar el resumen. Recarga las ejecuciones para volver a intentarlo.');
+    }
+  }
+
   protected async loadExecutions(id: string, refresh = false) {
     await this.run(async () => {
+      this.experimentObservations.set(null);
       this.executions.set(await this.api.campaignSimulatedExecutions(id));
+      await this.loadMetrics(id);
       if (refresh) {
         const current = await this.api.campaign(id);
         if (
@@ -377,6 +549,16 @@ export class MarketingCampaignsComponent {
         this.feedback.set('');
       }
     }, 'No pudimos cargar el historial de ejecuciones simuladas.');
+  }
+
+  protected async loadExperimentObservations(revision: number) {
+    const id = this.editing?.id;
+    if (!id) return;
+    await this.run(async () => {
+      this.experimentObservations.set(null);
+      const report = await this.api.campaignExperimentObservations(id, revision);
+      if (this.editing?.id === id) this.experimentObservations.set(report);
+    }, 'No pudimos consultar las métricas observadas del experimento.');
   }
 
   protected async controlSimulation(action: 'pause' | 'resume' | 'cancel' | 'retry') {
@@ -415,10 +597,12 @@ export class MarketingCampaignsComponent {
             scheduledAt: next.scheduledAt,
             scheduleLocalDateTime: next.localDateTime,
             remainingOccurrences: next.remainingOccurrences,
+            batchAnchor: next.batchAnchor,
             simulationJob: { revision: next.revision, status: 'PENDING' },
           }
         : {
             ...campaign,
+            batchAnchor: null,
             simulationJob: { revision: execution.revision, status: 'COMPLETED' },
           };
       this.resetSchedule(this.editing);
@@ -428,6 +612,7 @@ export class MarketingCampaignsComponent {
       this.executions.update((rows) =>
         [execution, ...rows.filter((row) => row.revision !== execution.revision)].slice(0, 25),
       );
+      await this.loadMetrics(campaign.id);
       this.simulation.set(null);
       this.feedback.set('');
     }, 'No pudimos ejecutar la simulación programada.');

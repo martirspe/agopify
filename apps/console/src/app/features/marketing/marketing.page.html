@@ -250,6 +250,11 @@
       }
       <app-marketing-template-drafts />
       <app-marketing-campaigns />
+      @if (automationsOpen()) {
+        <app-marketing-automations />
+      } @else {
+        <div><ds-button variant="secondary" (click)="automationsOpen.set(true)">Abrir automatizaciones</ds-button></div>
+      }
       <app-marketing-audiences />
     }
   </div>

@@ -17,6 +17,7 @@ import {
   CreateOrderDto,
   CreatePaymentLinkDto,
   ReconcileOrderDto,
+  RefundRemainingDto,
   SetOrderArchivedDto,
   SetOrderInternalNoteDto,
   UpdateOrderStatusDto,
@@ -100,6 +101,33 @@ export class OrdersController {
     @Body() dto: ReconcileOrderDto,
   ) {
     return this.ordersService.reconcile(user.tenantId, orderId, dto);
+  }
+
+  @Post(':orderId/inventory-refund')
+  refundUnavailableInventory(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('orderId') orderId: string,
+  ) {
+    return this.ordersService.refundUnavailableInventory(user.tenantId, orderId, user);
+  }
+
+  @Post(':orderId/inventory-refund/reconcile')
+  reconcileInventoryRefund(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('orderId') orderId: string,
+  ) {
+    return this.ordersService.refundUnavailableInventory(user.tenantId, orderId, user, 'reconcile');
+  }
+
+  @Post(':orderId/inventory-refund/remaining')
+  refundRemainingInventory(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('orderId') orderId: string,
+    @Body() dto: RefundRemainingDto,
+  ) {
+    return this.ordersService.refundUnavailableInventory(user.tenantId, orderId, user, {
+      expectedRefundedCents: dto.expectedRefundedCents,
+    });
   }
 
   @Get(':orderId/email-preview')

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { CartService, type CartLine } from './cart.service';
+import { ConversionSession } from './conversion-session.service';
 import { AnalyticsService } from './analytics.service';
 import { TemplateDemo } from './template-demo';
 import { checkoutStorageKey } from './checkout-context';
@@ -15,7 +16,7 @@ describe('checkout cart isolation and persistence', () => {
     };
     vi.stubGlobal('localStorage', storage()); vi.stubGlobal('sessionStorage', storage());
     localStorage.clear(); sessionStorage.clear();
-    TestBed.configureTestingModule({ providers: [CartService, { provide: AnalyticsService, useValue: { addToCart() {} } }, { provide: TemplateDemo, useValue: { active: false, template: null } }] });
+    TestBed.configureTestingModule({ providers: [CartService, { provide: ConversionSession, useValue: { init: vi.fn(), captureMarketingReference: vi.fn(), cartConsent: () => false } }, { provide: AnalyticsService, useValue: { addToCart() {} } }, { provide: TemplateDemo, useValue: { active: false, template: null } }] });
     cart = TestBed.inject(CartService); cart.load('store-a');
   });
   afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });

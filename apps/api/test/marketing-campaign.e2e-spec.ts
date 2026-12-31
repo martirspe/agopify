@@ -19,7 +19,10 @@ import { MarketingAudienceService } from '../src/marketing/marketing-audience.se
 import { MarketingConsentRetentionService } from '../src/marketing/marketing-consent-retention.service';
 import { MarketingControlsService } from '../src/marketing/marketing-controls.service';
 import { MarketingTemplateCatalogService } from '../src/marketing/marketing-template-catalog.service';
-import { recordWhatsAppConsent } from '../src/marketing/whatsapp-consent';
+import {
+  recordWhatsAppConsent,
+  whatsappRecipientKey,
+} from '../src/marketing/whatsapp-consent';
 
 import { setTimeout as wait } from 'node:timers/promises';
 import { ConversionInfrastructure } from '../src/conversion/conversion-infrastructure.service';
@@ -84,6 +87,362 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
     await prisma.$disconnect();
   });
 
+  it('reports verified outcomes and sample coverage for the immutable experiment revision', async () => {
+    const [tenant, other] = await Promise.all(
+      [randomUUID(), randomUUID()].map((slug) =>
+        prisma.tenant.create({
+          data: { slug, name: slug, planTier: 'GROW', planTrial: false },
+        }),
+      ),
+    );
+    try {
+      const sender = await prisma.channel.create({
+        data: { tenantId: tenant.id, type: 'WHATSAPP' },
+      });
+      const campaign = await prisma.marketingCampaign.create({
+        data: { tenantId: tenant.id, name: 'Evidence fixture', revision: 4 },
+      });
+      const revision = 3;
+      const scope = { tenantId: tenant.id, campaignId: campaign.id, revision };
+      const earlierAt = new Date('2026-01-01T05:00:00Z');
+      const scheduledAt = new Date('2026-01-02T05:00:00Z');
+      const deliveredAt = new Date(scheduledAt.getTime() + 5_000);
+      const replyAt = new Date(deliveredAt.getTime() + 5_000);
+      const experiment = {
+        senderId: sender.id,
+        timeZone: 'America/Lima',
+        controlPercent: 20,
+        measurement: {
+          durationDays: 7,
+          primaryMetric: 'REPLIES',
+          secondaryMetric: 'BUTTON_INTERACTIONS',
+        },
+      };
+      await prisma.marketingCampaignSimulation.createMany({
+        data: [
+          {
+            ...scope,
+            revision: revision - 1,
+            scheduledAt: earlierAt,
+            executedAt: earlierAt,
+            status: 'COMPLETED',
+            result: { experiment, nextSchedule: { revision } },
+          },
+          {
+            ...scope,
+            scheduledAt,
+            executedAt: scheduledAt,
+            status: 'COMPLETED',
+            result: { experiment },
+          },
+        ],
+      });
+      const subjects = Array.from({ length: 63 }, (_, index) => {
+        const thread = String(51900000000 + index);
+        const earlier = index < 60 && index % 30 < 15;
+        const hours =
+          index === 62 ? 184 : (earlier ? 0 : 24) + (index >= 30 ? 8 : 0);
+        const sentAt = new Date(earlierAt.getTime() + hours * 3_600_000);
+        return {
+          conversationId: randomUUID(),
+          messageId: randomUUID(),
+          providerId: randomUUID(),
+          thread,
+          revision: earlier ? revision - 1 : revision,
+          executedAt: earlier ? earlierAt : scheduledAt,
+          sentAt,
+          deliveredAt: new Date(sentAt.getTime() + 5_000),
+          recipientKey: whatsappRecipientKey(tenant.id, thread)!,
+          group:
+            index === 60
+              ? ('B' as const)
+              : index === 61
+                ? ('CONTROL' as const)
+                : ('A' as const),
+        };
+      });
+      await prisma.conversation.createMany({
+        data: subjects.map((s) => ({
+          id: s.conversationId,
+          tenantId: tenant.id,
+          channelId: sender.id,
+          externalThreadId: '+' + s.thread,
+        })),
+      });
+      // A repeat delivery belongs to the current report but only the first
+      // eligible delivery contributes to the cross-revision timing sample.
+      subjects.push({
+        ...subjects[0],
+        revision,
+        executedAt: scheduledAt,
+        sentAt: scheduledAt,
+        deliveredAt,
+        messageId: randomUUID(),
+        providerId: randomUUID(),
+      });
+      await prisma.marketingCampaignSimulationRecipient.createMany({
+        data: subjects.map((s) => ({
+          ...scope,
+          revision: s.revision,
+          recipientKey: s.recipientKey,
+          experimentGroup: s.group,
+          purchaseSegment:
+            s === subjects[62] ? 'first_purchase' : 'no_purchase',
+          executedAt: s.executedAt,
+        })),
+      });
+      await prisma.message.createMany({
+        data: subjects.map((s) => ({
+          id: s.messageId,
+          conversationId: s.conversationId,
+          direction: 'OUTBOUND',
+          authorType: 'SYSTEM',
+          externalId: s.providerId,
+          body: 'Fixture',
+          createdAt: s.sentAt,
+        })),
+      });
+      await prisma.whatsAppDeliveryReceipt.createMany({
+        data: subjects.map((s) => ({
+          channelId: sender.id,
+          externalId: s.providerId,
+          rank: s.group === 'B' ? 0 : 2,
+          firstDeliveredAt: s.group === 'B' ? null : s.deliveredAt,
+        })),
+      });
+      const exposed = subjects[15];
+      const reference = await prisma.marketingReference.create({
+        data: {
+          ...scope,
+          issuedBy: 'fixture',
+          tokenHash: randomUUID(),
+          variant: 'A',
+          channel: 'WHATSAPP',
+          createdAt: scheduledAt,
+          expiresAt: new Date(scheduledAt.getTime() + 7 * 86_400_000),
+        },
+      });
+      const bind = () =>
+        campaigns.bindExperimentMessage(
+          tenant.id,
+          campaign.id,
+          revision,
+          exposed.messageId,
+          reference.id,
+        );
+      await expect(bind()).resolves.toEqual({ revision });
+      await expect(bind()).resolves.toEqual({ revision });
+      await expect(
+        campaigns.bindExperimentMessage(
+          tenant.id,
+          campaign.id,
+          revision,
+          subjects[61].messageId,
+        ),
+      ).rejects.toThrow('El mensaje no corresponde a una asignación expuesta.');
+      await prisma.marketingExperimentExposure.createMany({
+        data: subjects
+          .filter((s) => s !== exposed)
+          .map((s) => ({
+            ...scope,
+            revision: s.revision,
+            recipientKey: s.recipientKey,
+            channelId: sender.id,
+            messageId: s.messageId,
+            providerMessageId: s.providerId,
+          })),
+      });
+      await prisma.message.createMany({
+        data: [
+          ...subjects.slice(0, 5),
+          ...subjects.slice(15, 20),
+          subjects[30],
+          subjects[45],
+          subjects[46],
+          subjects[62],
+        ].map((subject) => {
+          const delay = subject === subjects[46] ? 24 * 3_600_000 : 5_000;
+          const at = new Date(subject.deliveredAt.getTime() + delay);
+          return {
+            conversationId: subject.conversationId,
+            direction: 'INBOUND',
+            authorType: 'BUYER',
+            inboundKey: randomUUID(),
+            body: 'Fixture',
+            createdAt: at,
+            metadata: {
+              whatsappReply: {
+                externalId: subject.providerId,
+                receivedAt: at.getTime(),
+              },
+            },
+          };
+        }),
+      });
+      await prisma.whatsAppButtonInteraction.create({
+        data: {
+          channelId: sender.id,
+          externalId: randomUUID(),
+          parentId: exposed.providerId,
+          occurredAt: replyAt,
+        },
+      });
+      const order = await prisma.order.create({
+        data: {
+          tenantId: tenant.id,
+          status: 'PAID',
+          currency: 'PEN',
+          totalCents: 2500,
+          createdAt: replyAt,
+        },
+      });
+      await prisma.marketingOrderAttribution.create({
+        data: {
+          tenantId: tenant.id,
+          orderId: order.id,
+          referenceId: reference.id,
+        },
+      });
+      await prisma.paymentEvent.createMany({
+        data: [
+          { orderId: order.id, status: 'paid', createdAt: replyAt },
+          {
+            orderId: order.id,
+            status: 'partially_refunded',
+            refundedCents: 500,
+          },
+        ],
+      });
+      const reportUrl = `${url}/${campaign.id}/experiment-observations/${revision}`;
+      const report = await app.inject({
+        method: 'GET',
+        url: reportUrl,
+        headers: { 'x-fixture-tenant': tenant.id },
+      });
+      expect(report.statusCode).toBe(200);
+      expect(report.json()).toMatchObject({
+        revision,
+        windowClosed: true,
+        interpretation: 'DESCRIPTIVE_ONLY',
+        segments: [
+          {
+            segment: 'no_purchase',
+            assigned: 32,
+            verifiedExposures: 31,
+            sampleSize: 31,
+            observed: {
+              replies: 7,
+              buttonInteractions: 1,
+              conversions: 1,
+              revenue: [{ currency: 'PEN', netCents: 2000 }],
+            },
+          },
+          {
+            segment: 'first_purchase',
+            sampleSize: 1,
+            observed: null,
+          },
+        ],
+        timing: {
+          timeZone: 'America/Lima',
+          reviewedRevisions: 2,
+          groups: [
+            {
+              group: 'A',
+              status: 'RECOMMENDED',
+              startHour: 0,
+              endHour: 4,
+              sampleSize: 30,
+              days: 2,
+              outcomes: 10,
+              score: 10 / 30,
+              comparisonScore: 2 / 30,
+              comparedBands: 2,
+            },
+            { group: 'B', status: 'INSUFFICIENT_SAMPLE' },
+          ],
+        },
+        groups: [
+          {
+            group: 'A',
+            assigned: 32,
+            verifiedExposures: 32,
+            attributableExposures: 1,
+            sampleStatus: 'DESCRIPTIVE_MINIMUM_MET',
+            observed: {
+              conversions: 1,
+              replies: 8,
+              buttonInteractions: 1,
+              revenue: [{ currency: 'PEN', netCents: 2000 }],
+            },
+          },
+          {
+            group: 'B',
+            assigned: 1,
+            verifiedExposures: 0,
+            sampleStatus: 'NO_VERIFIED_EXPOSURES',
+            observed: null,
+          },
+          {
+            group: 'CONTROL',
+            assigned: 1,
+            verifiedExposures: 0,
+            sampleStatus: 'CONTROL_OUTCOMES_UNAVAILABLE',
+            observed: null,
+          },
+        ],
+      });
+      await prisma.marketingCampaignSimulation.update({
+        where: {
+          tenantId_campaignId_revision: { ...scope, revision: revision - 1 },
+        },
+        data: { result: { experiment } },
+      });
+      const withoutContinuation = await app.inject({
+        method: 'GET',
+        url: reportUrl,
+        headers: { 'x-fixture-tenant': tenant.id },
+      });
+      expect(withoutContinuation.statusCode).toBe(200);
+      expect(withoutContinuation.json()).toMatchObject({
+        timing: {
+          reviewedRevisions: 1,
+          groups: [
+            { group: 'A', status: 'INSUFFICIENT_SAMPLE' },
+            { group: 'B', status: 'INSUFFICIENT_SAMPLE' },
+          ],
+        },
+      });
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: reportUrl,
+            headers: {
+              'x-fixture-tenant': other.id,
+            },
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: reportUrl,
+            headers: {
+              'x-fixture-tenant': tenant.id,
+              'x-fixture-role': 'AGENT',
+            },
+          })
+        ).statusCode,
+      ).toBe(403);
+    } finally {
+      await prisma.tenant.deleteMany({
+        where: { id: { in: [tenant.id, other.id] } },
+      });
+    }
+  });
+
   it('simulates the saved selection with sender-specific consent and current local template status', async () => {
     const [tenant, other] = await Promise.all(
       [randomUUID(), randomUUID()].map((slug) =>
@@ -98,7 +457,7 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
         }),
       ),
     );
-    const headers = { 'x-fixture-tenant': tenant.id };
+    const headers: Record<string, string> = { 'x-fixture-tenant': tenant.id };
     try {
       const makeSender = (
         tenantId: string,
@@ -204,7 +563,13 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
       expect(created.statusCode).toBe(201);
       const campaign = created.json<{ id: string; revision: number }>();
       const detail = url + '/' + campaign.id;
-      const experiment = { templateId: alternative.id, controlPercent: 20 };
+      const experiment = {
+        templateId: alternative.id,
+        controlPercent: 20,
+        durationDays: 14,
+        primaryMetric: 'NET_REVENUE',
+        secondaryMetric: 'CONVERSIONS',
+      };
       const saveExperiment = (configuration: typeof experiment) =>
         app.inject({
           method: 'POST',
@@ -223,6 +588,17 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
       expect(
         (await saveExperiment({ ...experiment, controlPercent: 15 }))
           .statusCode,
+      ).toBe(400);
+      expect(
+        (await saveExperiment({ ...experiment, durationDays: 0 })).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await saveExperiment({
+            ...experiment,
+            secondaryMetric: experiment.primaryMetric,
+          })
+        ).statusCode,
       ).toBe(400);
       const savedRun = await saveExperiment(experiment);
       expect(savedRun.statusCode).toBe(201);
@@ -244,6 +620,16 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
           templateIdB: alternative.id,
           controlPercent: 20,
           variantBPreview: { body: 'Promoción alternativa' },
+          objective: 'PROMOTE_PRODUCTS',
+          measurement: {
+            durationDays: 14,
+            startsAt: null,
+            endsAt: null,
+            primaryMetric: 'NET_REVENUE',
+            secondaryMetric: 'CONVERSIONS',
+            observed: null,
+            evidenceStatus: 'NO_VERIFIED_EXPOSURES',
+          },
         },
         dispatch: { decision: 'DENY' },
       });
@@ -257,13 +643,70 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
           headers,
           payload: { ...payload, revision, ...edits },
         });
+      await prisma.marketingCampaign.update({
+        where: { id: savedExperiment.id },
+        data: {
+          scheduledAt: new Date('2000-01-01T10:00:00.000Z'),
+          scheduleLocalDateTime: '2000-01-01T10:00',
+          scheduleTimeZone: 'UTC',
+        },
+      });
+      const historyUrl = `${experimentUrl}/simulated-executions`;
+      const execution = await app.inject({
+        method: 'POST',
+        url: historyUrl,
+        headers,
+        payload: { revision: savedExperiment.revision },
+      });
+      const snapshot = {
+        revision: 1,
+        status: 'COMPLETED',
+        result: {
+          experiment: {
+            objective: 'PROMOTE_PRODUCTS',
+            templateIdB: alternative.id,
+            sampleSize: 1,
+            measurement: {
+              durationDays: 14,
+              startsAt: '2000-01-01T10:00:00.000Z',
+              endsAt: '2000-01-15T10:00:00.000Z',
+              primaryMetric: 'NET_REVENUE',
+              secondaryMetric: 'CONVERSIONS',
+              observed: null,
+              evidenceStatus: 'NO_VERIFIED_EXPOSURES',
+            },
+          },
+          dispatch: { decision: 'DENY' },
+        },
+      };
+      expect(execution.json()).toMatchObject(snapshot);
+      const [assignment] =
+        await prisma.marketingCampaignSimulationRecipient.findMany({
+          where: {
+            tenantId: tenant.id,
+            campaignId: savedExperiment.id,
+            revision: savedExperiment.revision,
+          },
+          select: {
+            experimentGroup: true,
+            exposure: true,
+            purchaseSegment: true,
+          },
+        });
+      expect(assignment.experimentGroup).toMatch(/^(A|B|CONTROL)$/);
+      expect(assignment.purchaseSegment).toBe('no_purchase');
+      expect(assignment.exposure).toBeNull();
       const preserved = await updateExperiment(savedExperiment.revision, {
         name: 'Renombrada',
+        schedule: null,
       });
       expect(preserved.json()).toMatchObject({
         revision: 2,
         experimentTemplateId: alternative.id,
         experimentControlPercent: 20,
+        experimentDurationDays: 14,
+        experimentPrimaryMetric: 'NET_REVENUE',
+        experimentSecondaryMetric: 'CONVERSIONS',
       });
       expect(
         (await updateExperiment(savedExperiment.revision, { experiment: null }))
@@ -290,7 +733,23 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
         revision: 3,
         experimentTemplateId: null,
         experimentControlPercent: null,
+        experimentDurationDays: null,
       });
+      const experimentHistory = await app.inject({
+        method: 'GET',
+        url: historyUrl,
+        headers,
+      });
+      expect(experimentHistory.json()).toMatchObject([snapshot]);
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: historyUrl,
+            headers: { 'x-fixture-tenant': other.id },
+          })
+        ).statusCode,
+      ).toBe(404);
       await prisma.marketingCampaign.delete({
         where: { id: savedExperiment.id },
       });
@@ -473,6 +932,11 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
         },
         { schedule: { ...schedule, window: { start: '24:00', end: '06:00' } } },
         { schedule: { ...schedule, window: { start: '09:00' } } },
+        { schedule: { ...schedule, dailyLimit: 0 } },
+        { schedule: { ...schedule, batchSize: 2 } },
+        { schedule: { ...schedule, batchIntervalMinutes: 5 } },
+        { schedule: { ...schedule, batchSize: 1001, batchIntervalMinutes: 1 } },
+        { schedule: { ...schedule, batchSize: 1, batchIntervalMinutes: 1441 } },
         { schedule: { ...schedule, recurrence: 'DAILY' } },
         {
           schedule: {
@@ -745,6 +1209,29 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
         headers,
       });
       expect(history.json<unknown>()).toEqual([blockedResult, completed]);
+      const metrics = (requestHeaders = headers) =>
+        app.inject({
+          method: 'GET',
+          url: detail + '/simulation-metrics',
+          headers: requestHeaders,
+        });
+      expect((await metrics({ 'x-fixture-tenant': other.id })).statusCode).toBe(
+        404,
+      );
+      expect(
+        (await metrics({ ...headers, 'x-fixture-role': 'AGENT' })).statusCode,
+      ).toBe(403);
+      expect((await metrics()).json<unknown>()).toMatchObject({
+        mode: 'SIMULATED',
+        completed: 1,
+        blocked: 1,
+        processed: 1,
+        uniqueRecipients: 1,
+        costs: [{ currency: 'PEN', totalCents: 25 }],
+        unpriced: 0,
+        latestAudience: { revision: 4, selected: 2, eligible: 1, excluded: 1 },
+        eligibilityRate: 0.5,
+      });
       expect(
         await prisma.marketingCampaignSimulation.count({
           where: { tenantId: tenant.id },
@@ -797,6 +1284,45 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
         scheduleLocalDateTime: null,
         scheduleTimeZone: null,
         status: 'DRAFT',
+      });
+
+      // Repeat one recipient across batches whose estimates cover the full audience.
+      const historyScope = { tenantId: tenant.id, campaignId: campaign.id };
+      const { recipientKey } =
+        await prisma.marketingCampaignSimulationRecipient.findFirstOrThrow({
+          where: historyScope,
+        });
+      const revisions = Array.from({ length: 25 }, (_, i) => i + 6);
+      await prisma.marketingCampaignSimulation.createMany({
+        data: revisions.map((revision) => ({
+          ...historyScope,
+          revision,
+          scheduledAt: new Date(dueAt),
+          status: 'COMPLETED',
+          result: {
+            simulatedRecipients: 1,
+            cost: {
+              source: 'SYNTHETIC',
+              currency: 'PEN',
+              estimate: { unitCents: 25, totalCents: 100 },
+            },
+          },
+        })),
+      });
+      await prisma.marketingCampaignSimulationRecipient.createMany({
+        data: revisions.map((revision) => ({
+          ...historyScope,
+          revision,
+          recipientKey,
+          executedAt: new Date(dueAt),
+        })),
+      });
+      expect((await metrics()).json<unknown>()).toMatchObject({
+        completed: 26,
+        blocked: 1,
+        processed: 26,
+        uniqueRecipients: 1,
+        costs: [{ currency: 'PEN', totalCents: 650 }],
       });
 
       const createLimited = async (frequencyLimit: number) => {
@@ -999,7 +1525,7 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
       const queue = new Queue('marketing-campaign-simulation', {
         connection: { ...infrastructure.connection, maxRetriesPerRequest: 1 },
       });
-      const headers = { 'x-fixture-tenant': tenant.id };
+      const headers: Record<string, string> = { 'x-fixture-tenant': tenant.id };
       const execute = jest.spyOn(campaigns, 'executeSimulation');
       try {
         const sender = await prisma.channel.create({
@@ -1441,6 +1967,150 @@ describe('Marketing campaign drafts (isolated PostgreSQL)', () => {
           await prisma.marketingCampaignSimulationRecipient.count({
             where: { ...where, revision: 12 },
           }),
+        ).toBe(0);
+        const addContact = async (externalThreadId: string) => {
+          const contact = await prisma.conversation.create({
+            data: {
+              tenantId: tenant.id,
+              channelId: sender.id,
+              externalThreadId,
+              contactName: 'Cliente sintético',
+            },
+          });
+          await recordWhatsAppConsent(prisma, {
+            tenantId: tenant.id,
+            threadId: externalThreadId,
+            conversationId: contact.id,
+            receivedAt: Date.now(),
+            messageId: randomUUID(),
+            text: 'Acepto recibir promociones por WhatsApp',
+          });
+        };
+        for (const number of ['51900000102', '51900000103', '51900000104']) {
+          await addContact(number);
+        }
+        await prisma.marketingCampaignSimulationRecipient.updateMany({
+          where,
+          data: { executedAt: due },
+        });
+        const plan = {
+          ...payload,
+          revision: 12,
+          budgetCents: 100,
+          schedule: {
+            ...payload.schedule,
+            dailyLimit: 3,
+            batchSize: 2,
+            batchIntervalMinutes: 5,
+          },
+        };
+        const saved = await app.inject({
+          method: 'PUT',
+          url: url + '/' + id,
+          headers,
+          payload: plan,
+        });
+        expect(saved.statusCode).toBe(200);
+        const runBatch = (revision: number, action = 'simulated-executions') =>
+          app.inject({
+            method: 'POST',
+            url: url + '/' + id + '/' + action,
+            headers,
+            payload: { revision },
+          });
+        expect((await runBatch(13, 'simulate')).json<unknown>()).toMatchObject({
+          valid: true,
+          batch: { size: 2, pending: 2, used: 0 },
+          cost: { estimate: { totalCents: 100 } },
+        });
+        await setDue(new Date(Math.floor(Date.now() / 60000) * 60000));
+        await Promise.all([
+          runBatch(13),
+          ...workers.map((worker) => worker.reconcile()),
+        ]);
+        const firstBatch = await waitForRevision(14);
+        expect(firstBatch.dueAt.getTime()).toBeGreaterThan(Date.now());
+        expect(
+          await prisma.marketingCampaignPendingRecipient.count({ where }),
+        ).toBe(2);
+        expect((await runBatch(14)).statusCode).toBe(409);
+        expect((await control('pause', 14)).statusCode).toBe(200);
+        expect((await control('resume', 15)).statusCode).toBe(200);
+        await addContact('51900000105');
+        await setDue(new Date(Math.floor(Date.now() / 60000) * 60000));
+        const secondBatch = await waitForRevision(17);
+        const today = new Date().toISOString().slice(0, 10);
+        expect(secondBatch.dueAt.toISOString().slice(0, 10)).not.toBe(today);
+        expect(
+          await prisma.marketingCampaignPendingRecipient.count({ where }),
+        ).toBe(1);
+        await Promise.all(workers.map((worker) => worker.onModuleDestroy()));
+        workers.length = 0;
+        // Lose the Redis queue while the next batch exists only in PostgreSQL.
+        await queue.obliterate();
+        // Simulate a local day rollover without waiting for the next midnight.
+        await prisma.marketingCampaignSimulationRecipient.updateMany({
+          where: { ...where, revision: { gte: 13 } },
+          data: { executedAt: due },
+        });
+        await setDue(new Date(Math.floor(Date.now() / 60000) * 60000));
+        const restarted = new MarketingCampaignSimulationWorker(
+          infrastructure,
+          prisma,
+          campaigns,
+        );
+        workers.push(restarted);
+        restarted.onApplicationBootstrap();
+        expect(await waitForStatus('COMPLETED')).toMatchObject({
+          revision: 17,
+        });
+        const batchHistory = await prisma.marketingCampaignSimulation.findMany({
+          where: { ...where, revision: { gte: 13 } },
+          orderBy: { revision: 'asc' },
+        });
+        expect(batchHistory).toMatchObject([
+          {
+            revision: 13,
+            result: { simulatedRecipients: 2, batch: { pending: 2 } },
+          },
+          {
+            revision: 16,
+            result: { simulatedRecipients: 1, batch: { used: 2, pending: 1 } },
+          },
+          {
+            revision: 17,
+            result: {
+              simulatedRecipients: 1,
+              batch: { used: 0, pending: 0 },
+              dispatch: { decision: 'DENY' },
+            },
+          },
+        ]);
+        const recipients =
+          await prisma.marketingCampaignSimulationRecipient.findMany({
+            where: { ...where, revision: { gte: 13 } },
+          });
+        expect(recipients).toHaveLength(4);
+        expect(new Set(recipients.map((row) => row.recipientKey)).size).toBe(4);
+
+        // Restore a stale pending flag while retaining the committed batch history.
+        await prisma.marketingCampaignSimulationJob.update({
+          where: key,
+          data: { status: 'PENDING' },
+        });
+        const calls = execute.mock.calls.length;
+        expect(await waitForStatus('COMPLETED')).toMatchObject({
+          revision: 17,
+        });
+        expect(execute).toHaveBeenCalledTimes(calls);
+        expect(await queue.getJob(id + '-17')).toBeUndefined();
+        expect(
+          await prisma.marketingCampaignSimulationRecipient.count({
+            where: { ...where, revision: { gte: 13 } },
+          }),
+        ).toBe(4);
+        expect(
+          await prisma.marketingCampaignPendingRecipient.count({ where }),
         ).toBe(0);
       } finally {
         await Promise.all(workers.map((worker) => worker.onModuleDestroy()));

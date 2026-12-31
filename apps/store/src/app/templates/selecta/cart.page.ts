@@ -31,7 +31,9 @@ export class SelectaCartPage {
       const variant = line.variantId ? product?.variants.find((v) => v.id === line.variantId) : undefined;
       const available = Boolean(product?.isAvailable) && (!line.variantId || Boolean(variant?.isAvailable));
       const unitCents = variant?.priceCents ?? product?.priceCents ?? line.unitCents;
-      return { line, product, unitCents, max: product && available ? maxUnits(product) : 0 };
+      const label = line.variantLabel ? `${line.name}, ${line.variantLabel}` : line.name;
+      const image = variant?.imageUrl ?? line.imageUrl;
+      return { line, product, label, image, unitCents, max: product && available ? maxUnits(product, variant) : 0 };
     }),
   );
   readonly invalid = computed(() => this.rows().some((r) => r.line.quantity > r.max));

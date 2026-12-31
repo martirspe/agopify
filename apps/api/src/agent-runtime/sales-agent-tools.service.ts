@@ -15,8 +15,10 @@ import {
 } from '../catalog/product-visibility';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommerceSyncService } from '../commerce-integrations/commerce-sync.service';
-import { OrderShipping, OrdersService } from '../orders/orders.service';
-import { releaseOrder } from '../orders/settlement';
+import type { CheckoutStockEvidence } from '../commerce-integrations/checkout-origin-stock';
+import { OrderShipping, OrdersService, SynchronizedOrderStockConflict } from '../orders/orders.service';
+import { draftSkuTitle, type ChatDraftEdit, type ChatDraftOffer, type ChatDraftScope } from '../orders/chat-draft-edit';
+import { INVENTORY_REFUND_PENDING_STATE, INVENTORY_REVIEW_STATE, releaseOrder } from '../orders/settlement';
 import { PaymentsService } from '../payments/payments.service';
 import { MerchantAccountsService } from '../payments/merchant-accounts.service';
 import type { ManualPaymentInstructions } from '@agopify/contracts';
@@ -401,7 +403,7 @@ export type PublishedDiscountView = {
 };
 
 export type AgentToolTrace = {
-  name: AgentToolName | 'select_variant' | 'search_products' | 'get_product' | 'get_price' | 'check_inventory' | 'get_product_variants' | 'calculate_shipping' | 'get_commercial_policy' | 'get_order_status';
+  name: AgentToolName | 'select_variant' | 'search_products' | 'get_product' | 'get_price' | 'check_inventory' | 'get_product_variants' | 'calculate_shipping' | 'get_commercial_policy' | 'get_order_status' | 'update_order_draft';
   status: 'ok' | 'error' | 'skipped';
   summary: string;
   data?: Record<string, unknown>;
@@ -612,14 +614,53 @@ export class SalesAgentToolsService {
     return rows.map((row) => this.toStoreView(row, base));
   }
 
+  async findDraftEditSku(tenantId: string, title: string, channelId?: string | null) {
+    const channel = await this.channelKind(tenantId, channelId);
+    const base = title.replace(/\s+\([^()]+\)$/, '');
+    const products = await this.prisma.product.findMany({
+      where: {
+        ...channelProductWhere(tenantId, channel), kind: 'PRODUCT',
+        OR: [...new Set([title, base])].map((name) => ({ name: { equals: name, mode: 'insensitive' } })),
+      },
+      select: { id: true, name: true, variants: true },
+      take: 13,
+    });
+    if (products.length > 12) return null;
+    const matches = products.flatMap((product) => {
+      const variants = product.variants.length ? product.variants : [null];
+      return variants.flatMap((variant) => {
+        const skuTitle = draftSkuTitle(product.name, variant ?? undefined);
+        return normalizeText(skuTitle) === normalizeText(title)
+          ? [{ productId: product.id, variantId: variant?.id ?? null, title: skuTitle }]
+          : [];
+      });
+    });
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  quoteChatDraftEdit(scope: ChatDraftScope, edit: ChatDraftEdit | null) {
+    return this.ordersService.quoteChatDraftEdit(scope, edit);
+  }
+
+  confirmChatDraftEdit(scope: ChatDraftScope, edit: ChatDraftEdit, offer: ChatDraftOffer, expiresAt: number,
+    assertOwned?: () => Promise<void>) {
+    return this.ordersService.confirmChatDraftEdit(scope, edit, offer, expiresAt, assertOwned);
+  }
+
   async existingOrder(tenantId: string, conversationId: string | null | undefined, orderId: string) {
     if (!conversationId) return null;
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId, conversationId },
       select: {
         id: true, code: true, status: true, totalCents: true, currency: true,
-        expiresAt: true, delivery: true,
-        items: { select: { productId: true, title: true, quantity: true } },
+        expiresAt: true, delivery: true, paymentState: true,
+        events: {
+          where: { status: 'partially_refunded' },
+          orderBy: { refundedCents: 'desc' },
+          take: 1,
+          select: { refundedCents: true },
+        },
+        items: { orderBy: { id: 'asc' }, select: { productId: true, title: true, quantity: true } },
         payments: {
           where: { tenantId, flow: 'COMMERCE_CHECKOUT' },
           take: 1,
@@ -633,11 +674,21 @@ export class SalesAgentToolsService {
       ? order.delivery
       : null;
     const payment = order.payments[0];
+    const inventoryReview = order.paymentState === INVENTORY_REVIEW_STATE;
+    const refundPending = order.paymentState === INVENTORY_REFUND_PENDING_STATE;
+    const refunded = order.status === 'CANCELLED' && order.paymentState === 'refunded';
     const canPay = order.status === 'PENDING_PAYMENT' &&
+      !inventoryReview &&
+      !refundPending &&
       (!order.expiresAt || order.expiresAt.getTime() > Date.now()) &&
       payment?.status === 'PENDING';
     return {
       id: order.id, status: order.status, orderRef: order.code,
+      ...(inventoryReview ? { inventoryReview } : {}),
+      ...(refundPending || refunded ? { refundState: refundPending ? 'pending' as const : 'refunded' as const } : {}),
+      ...(refundPending && order.events[0]?.refundedCents ? {
+        partialRefundLabel: moneyLabel(order.currency, order.events[0].refundedCents),
+      } : {}),
       checkoutUrl: canPay ? payment.checkoutUrl ?? undefined : undefined,
       totalLabel: moneyLabel(order.currency, order.totalCents),
       items: order.items,
@@ -759,6 +810,9 @@ export class SalesAgentToolsService {
         where: { id: order.id, tenantId: params.tenantId },
         include: { items: true },
       });
+      if ([INVENTORY_REVIEW_STATE, INVENTORY_REFUND_PENDING_STATE].includes(fresh.paymentState ?? '')) {
+        return { ok: false, paid: true } as const;
+      }
       if (['DRAFT', 'PENDING_PAYMENT'].includes(fresh.status)) {
         await releaseOrder(tx, fresh, 'Cancelado por el comprador en el chat');
       } else if (fresh.status !== 'CANCELLED') {
@@ -1408,6 +1462,7 @@ export class SalesAgentToolsService {
             select: { id: true },
           })
         : null;
+      const stockEvidence: CheckoutStockEvidence[] = [];
       if (!before) {
         const sources = await this.prisma.commerceIntegrationResource.findMany({
           where: {
@@ -1421,7 +1476,8 @@ export class SalesAgentToolsService {
             internalId: true,
             syncStatus: true,
             lastSyncedAt: true,
-            integration: { select: { status: true } },
+            updatedAt: true,
+            integration: { select: { id: true, status: true, updatedAt: true } },
           },
         });
         const now = Date.now();
@@ -1450,7 +1506,7 @@ export class SalesAgentToolsService {
           );
         });
         const signal = AbortSignal.timeout(3000);
-        for (const source of needsVerification) {
+        for (const source of sources) {
           const lineIndexes = lines.flatMap((line, index) =>
             line.product.id === source.internalId ? [index] : [],
           );
@@ -1464,6 +1520,16 @@ export class SalesAgentToolsService {
               currency: line.product.currency,
             };
           });
+          if (!needsVerification.includes(source)) {
+            stockEvidence.push({
+              sourceId: source.id,
+              sourceRevision: source.updatedAt,
+              integrationId: source.integration.id,
+              integrationRevision: source.integration.updatedAt,
+              selections,
+            });
+            continue;
+          }
           const verified =
             selections.length > 0 &&
             !signal.aborted &&
@@ -1485,7 +1551,7 @@ export class SalesAgentToolsService {
               }],
             };
           }
-          if (verified === true || (verified && typeof verified === 'object')) {
+          if (verified && typeof verified === 'object') {
             // Hydrate again through the conversation channel before trusting the local offer.
             const current = await this.getProducts(
               params.tenantId,
@@ -1512,11 +1578,12 @@ export class SalesAgentToolsService {
                 availableQuantities[index] = Math.min(
                   availableQuantities[index],
                   currentQuantities[position],
-                  verified === true
-                    ? selections[position].quantity
-                    : verified.availableQuantities[position],
+                  'availableQuantities' in verified
+                    ? verified.availableQuantities[position]
+                    : selections[position].quantity,
                 );
               });
+              if ('selections' in verified) stockEvidence.push(verified);
               continue;
             }
           }
@@ -1539,7 +1606,7 @@ export class SalesAgentToolsService {
             ],
           };
         }
-        if (needsVerification.length) await params.assertOwned?.();
+        if (sources.length) await params.assertOwned?.();
         if (
           needsVerification.length &&
           availableQuantities.some(
@@ -1597,6 +1664,7 @@ export class SalesAgentToolsService {
         },
         shipping,
         idempotency,
+        ...(stockEvidence.length ? [stockEvidence] as const : []),
       );
       const replayed = Boolean(before && before.id === order.id);
 
@@ -1664,6 +1732,9 @@ export class SalesAgentToolsService {
       };
     } catch (error) {
       return {
+        ...(error instanceof SynchronizedOrderStockConflict
+          ? { externalCatalogUnverified: true }
+          : {}),
         traces: [
           {
             name: 'create_order',

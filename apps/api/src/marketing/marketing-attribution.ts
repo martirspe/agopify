@@ -3,6 +3,12 @@ import { Prisma } from '@prisma/client';
 
 export const attributionDays = 7;
 
+// Payment events survive changes to the order's current payment state.
+export const refundAmount = Prisma.sql`LEAST(o."totalCents", COALESCE((
+  SELECT max(CASE WHEN e.status = 'refunded' THEN o."totalCents" ELSE e."refundedCents" END)
+  FROM "PaymentEvent" e WHERE e."orderId" = o.id AND e.status IN ('refunded', 'partially_refunded')
+), 0))`;
+
 export function referenceHash(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }

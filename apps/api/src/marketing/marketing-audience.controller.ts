@@ -10,7 +10,14 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsInt, IsObject, IsString, MaxLength, Min } from 'class-validator';
+import {
+  IsInt,
+  IsObject,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import { assertManager } from '../common/roles';
 import type { AuthUserPayload } from '../common/types/auth-user';
@@ -20,6 +27,12 @@ class RuleDto {
   @ApiProperty({ type: Object })
   @IsObject()
   rules!: object;
+}
+class CustomerTagDto {
+  @ApiProperty({ example: 'cliente-vip', maxLength: 64 })
+  @IsString()
+  @Matches(/^[a-z][a-z0-9_-]{0,63}$/u)
+  tag!: string;
 }
 class AudienceDto extends RuleDto {
   @ApiProperty()
@@ -54,6 +67,17 @@ export class MarketingAudienceController {
       'Solo el dueño o un administrador puede gestionar audiencias.',
     );
     return this.audiences.list(user.tenantId);
+  }
+
+  @Post('customers/:key/tags')
+  @Header('Cache-Control', 'no-store')
+  addTag(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('key') key: string,
+    @Body() input: CustomerTagDto,
+  ) {
+    assertManager(user, 'Solo un administrador puede etiquetar clientes.');
+    return this.audiences.addTag(user.tenantId, key, input.tag);
   }
 
   @Get('customers')

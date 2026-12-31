@@ -108,15 +108,41 @@ export class MarketingCampaignSimulationWorker
       where: { status: 'PENDING', dueAt: { lte: new Date() } },
       orderBy: [{ dueAt: 'asc' }, { campaignId: 'asc' }],
       take: batchSize,
-      select: { tenantId: true, campaignId: true, revision: true },
+      select: { tenantId: true, campaignId: true, revision: true, dueAt: true },
     });
-    for (const data of due) {
+    if (!due.length) return;
+    const settled = await this.prisma.marketingCampaignSimulation.findMany({
+      where: {
+        OR: due.map(({ tenantId, campaignId, revision }) => ({
+          tenantId,
+          campaignId,
+          revision,
+        })),
+      },
+      select: { campaignId: true, revision: true },
+    });
+    const executionIds = new Set(
+      settled.map(({ campaignId, revision }) => campaignId + '-' + revision),
+    );
+    for (const { dueAt, ...data } of due) {
       if (!this.queue) return;
       const jobId = data.campaignId + '-' + data.revision;
+      const where = { ...data, dueAt, status: 'PENDING' as const };
+      if (executionIds.has(jobId)) {
+        await this.prisma.marketingCampaignSimulationJob.updateMany({
+          where,
+          data: { status: 'COMPLETED' },
+        });
+        continue;
+      }
+
       const existing = await queue.getJob(jobId);
       if (!existing) {
         await queue.add('simulate', data, { jobId });
-      } else if ((await existing.getState()) === 'failed') {
+        continue;
+      }
+      const state = await existing.getState();
+      if (state === 'failed' || state === 'completed') {
         const execution =
           await this.prisma.marketingCampaignSimulation.findUnique({
             where: { tenantId_campaignId_revision: data },
@@ -124,13 +150,11 @@ export class MarketingCampaignSimulationWorker
           });
         const settled =
           await this.prisma.marketingCampaignSimulationJob.updateMany({
-            where: { ...data, status: 'PENDING' },
+            where,
             data: { status: execution ? 'COMPLETED' : 'FAILED' },
           });
         if (!execution && settled.count)
-          this.logger.warn(
-            'Scheduled campaign simulation exhausted its retries',
-          );
+          this.logger.warn('Terminal campaign job has no persisted execution');
       }
     }
   }

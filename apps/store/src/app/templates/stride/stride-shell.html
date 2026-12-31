@@ -51,7 +51,7 @@
         >
         }
         <a routerLink="/tienda" [queryParams]="{ orden: 'newest' }"
-          >Novedades <span aria-hidden="true">↗</span></a
+          >Novedades</a
         >
         }
       </nav>
@@ -108,7 +108,7 @@
   }
   <main id="contenido"><router-outlet /></main>
   <aside
-    class="stride-reassurance store-container"
+    class="tw:grid tw:grid-cols-1 tw:sm:grid-cols-2 tw:lg:grid-cols-4 stride-reassurance store-container"
     aria-label="Información de compra"
   >
     <div>
@@ -149,7 +149,13 @@
   <footer class="stride-footer" storeSection="footer">
     <div class="store-container stride-footer__grid">
       <div class="stride-footer__brand">
-        <a class="stride-brand" routerLink="/">{{ s.displayName }}.</a>
+        <a class="stride-brand" routerLink="/">
+          @if (brand()?.logo; as logo) {
+            <img [src]="logo" [alt]="s.displayName" width="160" height="48" loading="lazy" />
+          } @else {
+            <span>{{ s.displayName }}<span class="stride-brand__dot" aria-hidden="true">.</span></span>
+          }
+        </a>
         <p storeEditText="footer.closing" [editValue]="strideFooterCopy().closing"></p>
         @if (strideFooterCopy().note; as note) { <p storeEditText="footer.note" editKind="multiline" [editValue]="note"></p> }
         <store-social-links />

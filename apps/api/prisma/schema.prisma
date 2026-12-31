@@ -248,6 +248,7 @@ model Tenant {
   marketingAutomationTriggers MarketingAutomationTrigger[]
   marketingAudiences MarketingAudience[]
   marketingAudienceSnapshots MarketingAudienceSnapshot[]
+  marketingCustomerTags MarketingCustomerTag[]
   marketingTemplateDrafts MarketingTemplateDraft[]
   marketingTemplateReviewSubmissions MarketingTemplateReviewSubmission[]
   manualCustomers ManualCustomer[]
@@ -274,7 +275,6 @@ model Tenant {
   recoveryCarts      RecoveryCart[]
   recoveryDeliveries RecoveryDelivery[]
   storeBehavior     StoreBehaviorEvent[]
-  marketingCustomerTags MarketingCustomerTag[]
   anonymousMarketingCarts AnonymousMarketingCart[]
   liveIntegration   LiveIntegration?
   liveCampaigns     LiveCampaign[]
@@ -1386,6 +1386,13 @@ enum MarketingCampaignStatus {
   CANCELLED
 }
 
+enum MarketingExperimentMetric {
+  CONVERSIONS
+  NET_REVENUE
+  REPLIES
+  BUTTON_INTERACTIONS
+}
+
 model MarketingCampaign {
   id String @id @default(cuid())
   tenantId String
@@ -1398,6 +1405,9 @@ model MarketingCampaign {
   templateWabaId String?
   experimentTemplateId String?
   experimentControlPercent Int?
+  experimentDurationDays Int?
+  experimentPrimaryMetric MarketingExperimentMetric?
+  experimentSecondaryMetric MarketingExperimentMetric?
   templateVariables Json @default("[]")
   headerMediaFormat MarketingTemplateMediaFormat?
   headerMediaUrl String?
@@ -1412,6 +1422,12 @@ model MarketingCampaign {
   remainingOccurrences Int?
   budgetCents Int?
   frequencyLimit Int?
+  dailyLimit Int?
+  batchSize Int?
+  batchIntervalMinutes Int?
+  batchAnchor String?
+  batchProcessed Int @default(0)
+  pendingRecipients MarketingCampaignPendingRecipient[]
   status MarketingCampaignStatus @default(DRAFT)
   revision Int @default(1)
   createdAt DateTime @default(now())
@@ -1448,6 +1464,7 @@ model MarketingReference {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   orders MarketingOrderAttribution[]
   contacts MarketingOrderContact[]
+  experimentExposure MarketingExperimentExposure?
 
   @@id([tenantId, id])
   @@unique([tenantId, tokenHash])
@@ -1493,16 +1510,60 @@ model MarketingCampaignSimulation {
   @@id([tenantId, campaignId, revision])
 }
 
+model MarketingCampaignPendingRecipient {
+  tenantId String
+  campaignId String
+  recipientKey String
+  campaign MarketingCampaign @relation(fields: [tenantId, campaignId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, campaignId, recipientKey])
+}
+
 model MarketingCampaignSimulationRecipient {
   tenantId String
   campaignId String
   revision Int
   recipientKey String
   executedAt DateTime @db.Timestamptz(3)
+  experimentGroup MarketingExperimentGroup?
+  purchaseSegment MarketingPurchaseSegment?
   simulation MarketingCampaignSimulation @relation(fields: [tenantId, campaignId, revision], references: [tenantId, campaignId, revision], onDelete: Cascade)
+  exposure MarketingExperimentExposure?
 
   @@id([tenantId, campaignId, revision, recipientKey])
   @@index([tenantId, recipientKey, executedAt], map: "MarketingCampaignSimulationRecipient_frequency_idx")
+  @@index([tenantId, campaignId, executedAt], map: "MarketingCampaignSimulationRecipient_daily_idx")
+}
+
+enum MarketingExperimentGroup {
+  A
+  B
+  CONTROL
+}
+
+enum MarketingPurchaseSegment {
+  no_purchase
+  first_purchase
+  returning
+}
+
+/// Internal dispatch provenance. Simulation never creates an exposure.
+model MarketingExperimentExposure {
+  tenantId String
+  campaignId String
+  revision Int
+  recipientKey String
+  channelId String
+  providerMessageId String
+  messageId String @unique
+  referenceId String?
+  assignment MarketingCampaignSimulationRecipient @relation(fields: [tenantId, campaignId, revision, recipientKey], references: [tenantId, campaignId, revision, recipientKey], onDelete: Cascade, map: "MarketingExperimentExposure_assignment_fkey")
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reference MarketingReference? @relation(fields: [tenantId, referenceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, campaignId, revision, recipientKey])
+  @@unique([channelId, providerMessageId], map: "MarketingExperimentExposure_provider_key")
+  @@unique([tenantId, referenceId], map: "MarketingExperimentExposure_reference_key")
 }
 
 enum MarketingCampaignSimulationJobStatus {
@@ -1521,6 +1582,15 @@ model MarketingCampaignSimulationJob {
 
   @@id([tenantId, campaignId])
   @@index([status, dueAt, campaignId], map: "MarketingCampaignSimulationJob_due_idx")
+}
+
+model MarketingCustomerTag {
+  tenantId String
+  customerKey String
+  tag String
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@id([tenantId, customerKey, tag])
 }
 
 model MarketingAudience {
@@ -1763,6 +1833,7 @@ model Message {
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   paymentReminder PaymentReminder?
+  experimentExposure MarketingExperimentExposure?
 
   @@index([conversationId, createdAt])
   @@index([enginePending, createdAt])
@@ -1848,15 +1919,6 @@ model OrderSequence {
   tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
 
-model MarketingCustomerTag {
-  tenantId String
-  customerKey String
-  tag String
-  createdAt DateTime @default(now())
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  @@id([tenantId, customerKey, tag])
-}
-
 model Order {
   id             String       @id @default(cuid())
   tenantId       String
@@ -1886,9 +1948,12 @@ model Order {
   publicToken    String?      @unique
   /// none | held | sold | released
   stockState     String       @default("none")
+  draftHoldUntil DateTime?
   expiresAt      DateTime?
   /// processing | review | pending | failed (web payment attempt state)
   paymentState   String?
+  /// Next eligible read of a pending Ago refund from Mercado Pago.
+  refundCheckAt  DateTime?
   paymentKey     String?      @unique
   paymentHash    String?
   paymentMethod  String?
@@ -1922,6 +1987,7 @@ model Order {
   @@index([tenantId, status])
   @@index([tenantId, channel])
   @@index([stockState, expiresAt])
+  @@index([paymentState, refundCheckAt, id])
 }
 
 enum PaymentReminderStatus {
@@ -1950,6 +2016,7 @@ model WhatsAppDeliveryReceipt {
   externalId String
   rank Int
   receivedAt DateTime @default(now())
+  firstDeliveredAt DateTime?
   channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
 
   @@id([channelId, externalId])

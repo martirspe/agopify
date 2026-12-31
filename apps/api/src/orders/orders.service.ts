@@ -1,21 +1,33 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { OrderChannel, OrderStatus, Prisma, ProductKind } from '@prisma/client';
 import { CheckoutService } from '../checkout/checkout.service';
+import { CommerceSyncService } from '../commerce-integrations/commerce-sync.service';
+import type { CheckoutStockEvidence } from '../commerce-integrations/checkout-origin-stock';
 import { OrderEmailService } from '../checkout/order-email.service';
 import { InboxEventsService } from '../conversations/inbox-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MANUAL_REVIEW_STATE } from '../payments/dto/manual-payment.dto';
 import { PaymentsService } from '../payments/payments.service';
 import { OrderNotificationsService } from './order-notifications.service';
-import { releaseOrder, settlePaidOrder } from './settlement';
+import {
+  applyInventoryRefund,
+  INVENTORY_REFUND_PENDING_STATE,
+  INVENTORY_REVIEW_STATE,
+  releaseOrder,
+  settlePaidOrder,
+} from './settlement';
+import { lockStockProducts } from './stock';
 import { fulfillmentSnapshot, readFulfillment } from './digital-access';
+import { readChatDraftOffer, type ChatDraftEdit, type ChatDraftOffer, type ChatDraftScope } from './chat-draft-edit';
 import {
   CreateOrderDto,
   CreatePaymentLinkDto,
@@ -49,6 +61,19 @@ export const isNothingToShip = (
 
 /** Delivery already priced on the server from the tenant's shipping settings (never from client input). */
 export type OrderShipping = { cents: number; delivery: Prisma.InputJsonObject };
+const DRAFT_ORIGIN_TIMEOUT_MS = 8_000;
+const SYNCHRONIZED_HOLD_MS = 15 * 60_000;
+
+export class SynchronizedOrderStockConflict extends ConflictException {
+  constructor() {
+    super('La disponibilidad cambió antes de crear el pedido.');
+  }
+}
+
+// Compare the persisted JSON values independently of the runtime that hydrated them.
+function sameDraftOffer(current: ChatDraftOffer, expected: ChatDraftOffer) {
+  return isDeepStrictEqual(structuredClone(current), structuredClone(expected));
+}
 
 @Injectable()
 export class OrdersService {
@@ -59,6 +84,7 @@ export class OrdersService {
     private readonly email: OrderEmailService,
     private readonly inboxEvents: InboxEventsService,
     private readonly notifications: OrderNotificationsService,
+    @Optional() private readonly commerceSync?: CommerceSyncService,
   ) {}
 
   async list(
@@ -142,12 +168,22 @@ export class OrdersService {
   async getById(tenantId: string, orderId: string, includeInternalNote = false) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, tenantId },
-      include: includeInternalNote ? { ...ORDER_INCLUDE, internalNote: { select: { text: true } } } : ORDER_INCLUDE,
+      include: {
+        ...ORDER_INCLUDE,
+        ...(includeInternalNote ? { internalNote: { select: { text: true } } } : {}),
+        events: {
+          where: { refundedCents: { gt: 0 } },
+          orderBy: { refundedCents: 'desc' },
+          take: 1,
+          select: { refundedCents: true },
+        },
+      },
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
     }
-    return order;
+    const { events, ...detail } = order;
+    return { ...detail, refundedCents: events[0]?.refundedCents ?? 0 };
   }
 
   /**
@@ -160,6 +196,7 @@ export class OrdersService {
     dto: CreateOrderDto,
     shipping?: OrderShipping,
     idempotency?: { checkoutKey: string; requestHash: string },
+    stockEvidence: CheckoutStockEvidence[] = [],
   ) {
     if (dto.conversationId) {
       const conversation = await this.prisma.conversation.findFirst({
@@ -244,13 +281,13 @@ export class OrdersService {
       channel = conversation?.channel.type ?? 'MANUAL';
     }
 
-    let order;
-    try {
-      order = await this.prisma.order.create({
+    const createDraft = (tx: Prisma.TransactionClient, draftHoldUntil?: Date) =>
+      tx.order.create({
         data: {
           tenantId,
           conversationId: dto.conversationId,
           status: 'DRAFT',
+          draftHoldUntil,
           channel,
           currency,
           subtotalCents,
@@ -269,6 +306,43 @@ export class OrdersService {
         },
         include: ORDER_INCLUDE,
       });
+    let order;
+    let created = true;
+    try {
+      if (stockEvidence.length) {
+        const result = await this.prisma.$transaction(
+          async (tx) => {
+            await lockStockProducts(
+              tx,
+              tenantId,
+              stockEvidence.map(({ selections }) => selections[0].productId),
+            );
+            if (idempotency) {
+              const replay = await this.findChatReplay(
+                tenantId,
+                idempotency.checkoutKey,
+                idempotency.requestHash,
+                tx,
+              );
+              if (replay) return { order: replay, created: false };
+            }
+            for (const evidence of stockEvidence) {
+              if (!(await this.commerceSync?.revalidateCheckoutStock(tx, tenantId, evidence))) {
+                throw new SynchronizedOrderStockConflict();
+              }
+            }
+            return {
+              order: await createDraft(tx, new Date(Date.now() + SYNCHRONIZED_HOLD_MS)),
+              created: true,
+            };
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        );
+        order = result.order;
+        created = result.created;
+      } else {
+        order = await createDraft(this.prisma);
+      }
     } catch (error) {
       if (
         idempotency &&
@@ -292,7 +366,7 @@ export class OrdersService {
       throw error;
     }
 
-    if (dto.conversationId) {
+    if (created && dto.conversationId) {
       await this.prisma.message.create({
         data: {
           conversationId: dto.conversationId,
@@ -304,7 +378,7 @@ export class OrdersService {
       this.inboxEvents.publish(tenantId, dto.conversationId);
     }
 
-    if (dto.createPaymentLink) {
+    if (dto.createPaymentLink && (created || !order.payments[0]?.checkoutUrl)) {
       return this.createPaymentLink(tenantId, order.id, {
         sendLinkToChat: dto.sendLinkToChat ?? Boolean(dto.conversationId),
       });
@@ -317,8 +391,9 @@ export class OrdersService {
     tenantId: string,
     checkoutKey: string,
     requestHash: string,
+    tx: Prisma.TransactionClient = this.prisma,
   ) {
-    const existing = await this.prisma.order.findUnique({
+    const existing = await tx.order.findUnique({
       where: { checkoutKey },
       include: ORDER_INCLUDE,
     });
@@ -329,6 +404,101 @@ export class OrdersService {
       );
     }
     return existing;
+  }
+
+  async quoteChatDraftEdit(scope: ChatDraftScope, edit: ChatDraftEdit | null) {
+    const signal = AbortSignal.timeout(DRAFT_ORIGIN_TIMEOUT_MS);
+    let draft = await readChatDraftOffer(this.prisma, scope, edit);
+    if (!draft?.offer.sources?.length) return draft?.offer ?? null;
+    let verified = await this.verifyDraftOrigins(scope.tenantId, draft.offer, signal);
+    if (verified === 'price_updated' && !signal.aborted) {
+      const repriced = await readChatDraftOffer(this.prisma, scope, edit);
+      if (!repriced || repriced.offer.revision !== draft.offer.revision ||
+          repriced.offer.intervention !== draft.offer.intervention ||
+          !isDeepStrictEqual(repriced.offer.sources, draft.offer.sources)) return null;
+      draft = repriced;
+      verified = await this.verifyDraftOrigins(scope.tenantId, draft.offer, signal);
+    }
+    if (!verified || verified === 'price_updated' || signal.aborted) return null;
+    const current = await readChatDraftOffer(this.prisma, scope, edit);
+    return current && isDeepStrictEqual(current.offer, draft.offer) ? current.offer : null;
+  }
+
+  private async verifyDraftOrigins(tenantId: string, offer: ChatDraftOffer, signal: AbortSignal) {
+    if (!offer.sources?.length) return [];
+    const sync = this.commerceSync;
+    if (!sync || signal.aborted) return null;
+    const results = await Promise.all(offer.sources.map(({ productId, sourceId }) =>
+      sync.verifyDraftSelection(tenantId, sourceId, offer.lines
+        .filter((line) => line.productId === productId)
+        .map(({ variantId, quantity, unitCents }) => ({
+          productId, variantId, quantity, unitCents, currency: offer.currency,
+        })), signal, offer.orderId)));
+    if (signal.aborted || results.some((result) => result === false)) return null;
+    if (results.some((result) => result === 'price_updated')) return 'price_updated' as const;
+    return results.filter((result) => typeof result === 'object');
+  }
+
+  async confirmChatDraftEdit(
+    scope: ChatDraftScope, edit: ChatDraftEdit, expected: ChatDraftOffer, expiresAt: number,
+    assertOwned?: () => Promise<void>,
+  ) {
+    const { tenantId, conversationId, orderId } = scope;
+    if (!(expiresAt > Date.now())) return false;
+    const signal = AbortSignal.timeout(DRAFT_ORIGIN_TIMEOUT_MS);
+    const current = await readChatDraftOffer(this.prisma, scope, edit);
+    if (!current || !sameDraftOffer(current.offer, expected)) return false;
+    const verified = await this.verifyDraftOrigins(tenantId, current.offer, signal);
+    if (verified === 'price_updated') return 'price_updated' as const;
+    if (!verified) return false;
+    if (verified.length) await assertOwned?.();
+    try {
+      const applied = await this.prisma.$transaction(async (tx) => {
+        // Coordinate with operator pause and payment creation at their write boundaries.
+        await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR SHARE`;
+        await tx.$queryRaw`SELECT id FROM "Conversation" WHERE id = ${conversationId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} AND "tenantId" = ${tenantId} AND "conversationId" = ${conversationId} FOR UPDATE`;
+        // Serialize synchronized confirmations before reading the other drafts' holds.
+        // Keep provider I/O outside the transaction and acquire products in a stable order.
+        await lockStockProducts(tx, tenantId, verified.map(({ selections }) => selections[0].productId));
+        const fresh = await readChatDraftOffer(tx, scope, edit, true);
+        if (!(expiresAt > Date.now()) || !fresh || !sameDraftOffer(fresh.offer, expected)) return false;
+        for (const evidence of verified) {
+          if (signal.aborted || !await this.commerceSync?.revalidateCheckoutStock(tx, tenantId, evidence, orderId)) return false;
+        }
+        if (verified.length && signal.aborted) return false;
+        if (!(expiresAt > Date.now())) return false;
+
+        await tx.order.update({
+          where: { id: orderId, tenantId, conversationId },
+          data: {
+            draftHoldUntil: verified.length ? new Date(Date.now() + SYNCHRONIZED_HOLD_MS) : null,
+            subtotalCents: fresh.subtotalCents,
+            shippingCents: fresh.offer.shippingCents,
+            totalCents: fresh.offer.totalCents,
+            delivery: fresh.delivery,
+            items: {
+              update: fresh.items.flatMap(({ itemId, data }) => itemId ? [{ where: { id: itemId }, data }] : []),
+              create: fresh.items.flatMap(({ itemId, data }) => itemId ? [] : [data]),
+              delete: fresh.removed,
+            },
+          },
+        });
+        await tx.message.create({
+          data: {
+            conversationId, direction: 'OUTBOUND', authorType: 'SYSTEM',
+            body: `Cambio confirmado por el comprador en el pedido #${fresh.offer.orderRef} · ${fresh.offer.lines.length} línea(s)`,
+            metadata: { orderId, kind: 'order_draft_updated', change: edit.kind },
+          },
+        });
+        return true;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+      if (applied) this.inboxEvents.publish(tenantId, conversationId);
+      return applied;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') return false;
+      throw error;
+    }
   }
 
   async createPaymentLink(
@@ -357,6 +527,109 @@ export class OrdersService {
       this.inboxEvents.publish(tenantId, order.conversationId);
     }
 
+    return this.getById(tenantId, orderId);
+  }
+
+  async refundUnavailableInventory(
+    tenantId: string,
+    orderId: string,
+    actor: { userId: string; membershipRole: string },
+    action: 'request' | 'reconcile' | { expectedRefundedCents: number } = 'request',
+  ) {
+    if (!['OWNER', 'ADMIN'].includes(actor.membershipRole)) {
+      throw new ForbiddenException('Solo el dueño o un administrador puede reembolsar este pedido.');
+    }
+    const payment = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+      const order = await tx.order.findFirst({ where: { id: orderId, tenantId } });
+      if (!order) throw new NotFoundException('Pedido no encontrado.');
+      if (!order.draftHoldUntil || order.stockState !== 'none' ||
+          !['WHATSAPP', 'INSTAGRAM'].includes(order.channel)) {
+        throw new ConflictException('Este pedido no tiene un cobro en revisión de inventario.');
+      }
+      if (order.status === 'CANCELLED' && order.paymentState === 'refunded') return null;
+      if (
+        !['DRAFT', 'PENDING_PAYMENT'].includes(order.status) ||
+        ![INVENTORY_REVIEW_STATE, INVENTORY_REFUND_PENDING_STATE].includes(order.paymentState ?? '')
+      ) {
+        throw new ConflictException('Este pedido no tiene un cobro en revisión de inventario.');
+      }
+      const captured = await tx.payment.findMany({
+        where: { tenantId, orderId, flow: 'COMMERCE_CHECKOUT', status: 'SUCCEEDED' },
+        take: 2,
+      });
+      const [charge] = captured;
+      if (captured.length !== 1 || !charge?.externalId || charge.amountCents <= 0 ||
+          charge.amountCents !== order.totalCents || charge.currency !== order.currency ||
+          !['mercadopago', 'mock'].includes(charge.provider)) {
+        throw new ConflictException('El cobro requiere conciliación antes de reembolsar.');
+      }
+      if (order.paymentState === INVENTORY_REVIEW_STATE) {
+        if (action !== 'request') throw new ConflictException('El pedido aún no tiene una solicitud de reembolso.');
+        const now = new Date();
+        await tx.order.update({
+          where: { id: orderId, tenantId },
+          data: {
+            paymentState: INVENTORY_REFUND_PENDING_STATE,
+            refundCheckAt: charge.provider === 'mercadopago' ? new Date(now.getTime() + 60_000) : null,
+            ...(order.draftHoldUntil > now ? { draftHoldUntil: now } : {}),
+          },
+        });
+        await tx.paymentEvent.create({
+          data: {
+            orderId, status: INVENTORY_REFUND_PENDING_STATE,
+            detail: `${charge.id}:${actor.userId}`,
+          },
+        });
+      }
+      const partial = await tx.paymentEvent.findFirst({
+        where: { orderId, status: 'partially_refunded' },
+        orderBy: { refundedCents: 'desc' },
+        select: { refundedCents: true },
+      });
+      const capturedPayment = { ...charge, externalId: charge.externalId, conversationId: order.conversationId };
+      if (typeof action === 'string') {
+        return { ...capturedPayment, reconcileOnly: action === 'reconcile' || !!partial, refundedCents: 0 };
+      }
+      const refundedCents = partial?.refundedCents;
+      if (charge.provider !== 'mercadopago' || !refundedCents || refundedCents >= charge.amountCents ||
+          refundedCents !== action.expectedRefundedCents) {
+        throw new ConflictException('El saldo del reembolso cambió. Consulta el pedido antes de confirmar.');
+      }
+      const request = await tx.paymentEvent.findFirst({
+        where: {
+          orderId, status: 'remaining_refund_requested',
+          detail: { startsWith: `${charge.id}:${refundedCents}:` },
+        },
+        select: { id: true },
+      });
+      if (!request) {
+        await tx.paymentEvent.create({
+          data: { orderId, status: 'remaining_refund_requested', detail: `${charge.id}:${refundedCents}:${actor.userId}` },
+        });
+      }
+      return { ...capturedPayment, reconcileOnly: false, refundedCents };
+    });
+    if (!payment) return this.getById(tenantId, orderId);
+
+    if (payment.reconcileOnly) {
+      await this.paymentsService.reconcileInventoryRefund(payment);
+      return this.getById(tenantId, orderId);
+    }
+    const refund = await this.paymentsService.refundCapturedPayment(payment, payment.refundedCents);
+    if (refund) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+        const current = await tx.order.findFirstOrThrow({
+          where: { id: orderId, tenantId }, include: { items: true },
+        });
+        await applyInventoryRefund(tx, current, {
+          paymentId: payment.id,
+          ...refund,
+        });
+      });
+    }
+    if (payment.conversationId) this.inboxEvents.publish(tenantId, payment.conversationId, 'conversation');
     return this.getById(tenantId, orderId);
   }
 
@@ -402,10 +675,17 @@ export class OrdersService {
     }
 
     const paidNow = await this.prisma.$transaction(async (tx) => {
+      if (dto.status === 'PAID' && order.conversationId) {
+        await tx.$queryRaw`SELECT id FROM "Conversation" WHERE id = ${order.conversationId} AND "tenantId" = ${tenantId} FOR NO KEY UPDATE`;
+      }
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} AND "tenantId" = ${tenantId} FOR UPDATE`;
       const fresh = await tx.order.findFirstOrThrow({ where: { id: order.id, tenantId }, include: ORDER_INCLUDE });
       this.assertTransition(fresh.status, dto.status);
       if (fresh.status === dto.status) return false;
+      if (fresh.paymentState === INVENTORY_REFUND_PENDING_STATE ||
+          (fresh.paymentState === INVENTORY_REVIEW_STATE && dto.status !== 'PAID')) {
+        throw new ConflictException('Resuelve el cobro en revisión desde las acciones del pedido.');
+      }
       if (fresh.paymentState === MANUAL_REVIEW_STATE) {
         if (!actor || !['OWNER', 'ADMIN'].includes(actor.membershipRole)) {
           throw new ForbiddenException('Solo el dueño o un administrador puede revisar pagos manuales.');

@@ -19,7 +19,20 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { CheckoutItemDto } from '../../checkout/dto/checkout.dto';
+import {
+  AnonymousCartRevisionDto,
+  CheckoutItemDto,
+} from '../../checkout/dto/checkout.dto';
+
+export class AnonymousCartActivityDto extends AnonymousCartRevisionDto {
+  @ApiProperty({ enum: ['ACTIVE', 'EMPTY', 'FORGET', 'CHECKOUT'] })
+  @IsIn(['ACTIVE', 'EMPTY', 'FORGET', 'CHECKOUT'])
+  action!: 'ACTIVE' | 'EMPTY' | 'FORGET' | 'CHECKOUT';
+
+  @ApiProperty()
+  @IsBoolean()
+  consent!: boolean;
+}
 
 export class RecoveryCaptureDto {
   @ApiProperty() @IsUUID('4') sessionId!: string;

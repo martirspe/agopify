@@ -23,7 +23,7 @@ describe('OrdersService archive', () => {
   });
 
   it('scopes archive and restore to the authenticated tenant', async () => {
-    order.findFirst.mockResolvedValueOnce({ id: 'order-a' });
+    order.findFirst.mockResolvedValueOnce({ id: 'order-a', events: [] });
     await service.setArchived('tenant-a', 'order-a', true);
     expect(order.updateMany).toHaveBeenLastCalledWith({
       where: { id: 'order-a', tenantId: 'tenant-a', archivedAt: null },

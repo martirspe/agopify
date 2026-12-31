@@ -23,6 +23,8 @@ export const ORDER_FACETS = {
   payment: { label: 'Estado del pago', icon: 'creditCard', options: [
     { value: 'SUCCEEDED', label: 'Pagado' }, { value: 'PENDING', label: 'Pendiente' },
     { value: 'manual_review', label: 'En revisión' }, { value: 'FAILED', label: 'Fallido' },
+    { value: 'inventory_refund_pending', label: 'Reembolso pendiente' },
+    { value: 'refunded', label: 'Reembolsado' },
     { value: 'CANCELLED', label: 'Cancelado' }, { value: 'none', label: 'Sin registro' },
   ] },
   delivery: { label: 'Forma de entrega', icon: 'truck', options: [

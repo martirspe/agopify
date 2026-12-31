@@ -9,14 +9,8 @@
   --store-catalog-name-font: var(--store-card-name-font);
   --store-catalog-name-weight: var(--store-card-name-weight);
 }
-.catalog--stride {
-  --store-catalog-name-weight: 800;
-}
 .catalog--stride .store-eyebrow {
   color: var(--store-muted);
-}
-.catalog--selecta .catalog__header h1 {
-  font-weight: 500;
 }
 .catalog__navigation {
   display: flex;
@@ -127,7 +121,6 @@
   margin-inline-start: auto;
   align-self: center;
   font-size: var(--store-type-caption);
-  font-variant-numeric: tabular-nums;
 }
 .catalog__views {
   display: flex;

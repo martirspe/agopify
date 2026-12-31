@@ -29,9 +29,22 @@ export type NormalizedWebhookEvent = {
   status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
   /** Amount actually charged, when the provider reports it. */
   amountCents?: number;
+  refundedCents?: number;
   currency?: string;
   raw: unknown;
 };
+
+export type RefundPaymentInput = {
+  paymentId: string;
+  externalId: string;
+  amountCents: number;
+  /** Previously confirmed cumulative refund. Zero or absent means a full refund. */
+  refundedCents?: number;
+  currency: string;
+  idempotencyKey: string;
+};
+
+export type VerifiedRefund = { amountCents: number; reference: string };
 
 /** Hosted checkout links (sent by the agent or the console). */
 export abstract class PaymentProviderPort {
@@ -41,4 +54,9 @@ export abstract class PaymentProviderPort {
     input: CreateCheckoutInput,
     credentials: MerchantCredentials | null,
   ): Promise<CreateCheckoutResult>;
+
+  refundPayment?(
+    input: RefundPaymentInput,
+    credentials: MerchantCredentials | null,
+  ): Promise<VerifiedRefund | null>;
 }

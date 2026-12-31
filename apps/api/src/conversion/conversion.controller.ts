@@ -20,6 +20,7 @@ import { Turnstile } from '../turnstile/turnstile.decorator';
 import { StorefrontPublicService } from '../storefront/storefront-public.service';
 import {
   BehaviorEventDto,
+  AnonymousCartActivityDto,
   BehaviorForgetDto,
   ConversionSettingsDto,
   RecommendationQueryDto,
@@ -127,6 +128,19 @@ export class ConversionPublicController {
     );
     return result;
   }
+  @Post('behavior/cart')
+  @RateLimit('store-behavior', 30)
+  @HttpCode(200)
+  async anonymousCart(
+    @Param('slug') slug: string,
+    @Headers('x-store-preview') preview: string | undefined,
+    @Body() dto: AnonymousCartActivityDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const access = await this.access(slug, preview, reply);
+    return this.recommendations.recordAnonymousCart(access, dto);
+  }
+
   @Post('behavior')
   @RateLimit('store-behavior', 30)
   @HttpCode(200)

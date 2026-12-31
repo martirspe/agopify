@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { MarketingAutomationController } from './marketing-automation.controller';
+import { MarketingAutomationService } from './marketing-automation.service';
+import { MarketingAutomationSimulationWorker } from './marketing-automation-simulation.worker';
 import { CustomersModule } from '../customers/customers.module';
 import { MarketingAudienceController } from './marketing-audience.controller';
 import { MarketingAudienceService } from './marketing-audience.service';
@@ -42,6 +45,7 @@ import { MarketingCampaignSimulationWorker } from './marketing-campaign-simulati
     MarketingProductsController,
     MarketingFollowUpController,
     MarketingAudienceController,
+    MarketingAutomationController,
     MarketingCampaignController,
     MarketingConsentController,
     MarketingControlsController,
@@ -52,6 +56,8 @@ import { MarketingCampaignSimulationWorker } from './marketing-campaign-simulati
     MarketingService,
     MarketingFollowUpService,
     MarketingAudienceService,
+    MarketingAutomationService,
+    MarketingAutomationSimulationWorker,
     MarketingCampaignService,
     MarketingCampaignSimulationWorker,
     MarketingConsentService,

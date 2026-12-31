@@ -17,6 +17,7 @@ import { EXTENDED_REMINDER_CONSENT, PAYMENT_REMINDER_TEMPLATE_NAME, REMINDER_TEX
 import { PaymentRemindersService } from '../src/conversations/payment-reminders.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { MarketingConsentService } from '../src/marketing/marketing-consent.service';
+import { MarketingService } from '../src/marketing/marketing.service';
 
 describe('Agreed WhatsApp payment reminders (e2e)', () => {
   let app: NestFastifyApplication;
@@ -91,10 +92,13 @@ describe('Agreed WhatsApp payment reminders (e2e)', () => {
 
   beforeEach(() => send.mockClear());
 
-  async function webhook(thread: string, text: string, signed = true, id = randomUUID(), receivedAt = Date.now()) {
+  async function webhook(thread: string, text: string, signed = true, id = randomUUID(), receivedAt = Date.now(), replyTo?: string) {
     const payload = JSON.stringify({ entry: [{ changes: [{ field: 'messages', value: {
       metadata: { phone_number_id: phoneNumberId },
-      messages: [{ id, from: thread, type: 'text', text: { body: text }, timestamp: String(Math.floor(receivedAt / 1000)) }],
+      messages: [{
+        id, from: thread, type: 'text', text: { body: text }, timestamp: String(Math.floor(receivedAt / 1000)),
+        ...(replyTo && { context: { id: replyTo } }),
+      }],
     } }] }] });
     const signature = createHmac('sha256', secret).update(payload).digest('hex');
     return app.inject({
@@ -105,6 +109,94 @@ describe('Agreed WhatsApp payment reminders (e2e)', () => {
       },
     });
   }
+
+  it('counts signed WhatsApp receipts and explicit replies by sender without dispatch', async () => {
+    const originalPlan = await prisma.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { planTier: true, planTrial: true, planExpiresAt: true },
+    });
+    const metrics = () => app.get(MarketingService).messageMetrics(tenantId, channelId);
+    const url = `/api/v1/marketing/whatsapp/${channelId}/message-metrics`;
+    const thread = `51${randomUUID().replace(/\D/g, '').slice(0, 9)}`;
+    const ids = Array.from({ length: 6 }, () => randomUUID());
+    try {
+      await prisma.tenant.update({
+        where: { id: tenantId }, data: { planTier: 'GROW', planTrial: false, planExpiresAt: null },
+      });
+      expect((await app.inject({ method: 'GET', url, headers })).statusCode).toBe(403);
+      expect(await metrics()).toMatchObject({ accepted: 0, deliveryRate: null, readRate: null, responseRate: null });
+      const conversation = await prisma.conversation.create({
+        data: { tenantId, channelId, externalThreadId: thread },
+      });
+      await prisma.message.createMany({
+        data: [...ids, ids[0], null].map((externalId, index) => ({
+          conversationId: conversation.id, direction: 'OUTBOUND', authorType: 'HUMAN_OPERATOR',
+          externalId, body: 'Fixture', createdAt: new Date(Date.now() - (index === 5 ? 31 * 86400000 : 15000)),
+        })),
+      });
+      const payload = JSON.stringify({ entry: [{ changes: [{ field: 'messages', value: {
+        metadata: { phone_number_id: phoneNumberId },
+        statuses: [
+          { id: ids[0], status: 'read' }, { id: ids[0], status: 'failed' },
+          { id: ids[1], status: 'delivered' }, { id: ids[2], status: 'sent' },
+          { id: ids[3], status: 'failed' }, { id: ids[5], status: 'read' },
+          { id: randomUUID(), status: 'read' },
+        ],
+      } }] }] });
+      const signature = createHmac('sha256', secret).update(payload).digest('hex');
+      const receipt = () => app.inject({
+        method: 'POST', url: '/api/v1/webhooks/meta/whatsapp', payload,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': `sha256=${signature}` },
+      });
+      expect((await receipt()).statusCode).toBe(201);
+      expect((await receipt()).statusCode).toBe(201);
+      const reply = (id: string, target: string, signed = true, age = 5000) =>
+        webhook(thread, 'No quiero recibir más promociones', signed, id, Date.now() - age, target);
+      const replyId = randomUUID();
+      expect((await reply(replyId, ids[0])).statusCode).toBe(201);
+      await reply(replyId, ids[0]);
+      await reply(randomUUID(), ids[0]);
+      await reply(randomUUID(), ids[4]);
+      await reply(randomUUID(), ids[1], true, 20000);
+      expect((await reply(randomUUID(), ids[1], false)).statusCode).toBe(401);
+      await webhook(thread, 'No quiero recibir más promociones');
+      const button = {
+        id: randomUUID(), from: thread, type: 'button', button: { payload: 'offer' },
+        context: { id: ids[0] }, timestamp: String(Math.floor(Date.now() / 1000)),
+      };
+      const buttons = JSON.stringify({ entry: [{ changes: [{ field: 'messages', value: {
+        metadata: { phone_number_id: phoneNumberId },
+        messages: [
+          button,
+          { ...button, id: randomUUID(), type: 'interactive', button: undefined,
+            interactive: { type: 'button_reply', button_reply: { id: 'yes' } } },
+          { ...button, id: randomUUID(), from: '51999999999' },
+          { ...button, id: randomUUID(), context: { id: randomUUID() } },
+          { ...button, id: randomUUID(), context: undefined },
+          { ...button, id: randomUUID(), timestamp: '1000000000' },
+        ],
+      } }] }] });
+      const click = (signed: boolean) => app.inject({
+        method: 'POST', url: '/api/v1/webhooks/meta/whatsapp', payload: buttons,
+        headers: {
+          'content-type': 'application/json',
+          ...(signed && { 'x-hub-signature-256': `sha256=${createHmac('sha256', secret).update(buttons).digest('hex')}` }),
+        },
+      });
+      expect((await click(false)).statusCode).toBe(401);
+      expect((await metrics()).buttonReplies).toBe(0);
+      expect((await click(true)).statusCode).toBe(201);
+      expect((await click(true)).statusCode).toBe(201);
+      expect(await metrics()).toMatchObject({
+        buttonReplies: 2, buttonMessages: 1, buttonDelivered: 1, buttonRate: 0.5,
+        accepted: 5, sent: 3, delivered: 2, read: 1, failed: 1, withoutReceipt: 1,
+        replies: 3, replied: 2, repliedDelivered: 1, deliveryRate: 0.4, readRate: 0.5, responseRate: 0.5,
+      });
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      await prisma.tenant.update({ where: { id: tenantId }, data: originalPlan });
+    }
+  });
 
   it('records only signed promotional consent commands and does not send a reply', async () => {
     const originalPlan = await prisma.tenant.findUniqueOrThrow({
@@ -607,6 +699,11 @@ describe('Agreed WhatsApp payment reminders (e2e)', () => {
     };
     expect((await receipt('read', false)).statusCode).toBe(401);
     expect((await receipt('delivered')).statusCode).toBe(201);
+    const receiptKey = { channelId: f.conversation.channelId, externalId: outboundId };
+    const firstDelivery = await prisma.whatsAppDeliveryReceipt.findUniqueOrThrow({
+      where: { channelId_externalId: receiptKey },
+    });
+    expect(firstDelivery.firstDeliveredAt).toBeInstanceOf(Date);
     await due(id);
     await Promise.all([worker.drain(), secondWorker.drain()]);
     await worker.drain();
@@ -622,6 +719,9 @@ describe('Agreed WhatsApp payment reminders (e2e)', () => {
     await receipt('failed');
     await receipt('delivered');
     expect(await readDelivery()).toMatchObject({ delivery: 'READ' });
+    expect(await prisma.whatsAppDeliveryReceipt.findUniqueOrThrow({
+      where: { channelId_externalId: receiptKey },
+    })).toMatchObject({ rank: 3, firstDeliveredAt: firstDelivery.firstDeliveredAt });
     const inbound = await prisma.message.create({
       data: { conversationId: f.conversation.id, externalId: outboundId, direction: 'INBOUND', authorType: 'BUYER', body: 'Consulta', createdAt: new Date(Date.now() + 1000) },
     });

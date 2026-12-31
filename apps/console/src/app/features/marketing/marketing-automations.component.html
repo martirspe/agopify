@@ -1,0 +1,308 @@
+<ds-form-section title="Automatizaciones" description="Construye un flujo, publica una versión y pruébala con eventos sintéticos. Los envíos permanecen bloqueados.">
+  <div class="tw:grid tw:min-w-0 tw:gap-4">
+    @if (error()) { <ds-banner tone="critical">{{ error() }}</ds-banner> }
+    @if (notice()) { <ds-banner tone="success">{{ notice() }}</ds-banner> }
+    <fieldset [disabled]="busy()" class="tw:m-0 tw:grid tw:min-w-0 tw:gap-4 tw:border-0 tw:p-0">
+      <div class="tw:flex tw:flex-wrap tw:items-end tw:gap-2">
+        <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">Abrir automatización
+          <ds-select><select class="tw:console-field tw:w-full" [disabled]="dirty()" [ngModel]="current()?.id ?? ''" (ngModelChange)="openById($event)">
+            <option value="">Nuevo flujo</option>
+            @for (item of rows() ?? []; track item.id) {
+              <option [value]="item.id">{{ item.name }}</option>
+            }
+          </select></ds-select>
+        </label>
+        @if (nextCursor(); as cursor) {
+          <ds-button variant="secondary" (click)="load(cursor)">Cargar más</ds-button>
+        }
+        <ds-button variant="secondary" [disabled]="dirty()" (click)="load()">Recargar lista</ds-button>
+        @if (dirty()) {
+          <ds-button variant="secondary" (click)="open(current())">Descartar cambios</ds-button>
+        }
+      </div>
+      @if (!rows() && busy()) {
+        <p role="status" class="tw:m-0 tw:text-body">Cargando automatizaciones…</p>
+      } @else if (rows()?.length === 0) {
+        <p class="tw:m-0 tw:text-body">Aún no hay automatizaciones. Crea un flujo o empieza desde una receta.</p>
+      }
+      @if (recipes().length) {
+        <div class="tw:flex tw:flex-wrap tw:items-end tw:gap-2">
+          <label class="tw:grid tw:min-w-0 tw:gap-1 tw:text-body">Receta
+            <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="recipeKey">
+              <option value="">Elige una receta</option>
+              @for (recipe of recipes(); track recipe.key) { <option [value]="recipe.key">{{ recipe.name }}</option> }
+            </select></ds-select>
+          </label>
+          <ds-button variant="secondary" [disabled]="!recipeKey || dirty()" (click)="fromRecipe()">Crear borrador desde receta</ds-button>
+        </div>
+      }
+
+      <label class="tw:grid tw:gap-1 tw:text-body">Nombre del flujo
+        <input class="tw:console-field tw:w-full" maxlength="100" [(ngModel)]="draft.name" (ngModelChange)="changed()" />
+      </label>
+      @if (current(); as item) {
+        <p class="tw:m-0 tw:text-caption tw:text-muted">Revisión {{ item.draftRevision }} · {{ item.publishedVersion ? 'Versión activa ' + item.publishedVersion : 'Sin publicar' }}</p>
+      }
+      <ol class="tw:m-0 tw:grid tw:min-w-0 tw:gap-3 tw:p-0 tw:list-none">
+        <li class="tw:grid tw:gap-2 tw:border-s tw:border-current tw:ps-3">
+          <h3 class="tw:m-0 tw:text-body">Disparador</h3>
+          <label class="tw:grid tw:gap-1 tw:text-body">Evento
+            <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="draft.type" (ngModelChange)="changed()">
+              @for (event of events; track event.value) { <option [value]="event.value">{{ event.label }}</option> }
+            </select></ds-select>
+          </label>
+          @if (draft.type === 'CUSTOM') {
+            <label class="tw:grid tw:gap-1 tw:text-body">Clave del evento
+              <input class="tw:console-field tw:w-full" maxlength="64" placeholder="demo.reposicion" [(ngModel)]="draft.customName" (ngModelChange)="changed()" />
+            </label>
+          }
+          @if (draft.conditions; as conditions) {
+            <ng-container *ngTemplateOutlet="conditionEditor; context: { $implicit: conditions }" />
+          }
+        </li>
+        @for (step of draft.actions; track step; let i = $index) {
+          <li class="tw:grid tw:min-w-0 tw:gap-2 tw:border-s tw:border-current tw:ps-3">
+            <h3 class="tw:m-0 tw:text-body">Paso {{ i + 1 }} · {{ actionLabels[step.type] }}</h3>
+            <label class="tw:grid tw:gap-1 tw:text-body">Tipo de paso
+              <ds-select><select class="tw:console-field tw:w-full" [ngModel]="step.type" (ngModelChange)="changeAction(i, $event)">
+                @for (action of actionTypes; track action.value) { <option [value]="action.value">{{ action.label }}</option> }
+              </select></ds-select>
+            </label>
+            @switch (step.type) {
+              @case ('WAIT') {
+                <label class="tw:grid tw:gap-1 tw:text-body">Minutos de espera
+                  <input class="tw:console-field tw:w-full" type="number" min="1" max="1440" [(ngModel)]="step.minutes" (ngModelChange)="changed()" />
+                </label>
+              }
+              @case ('EVALUATE_CONDITION') {
+                @if (step.conditions; as conditions) {
+                  <ng-container *ngTemplateOutlet="conditionEditor; context: { $implicit: conditions }" />
+                  <p class="tw:m-0 tw:text-caption tw:text-muted">Si se cumple, continúa. Si falla, finaliza la ejecución.</p>
+                }
+              }
+              @case ('BRANCH') {
+                <div class="tw:grid tw:min-w-0 tw:gap-2 tw:sm:grid-cols-2">
+                  <ng-container *ngTemplateOutlet="destinationEditor; context: { step, index: i, port: 'onTrue', label: 'Si se cumple' }" />
+                  <ng-container *ngTemplateOutlet="destinationEditor; context: { step, index: i, port: 'onFalse', label: 'Si falla' }" />
+                </div>
+                @if (step.conditions; as conditions) {
+                  <ng-container *ngTemplateOutlet="conditionEditor; context: { $implicit: conditions }" />
+                }
+              }
+              @case ('GOAL') {
+                <label class="tw:grid tw:gap-1 tw:text-body">Nombre del objetivo
+                  <input class="tw:console-field tw:w-full" maxlength="100" [(ngModel)]="step.goalName" (ngModelChange)="changed()" />
+                </label>
+                @if (step.conditions; as conditions) {
+                  <ng-container *ngTemplateOutlet="conditionEditor; context: { $implicit: conditions }" />
+                }
+                <p class="tw:m-0 tw:text-caption tw:text-muted">Registra si se alcanzó el objetivo y continúa por la salida elegida.</p>
+              }
+              @case ('UPDATE_ATTRIBUTE') {
+                <label class="tw:grid tw:gap-1 tw:text-body">Atributo
+                  <ds-select><select class="tw:console-field tw:w-full" [ngModel]="step.targetKey" (ngModelChange)="step.targetKey = $event; step.value = $event === 'variableFlag' ? true : 'NEW'; changed()">
+                    <option value="variableFlag">Indicador del flujo</option>
+                    <option value="customerTier">Tipo de cliente</option>
+                  </select></ds-select>
+                </label>
+                @if (step.targetKey; as field) {
+                  @if (fields[field]; as definition) {
+                    @if ('values' in definition) {
+                      <label class="tw:grid tw:gap-1 tw:text-body">Valor
+                        <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="step.value" (ngModelChange)="changed()">
+                          @for (choice of definition.values; track choice.value) { <option [ngValue]="choice.value">{{ choice.label }}</option> }
+                        </select></ds-select>
+                      </label>
+                    }
+                  }
+                }
+              }
+              @case ('END') {}
+              @default {
+                <label class="tw:grid tw:gap-1 tw:text-body">Destino sintético
+                  <input class="tw:console-field tw:w-full" maxlength="74" [(ngModel)]="step.targetKey" (ngModelChange)="changed()" />
+                </label>
+              }
+            }
+            @if (step.type !== 'BRANCH' && step.type !== 'END') {
+              <ng-container *ngTemplateOutlet="destinationEditor; context: { step, index: i, port: 'next', label: 'Después de este paso' }" />
+            }
+            <div class="tw:flex tw:flex-wrap tw:gap-2">
+              @if (!connected()) {
+                <ds-button variant="secondary" [disabled]="i === 0 || step.type === 'END' || draft.actions[i - 1]?.type === 'END'" (click)="move(i, -1)">Subir</ds-button>
+                <ds-button variant="secondary" [disabled]="i === draft.actions.length - 1 || step.type === 'END' || draft.actions[i + 1]?.type === 'END'" (click)="move(i, 1)">Bajar</ds-button>
+              }
+              <ds-button variant="secondary" [disabled]="referenced(i + 1)" (click)="removeAction(i)">Quitar paso</ds-button>
+            </div>
+          </li>
+        }
+      </ol>
+      <div class="tw:flex tw:flex-wrap tw:gap-2">
+        <ds-button variant="secondary" [disabled]="draft.actions.length >= 20" (click)="addAction()">Añadir paso</ds-button>
+        <ds-button (click)="save()">Guardar borrador</ds-button>
+        <ds-button variant="secondary" [disabled]="!current() || dirty()" (click)="publish()">Publicar para simulación</ds-button>
+      </div>
+
+      @if (current()?.publishedVersion; as latest) {
+        <app-marketing-attribution source="automation" [originId]="current()!.id" [revision]="latest" />
+        <div class="tw:grid tw:gap-2">
+          <h3 class="tw:m-0 tw:text-body">Historial de versiones</h3>
+          <div class="tw:flex tw:flex-wrap tw:items-end tw:gap-2">
+            <label class="tw:grid tw:gap-1 tw:text-body">Versión publicada
+              <input class="tw:console-field" type="number" min="1" [max]="latest" [(ngModel)]="versionNumber" />
+            </label>
+            <ds-button variant="secondary" [disabled]="!versionNumber || versionNumber < 1 || versionNumber > latest" (click)="readVersion()">Consultar versión</ds-button>
+          </div>
+          @if (version(); as snapshot) {
+            <p class="tw:m-0 tw:text-body">{{ snapshot.name }} · Versión {{ snapshot.version }} · Revisión {{ snapshot.draftRevision }} · {{ snapshot.publishedAt | date:'short' }}</p>
+            @if (metrics(); as report) {
+              <div class="tw:grid tw:gap-1 tw:text-body">
+                <p class="tw:m-0">Simulaciones de esta versión · {{ report.evaluated }} eventos evaluados · {{ report.matched }} coincidencias</p>
+                <p class="tw:m-0">{{ report.completed }} finalizadas · {{ report.waiting }} en espera · {{ report.cancelled }} canceladas · {{ report.expired }} vencidas</p>
+                @if (report.goalRate !== null) {
+                  <p class="tw:m-0">
+                    {{ report.goalReached }} de {{ report.goalEvaluated }} ejecuciones que evaluaron objetivos alcanzaron al menos uno
+                    · {{ report.goalRate | percent:'1.0-2' }}
+                  </p>
+                }
+              </div>
+            }
+            @for (rule of snapshot.conditions?.rules ?? []; track $index) {
+              <p class="tw:m-0 tw:text-caption">{{ fields[rule.field]?.label ?? rule.field }} · {{ operatorLabels[rule.operator] }} · {{ factLabel(rule.field, rule.value) }}</p>
+            }
+            <ul class="tw:my-0 tw:text-body">
+              @for (step of snapshot.actions; track $index) {
+                <li>
+                  {{ actionLabels[step.type] }} @if (step.minutes) { · {{ step.minutes }} min } @if (step.targetKey) { · {{ step.targetKey }} }
+                  @if (step.goalName) { · {{ step.goalName }} }
+                  @if (step.onTrue !== undefined && step.onFalse !== undefined) {
+                    <div class="tw:text-caption">Si se cumple → {{ destinationLabel(step.onTrue) }} · Si falla → {{ destinationLabel(step.onFalse) }}</div>
+                  }
+                  @if (step.next !== undefined) { <div class="tw:text-caption">Continúa en {{ destinationLabel(step.next) }}</div> }
+                  @for (rule of step.conditions?.rules ?? []; track $index) {
+                    <div class="tw:text-caption">{{ fields[rule.field]?.label ?? rule.field }} · {{ operatorLabels[rule.operator] }} · {{ factLabel(rule.field, rule.value) }}</div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+        <div class="tw:grid tw:gap-2">
+          <h3 class="tw:m-0 tw:text-body">Simular la versión activa</h3>
+          <p class="tw:m-0 tw:text-caption tw:text-muted">El evento usa la versión publicada y puede coincidir con otros flujos del comercio. Usa solo datos de prueba.</p>
+          @for (row of facts; track row; let i = $index) {
+            <ng-container *ngTemplateOutlet="factEditor; context: { $implicit: row, isRule: false }" />
+            <div><ds-button variant="secondary" (click)="facts.splice(i, 1)">Quitar dato</ds-button></div>
+          }
+          <div class="tw:flex tw:flex-wrap tw:gap-2">
+            <ds-button variant="secondary" [disabled]="facts.length >= availableFields.length" (click)="facts.push({ field: 'hasConsent', value: true })">Añadir dato sintético</ds-button>
+            <ds-button (click)="simulate()">Simular evento</ds-button>
+          </div>
+        </div>
+      }
+
+      <div class="tw:grid tw:gap-2">
+        <h3 class="tw:m-0 tw:text-body">Consultar simulación</h3>
+        <label class="tw:grid tw:gap-1 tw:text-body">Identificador del evento
+          <input class="tw:console-field tw:w-full" maxlength="36" [(ngModel)]="eventId" (ngModelChange)="result.set(null)" />
+        </label>
+        <div class="tw:flex tw:flex-wrap tw:gap-2">
+          <ds-button variant="secondary" [disabled]="!eventId.trim()" (click)="readSimulation()">Consultar resultado</ds-button>
+          @if (result()?.evaluations?.some(hasWaiting)) {
+            <ds-button variant="secondary" (click)="readSimulation('resume')">Reanudar pasos vencidos</ds-button>
+            <ds-button variant="secondary" (click)="readSimulation('cancel')">Cancelar esperas</ds-button>
+          }
+        </div>
+        @if (history().length > 1) {
+          <label class="tw:grid tw:gap-1 tw:text-body">Eventos consultados en esta sesión
+            <ds-select><select class="tw:console-field tw:w-full" [ngModel]="eventId" (ngModelChange)="eventId = $event; result.set(null); readSimulation()">
+              @for (id of history(); track id) { <option [value]="id">{{ id }}</option> }
+            </select></ds-select>
+          </label>
+        }
+        @if (result(); as simulation) {
+          <ds-banner tone="info">Simulación registrada. Envíos bloqueados.</ds-banner>
+          @for (evaluation of simulation.evaluations; track evaluation.trigger.id) {
+            <div class="tw:grid tw:gap-1">
+              <p class="tw:m-0 tw:text-body">{{ evaluation.trigger.name }} · Versión {{ evaluation.version }} · {{ statuses[evaluation.executionStatus] }}</p>
+              @if (evaluation.resumeAt) { <p class="tw:m-0 tw:text-caption tw:text-muted">Reanudación {{ evaluation.resumeAt | date:'short' }}</p> }
+              @for (check of evaluation.checks; track $index) {
+                <p class="tw:m-0 tw:text-caption">{{ fields[check.field]?.label ?? check.field }} · {{ statuses[check.outcome] }}</p>
+              }
+              <ol class="tw:m-0 tw:grid tw:list-none tw:gap-1 tw:p-0 tw:text-body">
+                @for (step of evaluation.actionResults; track step.position) {
+                  <li>
+                    Paso {{ step.position }} · {{ actionLabels[step.type] }} · {{ statuses[step.status] }}
+                    @if (step.reason) { · {{ reasons[step.reason] ?? step.reason }} }
+                    @if (step.destination !== undefined) { → {{ destinationLabel(step.destination) }} }
+                    @if (step.goal; as goal) { · {{ goal.name }} · {{ goal.reached ? 'Alcanzado' : 'Pendiente' }} }
+                  </li>
+                }
+              </ol>
+            </div>
+          } @empty { <p class="tw:m-0 tw:text-body">Ninguna versión publicada coincidió con el evento.</p> }
+        }
+      </div>
+    </fieldset>
+  </div>
+</ds-form-section>
+
+<ng-template #destinationEditor let-step="step" let-index="index" let-port="port" let-label="label">
+  <label class="tw:grid tw:gap-1 tw:text-body">{{ label }}
+    <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="step[port]" (ngModelChange)="changed()">
+      @if (port === 'next') { <option [ngValue]="undefined">Siguiente paso</option> }
+      <option [ngValue]="0">Finalizar ejecución</option>
+      @for (target of draft.actions; track target; let position = $index) {
+        @if (position > index) {
+          <option [ngValue]="position + 1">Paso {{ position + 1 }} · {{ actionLabels[target.type] }}</option>
+        }
+      }
+    </select></ds-select>
+  </label>
+</ng-template>
+
+<ng-template #conditionEditor let-conditions>
+  @if (conditions.rules.length > 1) {
+  <label class="tw:grid tw:gap-1 tw:text-body">Combinación de condiciones
+    <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="conditions.mode" (ngModelChange)="changed()">
+      <option value="ALL">Todas</option><option value="ANY">Cualquiera</option>
+    </select></ds-select>
+  </label>
+  }
+  @for (rule of conditions.rules; track rule; let i = $index) {
+    <ng-container *ngTemplateOutlet="factEditor; context: { $implicit: rule, isRule: true }" />
+    <div><ds-button variant="secondary" (click)="conditions.rules.splice(i, 1); changed()">Quitar condición</ds-button></div>
+  }
+  <div><ds-button variant="secondary" [disabled]="conditions.rules.length >= 20" (click)="conditions.rules.push({ field: 'hasConsent', operator: 'EQ', value: true }); changed()">Añadir condición</ds-button></div>
+</ng-template>
+
+<ng-template #factEditor let-row let-isRule="isRule">
+  <div class="tw:grid tw:min-w-0 tw:gap-2 tw:sm:grid-cols-3">
+    <label class="tw:grid tw:gap-1 tw:text-body">Campo
+      <ds-select><select class="tw:console-field tw:w-full" [ngModel]="row.field" (ngModelChange)="isRule ? changeRule(row, $event) : setField(row, $event)">
+        @for (field of availableFields; track field.value) { <option [value]="field.value">{{ field.label }}</option> }
+      </select></ds-select>
+    </label>
+    @if (fields[row.field]; as definition) {
+      @if (isRule) {
+        <label class="tw:grid tw:gap-1 tw:text-body">Comparación
+          <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="row.operator" (ngModelChange)="changed()">
+            <option value="EQ">Igual a</option><option value="NEQ">Distinto de</option>
+            @if ('max' in definition) { <option value="GTE">Mayor o igual</option><option value="LTE">Menor o igual</option> }
+          </select></ds-select>
+        </label>
+      }
+      <label class="tw:grid tw:gap-1 tw:text-body">Valor
+        @if ('values' in definition) {
+          <ds-select><select class="tw:console-field tw:w-full" [(ngModel)]="row.value" (ngModelChange)="isRule && changed()">
+            @for (choice of definition.values; track choice.value) { <option [ngValue]="choice.value">{{ choice.label }}</option> }
+          </select></ds-select>
+        } @else if ('pattern' in definition) {
+          <input class="tw:console-field tw:w-full" maxlength="64" placeholder="cliente-vip" [(ngModel)]="row.value" (ngModelChange)="isRule && changed()" />
+        } @else {
+          <input class="tw:console-field tw:w-full" type="number" min="0" [max]="definition.max" [(ngModel)]="row.value" (ngModelChange)="isRule && changed()" />
+        }
+      </label>
+    }
+  </div>
+</ng-template>

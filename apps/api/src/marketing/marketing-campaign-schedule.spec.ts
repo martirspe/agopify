@@ -1,5 +1,6 @@
 import {
   nextOccurrence,
+  nextBatch,
   scheduleHoursIssue,
   resolveCampaignSchedule,
 } from './marketing-campaign-schedule';
@@ -39,6 +40,67 @@ describe('Campaign hours', () => {
       'SCHEDULE_QUIET_HOURS',
     );
     expect(scheduleHoursIssue(local, new Date('2030-11-03T07:00Z'))).toBeNull();
+  });
+});
+
+describe('Scheduled batches', () => {
+  const schedule = {
+    localDateTime: '2032-01-01T22:00',
+    timeZone: 'America/Lima',
+    batchIntervalMinutes: 15,
+  };
+  it.each([
+    ['2032-01-02T03:00:00Z', false, '2032-01-01T22:15'],
+    ['2032-01-02T03:01:01Z', false, '2032-01-01T22:17'],
+    ['2032-01-02T03:00:00Z', true, '2032-01-02T00:00'],
+    ['2032-01-02T04:55:00Z', true, '2032-01-02T00:10'],
+  ])(
+    'uses the local day and the minimum interval at %s',
+    (now, exhausted, expected) => {
+      expect(
+        nextBatch(schedule, new Date(now), exhausted)?.scheduleLocalDateTime,
+      ).toBe(expected);
+    },
+  );
+
+  it('resumes after quiet hours inside an overnight window', () => {
+    expect(
+      nextBatch(
+        {
+          ...schedule,
+          window: { start: '22:00', end: '06:00' },
+          quietHours: { start: '23:00', end: '01:30' },
+        },
+        new Date('2032-01-02T03:50Z'),
+        false,
+      )?.scheduleLocalDateTime,
+    ).toBe('2032-01-02T01:30');
+  });
+
+  it('waits for the next opening when the daily limit is reached', () => {
+    expect(
+      nextBatch(
+        {
+          ...schedule,
+          window: { start: '08:00', end: '18:00' },
+        },
+        new Date('2032-01-01T20:00Z'),
+        true,
+      )?.scheduledAt.toISOString(),
+    ).toBe('2032-01-02T13:00:00.000Z');
+  });
+
+  it('skips the repeated hour when scheduling in New York', () => {
+    expect(
+      nextBatch(
+        {
+          ...schedule,
+          timeZone: 'America/New_York',
+        },
+        new Date('2030-11-03T04:50Z'),
+        false,
+      )?.scheduledAt.toISOString(),
+    ).toBe('2030-11-03T07:00:00.000Z');
   });
 });
 

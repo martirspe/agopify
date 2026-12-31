@@ -454,9 +454,18 @@ export type CouponPreviewResult = {
   freeShipping: boolean;
 };
 
+export type AnonymousCartRevision = { sessionId: string; revision: number };
+export type AnonymousCartActivity = AnonymousCartRevision & {
+  action: 'ACTIVE' | 'EMPTY' | 'FORGET' | 'CHECKOUT';
+  consent: boolean;
+};
+
 export type CheckoutRequest = {
+  anonymousCart?: AnonymousCartRevision;
   liveReservationToken?: string;
   checkoutKey: string;
+  marketingRef?: string;
+  marketingContacts?: { token: string; observedAt: number }[];
   recoveryToken?: string;
   items: CheckoutItemInput[];
   customer: { name: string; email: string; phone: string; document?: string };

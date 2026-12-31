@@ -28,7 +28,7 @@
 }
 
 .card__media:hover img {
-  transform: scale(1.04);
+  transform: scale(var(--store-card-hover-scale, 1.04));
 }
 
 .card__placeholder {

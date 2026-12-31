@@ -3,6 +3,8 @@ import { reserveStock, restoreStock } from './stock';
 
 describe('variant inventory precedence', () => {
   const mock = (stockUnlimited = true, variantStock: number | null = 2) => ({
+    $queryRaw: jest.fn(),
+    orderItem: { findMany: jest.fn().mockResolvedValue([]) },
     product: { findUnique: jest.fn().mockResolvedValue({ id: 'p', stockUnlimited, stockQty: 8 }), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn() },
     productVariant: { findFirst: jest.fn().mockResolvedValue({ id: 'v', stockQty: variantStock }), updateMany: jest.fn().mockResolvedValue({ count: 1 }), update: jest.fn() },
     productComponent: { findMany: jest.fn().mockResolvedValue([]) },
@@ -10,7 +12,7 @@ describe('variant inventory precedence', () => {
   const lines = [{ productId: 'p', variantId: 'v', quantity: 2 }];
   it('reserves and restores explicit variant stock even when the product is unlimited', async () => {
     const tx = mock();
-    await reserveStock(tx as unknown as Prisma.TransactionClient, lines);
+    await reserveStock(tx as unknown as Prisma.TransactionClient, 'tenant', lines);
     expect(tx.productVariant.updateMany).toHaveBeenCalledWith({ where: { id: 'v', stockQty: { gte: 2 } }, data: { stockQty: { decrement: 2 } } });
     expect(tx.product.updateMany).not.toHaveBeenCalled();
     await restoreStock(tx as unknown as Prisma.TransactionClient, lines);
@@ -18,15 +20,35 @@ describe('variant inventory precedence', () => {
   });
   it('inherits only when the variant has no own count', async () => {
     const unlimited = mock(true, null);
-    await reserveStock(unlimited as unknown as Prisma.TransactionClient, lines);
+    await reserveStock(unlimited as unknown as Prisma.TransactionClient, 'tenant', lines);
     expect(unlimited.productVariant.updateMany).not.toHaveBeenCalled();
     expect(unlimited.product.updateMany).not.toHaveBeenCalled();
     const tracked = mock(false, null);
-    await reserveStock(tracked as unknown as Prisma.TransactionClient, lines);
+    await reserveStock(tracked as unknown as Prisma.TransactionClient, 'tenant', lines);
     expect(tracked.product.updateMany).toHaveBeenCalled();
   });
   it('fails an atomic reservation after another order consumes the final units', async () => {
     const tx = mock(); tx.productVariant.updateMany.mockResolvedValue({ count: 0 });
-    await expect(reserveStock(tx as unknown as Prisma.TransactionClient, lines)).rejects.toThrow('suficientes unidades');
+    await expect(reserveStock(tx as unknown as Prisma.TransactionClient, 'tenant', lines)).rejects.toThrow('suficientes unidades');
+  });
+  it('protects draft units drawn from the same shared product stock, including set pieces', async () => {
+    const tx = mock(false, null);
+    tx.orderItem.findMany.mockResolvedValue([
+      { productId: 'p', variantId: 'other', quantity: 1 },
+      { productId: 'set', variantId: null, quantity: 1, allocations: [{ productId: 'p', quantity: 3 }] },
+    ]);
+    await reserveStock(tx as unknown as Prisma.TransactionClient, 'tenant', lines);
+    expect(tx.orderItem.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        order: {
+          tenantId: 'tenant', stockState: 'none', status: { in: ['DRAFT', 'PENDING_PAYMENT'] },
+          archivedAt: null, draftHoldUntil: { gt: expect.any(Date) as unknown },
+        },
+      }) as unknown,
+    }));
+    expect(tx.orderItem.findMany.mock.invocationCallOrder[0]).toBeGreaterThan(tx.$queryRaw.mock.invocationCallOrder[0]);
+    expect(tx.product.updateMany).toHaveBeenCalledWith({
+      where: { id: 'p', stockQty: { gte: 6 } }, data: { stockQty: { decrement: 2 } },
+    });
   });
 });

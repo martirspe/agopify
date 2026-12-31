@@ -153,7 +153,7 @@ describe('sales agent buyer replies', () => {
         key === 'OPENAI_API_KEY' && aiEnabled ? 'fixture-key' : fallback,
     } as unknown as ConfigService;
     runtime = new SalesAgentRuntimeService(
-      { salesAgent: { findFirst: findAgent } } as unknown as PrismaService,
+      { salesAgent: { findFirst: findAgent }, channel: { findFirst: jest.fn().mockResolvedValue(null) } } as unknown as PrismaService,
       config,
       tools,
       { getRuntimeKnowledge: async () => ({ faqs: [], journeys: [
@@ -407,6 +407,37 @@ describe('sales agent buyer replies', () => {
     expect(tools.createOrderWithOptionalLink).toHaveBeenCalledTimes(1);
     expect(tools.createOrderWithOptionalLink).toHaveBeenCalledWith(expect.objectContaining({
       lines: [expect.objectContaining({ product: coffee, quantity: 3 })],
+    }));
+  });
+
+  it('keeps a partial checkout offer during a stock question and commits only the accepted lines', async () => {
+    const unavailable = { ...product, id: 'out-of-stock', isAvailable: false, stockQty: 0 };
+    jest.spyOn(tools, 'listAvailableProducts').mockResolvedValue([product, unavailable]);
+    const state = initialSalesState();
+    state.stage = 'CHECKOUT';
+    state.pendingLines = [
+      { productId: product.id, variantId: null, quantity: 1, offeredForPartialCheckout: true },
+      { productId: unavailable.id, variantId: null, quantity: 1, offeredForPartialCheckout: false },
+    ];
+    state.requirements.destination = {
+      value: 'San Juan de Lurigancho, Lima, Lima',
+      source: 'buyer',
+      confidence: 1,
+      timestamp: new Date().toISOString(),
+      scope: 'conversation',
+    };
+    const stock = await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: '¿Hay stock?', salesState: state,
+    });
+    expect(stock.salesState?.pendingLines).toEqual(state.pendingLines);
+    expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
+
+    await runtime.generateReply({
+      tenantId: 'tenant-1', inboundText: 'Solo lo disponible', salesState: stock.salesState,
+    });
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledTimes(1);
+    expect(tools.createOrderWithOptionalLink).toHaveBeenCalledWith(expect.objectContaining({
+      lines: [expect.objectContaining({ product, quantity: 1 })],
     }));
   });
 
@@ -693,23 +724,127 @@ describe('sales agent buyer replies', () => {
     expect(again.replyText.toLowerCase()).not.toContain('varios distritos');
   });
 
-  it.each(['DRAFT', 'PENDING_PAYMENT', 'PAID'])(
+  it('requires the specific draft proposal confirmation and consumes it after applying', async () => {
+    const state = initialSalesState();
+    state.orderId = 'ord-edit';
+    jest.spyOn(tools, 'existingOrder').mockResolvedValue({
+      id: state.orderId, orderRef: '1001', status: 'DRAFT', checkoutUrl: undefined,
+      totalLabel: 'S/ 10.00', items: [{ productId: product.id, title: product.name, quantity: 1 }],
+      destination: null,
+    });
+    const offer = {
+      orderId: state.orderId, orderRef: '1001', revision: 'revision-1',
+      intervention: null, lines: [{ itemId: 'line-1', productId: product.id, variantId: null,
+        title: product.name, quantity: 2, unitCents: 1000 }],
+      shippingCents: 0, totalCents: 2000, currency: 'PEN', deliveryLabel: 'Recojo en tienda',
+    };
+    jest.spyOn(tools, 'quoteChatDraftEdit').mockResolvedValue(offer);
+    const commit = jest.spyOn(tools, 'confirmChatDraftEdit').mockResolvedValue(true);
+    const assertOwned = jest.fn().mockResolvedValue(undefined);
+    const send = (inboundText: string, salesState = state) => runtime.generateReply({
+      tenantId: 'tenant-1', conversationId: 'thread-1', inboundText, salesState, assertOwned,
+    });
+    const proposal = await send('Cambia la cantidad a 2');
+    expect(proposal.replyText).toContain('S/ 20.00');
+    const code = proposal.salesState?.draftEditProposal?.code;
+    expect(code).toMatch(/^[a-f0-9]{8}$/);
+    const reminder = await send('Sí', proposal.salesState);
+    expect(reminder.replyText).toContain(`Confirmo cambio ${code}`);
+    expect(commit).not.toHaveBeenCalled();
+    commit.mockResolvedValueOnce('price_updated');
+    jest.spyOn(tools, 'quoteChatDraftEdit').mockResolvedValueOnce({ ...offer, totalCents: 2400,
+      lines: [{ ...offer.lines[0], unitCents: 1200 }] });
+    const revised = await send(`Confirmo cambio ${code}`, reminder.salesState);
+    expect(revised.replyText).toContain('El precio cambió');
+    expect(revised.replyText).toContain('S/ 24.00');
+    expect(revised.salesState?.draftEditProposal?.code).not.toBe(code);
+    expect(revised.replyText).not.toContain('Actualicé');
+    await send(`Confirmo cambio ${code}`, revised.salesState);
+    expect(commit).toHaveBeenCalledTimes(1);
+    commit.mockClear();
+    assertOwned.mockClear();
+    const accepted = await send(`Confirmo cambio ${code}`, reminder.salesState);
+    expect(assertOwned).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledWith({
+      tenantId: 'tenant-1', conversationId: 'thread-1', orderId: state.orderId,
+    }, { kind: 'quantity', line: 1, quantity: 2 }, offer, proposal.salesState?.draftEditProposal?.expiresAt, assertOwned);
+    expect(accepted.replyText).toContain('Actualicé tu pedido #1001');
+    expect(accepted.checkoutUrl).toBeUndefined();
+    expect(accepted.salesState?.draftEditProposal).toBeUndefined();
+    await send(`Confirmo cambio ${code}`, accepted.salesState);
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Agrega 2 de Café Amazonas (250 g)', { kind: 'add', quantity: 2 }],
+    ['Reemplaza la línea 2 por Café Amazonas (250 g)', { kind: 'replace', line: 2 }],
+    ['Cambia la cantidad de la línea 2 a 3', { kind: 'quantity', line: 2, quantity: 3 }],
+    ['Quita la línea 2', { kind: 'remove', line: 2 }],
+    ['Cambia la entrega a San Borja, Lima | Av. Nueva 42',
+      { kind: 'destination', districtCode: '150130', address: 'Av. Nueva 42' }],
+  ] as const)('routes %s through a scoped offer before any write', async (inboundText, edit) => {
+    const state = initialSalesState();
+    state.orderId = 'ord-multi';
+    jest.spyOn(tools, 'existingOrder').mockResolvedValue({
+      id: state.orderId, orderRef: '1001', status: 'DRAFT', checkoutUrl: undefined,
+      totalLabel: 'S/ 20.00', items: [
+        { productId: product.id, title: product.name, quantity: 1 },
+        { productId: 'other', title: 'Cuaderno', quantity: 1 },
+      ],
+      destination: null,
+    });
+    const lookup = jest.spyOn(tools, 'findDraftEditSku').mockResolvedValue({
+      productId: 'coffee', variantId: 'coffee-250', title: 'Café Amazonas (250 g)',
+    });
+    const quote = jest.spyOn(tools, 'quoteChatDraftEdit').mockResolvedValue({
+      orderId: state.orderId, orderRef: '1001', revision: 'revision-1', intervention: null,
+      lines: [{ itemId: 'line-1', productId: product.id, variantId: null, title: product.name, quantity: 1, unitCents: 1000 }],
+      shippingCents: 0, totalCents: 1000, currency: 'PEN', deliveryLabel: 'Recojo en tienda',
+    });
+    const commit = jest.spyOn(tools, 'confirmChatDraftEdit').mockResolvedValue(true);
+    const reply = await runtime.generateReply({
+      tenantId: 'tenant-1', conversationId: 'thread-1', channelId: 'channel-1',
+      inboundText, salesState: state, assertOwned: jest.fn().mockResolvedValue(undefined),
+    });
+    expect(quote).toHaveBeenCalledWith({
+      tenantId: 'tenant-1', conversationId: 'thread-1', orderId: state.orderId,
+    }, expect.objectContaining(edit));
+    if (edit.kind === 'replace' || edit.kind === 'add') {
+      expect(lookup).toHaveBeenCalledWith('tenant-1', 'Café Amazonas (250 g)', 'channel-1');
+    } else {
+      expect(lookup).not.toHaveBeenCalled();
+    }
+    expect(reply.replyText).toContain('Confirmo cambio');
+    expect(reply.checkoutUrl).toBeUndefined();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it.each(['DRAFT', 'PENDING_PAYMENT', 'PAID'] as const)(
     'routes an order update request for a %s order to the team without a payment link',
     async (status) => {
       const state = initialSalesState();
       state.orderId = 'ord-update';
       jest.spyOn(tools, 'existingOrder').mockResolvedValue({
         id: state.orderId, status, checkoutUrl: 'https://pay.test/x',
-        items: [{ title: product.name, quantity: 1 }], destination: null,
+        items: [{ productId: product.id, title: product.name, quantity: 1 }],
+        destination: null,
+        orderRef: 'A-1',
+        totalLabel: 'S/ 93.00',
       });
       const reply = await runtime.generateReply({
         tenantId: 'tenant-1', conversationId: 'thread-1',
         inboundText: '¿Puedo actualizar mi pedido?', salesState: state,
       });
       expect(reply.replyText).toContain('El equipo revisará el cambio solicitado');
+      expect(reply.replyText).toContain('Tu pedido sigue como está.');
+      expect(reply.replyText).toContain('qué producto quieres agregar, quitar o sustituir');
+      expect(reply.replyText).toContain('cuántas unidades quieres en total');
+      expect(reply.replyText).toContain('el nuevo distrito o dirección');
+      expect(reply.usedAi).toBe(false);
       expect(reply.escalate).toBe(true);
       expect(reply.checkoutUrl).toBeUndefined();
       expect(reply.salesState?.orderId).toBe(state.orderId);
+      expect(tools.existingOrder).toHaveBeenCalledWith('tenant-1', 'thread-1', state.orderId);
       expect(tools.createOrderWithOptionalLink).not.toHaveBeenCalled();
     },
   );

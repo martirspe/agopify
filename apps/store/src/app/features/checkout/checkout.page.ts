@@ -58,6 +58,7 @@ export class CheckoutPage {
   readonly liveExpiresAt = signal<string | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly conversion = inject(ConversionSession);
+  readonly acceptAttribution = signal(false);
   readonly recommendationHandles = computed(() => this.items().map((item) => item.handle));
   private readonly api = inject(StoreApiService);
   private readonly router = inject(Router);
@@ -163,6 +164,7 @@ export class CheckoutPage {
     effect(() => {
       if (checkoutTracked || !this.cart.ready() || !this.cart.lines().length) return;
       checkoutTracked = true;
+      if (!this.liveToken && !this.directHandle) untracked(() => this.conversion.beginCartCheckout());
       untracked(() => analytics.beginCheckoutFromCart(this.cart.lines(), this.cart.lines()[0].currency));
     });
     this.form.controls.mode.valueChanges.subscribe((mode) => {
@@ -305,7 +307,9 @@ export class CheckoutPage {
       this.reservationStorageKey.set(this.checkoutStorageKey());
       const order = await this.api.checkout({
         checkoutKey: this.checkoutKey(),
+        anonymousCart: this.liveToken || this.directHandle ? undefined : this.conversion.checkoutCart(),
         recoveryToken: this.liveToken ? undefined : this.conversion.checkoutToken(),
+        marketingContacts: this.liveToken ? undefined : this.conversion.checkoutContacts(this.acceptAttribution()),
         liveReservationToken: this.liveToken,
         items: this.items(),
         customer: {

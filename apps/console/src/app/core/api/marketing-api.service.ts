@@ -115,6 +115,9 @@ export interface CampaignContentRequirements {
 export type CampaignRecurrence = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
 export interface CampaignSchedule {
+  dailyLimit?: number | null;
+  batchSize?: number | null;
+  batchIntervalMinutes?: number | null;
   window?: { start: string; end: string } | null;
   quietHours?: { start: string; end: string } | null;
   recurrence?: CampaignRecurrence | null;
@@ -123,8 +126,16 @@ export interface CampaignSchedule {
   timeZone: string;
 }
 
+export type ExperimentMetric = 'CONVERSIONS' | 'NET_REVENUE' | 'REPLIES' | 'BUTTON_INTERACTIONS';
+
 export interface CampaignDraft {
-  experiment?: { templateId: string; controlPercent: number } | null;
+  experiment?: {
+    templateId: string;
+    controlPercent: number;
+    durationDays: number;
+    primaryMetric: ExperimentMetric;
+    secondaryMetric: ExperimentMetric | null;
+  } | null;
   name: string;
   description: string | null;
   objective: MarketingCampaignObjective | null;
@@ -142,10 +153,17 @@ export interface CampaignDraft {
 export interface MarketingCampaign extends Omit<CampaignDraft, 'schedule' | 'experiment'> {
   experimentTemplateId?: string | null;
   experimentControlPercent?: number | null;
+  experimentDurationDays?: number | null;
+  experimentPrimaryMetric?: ExperimentMetric | null;
+  experimentSecondaryMetric?: ExperimentMetric | null;
   budgetCents: number | null;
   scheduledAt: string | null;
   scheduleLocalDateTime: string | null;
   scheduleTimeZone: string | null;
+  dailyLimit?: number | null;
+  batchSize?: number | null;
+  batchIntervalMinutes?: number | null;
+  batchAnchor?: string | null;
   windowStart?: string | null;
   windowEnd?: string | null;
   quietStart?: string | null;
@@ -167,14 +185,95 @@ export interface CampaignCostSimulation {
   exceedsBudget: boolean;
 }
 
+export interface CampaignExperimentObservations {
+  revision: number;
+  windowClosed: boolean;
+  minimumPerGroup: number;
+  unclassifiedAssignments?: number;
+  segments?: {
+    segment: 'no_purchase' | 'first_purchase' | 'returning';
+    assigned: number;
+    verifiedExposures: number;
+    attributableExposures: number;
+    sampleSize: number;
+    observed: CampaignExperimentObservations['groups'][number]['observed'];
+  }[];
+  timing?: {
+    timeZone: string;
+    followUpHours: number;
+    minimumPerBand: number;
+    minimumDays: number;
+    minimumOutcomes: number;
+    reviewedRevisions: number;
+    comparisons?: {
+      startHour: number;
+      endHour: number;
+      currency: string | null;
+      A: { primary: number; secondary: number | null; sampleSize: number };
+      B: { primary: number; secondary: number | null; sampleSize: number };
+      suggestedVariant: 'A' | 'B' | null;
+    }[];
+    groups: ({
+      group: 'A' | 'B';
+    } & ({
+      status: 'WINDOW_OPEN' | 'INSUFFICIENT_SAMPLE' | 'MIXED_CURRENCIES' | 'NO_CLEAR_LEADER';
+    } | {
+      status: 'RECOMMENDED';
+      startHour: number;
+      endHour: number;
+      sampleSize: number;
+      days: number;
+      outcomes: number;
+      score: number;
+      comparisonScore: number;
+      comparedBands: number;
+      currency: string | null;
+    }))[];
+  };
+  groups: {
+    group: 'A' | 'B' | 'CONTROL';
+    assigned: number;
+    verifiedExposures: number;
+    attributableExposures: number;
+    sampleSize: number;
+    sampleStatus: 'NO_VERIFIED_EXPOSURES' | 'WINDOW_OPEN' | 'INSUFFICIENT_SAMPLE'
+      | 'DESCRIPTIVE_MINIMUM_MET' | 'CONTROL_OUTCOMES_UNAVAILABLE';
+    observed: {
+      conversions: number | null;
+      revenue: { currency: string; netCents: number }[] | null;
+      replies: number;
+      buttonInteractions: number;
+    } | null;
+  }[];
+}
+
 export interface CampaignSimulation {
   experiment?: {
     objective: CampaignDraft['objective'];
     controlPercent: number;
     sampleSize: number;
     counts: Record<'A' | 'B' | 'CONTROL', number>;
+    templateIdA?: string | null;
+    templateIdB?: string;
+    measurement?: {
+      durationDays: number;
+      startsAt: string | null;
+      endsAt: string | null;
+      primaryMetric: ExperimentMetric;
+      secondaryMetric: ExperimentMetric | null;
+      observed: null;
+      evidenceStatus?: 'NO_VERIFIED_EXPOSURES';
+    };
     variantBPreview?: CampaignSimulation['preview'];
   };
+  batch?: {
+    day: string | null;
+    dailyLimit: number | null;
+    used: number;
+    size: number;
+    pending: number;
+    processed: number;
+  } | null;
   cost: CampaignCostSimulation;
   mode: 'SIMULATED';
   schedule: (CampaignSchedule & { scheduledAt: string }) | null;
@@ -244,14 +343,38 @@ export interface WhatsAppMessageMetrics {
   readRate: number | null;
   responseRate: number | null;
 }
+
+export interface CampaignSimulationMetrics {
+  completed: number;
+  blocked: number;
+  processed: number;
+  uniqueRecipients: number;
+  costs: { currency: string; totalCents: number }[];
+  unpriced: number;
+  latestAudience: { revision: number; selected: number; eligible: number; excluded: number } | null;
+  eligibilityRate: number | null;
+}
+
+export interface AutomationSimulationMetrics {
+  evaluated: number;
+  matched: number;
+  completed: number;
+  waiting: number;
+  cancelled: number;
+  expired: number;
+  goalEvaluated: number;
+  goalReached: number;
+  goalRate: number | null;
+}
+
 export interface CampaignSimulatedExecution {
   revision: number;
   scheduledAt: string;
   executedAt: string;
   status: 'COMPLETED' | 'BLOCKED';
-  result: Pick<CampaignSimulation, 'mode' | 'audience' | 'cost' | 'issues' | 'warnings' | 'dispatch'> & {
+  result: Pick<CampaignSimulation, 'batch' | 'mode' | 'audience' | 'cost' | 'issues' | 'warnings' | 'dispatch' | 'experiment'> & {
     simulatedRecipients: number;
-    nextSchedule?: CampaignSchedule & { scheduledAt: string; revision: number } | null;
+    nextSchedule?: CampaignSchedule & { scheduledAt: string; revision: number; batchAnchor?: string | null } | null;
   };
 }
 
@@ -264,6 +387,7 @@ export type ProductRecommendations = {
 
 @Injectable({ providedIn: 'root' })
 export class MarketingApiService {
+  private readonly automationUrl = `${environment.apiBaseUrl}/marketing/automations`;
   private readonly productsUrl = `${environment.apiBaseUrl}/marketing/products`;
 
   searchProducts(q: string) {
@@ -292,6 +416,66 @@ export class MarketingApiService {
     return firstValueFrom(this.http.get<MarketingComparison>(
       `${environment.apiBaseUrl}/marketing/dashboard/comparison`, { params: { model, windowDays, days } },
     ));
+  }
+
+  issueReference(source: AttributionSource, id: string, revision: number, variant?: 'A' | 'B') {
+    return firstValueFrom(this.http.post<{ token: string; expiresAt: string; revision: number }>(
+      `${environment.apiBaseUrl}/marketing/attribution/${source}/${encodeURIComponent(id)}/${revision}/references`, { variant },
+    ));
+  }
+
+  attribution(source: AttributionSource, id: string, model: AttributionModel, windowDays: number) {
+    return firstValueFrom(this.http.get<AttributionReport>(
+      `${environment.apiBaseUrl}/marketing/attribution/${source}/${encodeURIComponent(id)}`,
+      { params: { model, windowDays } },
+    ));
+  }
+
+  automationDrafts(after?: string) {
+    return firstValueFrom(this.http.get<{ items: AutomationDraft[]; nextCursor: string | null }>(
+      `${this.automationUrl}/triggers`, { params: after ? { after } : {} },
+    ));
+  }
+
+  automationRecipes() {
+    return firstValueFrom(this.http.get<{ items: (AutomationContent & { key: string })[] }>(`${this.automationUrl}/recipes`));
+  }
+
+  createAutomationRecipe(key: string) {
+    return firstValueFrom(this.http.post<AutomationDraft>(`${this.automationUrl}/recipes/${encodeURIComponent(key)}/draft`, {}));
+  }
+
+  saveAutomation(content: AutomationContent, draft?: AutomationDraft) {
+    return firstValueFrom(draft
+      ? this.http.put<AutomationDraft>(`${this.automationUrl}/triggers/${encodeURIComponent(draft.id)}/draft`, { ...content, draftRevision: draft.draftRevision })
+      : this.http.post<AutomationDraft>(`${this.automationUrl}/triggers`, { ...content, publish: false }));
+  }
+
+  publishAutomation(draft: AutomationDraft) {
+    return firstValueFrom(this.http.post<AutomationDraft>(`${this.automationUrl}/triggers/${encodeURIComponent(draft.id)}/publish`, { draftRevision: draft.draftRevision }));
+  }
+
+  automationSimulationMetrics(id: string, version: number) {
+    return firstValueFrom(this.http.get<AutomationSimulationMetrics>(
+      `${this.automationUrl}/triggers/${encodeURIComponent(id)}/versions/${version}/simulation-metrics`,
+    ));
+  }
+
+  automationVersion(id: string, version: number) {
+    return firstValueFrom(this.http.get<AutomationVersion>(`${this.automationUrl}/triggers/${encodeURIComponent(id)}/versions/${version}`));
+  }
+
+  simulateAutomation(input: Pick<AutomationContent, 'type' | 'customName'> & {
+    eventId: string; subjectKey: string; occurredAt: string; facts: Record<string, AutomationFact>;
+  }) {
+    return firstValueFrom(this.http.post<AutomationSimulation>(`${this.automationUrl}/simulated-events`, input));
+  }
+
+  automationSimulation(id: string, action?: 'resume' | 'cancel') {
+    const url = `${this.automationUrl}/simulated-events/${encodeURIComponent(id)}`;
+    return firstValueFrom(action
+      ? this.http.post<AutomationSimulation>(`${url}/control`, { action })
+      : this.http.get<AutomationSimulation>(url));
   }
   private readonly http = inject(HttpClient);
   private readonly draftsUrl = `${environment.apiBaseUrl}/marketing/whatsapp/template-drafts`;
@@ -330,9 +514,21 @@ export class MarketingApiService {
     ));
   }
 
+  campaignSimulationMetrics(campaignId: string) {
+    return firstValueFrom(this.http.get<CampaignSimulationMetrics>(
+      `${this.campaignUrl}/${encodeURIComponent(campaignId)}/simulation-metrics`,
+    ));
+  }
+
   campaignSimulatedExecutions(campaignId: string) {
     return firstValueFrom(this.http.get<CampaignSimulatedExecution[]>(
       `${this.campaignUrl}/${encodeURIComponent(campaignId)}/simulated-executions`,
+    ));
+  }
+
+  campaignExperimentObservations(campaignId: string, revision: number) {
+    return firstValueFrom(this.http.get<CampaignExperimentObservations>(
+      `${this.campaignUrl}/${encodeURIComponent(campaignId)}/experiment-observations/${revision}`,
     ));
   }
 
@@ -439,3 +635,53 @@ export class MarketingApiService {
     return `${environment.apiBaseUrl}/marketing/controls/${scope}`;
   }
 }
+
+export type AutomationFact = string | number | boolean;
+export type AutomationConditions = {
+  mode: 'ALL' | 'ANY';
+  rules: { field: string; operator: 'EQ' | 'NEQ' | 'GTE' | 'LTE'; value: AutomationFact }[];
+};
+export type AutomationAction = {
+  type: string;
+  targetKey?: string;
+  minutes?: number;
+  conditions?: AutomationConditions;
+  value?: string | boolean;
+  next?: number;
+  onTrue?: number;
+  onFalse?: number;
+  goalName?: string;
+};
+export type AutomationContent = {
+  name: string;
+  type: string;
+  customName?: string;
+  conditions?: AutomationConditions;
+  actions: AutomationAction[];
+};
+export type AutomationDraft = AutomationContent & {
+  id: string;
+  draftRevision: number;
+  publishedVersion: number | null;
+};
+export type AutomationVersion = AutomationContent & {
+  version: number;
+  draftRevision: number;
+  publishedAt: string;
+};
+export type AutomationSimulation = {
+  event: { eventId: string };
+  dispatch: { decision: 'DENY' };
+  evaluations: {
+    trigger: { id: string; name: string };
+    version: number;
+    passed: boolean;
+    checks: { field: string; outcome: string }[];
+    executionStatus: 'WAITING' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
+    resumeAt: string | null;
+    actionResults: {
+      position: number; type: string; status: string; reason?: string; simulatedAt: string;
+      destination?: number; goal?: { name: string; reached: boolean };
+    }[];
+  }[];
+};

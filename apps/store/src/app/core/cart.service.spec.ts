@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { CartService, type CartLine } from './cart.service';
+import { ConversionSession } from './conversion-session.service';
+import { StoreApiService } from './store-api.service';
+import { StoreStateService } from './store-state.service';
 import { AnalyticsService } from './analytics.service';
 import { TemplateDemo } from './template-demo';
 
@@ -9,6 +12,7 @@ describe('Cart purchase persistence', () => {
     unitCents: 1000, currency: 'PEN', imageUrl: null,
   });
   let cart: CartService;
+  const anonymousCart = vi.fn(async () => ({ recorded: true }));
   beforeEach(() => {
     // Node 26 exposes an unavailable native storage global; use an isolated browser storage adapter.
     for (const name of ['localStorage', 'sessionStorage']) {
@@ -21,13 +25,58 @@ describe('Cart purchase persistence', () => {
     }
     TestBed.configureTestingModule({ providers: [
       CartService,
+      { provide: StoreApiService, useValue: { anonymousCart } },
+      { provide: StoreStateService, useValue: { store: () => ({ slug: 'test-shop', isPreview: false }) } },
       { provide: AnalyticsService, useValue: { addToCart: vi.fn() } },
       { provide: TemplateDemo, useValue: { active: false, template: null } },
     ] });
+    anonymousCart.mockClear();
     cart = TestBed.inject(CartService);
     cart.load('test-shop');
   });
   afterEach(() => { vi.unstubAllGlobals(); TestBed.resetTestingModule(); });
+
+  it('passes an opaque marketing reference only with explicit checkout consent', () => {
+    const original = window.location.href;
+    const token = 'A'.repeat(32);
+    try {
+      window.history.replaceState(null, '', '?marketingRef=' + token);
+      const session = TestBed.runInInjectionContext(() => new ConversionSession());
+      session.captureMarketingReference();
+      const next = 'B'.repeat(32);
+      window.history.replaceState(null, '', '?marketingRef=' + next);
+      session.captureMarketingReference();
+      window.history.replaceState(null, '', '/checkout');
+      expect(session.checkoutContacts(false)).toBeUndefined();
+      window.history.replaceState(null, '', '?marketingRef=invalid');
+      const restored = TestBed.runInInjectionContext(() => new ConversionSession());
+      restored.captureMarketingReference();
+      expect(restored.checkoutContacts(true)?.map(contact => contact.token)).toEqual([token, next]);
+    } finally {
+      window.history.replaceState(null, '', original);
+    }
+  });
+
+  it('reports only opted-in cart changes and reserves the checkout revision', async () => {
+    const conversion = TestBed.inject(ConversionSession);
+    await cart.add(line('a'), 1);
+    conversion.beginCartCheckout();
+    expect(anonymousCart).not.toHaveBeenCalled();
+    conversion.setCartConsent(true, true);
+    conversion.beginCartCheckout();
+    const checkout = conversion.checkoutCart()!;
+    expect(checkout.revision).toBe(3);
+    cart.clear();
+    conversion.setCartConsent(false, false);
+    await cart.add(line('b'), 1);
+    expect(anonymousCart.mock.calls).toEqual([
+      [{ sessionId: checkout.sessionId, revision: 1, action: 'ACTIVE', consent: true }],
+      [{ sessionId: checkout.sessionId, revision: 2, action: 'CHECKOUT', consent: true }],
+      [{ sessionId: checkout.sessionId, revision: 4, action: 'EMPTY', consent: true }],
+      [{ sessionId: checkout.sessionId, revision: 5, action: 'FORGET', consent: false }],
+    ]);
+    expect(conversion.checkoutCart()).toBeUndefined();
+  });
 
   it('CART-001 preserves product A when product B is added before checkout', async () => {
     await cart.add(line('a'), 2);

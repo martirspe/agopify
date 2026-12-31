@@ -799,3 +799,248 @@ La suite del runtime aprobó 56 pruebas, incluida la derivación para pedidos en
 El 26 de diciembre de 2026 se desplegó `93062ae`. La API quedó saludable y HTTPS devolvió 200. El bootstrap del host requirió sudo interactivo. A las 18:39:23 UTC, Ago respondió por WhatsApp a la solicitud de actualizar el pedido de prueba de Puro Perú y derivó el hilo. El envío registró lectura y no incluyó enlace de pago. A las 18:40:14 UTC permanecía un único pedido DRAFT y coincidía la huella de sus líneas, importes, entrega y pagos. Ago quedó pausado en ese hilo tras la derivación.
 
 El comprador indicó que necesita poder pedir un cambio concreto. La derivación actual reconoce la solicitud, pero todavía no guía la captura de producto, cantidad o entrega. Se mantiene pendiente ese flujo guiado y la edición confirmada de borradores que puedan modificarse de forma segura.
+
+## Fases 6 y 8 · Guía para solicitar cambios de pedidos registrados
+
+El 27 de diciembre de 2026, la revisión de `2632f41` con cambios locales previos de Marketing confirmó que la corrección `93062ae` seguía activa en el código y en sus pruebas. La ruta ya reconocía solicitudes de actualización y derivaba el hilo. La respuesta aún carecía de instrucciones para concretar el cambio.
+
+La respuesta determinista del seguimiento de pedidos ahora indica qué información puede completar el comprador en el mismo chat. Puede describir qué producto agregar, quitar o sustituir, cuántas unidades quiere en total o el nuevo destino de entrega. El operador recibe la solicitud y sus detalles en el hilo existente. El traspaso conserva su motivo, la marca de atención y la configuración de pausa. La consulta se limita al negocio y al hilo y el turno omite el enlace de pago.
+
+La compilación de la API aprobó. Pasaron 286 pruebas del runtime en 22 suites, incluidos los casos DRAFT, PENDING_PAYMENT y PAID. La evaluación offline aprobó 44 casos y acertó en los 34 casos con expectativa de derivación. Esta evaluación mide compatibilidad del runtime y precede a cualquier medición de uso de la nueva guía en un canal real.
+
+La guía reutiliza el seguimiento determinista, el contrato de derivación y la persistencia de mensajes existentes. El alcance técnico se limita al código y las pruebas de la API y a la documentación, sin ADR, migraciones, variables de entorno, claves Redis, trabajos BullMQ, colecciones Qdrant, eventos ni herramientas nuevas.
+
+La primera ejecución comercial aislada aprobó el traspaso nuevo. Detectó un fallo en la regresión de disponibilidad parcial: «solo lo disponible» entraba como consulta de stock y el checkout no creaba el pedido. Se corrigió la prioridad de esa aceptación cuando existe una oferta parcial pendiente. El checkout conserva la verificación de que las líneas disponibles coinciden con la oferta aceptada.
+
+Tras la corrección volvieron a aprobar la compilación, las 286 pruebas del runtime y los 44 casos offline. Una prueba focalizada adicional verificó que consultar stock conserva la oferta parcial y que aceptarla envía solo las líneas ofrecidas al servicio de pedidos. La primera ejecución comercial registró 41 casos aprobados, un fallo de stock parcial y tres benchmarks omitidos. Quedó pendiente el resultado de la repetición comercial y de la suite general. Ambas superaron las migraciones y la carga de catálogo, pero Docker dejó de devolver resultados y tampoco completó las consultas de diagnóstico.
+
+La entrega requiere únicamente desplegar el código de la API. Para verificarla en un entorno autorizado, solicitar un cambio en un pedido de prueba, comprobar la guía y el traspaso, enviar el detalle en el mismo chat y verificar que el equipo puede leerlo y que el pedido conserva sus datos. La reversión puede recuperar la versión anterior de la API. La siguiente unidad pendiente es la edición confirmada de borradores elegibles a través de Commerce Core.
+
+## Fases 4 y 6 · Edición confirmada de cantidad en borradores
+
+El punto de partida era una derivación de solo lectura. Ago ahora puede preparar una propuesta de cantidad para un pedido de chat en estado DRAFT de una sola línea física, publicada en catálogo local y con entrega cotizable. El comprador ve el precio unitario, el coste de entrega y el nuevo total. Un código válido durante 15 minutos liga la confirmación a esa propuesta. La oferta vive en el estado de conversación existente. Se descarta ante solicitudes posteriores y se conserva si el comprador contesta con una afirmación genérica, para indicar cómo confirmar el cambio exacto.
+
+`OrdersService` aplica el cambio en la misma línea del pedido y registra la acción en el hilo en una transacción. Comprueba el negocio, el hilo, el estado del pedido, la revisión del borrador, cambios del operador, publicación, stock, precio y entrega. Reservas, pagos, instrucciones de pago manual ya enviadas, artículos externos, conjuntos, descuentos y otras excepciones se derivan al equipo. La creación de enlaces comprueba el importe vigente bajo el mismo bloqueo del pedido para evitar cobrar una cotización anterior. El runtime no genera un pago durante el cambio.
+
+El incremento utiliza los contratos, tablas, locks de conversación y cotizador existentes. El rastro operativo se registra como acción determinista y mensaje de sistema. No requiere migración, configuración adicional, ADR, nuevos eventos, claves Redis, jobs, índices externos ni herramientas del modelo. El despliegue se limita a la API. Para revertir, recuperar la versión previa de la API y conservar las ediciones ya autorizadas.
+
+La compilación de la API, 316 pruebas en 27 suites de runtime y pedidos, y los 44 casos de evaluación comercial offline aprobaron. Las regresiones cubren la confirmación específica, su vencimiento, el replay, los cambios de precio, stock y operador, la pérdida de elegibilidad y el rechazo de un importe obsoleto antes de crear un pago. Se añadió una regresión E2E que ejerce el gateway con una propuesta, una confirmación y una repetición. Docker Desktop siguió sin responder a la consulta de versión del motor, por lo que quedó pendiente ejecutar esa prueba con PostgreSQL, Redis y Qdrant.
+
+Queda la validación en un canal real autorizado. La siguiente unidad amplía la edición a productos, carritos multilínea y destino de entrega. Estos casos requieren confirmación de la oferta completa y verificación de la autoridad del catálogo y del inventario.
+
+## Fases 4 y 6 · Edición confirmada de productos, líneas y destino
+
+Ago enumera las líneas del borrador para que el comprador pueda agregar un producto, sustituir o quitar una línea, ajustar sus unidades o indicar el nuevo distrito y dirección. Cada solicitud prepara una oferta del carrito completo con los precios, el envío y el total vigentes. El producto y la variante deben identificarse por su nombre publicado. Ante una coincidencia ambigua, Ago pide precisión y conserva el pedido.
+
+Commerce Core aplica una operación por código vigente, con lectura del mismo negocio e hilo y bloqueos compartidos con el flujo de pago y la intervención del operador. La relectura cotiza todas las líneas, agrupa cantidades que consumen el mismo stock e invalida la oferta completa si su contenido o precio cambian. El cambio de destino valida el ubigeo y reemplaza la dirección y las referencias anteriores. Conserva el transportista cotizable de un envío existente. Para pasar de recojo a envío, el cotizador propone la tarifa disponible más baja. Los cambios aceptados actualizan el pedido original y se registran en el hilo en la misma transacción.
+
+El incremento admite de una a doce líneas físicas de catálogo local publicado. Los borradores con compromisos de pago o reserva, descuentos, conjuntos y catálogo externo conservan la revisión humana. El despliegue requiere actualizar la API, sin migración. Los códigos emitidos con el formato anterior requieren una nueva propuesta. La reversión recupera la API anterior y conserva las ediciones autorizadas ya aplicadas.
+
+La compilación de la API, 324 pruebas en 27 suites de runtime y pedidos y los 44 casos de evaluación comercial offline aprobaron. Las regresiones cubren comandos por línea, sustitución, alta y eliminación, stock acumulado, cambios de tarifa y de destino y confirmaciones repetidas. La prueba E2E recorre todos los tipos de edición en el gateway y comprueba un único pedido sin pagos. Su ejecución queda pendiente porque el motor Docker local no respondió en la comprobación de 15 segundos.
+
+La siguiente unidad pendiente es la verificación del catálogo de origen mediante Integration Core para editar productos sincronizados. Queda verificar el recorrido comercial en un canal real autorizado.
+
+## Fases 4 y 6 · Edición confirmada con productos sincronizados
+
+Los borradores que antes se derivaban por tener artículos sincronizados ahora admiten la edición cuando Integration Core puede verificar la oferta completa. Commerce Core identifica los productos del negocio que permanecen en la propuesta y agrupa sus variantes por origen. Se consulta cada origen al cotizar y al confirmar, incluso con sincronización reciente. El presupuesto compartido es de tres segundos por comprobación. Se exige una correspondencia única, precio positivo y cantidad explícita. Una variante retirada, una conexión inaccesible o un saldo insuficiente derivan el caso al equipo.
+
+El precio vigente se reconcilia mediante el mecanismo de checkout. Si cambia durante la confirmación, Ago vuelve a cotizar y emite un código nuevo. La lectura del proveedor ocurre antes de los bloqueos. Bajo bloqueo se vuelve a comprobar la titularidad, la revisión de la conexión, la publicación y la combinación de variante, los precios y el stock. Se descuentan del saldo remoto los pedidos con stock retenido y las reservas de ventas en vivo, y se aplica el límite del saldo local. La comprobación es puntual y la edición del borrador no reserva unidades en el proveedor.
+
+Las pruebas usan Integration Core con un adaptador simulado y cubren la actualización de precios, la demanda acumulada por variante, la pérdida de disponibilidad, los orígenes ambiguos y las reservas concurrentes. Se añadió un escenario E2E de Magento simulado que recorre el gateway, cambia el precio y exige un segundo código. Su ejecución quedó pendiente porque Docker Desktop no respondió a la consulta de versión en 15 segundos. Queda pendiente la validación con proveedores reales.
+
+El despliegue y la reversión se limitan a la API. La versión anterior deriva los pedidos sincronizados al equipo. Las ediciones confirmadas se conservan. El incremento reutiliza los contratos y las tablas existentes.
+
+Pasaron 347 pruebas en 32 suites de runtime, pedidos e integraciones. Tras corregir el tipado de la comprobación de precio de variante, aprobaron la compilación de la API, las 16 pruebas focalizadas de edición de borradores y los 44 casos de evaluación comercial offline.
+
+### Validación E2E de borradores y recuperación de Docker Desktop
+
+El 27 de diciembre de 2026, Docker Desktop agotó los 120 segundos del reinicio al detener el motor. Se detuvo la distribución WSL `docker-desktop` y se inició Docker Desktop de nuevo. El motor volvió a responder con la versión 29.10.2. Se regeneró el cliente Prisma de la API de desarrollo para incorporar el esquema vigente. La comprobación de salud devolvió HTTP 200 y los servicios de desarrollo quedaron saludables.
+
+La suite comercial se ejecutó en el proyecto temporal `agopify-draft-validation` con PostgreSQL, Redis y Qdrant aislados, migraciones y catálogo de prueba. El contenedor utilizó las dependencias de la API, incluida la versión 7.3.0 de `parse5`, y credenciales JWT efímeras. La ejecución de `test/sales-engine.e2e-spec.ts` con Jest en serie detectó cinco fallos. La comparación estricta de ofertas rechazaba propuestas equivalentes tras recuperar el estado de PostgreSQL. Commerce Core ahora compara ambas ofertas después de clonarlas en el mismo entorno. Los productos de prueba de edición interferían con las consultas del índice. Se trasladaron a un negocio y canal propios.
+
+La repetición aprobó **45 casos E2E** y omitió tres benchmarks optativos. El caso de Magento simulado verificó cuatro lecturas del origen y un nuevo código al cambiar el precio. La primera confirmación conservó el borrador y la segunda aplicó dos unidades por S/ 24.00 en el pedido original. La nueva regresión de stock comprobó que, al bajar el saldo de cinco a una unidad, Ago derivó la solicitud y conservó la línea original sin pagos. También pasaron la edición multilínea, la recuperación de stock parcial y los casos del índice de búsqueda. La compilación de la API, las 79 pruebas focalizadas de runtime y pedidos y `git diff --check` aprobaron. Se retiraron los contenedores temporales. Queda pendiente la validación con proveedores reales.
+### Validación con Magento y WooCommerce reales en laboratorio
+
+Se instalaron Magento Open Source 2.3.1 y WooCommerce 11.4.1 en redes privadas de Docker con productos sintéticos y PostgreSQL aislado. Los adaptadores consultaron las API REST reales por HTTPS. El ejecutor temporal admitió únicamente los dos destinos privados del laboratorio y confió en sus certificados de prueba. La validación de URL de la aplicación conserva su configuración. Se recorrieron la importación, la propuesta y la confirmación con Integration Core y Commerce Core.
+
+| Origen | Precio y stock iniciales | Cambio de precio | Caída del stock a una unidad |
+|---|---|---|---|
+| Magento 2.3.1 | S/ 15.50 y 8 unidades. Confirmó 2 por S/ 31.00 | S/ 18.25 por unidad. Nuevo código y 2 unidades por S/ 36.50 tras reconfirmar | Derivó la solicitud y conservó 1 unidad por S/ 18.25 |
+| WooCommerce 11.4.1 | S/ 12.50 y 7 unidades. Confirmó 2 por S/ 25.00 | S/ 14.75 por unidad. Nuevo código y 2 unidades por S/ 29.50 tras reconfirmar | Derivó la solicitud y conservó 1 unidad por S/ 14.75 |
+
+Las ofertas con precio anterior conservaron los borradores hasta la reconfirmación. Los casos comprobados generaron cero pagos. Se corrigió la dependencia de derivación del ejecutor temporal y se repitieron los dos escenarios de stock después de recuperar Docker Desktop. Se retiraron los contenedores, redes, volúmenes y credenciales efímeras del laboratorio. El alcance validado comprende productos simples con inventario numérico en las versiones indicadas.
+
+### Validación con productos configurables y variables
+
+Se verificaron dos variantes por producto en Magento Open Source 2.3.1 y WooCommerce 11.4.1, instalados en redes Docker privadas con productos sintéticos y PostgreSQL aislado. Las lecturas usaron los adaptadores reales por HTTPS y un ejecutor temporal limitado a los destinos privados del laboratorio. Las propuestas y confirmaciones se procesaron mediante Ago, Integration Core y Commerce Core.
+
+En Magento, `configurable-products/{sku}/children` devolvió el precio de los hijos y omitió la cantidad. El adaptador ahora consulta `stockItems/{sku}` para cada hijo que carece de cantidad, con el mismo plazo de verificación. También excluye los hijos deshabilitados. El caso validado usa el inventario por defecto de la instalación de prueba.
+
+| Origen | Variante elegida y segunda variante | Cambio de precio y reconfirmación | Caída del stock de la variante elegida |
+|---|---|---|---|
+| Magento configurable | S/ 15.50 con 8 unidades y S/ 21.00 con 4 unidades | S/ 18.25 por unidad, nuevo código y 2 unidades por S/ 36.50 | De 8 a 1. Ago derivó la solicitud y el borrador conservó 1 unidad por S/ 18.25 |
+| WooCommerce variable | S/ 12.50 con 7 unidades y S/ 20.00 con 4 unidades | S/ 14.75 por unidad, nuevo código y 2 unidades por S/ 29.50 | De 7 a 1. Ago derivó la solicitud y el borrador conservó 1 unidad por S/ 14.75 |
+
+Las cuatro comprobaciones conservaron la identidad de la variante elegida y registraron cero pagos. Pasaron la compilación de la API, 20 pruebas focalizadas y 44 casos de evaluación comercial offline. Se retiraron los recursos y las credenciales efímeras del laboratorio. Los servicios de desarrollo quedaron saludables.
+
+### Validación de stock vendible por sitio web con Magento MSI
+
+Se probó Magento Open Source 2.3.1 con Inventory Management activo en un laboratorio Docker aislado. Los sitios web principal y Outlet tenían stocks distintos y dos fuentes cada uno. El producto configurable tenía una variante azul a S/ 15.50 y otra roja a S/ 21.00. El adaptador consultó las API REST reales de MSI por HTTPS. El ejecutor temporal admitió solo el destino privado y su certificado de prueba. La confirmación recorrió Integration Core y Commerce Core mediante el servicio de edición de borradores.
+
+| Sitio web | Azul en origen con reservas activas | Roja en origen | Resultado del borrador de dos unidades azules |
+|---|---|---|---|
+| Principal | 12 unidades en las fuentes y 3 reservadas en Magento. Saldo vendible de 9 | Saldo vendible de 7 | Edición confirmada por S/ 31.00 |
+| Outlet | 5 unidades en las fuentes y 2 reservadas en Magento. Saldo vendible inicial de 3. Agopify tenía 1 unidad retenida localmente | Saldo vendible de 3 | La oferta se emitió con 2 unidades. Otra reserva de 2 en Magento redujo el saldo vendible a 1. Se rechazó la confirmación y se conservó 1 unidad por S/ 15.50 |
+
+La variante roja de Outlet conservó sus tres unidades al cambiar las reservas de la azul. Ningún borrador generó pagos. El adaptador resuelve el sitio web de la vista de tienda y consulta el stock vendible de MSI por SKU. En conexiones con varios sitios web se indica `credentials.storeCode`. Ante un fallo de MSI, el precio y el stock clásicos no se usan para aprobar la edición. El plazo de tres segundos de los borradores se agotó en la primera ejecución. Se paralelizaron las lecturas independientes y se amplió el plazo de borradores a ocho segundos. Las lecturas de origen durante las cotizaciones y confirmaciones de la repetición tardaron entre 3.5 y 4.2 segundos en el laboratorio.
+
+Pasaron la compilación de la API, 19 pruebas focalizadas y los 44 casos de evaluación comercial offline. Se retiraron los productos sintéticos, los contenedores, los volúmenes y las credenciales efímeras con el laboratorio.
+
+### Validación E2E de Magento MSI desde el gateway de Ago
+
+La suite comercial incorpora una regresión que envía la solicitud de edición y el código de confirmación por el gateway de Ago. Ejecuta Integration Core, el adaptador Magento y Commerce Core con PostgreSQL, Redis y Qdrant aislados. Las respuestas REST de MSI se controlan en la prueba. La validación contra Magento real se registró en la sección anterior.
+
+Dos comercios de prueba representan las conexiones a los sitios principal y Outlet, cada uno con su propio `storeCode` y canal de Ago. El gateway emitió en ambos una propuesta de dos unidades azules por S/ 31.00. Una nueva reserva de Magento redujo el saldo vendible de Outlet de tres a dos. Con una unidad retenida en Agopify, solo quedaba una disponible para editar. El gateway rechazó la confirmación en Outlet y conservó el borrador de una unidad por S/ 15.50. En el sitio principal confirmó las dos unidades. La prueba también comprueba las consultas MSI por SKU y sitio web en importación, propuesta y confirmación, y registra cero pagos en ambos casos.
+
+La primera ejecución detectó una limitación de catálogo al importar el mismo producto externo mediante dos conexiones Magento de un mismo comercio. Las dos importaciones generan el mismo `handle` y la segunda falla por la restricción de unicidad. Queda pendiente validar esa topología. La regresión reproduce la topología de comercios separados que se usó en el laboratorio MSI.
+
+Pasaron 46 casos E2E y se omitieron tres benchmarks optativos. Docker Compose retiró los contenedores y la red del proyecto temporal al finalizar.
+
+### Magento MSI con dos conexiones del mismo comercio
+
+Integration Core conserva el handle de los productos importados existentes. Si una creación colisiona con la clave única de comercio y handle, revierte la transacción y reintenta con un sufijo estable derivado de la conexión y el identificador externo. El producto, sus variantes y la referencia a la conexión se escriben en la misma transacción. Las sincronizaciones posteriores actualizan el producto de su propia conexión y conservan su URL.
+
+La regresión del gateway reúne los sitios principal y Outlet en un único comercio de prueba. El mismo SKU se importa dos veces, con dos referencias de Integration Core, dos handles y dos canales de WhatsApp. Volver a sincronizar cada conexión conserva el identificador y el handle de su producto. Cada borrador selecciona la variante azul del producto de su propia conexión. Las respuestas REST de Magento MSI se controlan en la prueba y PostgreSQL, Redis y Qdrant se ejecutan en Docker.
+
+La propuesta de dos unidades por S/ 31.00 se emite en ambos canales. Una nueva reserva baja el saldo vendible de Outlet a dos unidades y una retención local deja una disponible. Ago deriva la confirmación de Outlet y conserva una unidad por S/ 15.50. En el canal principal aplica las dos unidades. Se comprueban las consultas MSI de ambas variantes para cada sitio al importar, proponer y confirmar. Los borradores no generan pagos.
+
+Pasaron la compilación de la API, 13 pruebas focalizadas de Integration Core y 46 pruebas E2E comerciales. Se omitieron tres benchmarks optativos. Los contenedores y la red de pruebas se retiraron al finalizar.
+
+### Validación E2E de dos conexiones con Magento MSI real
+
+Se ejecutó el caso de edición de borradores de `sales-engine.e2e-spec.ts` desde el gateway de Ago con Magento Open Source 2.3.1 en una red privada de Docker. Una copia temporal de la prueba usó el adaptador real por HTTPS y registró las respuestas de Magento. El ejecutor admitió únicamente el origen privado del laboratorio y confió en su certificado de prueba. PostgreSQL, Redis y Qdrant estaban aislados.
+
+Un comercio con dos canales de WhatsApp importó el configurable `msi-notebook` desde las conexiones `default` y `outlet`. Cada sitio tenía dos fuentes de inventario. La segunda importación resolvió la colisión de handle y la repetición de ambas sincronizaciones conservó los dos identificadores y sus URLs. Cada borrador apuntó a la variante azul de su propia conexión.
+
+| Sitio y stock MSI | Azul en fuentes | Reservas azules en Magento | Azul vendible al proponer y confirmar | Roja vendible |
+|---|---:|---:|---:|---:|
+| Principal, stock 3 | 12 | 3 | 9 y 9 | 7 |
+| Outlet, stock 4 | 5 | 2 y luego 3 | 3 y 2 | 3 |
+
+El servicio de reservas de Magento registró una unidad azul adicional en Outlet entre la propuesta y la confirmación. Ago consultó ambas variantes por SKU y sitio web al importar, proponer y confirmar. En Outlet, la retención local de una unidad dejó una disponible. Ago derivó la solicitud y mantuvo el borrador de una unidad por S/ 15.50. En el canal principal confirmó dos unidades por S/ 31.00. Ambos pedidos registraron cero pagos.
+
+Pasó el caso E2E focalizado con Magento real. Se retiraron los contenedores, la red y las credenciales temporales del laboratorio.
+
+### Confirmaciones concurrentes de borradores con Magento MSI real
+
+Dos conversaciones del mismo comercio y canal de WhatsApp solicitaron dos unidades de la variante azul de `msi-notebook`. Magento Open Source 2.3.1 tenía cinco unidades en dos fuentes del stock 3 del sitio principal y dos reservadas mediante el servicio de inventario. Su API REST devolvió tres unidades vendibles de la azul y siete de la roja. La prueba esperó a que ambas confirmaciones hubieran leído el origen antes de permitir la escritura.
+
+Antes de la corrección, ambos borradores pasaron de una a dos unidades por S/ 31.00 cada uno. Los bloqueos compartidos permitían que las dos transacciones aprobaran cuatro unidades con tres disponibles. Ahora Commerce Core bloquea los productos sincronizados en orden estable tras consultar el origen. Dentro de la transacción vuelve a comprobar las retenciones y registra el cambio junto con una retención local de 15 minutos. Integration Core descuenta esas unidades del saldo vendible y de la proyección local. Al editar el mismo pedido excluye su propia retención. La retención vence por fecha y el pedido sigue siendo editable.
+
+En la repetición, Ago confirmó dos unidades por S/ 31.00 en una conversación y derivó la otra al equipo. El segundo borrador conservó una unidad por S/ 15.50. Ningún pedido generó pagos. El comprador con la retención pudo cotizar tres unidades. La otra conversación recuperó la opción de cotizar dos tras simular el vencimiento. La protección abarca confirmaciones de borradores de Agopify sobre el mismo producto sincronizado. La reserva temporal se mantiene en Agopify.
+
+La migración aditiva `20261229100000_synchronized_draft_hold` incorpora `Order.draftHoldUntil`. Se aplicó en la base aislada antes de regenerar Prisma. Pasaron la compilación de la API, 29 pruebas focalizadas, 47 pruebas comerciales E2E y el caso concurrente con Magento real por HTTPS. Se omitieron tres benchmarks optativos. La regresión permanente utiliza respuestas REST controladas. La ejecución con Magento real usó una copia temporal de la prueba y un certificado privado. Se retiraron los contenedores y la red del laboratorio.
+
+### Retenciones de Ago en reservas de tienda y LIVE
+
+Al retomar `main` en `7ae3da8`, nueve commits por delante de `origin/main`, el árbol local ya contenía la migración, la edición sincronizada y la prueba entre dos borradores. La brecha inmediata estaba en `reserveStock`: el descuento físico de tienda y LIVE solo comprobaba la proyección local y podía tomar unidades cubiertas por el borrador confirmado.
+
+Commerce Core usa el mismo bloqueo de producto que la confirmación de Ago. Después de adquirirlo y dentro de la transacción, lee las retenciones del negocio vigentes al corte, las agrupa por saldo de producto o variante y suma las asignaciones de sets. El descuento atómico exige que queden las unidades retenidas. El conflicto habitual de stock revierte la operación. Las retenciones físicas ya redujeron la proyección y se excluyen de este cálculo.
+
+La regresión comercial extiende el caso concurrente existente: con tres unidades proyectadas y dos retenidas por el borrador ganador, la reserva física de dos unidades falla. Al vencer la retención, la misma operación deja una unidad. Las pruebas unitarias cubren saldo compartido, asignaciones de sets y el orden de bloqueo y lectura.
+
+**Verificación del 29 de diciembre de 2026.** Pasaron el build de la API, 23 pruebas focalizadas, la evaluación offline de ventas con 44 fixtures (41 de runtime y tres referencias de integración) y `git diff --check`. El lint focalizado pasó con la regla de formato desactivada tras corregir dos diagnósticos de tipos en la prueba. El lint completo de los archivos focalizados reportó formato y finales de línea. `npm run test:docker` construyó la imagen y quedó detenido en el contenedor de preparación, antes de iniciar PostgreSQL. La consulta independiente de estado de Docker también quedó sin respuesta. Se interrumpieron ambos comandos. La regresión PostgreSQL queda pendiente de ejecución.
+
+La entrega usa la migración de retenciones ya registrada. Se despliega después de aplicarla mediante el proceso habitual. Para revertir, desplegar la API anterior dejando la columna aditiva en su lugar. El contrato HTTP y la configuración de despliegue siguen siendo los establecidos. Quedan pendientes la coordinación con el origen externo, con pedidos nuevos de Ago y con la liquidación de pedidos sin reserva. La siguiente unidad es extender la coordinación a la creación de pedidos nuevos de Ago dentro de Commerce Core.
+
+### Recuperación de Docker y retención al crear pedidos sincronizados de Ago
+
+El reinicio normal de Docker Desktop agotó su plazo. Se terminó únicamente la distribución WSL `docker-desktop`, se cerró Docker Desktop y se volvió a iniciar. El motor respondió y el entorno de desarrollo volvió a levantar sus contenedores. La verificación usó el proyecto temporal `agopify-inventory-test`, con PostgreSQL 16, Redis y Qdrant aislados. Se aplicaron 89 migraciones sobre `agopify_test`, incluida la que incorpora `draftHoldUntil`.
+
+**Regresión pendiente verificada.** Con tres unidades proyectadas y dos comprometidas por una edición confirmada en Ago, PostgreSQL rechazó la reserva física de dos unidades. Tras vencer la retención, se aceptó la reserva de dos y quedó una unidad. El proveedor externo se controló con respuestas REST en la prueba.
+
+**Incremento.** Commerce Core crea el pedido nuevo sincronizado y su retención de 15 minutos en la misma transacción. Usa el bloqueo de producto de la edición de borradores, tienda y LIVE. Integration Core comprueba las revisiones del recurso y la conexión, el precio y el saldo. Si el checkpoint está vigente usa la proyección local. Si se requirió verificar el origen, reutiliza su evidencia y vuelve a descontar las reservas adquiridas antes de obtener el bloqueo. La consulta al proveedor queda fuera de la transacción. Un conflicto deriva la compra y evita crear el pedido o su enlace de pago. Repetir la solicitud devuelve el pedido anterior con el mismo vencimiento.
+
+Pasaron el build de API, 143 pruebas unitarias focalizadas, la evaluación de 44 fixtures comerciales y `git diff --check`. Pasaron 84 E2E de Ago, servicios, aislamiento de tienda y LIVE, con tres benchmarks optativos omitidos. El caso de concurrencia espera a que ambos compradores lleguen al punto de creación antes de permitir la escritura. Solo uno crea un pedido de dos unidades con retención vigente. Los demás casos cubren el checkpoint vigente, el conector recuperado mediante consulta al origen y el rechazo de la reserva física hasta que vence la retención.
+
+El lint focalizado con formato desactivado conservó un diagnóstico previo en una conversión de tipo de cupones. El typecheck que incluye las pruebas conservó los diagnósticos de tipos en la preparación del benchmark de ventas. El build de producción de la API pasó.
+
+Se retiraron los contenedores, la red y los volúmenes del proyecto temporal. PostgreSQL del entorno de desarrollo seguía saludable al cierre.
+
+Para desplegar, aplicar primero la migración de retenciones existente y luego actualizar la API. La reversión recupera la versión anterior de API con la columna aditiva presente. No se añadieron migraciones, variables, trabajos, eventos ni contratos públicos. La siguiente unidad es coordinar la liquidación de pedidos sin reserva física con el saldo al vencimiento de la retención. Las escrituras externas de inventario siguen sujetas al origen.
+
+### Liquidación de pedidos de Ago con retención vencida
+
+Antes, la liquidación sin reserva física descontaba hasta el mínimo de cero y podía marcar el pedido pagado con inventario insuficiente. Commerce Core ahora asigna todas las unidades de los pedidos con retención temporal bajo el bloqueo de producto que usan Ago, tienda y LIVE. La retención del propio pedido se excluye del saldo comprometido. Las de otros pedidos vigentes se preservan. El registro de pago y la liquidación toman los bloqueos de conversación, pedido y pago antes de descontar existencias. La notificación repetida relee el estado persistido y omite una segunda liquidación.
+
+Si falta inventario al acreditar un cobro externo, PostgreSQL revierte los descuentos parciales a un punto de restauración de la transacción. Conserva el pago acreditado y un evento de revisión de inventario. El pedido sigue fuera de preparación, Ago informa que el cobro se recibió y la consola permite confirmar el pedido después de reponer stock. Durante la revisión se bloquean los enlaces nuevos y no se programa otro recordatorio. La confirmación de un operador sin saldo devuelve un conflicto recuperable.
+
+**Evidencia del 29 de diciembre de 2026.** El caso de ventas crea pedidos desde el gateway de WhatsApp, vence las dos retenciones y entrega en paralelo las aprobaciones de pago simuladas, incluida una repetida. Con una unidad comprometida por una tercera retención, solo se liquida el pedido que cabe en el saldo. El otro conserva un solo cobro acreditado y un solo evento de revisión. El stock de su segunda línea queda intacto. La prueba comprueba la respuesta de Ago al pedir un enlace, el rechazo sin saldo y la confirmación del mismo pedido después de reponer inventario. Los transportes y cobros externos fueron simulados.
+
+Pasaron 104 E2E de ventas, recordatorios de pago, servicios, aislamiento de tienda y LIVE sobre PostgreSQL 16, Redis y Qdrant aislados. Se omitieron tres benchmarks optativos. Pasaron las compilaciones de API y consola, 140 pruebas unitarias focalizadas, la evaluación comercial de 44 fixtures y 37 pruebas de Pedidos en consola, incluida la confirmación desde el diálogo en el entorno de pruebas del componente. La consola conservó avisos de presupuesto de bundle y estilos. Se retiraron los contenedores, la red y los volúmenes temporales. PostgreSQL de desarrollo seguía saludable al cierre.
+
+La entrega reutiliza la columna de retención y los campos existentes de pago y eventos. Desplegar la API antes que la consola para exponer el estado y la acción de confirmación. Una reversión de código no debe procesar los casos abiertos con el descuento anterior que saturaba a cero. Resolver los pedidos en revisión antes de revertir la API. La coordinación con el origen y la devolución de un cobro cuando el stock no se recupera siguen pendientes.
+
+### Reembolso de pedidos de Ago sin reposición de inventario
+
+Pedidos ofrece al dueño o administrador una acción de devolución íntegra para pedidos de WhatsApp e Instagram en revisión de inventario. La API exige un único cobro acreditado de ese negocio, con el importe y la moneda del pedido. Bajo bloqueo del pedido registra la solicitud, el pago elegido y el usuario que la inició. Desde ese punto quedan cerradas las acciones de cobro, liquidación y cancelación ordinaria.
+
+Payments usa las credenciales de Mercado Pago del negocio para comprobar la referencia, el importe, la moneda y el estado del pago. Solicita la devolución íntegra fuera de la transacción, con la misma clave para todos los intentos del mismo cobro. Un resultado ambiguo deja el pedido pendiente. Una respuesta aprobada del proveedor o su notificación verificada de devolución íntegra cierra el pedido y registra una vez el importe devuelto. La devolución conserva el historial del cobro y no mueve inventario. Ago muestra el estado que consta en el pedido al responder al comprador.
+
+Se puede reintentar desde Pedidos tras una respuesta incierta. Si el proveedor registra una devolución parcial o el cobro no coincide, el pedido requiere conciliación con el proveedor antes de cerrar la devolución. La entrega reutiliza `Order.paymentState` y `PaymentEvent`. Desplegar primero la API y luego la consola. Para revertir el código, conservar los intentos pendientes y conciliarlos con el proveedor antes de reabrir acciones sobre esos pedidos.
+
+La ruta autenticada `POST /api/v1/orders/:orderId/inventory-refund` obtiene el negocio de la sesión y el importe del cobro acreditado. La consola permite filtrar por reembolso pendiente o confirmado. La prueba del componente recorre la confirmación, el reintento y el estado final con un cobro acreditado en el historial.
+
+El caso E2E simula la pérdida de la respuesta después de que Mercado Pago acepte la devolución. Con una lectura desactualizada, dos reintentos concurrentes reutilizan la misma clave. Con una lectura actualizada, las notificaciones firmadas cierran el pedido. Se comprueba el rechazo de una firma inválida, el aislamiento entre negocios, el permiso del operador y la discrepancia de importe. La prueba verifica un único evento de devolución por 2 000 céntimos, el saldo de inventario y la respuesta de Ago. Las respuestas HTTP del proveedor son simuladas.
+
+**Verificación del 29 de diciembre de 2026.** Pasaron 106 E2E en cinco suites sobre PostgreSQL 16, Redis y Qdrant aislados tras limpiar los productos de prueba que afectaban los conteos de búsqueda. Al ampliar la cobertura del webhook firmado, una prueba de edición de borradores agotó los cinco segundos durante la compilación concurrente. La repetición aislada de ventas con un límite de 30 segundos por caso aprobó los 49 casos, incluida la edición en 1,73 segundos. Se omitieron tres benchmarks optativos.
+
+Pasaron 140 pruebas unitarias de API, 38 pruebas de Pedidos, la evaluación comercial con 44 fixtures, las compilaciones de API y consola y `git diff --check`. La compilación de consola aprobó con dos trabajadores tras un fallo del proceso de Node y conservó los avisos de presupuesto de estilos y bundle. Se retiraron los recursos del proyecto temporal y PostgreSQL de desarrollo seguía saludable.
+
+[Contrato de reembolso de Mercado Pago](https://www.mercadopago.com.pe/developers/es/reference/online-payments/checkout-api-payments/create-refund/post)
+
+### Conciliación de reembolsos pendientes y parciales de Ago
+
+El dueño o administrador puede consultar el reembolso desde Pedidos mediante `POST /api/v1/orders/:orderId/inventory-refund/reconcile`. La API identifica el único cobro acreditado del negocio y consulta el pago con las credenciales del comercio. El operador no introduce identificadores externos ni importes. La consulta usa la lectura del pago de Mercado Pago y no solicita una devolución adicional.
+
+La consulta y el webhook firmado verifican el identificador del pago, la referencia interna, la moneda y el importe original. Commerce Core comprueba la solicitud vinculada al cobro y serializa la actualización bajo el bloqueo del pedido. Registra una devolución parcial solo cuando el acumulado verificado excede el anterior. El pedido sigue pendiente hasta que el proveedor confirma el total. Una lectura atrasada, repetida o con un importe incompatible no reduce el acumulado. La devolución íntegra cierra el pedido una sola vez.
+
+El detalle del pedido expone `refundedCents` a partir de los eventos existentes. Pedidos muestra el importe confirmado y el saldo pendiente. Ago comunica el importe parcial al comprador. Una vez registrada una devolución parcial, los reintentos se limitan a consultar el estado. La devolución del saldo restante se gestiona en Mercado Pago. El despliegue requiere actualizar la API antes de la consola. Antes de revertir, conciliar los casos abiertos para evitar reintentar una devolución íntegra sobre un cobro parcialmente devuelto.
+
+**Verificación del 29 de diciembre de 2026.** En PostgreSQL 16, Redis y Qdrant aislados, el caso de WhatsApp simuló la pérdida de la respuesta del proveedor. Dos consultas y una notificación concurrentes registraron una sola devolución parcial de 525 céntimos. Una lectura atrasada de 300 conservó 525. La siguiente notificación elevó el acumulado a 1 000. La consulta y el webhook concurrentes de 2 000 cerraron el pedido una vez. Se comprobó una única solicitud de devolución al proveedor, el inventario, la respuesta de Ago, el rechazo por rol, el aislamiento entre negocios y la discrepancia de importe. Mercado Pago se simuló mediante respuestas HTTP.
+
+La primera ejecución detectó una incompatibilidad entre los argumentos de la llamada y el servicio de conciliación. Se corrigió reutilizando el cobro validado. Pasaron 107 E2E de ventas, recordatorios, servicios, tienda y LIVE, con tres benchmarks optativos omitidos. Pasaron las 39 pruebas de Pedidos y las compilaciones de API y consola. La consola conserva avisos de presupuesto de estilos y bundle. Se retiraron los recursos temporales y PostgreSQL de desarrollo quedó saludable.
+
+### Reembolso del saldo restante de Ago desde Pedidos
+
+El dueño o administrador confirma el saldo mostrado en Pedidos. La ruta autenticada `POST /api/v1/orders/:orderId/inventory-refund/remaining` recibe el acumulado observado por el operador en `expectedRefundedCents`. Commerce Core comprueba la pertenencia al negocio, el cobro único, el estado del pedido y el último importe parcial bajo bloqueo del pedido. Un acumulado desactualizado devuelve conflicto. El importe a devolver se calcula en céntimos a partir del pago acreditado.
+
+La solicitud se registra una vez por cobro y acumulado en `PaymentEvent`. La llamada externa ocurre fuera de la transacción. Payments verifica el pago con Mercado Pago antes de enviar el importe restante. Si la lectura difiere, aplica la conciliación y exige revisar el saldo. La clave de idempotencia distingue el reembolso inicial de la operación sobre el saldo. Los reintentos de un mismo saldo conservan la clave y el importe. La respuesta aprobada debe corresponder al pago y al importe solicitado. Si se pierde la respuesta, el pedido sigue pendiente hasta verificar el resultado. El cierre reutiliza la conciliación transaccional y preserva el historial del cobro y el inventario.
+
+Desplegar la API antes de la consola. Para revertir, consultar las operaciones abiertas con el proveedor antes de retirar la acción. La consulta de reembolsos permanece disponible en la versión anterior.
+
+**Verificación del 29 de diciembre de 2026.** En PostgreSQL 16 aislado, con Redis y Qdrant, se probó un cobro de 2 000 céntimos con 525 ya devueltos. El adaptador solicitó 1 475 céntimos. Dos confirmaciones simultáneas y el caso de pérdida de respuesta tras la aceptación reutilizaron la misma clave de saldo. El proveedor simulado registró una operación de saldo, y PostgreSQL conservó una solicitud y un cierre. Una lectura atrasada de 300 céntimos no provocó otro envío. Se verificaron los permisos, el aislamiento del negocio, el conflicto por acumulado desactualizado, el inventario y la respuesta de Ago.
+
+Pasaron 109 E2E en cinco suites, 39 pruebas de Pedidos, 44 casos de evaluación comercial, las compilaciones de API y consola y `git diff --check`. Se omitieron tres benchmarks optativos. La consola conserva avisos de presupuesto de estilos y bundle. Se retiraron los recursos temporales y PostgreSQL de desarrollo seguía saludable.
+
+[Contrato de reembolsos de Mercado Pago](https://www.mercadopago.com.pe/developers/es/reference/online-payments/checkout-api-payments/create-refund/post)
+
+### Conciliación automática de reembolsos pendientes de Ago
+
+La API revisa cada 30 segundos hasta diez pedidos de Ago con consulta vencida. Los reembolsos nuevos de Mercado Pago quedan disponibles para consulta al minuto de solicitarse. La migración programa los pedidos pendientes que ya existían. Antes de contactar al proveedor, la réplica actualiza de forma condicional la próxima consulta en PostgreSQL a cinco minutos. Otra réplica que lea la misma fila pierde esa actualización. Si el proceso se interrumpe o el proveedor falla, el pedido vuelve a ser elegible cuando vence el plazo.
+
+La consulta usa las credenciales del negocio y el mismo servicio que Pedidos. Verifica el cobro acreditado y registra el importe acumulado confirmado. La devolución parcial conserva el pedido pendiente. La devolución íntegra cierra el pedido y elimina su próxima consulta. Una notificación tardía pasa por la misma validación transaccional. La tarea automática solo consulta a Mercado Pago.
+
+Aplicar la migración `20261229150000_ago_refund_reconciliation` antes de actualizar la API. Si se revierte la API, la columna y su índice pueden permanecer para reanudar las consultas al volver a desplegar.
+
+**Verificación.** Se aplicaron las 91 migraciones en PostgreSQL aislado. Dos instancias compitieron por un reembolso vencido y realizaron una sola consulta. Después de un HTTP 503, una ejecución inmediata conservó el plazo de reintento. Las siguientes consultas registraron 525 céntimos parciales y luego el total de 2 000 sin webhook. Una notificación firmada tardía conservó un único cierre. La prueba comprobó la respuesta de Ago y que el proveedor simulado recibió una sola solicitud de devolución, emitida por el operador.
+
+Pasaron 110 E2E de ventas, recordatorios, servicios, tienda y LIVE. Se omitieron tres benchmarks optativos. Pasaron el lint del worker sin la regla de formato, `git diff --check` y la compilación de TypeScript de la API en una carpeta temporal. El comando habitual de compilación falló al limpiar el directorio `dist` del entorno de desarrollo.
+
+#### Despliegue verificado en desarrollo
+
+El 29 de diciembre de 2026 se detuvo la API de desarrollo. El volumen de dependencias carecía de Prisma y npm fallaba al resolver su registro. Se restauraron las dependencias del volumen desde la imagen local `agopify-dev:latest`. Con la API detenida, `prisma migrate deploy` aplicó las migraciones pendientes de evidencia de experimentos, segmentos de compra y conciliación automática de reembolsos. `prisma migrate status` confirmó las 91 migraciones aplicadas.
+
+El proxy anterior `agopify-dev-api-loopback-1` ocupaba el puerto local 3100. Se dejó detenido y la API actualizada publicó directamente `127.0.0.1:3100`. El contenedor quedó saludable y `/api/v1/health` respondió HTTP 200. El proceso de desarrollo compiló y ejecutó `dist-watch`. El comando habitual `npm run build:api` volvió a generar `dist` correctamente con la API de desarrollo activa.
+
+Una instancia de comprobación cargó el worker compilado del contenedor y se conectó al PostgreSQL de desarrollo. El arranque del worker seleccionó un único pedido sintético en revisión programada. La respuesta de Mercado Pago se simuló en esa instancia. Una consulta GET confirmó 2 000 céntimos devueltos sin webhook, canceló el pedido, eliminó la próxima consulta y escribió un único evento de cierre. La siguiente ejecución no consultó ese pedido. Se retiró el negocio sintético y sus registros.

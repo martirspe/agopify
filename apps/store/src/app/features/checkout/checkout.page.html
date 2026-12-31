@@ -209,6 +209,12 @@
             <a routerLink="/privacidad" target="_blank">Política de Privacidad</a>.
           </span>
         </label>
+        @if (!liveToken && conversion.hasMarketingReference()) {
+          <label class="consent">
+            <input type="checkbox" [checked]="acceptAttribution()" (change)="acceptAttribution.set($any($event.target).checked)" />
+            <span>Permito que la tienda vincule este pedido con los enlaces de Marketing que abrí en esta sesión.</span>
+          </label>
+        }
         @if (form.controls.acceptTerms.touched && form.controls.acceptTerms.invalid) {
           <small class="field__error">Debes aceptar para continuar.</small>
         }

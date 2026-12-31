@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Observable, firstValueFrom } from 'rxjs';
 import type {
   CheckoutItemInput,
+  AnonymousCartActivity,
   CheckoutRequest,
   CouponPreviewResult,
   PayOrderRequest,
@@ -63,6 +64,9 @@ export class StoreApiService {
   }
   recommendations(handles: string[], context: 'product' | 'cart' | 'checkout', sessionId?: string): Promise<StoreRecommendations> {
     return firstValueFrom(this.http.get<StoreRecommendations>(`${STORE_PROXY_PREFIX}/recommendations`, { params: { handles: handles.join(','), context, ...(sessionId ? { sessionId } : {}) } }));
+  }
+  anonymousCart(body: AnonymousCartActivity): Promise<unknown> {
+    return firstValueFrom(this.http.post(`${STORE_PROXY_PREFIX}/behavior/cart`, body));
   }
   behavior(sessionId: string, handle: string, kind: 'VIEW' | 'CART'): Promise<unknown> {
     return firstValueFrom(this.http.post(`${STORE_PROXY_PREFIX}/behavior`, { sessionId, handle, kind, consent: true }));

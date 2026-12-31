@@ -43,6 +43,18 @@ test("each demo has example-only identity, local photos and no payment/tracking 
   }
 });
 
+test("Stride uses distinct cover, product and story photography", () => {
+  const store = demoStore("stride");
+  const images = [
+    store.heroImageUrl,
+    ...demoProducts("stride").map((product) => product.imageUrl),
+    ...Object.values(store.templateContent.sections.editorial),
+    ...Object.values(store.templateContent.sections.spotlight),
+    ...Object.values(store.templateContent.sections.stories),
+  ];
+  assert.equal(new Set(images).size, images.length);
+});
+
 test("unknown products and order/payment paths cannot access tenant records", () => {
   for (const path of [
     "/products/merchant-product",

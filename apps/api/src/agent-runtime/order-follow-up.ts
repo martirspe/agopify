@@ -9,6 +9,9 @@ import { placeLabel } from './sales-agent-tools.service';
 export type OrderFollowUp = {
   id: string;
   status: string;
+  inventoryReview?: boolean;
+  refundState?: 'pending' | 'refunded';
+  partialRefundLabel?: string;
   orderRef?: string;
   checkoutUrl?: string;
   totalLabel?: string;
@@ -21,6 +24,29 @@ export type OrderFollowUp = {
 };
 
 export function orderFollowUp(text: string, order: OrderFollowUp) {
+  if (order.refundState) {
+    const ref = order.orderRef ? ` #${order.orderRef}` : '';
+    const pending = order.refundState === 'pending';
+    return {
+      text: pending && order.partialRefundLabel
+        ? `Se confirmó una devolución parcial de ${order.partialRefundLabel} para tu pedido${ref}. El resto sigue pendiente de confirmación.`
+        : pending
+        ? `El reembolso de tu pedido${ref} está pendiente de confirmación. Puedes consultar el estado por aquí.`
+        : `Se confirmó el reembolso de tu pedido${ref}. El pedido quedó cancelado por falta de inventario.`,
+      checkoutUrl: undefined,
+      escalate: false,
+      orderRelated: pending || /\b(?:reembolso|reembolsaron|devoluci[oó]n|pedido|orden|pago|pagu[eé])\b/i.test(text),
+    };
+  }
+  if (order.inventoryReview) {
+    const ref = order.orderRef ? ` #${order.orderRef}` : '';
+    return {
+      text: `Recibimos el pago de tu pedido${ref}. El equipo revisará la disponibilidad y te responderá por aquí. No necesitas volver a pagar.`,
+      checkoutUrl: undefined,
+      escalate: true,
+      orderRelated: true,
+    };
+  }
   const normalize = (value: string) =>
     normalizeText(value)
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -123,7 +149,10 @@ export function orderFollowUp(text: string, order: OrderFollowUp) {
   if (change || address || otherLocation) {
     return reply(
       change
-        ? 'El equipo revisará el cambio solicitado y te confirmará por aquí si puede aplicarlo. Tu pedido sigue como está.'
+        ? [
+            'El equipo revisará el cambio solicitado y te confirmará por aquí si puede aplicarlo. Tu pedido sigue como está.',
+            'Si aún falta algún detalle, escríbelo en este chat. Indica qué producto quieres agregar, quitar o sustituir, qué producto y cuántas unidades quieres en total si cambia la cantidad, o el nuevo distrito o dirección si cambia la entrega.',
+          ].join('\n')
         : 'El equipo revisará los datos que indicaste y te responderá por aquí.',
       true,
     );

@@ -1,12 +1,8 @@
 <section class="wrap checkout-page">
-  <a routerLink="/" class="breadcrumb"><app-icon name="back" />Seguir eligiendo</a>
-  <div class="checkout-title">
-    <div>
-      <p class="eyebrow">YA CASI ES TUYO</p>
-      <h1>Finaliza<br /><em>tu compra.</em></h1>
-    </div>
-    <p class="checkout-assurance"><app-icon name="lock" /><span><strong>Compra como invitado</strong><small>Sin crear una cuenta.</small></span></p>
-  </div>
+  <header class="checkout-title">
+    <h1>Finaliza <em>tu compra.</em></h1>
+    <a class="text-link" routerLink="/carrito"><app-icon name="back" />Volver a mi bolsa</a>
+  </header>
   @if (!ready()) {
     <div class="store-loading checkout-layout" role="status" aria-busy="true" aria-label="Cargando tu selección">
       <div class="store-loading__panel" aria-hidden="true">
@@ -30,15 +26,114 @@
     </div>
   } @else if (lines().length) {
     @if (direct) {
-      <p role="status">Comprarás únicamente esta selección. Tu carrito se conserva para otra compra. <a routerLink="/carrito">Ver mi carrito</a></p>
+      <p role="status">Comprarás únicamente esta selección. Tu carrito se conserva para otra compra.</p>
     }
     <div class="checkout-layout">
+      <aside class="order-summary" aria-labelledby="checkout-summary-title">
+        <h2 id="checkout-summary-title">Resumen de compra</h2>
+        <button class="summary-toggle" type="button" aria-controls="checkout-summary"
+          [attr.aria-expanded]="summaryOpen()" (click)="summaryOpen.set(!summaryOpen())">
+          <span>{{ summaryOpen() ? 'Ocultar resumen' : 'Ver resumen' }}</span>
+          <strong class="tw:tabular-nums" aria-live="polite">
+            @if (!reservedOrder() && needsDelivery() && !choice()) { Subtotal }
+            {{ displayedTotal() | money }}
+          </strong>
+          <app-icon [name]="summaryOpen() ? 'minus' : 'plus'" />
+        </button>
+        <div id="checkout-summary" class="summary-content tw:tabular-nums" [class.is-open]="summaryOpen()">
+          @if (reservedOrder(); as order) {
+            @for (item of order.items; track $index) {
+              <div class="summary-product">
+                <div>
+                  <h3>{{ item.title }}</h3>
+                  <p>{{ item.quantity }} {{ item.quantity === 1 ? 'unidad' : 'unidades' }}</p>
+                </div>
+                <strong>{{ item.totalCents | money }}</strong>
+              </div>
+            }
+          } @else {
+            @for (l of lines(); track l.handle + (l.variantId ?? '')) {
+              <div class="summary-product">
+                @if (l.product) {
+                  <app-product-image [product]="l.product" />
+                }
+                <div>
+                  <h3>{{ l.name }}@if (l.variantLabel) { · {{ l.variantLabel }}}</h3>
+                  <p>{{ l.quantity }} {{ l.quantity === 1 ? 'unidad' : 'unidades' }}</p>
+                </div>
+                <strong>{{ l.unitCents * l.quantity | money }}</strong>
+              </div>
+            }
+          }
+          @if (couponsEnabled() && !reservedOrder()) {
+            <div class="coupon-box">
+              @if (coupon(); as c) {
+                <div class="coupon-applied" role="status">
+                  <app-icon name="coupon" />
+                  <span><strong>{{ c.code }}</strong><small>{{ c.label }}</small></span>
+                  <button type="button" class="coupon-remove" (click)="removeCoupon()" [attr.aria-label]="'Quitar el cupón ' + c.code">Quitar</button>
+                </div>
+              } @else if (couponOpen()) {
+                <form class="coupon-form" (submit)="$event.preventDefault(); applyCoupon()">
+                  <label for="coupon-code">Código de cupón</label>
+                  <div class="coupon-row">
+                    <input id="coupon-code" [value]="couponInput()" (input)="couponInput.set($any($event.target).value)" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="Escribe tu código" [attr.aria-invalid]="!!couponError()" aria-describedby="coupon-error" />
+                    <button class="button secondary" type="submit" [disabled]="couponBusy() || !couponInput().trim()">{{ couponBusy() ? 'Validando…' : 'Aplicar' }}</button>
+                  </div>
+                  @if (couponError()) {
+                    <small id="coupon-error" class="field-error" role="alert">{{ couponError() }}</small>
+                  }
+                </form>
+              } @else {
+                <button type="button" class="coupon-toggle" (click)="openCoupon()"><app-icon name="coupon" />¿Tienes un cupón de descuento?</button>
+              }
+            </div>
+          }
+          @if (displayedDiscount() > 0 || displayedShipping() > 0 || (needsDelivery() && !choice())) {
+            <div class="total-line"><span>Productos</span><span>{{ displayedSubtotal() | money }}</span></div>
+          }
+          @if (displayedDiscount() > 0) {
+            <div class="total-line discount-line"><span>Descuento · {{ reservedOrder()?.couponCode ?? coupon()?.code }}</span><span>−{{ displayedDiscount() | money }}</span></div>
+          }
+          @if (needsDelivery()) {
+            <div class="total-line">
+              <span>{{ choice()?.label || "Entrega" }}</span>
+              <span>
+                @if (reservedOrder()) {
+                  {{ displayedShipping() === 0 ? 'Gratis' : (displayedShipping() | money) }}
+                } @else if (choice(); as c) {
+                  @if (pickup() || shippingCents() === 0) {
+                    @if (!pickup() && c.cents > 0) {<s>{{ c.cents | money }}</s> }<strong class="free-tag">Gratis</strong>
+                  } @else {
+                    {{ shippingCents() | money }}
+                  }
+                } @else if (freeShip()) {
+                  <strong class="free-tag">Gratis</strong>
+                } @else {
+                  Por calcular
+                }
+              </span>
+            </div>
+            @if (!reservedOrder() && freeFrom() > 0 && missing() > 0 && !pickup() && !couponShip()) {
+              <p class="free-nudge"><app-icon name="truck" /><span>Agrega <strong>{{ missing() | money }}</strong> más y tu envío es gratis.</span></p>
+            }
+          }
+          <div class="total-line grand-total" aria-live="polite" aria-atomic="true">
+            <strong>{{ !reservedOrder() && needsDelivery() && !choice() ? 'Total parcial' : 'Total' }}</strong>
+            <strong>{{ displayedTotal() | money }}</strong>
+          </div>
+          @if (hasDigital()) {
+            <div class="summary-trust"><app-icon name="check" /><span>Los productos digitales no se envían: recibes el enlace de acceso en tu correo al confirmarse el pago.</span></div>
+          }
+        </div>
+      </aside>
+
       <div class="checkout-form">
         <form [attr.inert]="demo.active ? '' : null" [formGroup]="form" (ngSubmit)="$event.preventDefault()" novalidate>
-<fieldset class="checkout-fields" [disabled]="busy() || !!reservedOrder()">
+          <fieldset class="checkout-fields" [disabled]="busy() || !!reservedOrder()">
           <section class="checkout-section">
             <h2><span aria-hidden="true">01</span>Tus datos</h2>
-            <p>Usaremos tu correo para enviarte la confirmación.</p>
+            <p>Compra sin crear una cuenta. Recibirás la confirmación por correo.</p>
             <label>Nombre y apellido<input formControlName="name" [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid" autocomplete="name" placeholder="Como figura en tu documento" maxlength="100" /></label>
             @if (invalid('name')) {
               <small class="field-error">Escribe tu nombre y apellido.</small>
@@ -75,9 +170,9 @@
               <p class="notice" role="alert">La entrega no está disponible por ahora. Vuelve al carrito para consultar con la tienda.</p>
             }
             @if (homeOptions().length && pickupOption()) {
-              <div class="delivery-tabs">
-                <button type="button" [class.active]="!pickup()" (click)="setPickup(false)"><app-icon name="truck" />A domicilio</button>
-                <button type="button" [class.active]="pickup()" (click)="setPickup(true)"><app-icon name="store" />Recojo en tienda</button>
+              <div class="delivery-tabs" role="group" aria-label="Forma de entrega">
+                <button type="button" [class.active]="!pickup()" [attr.aria-pressed]="!pickup()" (click)="setPickup(false)"><app-icon name="truck" />A domicilio</button>
+                <button type="button" [class.active]="pickup()" [attr.aria-pressed]="pickup()" (click)="setPickup(true)"><app-icon name="store" />Recojo en tienda</button>
               </div>
             }
             @if (pickup()) {
@@ -142,6 +237,12 @@
             <input type="checkbox" formControlName="consent" [attr.aria-invalid]="form.controls.consent.touched && form.controls.consent.invalid" />
             <span>Soy mayor de edad y acepto los <a routerLink="/terminos" target="_blank">Términos y Condiciones</a> y la <a routerLink="/cambios-y-devoluciones" target="_blank">Política de Cambios y Devoluciones</a>. He leído la <a routerLink="/privacidad" target="_blank">Política de Privacidad</a>.@if (carrierChosen()) { <span class="consent-shipping">También acepto la tarifa referencial de envío; cualquier diferencia requerirá mi aprobación antes del despacho.</span> }</span>
           </label>
+          @if (conversion.hasMarketingReference() && !reservedOrder()) {
+            <label class="check-label terms-check">
+              <input type="checkbox" [disabled]="busy()" [checked]="acceptAttribution()" (change)="acceptAttribution.set($any($event.target).checked)" />
+              <span>Permito que la tienda vincule este pedido con los enlaces de Marketing que abrí en esta sesión.</span>
+            </label>
+          }
           @if (invalid('consent')) { <small class="field-error" role="alert">Acepta los términos y revisa la política de privacidad para continuar.</small> }
           <store-recommendations [handles]="recommendationHandles()" context="checkout" [addToCart]="false" [disabled]="busy() || !!reservedOrder()" (selected)="selectRecommendation($event)" />
           @if (!reservedOrder() && bumpOffer(); as b) {
@@ -159,101 +260,19 @@
             <ds-turnstile [siteKey]="siteKey" action="checkout" theme="light" />
           }
 
-        </fieldset>
+          </fieldset>
         </form>
 
-<store-checkout-payment [sectionNumber]="hasServices() ? (needsDelivery() ? '04' : '03') : (needsDelivery() ? '03' : '02')" [reserve]="reserveOrder" [checkoutStorageKey]="reservationStorageKey()" (reservationReleased)="releaseReservation()" [amountCents]="displayedTotal()" [payerEmail]="form.controls.email.value" />
+        <store-checkout-payment [sectionNumber]="hasServices() ? (needsDelivery() ? '04' : '03') : (needsDelivery() ? '03' : '02')" [reserve]="reserveOrder" [checkoutStorageKey]="reservationStorageKey()" (reservationReleased)="releaseReservation()" [amountCents]="displayedTotal()" [payerEmail]="form.controls.email.value" />
         @if (error()) {
           <div class="error-box" role="alert">{{ error() }}</div>
         }
       </div>
-
-      <aside class="order-summary">
-        <p class="eyebrow">ELEGIDO POR TI</p>
-        <h2>Tu selección.</h2>
-        @if (reservedOrder(); as order) {
-          @for (item of order.items; track $index) {
-            <div class="summary-product"><div><h3>{{ item.title }}</h3><p>{{ item.quantity }} {{ item.quantity === 1 ? 'unidad' : 'unidades' }}</p><strong>{{ item.totalCents | money }}</strong></div></div>
-          }
-        } @else {
-        @for (l of lines(); track l.handle + (l.variantId ?? '')) {
-          <div class="summary-product">
-            @if (l.product) {
-              <app-product-image [product]="l.product" />
-            }
-            <div>
-              <h3>{{ l.name }}@if (l.variantLabel) { · {{ l.variantLabel }}}</h3>
-              <p>{{ l.quantity }} {{ l.quantity === 1 ? 'unidad' : 'unidades' }}</p>
-              <strong>{{ l.unitCents * l.quantity | money }}</strong>
-            </div>
-          </div>
-        }
-        }
-        @if (couponsEnabled() && !reservedOrder()) {
-          <div class="coupon-box">
-            @if (coupon(); as c) {
-              <div class="coupon-applied" role="status">
-                <app-icon name="coupon" />
-                <span><strong>{{ c.code }}</strong><small>{{ c.label }}</small></span>
-                <button type="button" class="coupon-remove" (click)="removeCoupon()" [attr.aria-label]="'Quitar el cupón ' + c.code">Quitar</button>
-              </div>
-            } @else if (couponOpen()) {
-              <form class="coupon-form" (submit)="$event.preventDefault(); applyCoupon()">
-                <label for="coupon-code">Código de cupón</label>
-                <div class="coupon-row">
-                  <input id="coupon-code" [value]="couponInput()" (input)="couponInput.set($any($event.target).value)" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="Escribe tu código" [attr.aria-invalid]="!!couponError()" aria-describedby="coupon-error" />
-                  <button class="button secondary" type="submit" [disabled]="couponBusy() || !couponInput().trim()">{{ couponBusy() ? 'Validando…' : 'Aplicar' }}</button>
-                </div>
-                @if (couponError()) {
-                  <small id="coupon-error" class="field-error" role="alert">{{ couponError() }}</small>
-                }
-              </form>
-            } @else {
-              <button type="button" class="coupon-toggle" (click)="openCoupon()"><app-icon name="coupon" />¿Tienes un cupón de descuento?</button>
-            }
-          </div>
-        }
-        <div class="total-line"><span>Productos</span><span>{{ displayedSubtotal() | money }}</span></div>
-        @if (displayedDiscount() > 0) {
-          <div class="total-line discount-line"><span>Descuento · {{ reservedOrder()?.couponCode ?? coupon()?.code }}</span><span>−{{ displayedDiscount() | money }}</span></div>
-        }
-        @if (needsDelivery()) {
-        <div class="total-line">
-          <span>Entrega {{ choice()?.label }}</span>
-          <span>
-            @if (reservedOrder()) {
-              {{ displayedShipping() === 0 ? 'Gratis' : (displayedShipping() | money) }}
-            } @else if (choice(); as c) {
-              @if (pickup() || shippingCents() === 0) {
-                @if (!pickup() && c.cents > 0) {<s>{{ c.cents | money }}</s> }<strong class="free-tag">Gratis</strong>
-              } @else {
-                {{ shippingCents() | money }}
-              }
-            } @else if (freeShip()) {
-              <strong class="free-tag">Gratis</strong>
-            } @else {
-              Por calcular
-            }
-          </span>
-        </div>
-        @if (!reservedOrder() && freeFrom() > 0 && missing() > 0 && !pickup() && !couponShip()) {
-          <p class="free-nudge"><app-icon name="truck" /><span>Agrega <strong>{{ missing() | money }}</strong> más y tu envío es gratis.</span></p>
-        }
-        }
-        <div class="total-line grand-total"><strong>Total en soles</strong><strong>{{ displayedTotal() | money }}</strong></div>
-        <p>Revisa tu total antes de pagar.@if (needsDelivery()) { Las tarifas de agencia son referenciales.}</p>
-        @if (needsDelivery()) {
-          <div class="summary-trust"><app-icon name="package" /><span>La cobertura se confirma antes del despacho. Cualquier diferencia requiere tu aprobación.</span></div>
-        }
-        @if (hasDigital()) {
-          <div class="summary-trust"><app-icon name="check" /><span>Los productos digitales no se envían: recibes el enlace de acceso en tu correo al confirmarse el pago.</span></div>
-        }
-      </aside>
     </div>
   } @else {
     <div class="empty">
-      <h2>Elige tu próximo favorito.</h2>
-      <a class="button" routerLink="/">Volver a la tienda</a>
+      <h2>Tu bolsa está vacía</h2>
+      <a class="button" routerLink="/tienda">Explorar la tienda</a>
     </div>
   }
 </section>

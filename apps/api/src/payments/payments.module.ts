@@ -5,6 +5,7 @@ import { MercadoPagoPaymentProvider } from './mercadopago.provider';
 import { MockPaymentProvider } from './mock-payment.provider';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
+import { InventoryRefundReconciliationWorker } from './inventory-refund-reconciliation.worker';
 
 @Module({
   imports: [OrderNotificationsModule],
@@ -14,6 +15,7 @@ import { PaymentsService } from './payments.service';
     MockPaymentProvider,
     MercadoPagoPaymentProvider,
     PaymentsService,
+    InventoryRefundReconciliationWorker,
   ],
   exports: [PaymentsService, MerchantAccountsService, MercadoPagoPaymentProvider],
 })

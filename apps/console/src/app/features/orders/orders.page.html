@@ -587,10 +587,19 @@
                   <dd class="tw:m-0 tw:text-end tw:text-detail tw:font-semibold">{{ formatMoney(order.totalCents, order.currency) }}</dd>
                 </div>
                 @if (paid !== null) {
-                  <dt class="tw:mt-2 tw:border-t tw:border-divider tw:pt-2">Pagado</dt>
+                  <dt class="tw:mt-2 tw:border-t tw:border-divider tw:pt-2">{{ order.paymentState === 'refunded' ? 'Reembolsado' : 'Pagado' }}</dt>
                   <dd class="tw:m-0 tw:mt-2 tw:border-t tw:border-divider tw:pt-2 tw:text-end">{{ formatMoney(paid, order.currency) }}</dd>
                 }
               </dl>
+              @if (order.paymentState === 'inventory_review') {
+                <p class="hint">El cobro está acreditado. Cuando haya unidades disponibles, confirma el pedido para pasarlo a preparación.</p>
+              } @else if (order.paymentState === 'inventory_refund_pending') {
+                @if (order.refundedCents; as refunded) {
+                  <p class="hint">Reembolso parcial confirmado de {{ formatMoney(refunded, order.currency) }}. Quedan {{ formatMoney(order.totalCents - refunded, order.currency) }} por devolver.</p>
+                } @else {
+                  <p class="hint">La devolución sigue pendiente de confirmación.</p>
+                }
+              }
               @if (latestPayment(order) || !canCollect(order) || mockMode()) {
                 <div class="tw:grid tw:gap-2 tw:rounded-card tw:bg-canvas tw:p-3 tw:text-body">
                   @if (mockMode() && canCollect(order)) {
@@ -610,7 +619,7 @@
                             @if (order.expiresAt) { <p>Reserva vigente hasta {{ order.expiresAt | date: 'dd/MM HH:mm' }}</p> }
                           }
                         } @else {
-                          <span class="tw:console-status-badge" [attr.data-tone]="payment.status === 'SUCCEEDED' ? 'positive' : 'muted'">{{ paymentLabel(payment.status) }}</span>
+                          <span class="tw:console-status-badge" [attr.data-tone]="payment.status === 'SUCCEEDED' && order.paymentState !== 'inventory_refund_pending' ? 'positive' : 'muted'">{{ paymentRecordLabel(order, payment) }}</span>
                           @if (payment.externalId) { <p>Referencia: {{ payment.externalId }}</p> }
                         }
                       </div>
@@ -650,8 +659,22 @@
                 </div>
               }
             </div>
+            @if (canRefundInventory(order)) {
+              @if (order.paymentState === 'inventory_review') {
+                <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="errorMessage.set(null); refundConfirmation.set(true)">Reembolsar pedido</ds-button>
+              } @else {
+                @if (latestPayment(order)?.provider === 'mercadopago') {
+                  <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="refundInventory(order, true)">Consultar reembolso</ds-button>
+                }
+                @if (!order.refundedCents) {
+                  <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="refundInventory(order)">Reintentar reembolso</ds-button>
+                } @else if (latestPayment(order)?.provider === 'mercadopago') {
+                  <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="errorMessage.set(null); refundConfirmation.set(true)">Reembolsar saldo</ds-button>
+                }
+              }
+            }
             @if (actions[0] && actions[0].status === 'PAID') {
-              <ds-button icon="creditCard" class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="requestOrderAction(actions[0])">Confirmar abono</ds-button>
+              <ds-button icon="creditCard" class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="requestOrderAction(actions[0])">{{ actions[0].label }}</ds-button>
             } @else if (!latestPayment(order) && canCollect(order)) {
               <ds-button icon="richLink" class="tw:justify-self-end" type="button" [disabled]="saving()" (click)="createLink(order)">Generar enlace de pago</ds-button>
             }
@@ -768,7 +791,7 @@
                     <dl class="tw:m-0 tw:mt-1 tw:grid tw:grid-cols-[auto_minmax(0,1fr)] tw:items-center tw:gap-x-3 tw:gap-y-2 tw:rounded-card tw:bg-canvas tw:p-3 tw:text-body">
                       <dt class="tw:text-muted">Estado actual</dt>
                       <dd class="tw:m-0">
-                        <span class="tw:console-status-badge" [attr.data-tone]="payment.status === 'SUCCEEDED' ? 'positive' : 'muted'">{{ paymentLabel(payment.status) }}</span>
+                        <span class="tw:console-status-badge" [attr.data-tone]="payment.status === 'SUCCEEDED' && order.paymentState !== 'inventory_refund_pending' ? 'positive' : 'muted'">{{ paymentRecordLabel(order, payment) }}</span>
                       </dd>
                       @if (payment.externalId) {
                         <dt class="tw:text-muted">Referencia</dt>
@@ -814,6 +837,27 @@
       </dialog>
     }
   }
+  @if (refundConfirmation() && selected(); as order) {
+    <dialog dsModal (dsModalClose)="!saving() && refundConfirmation.set(false)" class="tw:modal-frame" aria-labelledby="inventory-refund-heading">
+      <form class="ds-dialog-surface ds-dialog-surface--padded modal__panel" (submit)="$event.preventDefault(); refundInventory(order)">
+        <header>
+          <h2 id="inventory-refund-heading">{{ order.refundedCents ? 'Reembolsar saldo' : 'Reembolsar pedido' }}</h2>
+          @if (order.refundedCents; as refunded) {
+            <p>Mercado Pago ya confirmó {{ formatMoney(refunded, order.currency) }}. Se solicitará la devolución de los {{ formatMoney(order.totalCents - refunded, order.currency) }} restantes.</p>
+          } @else {
+            <p>Se solicitará la devolución de {{ formatMoney(order.totalCents, order.currency) }} y el pedido se cancelará al confirmarse el reembolso.</p>
+          }
+        </header>
+        @if (errorMessage(); as error) {
+          <p class="tw:m-0 tw:text-body" role="alert">{{ error }}</p>
+        }
+        <footer class="ds-dialog-actions">
+          <ds-button type="button" variant="secondary" [disabled]="saving()" (click)="refundConfirmation.set(false)">Volver</ds-button>
+          <ds-button type="submit" [disabled]="saving()">Confirmar reembolso</ds-button>
+        </footer>
+      </form>
+    </dialog>
+  }
   @if (pendingOrderAction(); as action) {
     @if (selected(); as order) {
       <dialog dsModal (dsModalClose)="closeOrderAction()" class="tw:modal-frame" aria-labelledby="order-action-heading">
@@ -822,7 +866,13 @@
             <h2 id="order-action-heading">{{ action.label }}</h2>
             @switch (action.status) {
               @case ('CANCELLED') { <p>Se cancelará el pedido y dejará de estar disponible para el cobro.</p> }
-              @case ('PAID') { <p>Confirma que el abono de {{ formatMoney(order.totalCents, order.currency) }} figura en la cuenta del negocio.</p> }
+              @case ('PAID') {
+                @if (order.paymentState === 'inventory_review') {
+                  <p>Si hay unidades disponibles, se asignarán y podrás preparar el pedido.</p>
+                } @else {
+                  <p>Confirma que el abono de {{ formatMoney(order.totalCents, order.currency) }} figura en la cuenta del negocio.</p>
+                }
+              }
               @default { <p>El cambio se aplicará a todos los artículos del pedido.</p> }
             }
           </header>

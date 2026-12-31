@@ -48,7 +48,7 @@ import {
 } from './dto/checkout.dto';
 import { OrderEmailService } from './order-email.service';
 import { ConfigService } from '@nestjs/config';
-import { recoveryId } from '../conversion/recovery-token';
+import { recoveryId, sessionHash } from '../conversion/recovery-token';
 import { attributeCheckout } from '../marketing/marketing-attribution';
 import { fulfillmentSnapshot, orderFulfillment } from '../orders/digital-access';
 import { isIntegrationActive } from '../integrations/integration-state';
@@ -346,7 +346,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
             };
           }
           const stocked = await withAllocations(tx, snapshot ? lines.map((line) => ({ ...line, allocations: snapshot.allocations })) : lines);
-          if (!live) await reserveStock(tx, stocked);
+          if (!live) await reserveStock(tx, access.tenantId, stocked);
           const order = await tx.order.create({
             data: {
               tenantId: access.tenantId,
@@ -409,6 +409,18 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
           }
           if (!live && (dto.marketingRef || dto.marketingContacts?.length)) {
             await attributeCheckout(tx, order, dto.marketingRef, dto.marketingContacts);
+          }
+          if (dto.anonymousCart && !live) {
+            const hash = sessionHash(
+              this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
+              access.tenantId,
+              dto.anonymousCart.sessionId,
+            );
+            await tx.$queryRaw`
+              SELECT record_marketing_anonymous_cart(
+                ${access.tenantId}, ${hash}, ${dto.anonymousCart.revision}::bigint, 'EMPTY'
+              )
+            `;
           }
           if (dto.recoveryToken) {
             const cartId = recoveryId(this.config.getOrThrow<string>('JWT_ACCESS_SECRET'), access.tenantId, dto.recoveryToken);

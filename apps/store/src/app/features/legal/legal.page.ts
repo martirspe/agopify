@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsIconComponent } from '@agopify/ui';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ConversionSession } from '../../core/conversion-session.service';
+import { CartService } from '../../core/cart.service';
 import { SeoService } from '../../core/seo.service';
 import { StoreStateService } from '../../core/store-state.service';
 import { Inline, legalDocs, legalUpdatedLabel } from './legal-content';
@@ -20,6 +21,7 @@ export class LegalPage {
   private readonly slug = inject(ActivatedRoute).snapshot.data['slug'] as LegalSlug | undefined;
   readonly store = inject(StoreStateService).store;
   readonly conversion = inject(ConversionSession);
+  readonly cart = inject(CartService);
 
   readonly docs = computed(() => {
     const store = this.store();

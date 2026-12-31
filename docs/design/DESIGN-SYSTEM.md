@@ -40,7 +40,7 @@ El foco de teclado del storefront usa `--store-focus-width` y `--store-focus-off
 
 Impulso dispone el mensaje y la acción principal antes de la imagen en móvil y en dos columnas a partir de 900 px. La escala, el espacio interior, la proporción móvil y la altura editorial de escritorio viven en `packages/design-tokens/stride.scss`. Se conservan los campos editables de la portada. El buscador de la página de catálogo sustituye al de cabecera en esa ruta.
 
-En la ficha de Impulso, la galería móvil adopta una proporción 4:3 y contiene la imagen completa. En las páginas de compra, `--store-commerce-max-width` y `--store-summary-width` alinean los anchos. La línea del carrito compone sus controles según el ancho disponible en el listado. En checkout, el orden de lectura es datos, resumen y pago. En escritorio, el resumen se mantiene visible junto al formulario.
+En la ficha de Impulso, la galería móvil ocupa el ancho disponible y adopta la proporción natural de la foto. El token `--store-gallery-ratio` reserva el espacio durante la carga y define el marco de escritorio. En las páginas de compra, `--store-commerce-max-width` y `--store-summary-width` alinean los anchos. La línea del carrito compone sus controles según el ancho disponible en el listado. En checkout, el orden de lectura es datos, resumen y pago. En escritorio, el resumen se mantiene visible junto al formulario.
 
 ### Storefront · Selecta · Bolsa
 
@@ -50,7 +50,7 @@ Inicio de Selecta: portada editorial, navegación visual por hasta seis categor�
 
 Anchos de Selecta: hero, cabecera y campaña editorial ocupan la pantalla. El contenido usa `--store-theme-width-wide` (1440 px) por defecto; la elección de contenedor del editor conserva prioridad. Ficha y compra limitan ese ancho mediante `--store-product-max-width` (1280 px) y `--store-commerce-max-width` (1200 px). Márgenes laterales derivados de `--ds-gutter`; texto del hero alineado al catálogo y footer con fondo completo.
 
-Selecta también compone el inicio mediante `_selecta-editorial.scss`: fotografía panorámica con velo suave y panel de portada superpuesto, cabecera sticky translúcida, franja de confianza en columnas, categorías 4:5, colección de cuatro/tres/dos columnas y tarjetas verticales con badge/CTA del sistema, bloque de marca asimétrico, ficha con galería y compra sticky en escritorio, y pie en columnas. Identidad en `selecta.scss` (tipo hero, ritmo aéreo, radios suaves); sin nuevas fuentes, dependencias o reglas comerciales.
+Selecta también compone el inicio mediante `_selecta-editorial.scss`: portada de dos columnas con fotografía a sangre y área de texto propia, cabecera sticky translúcida, franja de confianza en columnas, categorías 4:5, colección de cuatro/tres/dos columnas y tarjetas verticales con badge/CTA del sistema, bloque de marca asimétrico, ficha con galería y compra sticky en escritorio, y pie en columnas. Identidad en `selecta.scss` (tipo hero, ritmo aéreo, radios suaves); sin nuevas fuentes, dependencias o reglas comerciales.
 
 | Patrón | Contrato vigente |
 | --- | --- |

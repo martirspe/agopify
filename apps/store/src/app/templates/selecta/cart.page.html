@@ -1,9 +1,10 @@
 <section class="wrap cart-page" aria-labelledby="bag-title">
 <store-cart-recovery [captureEnabled]="false" />
-  <nav class="breadcrumb" aria-label="Ruta de navegación"><a routerLink="/tienda">La colección</a><span aria-hidden="true">/</span><span aria-current="page">Mi bolsa</span></nav>
   <header class="bag-heading">
-    <div><p class="eyebrow">TUS FAVORITOS, JUNTOS</p><h1 id="bag-title">Mi bolsa.</h1></div>
-    <a class="text-link" routerLink="/tienda">Seguir explorando <app-icon name="arrow" /></a>
+    <h1 id="bag-title">Mi bolsa</h1>
+    @if (rows().length) {
+      <a class="text-link" routerLink="/tienda">Seguir explorando <app-icon name="arrow" /></a>
+    }
   </header>
   @if (!cart.ready()) {
     <div class="store-loading cart-layout" role="status" aria-busy="true" aria-label="Cargando tu bolsa">
@@ -35,40 +36,41 @@
   } @else if (rows().length) {
     <div class="cart-layout">
       <div class="bag-selection">
-        <h2 class="bag-label">Tu selección <span>({{ cart.count() }})</span></h2>
+        <h2 class="bag-label" aria-live="polite" aria-atomic="true">{{ cart.count() }} {{ cart.count() === 1 ? "producto" : "productos" }}</h2>
         @for (row of rows(); track row.line.key) {
           <article class="cart-row">
-            <a [routerLink]="['/producto', row.line.handle]" [attr.aria-label]="'Ver ' + row.line.name">
-              @if (row.product) {
+            <a [routerLink]="['/producto', row.line.handle]" [attr.aria-label]="'Ver ' + row.label">
+              @if (row.image) {
+                <img [src]="row.image" alt="" width="96" height="120" />
+              } @else if (row.product) {
                 <app-product-image [product]="row.product" />
               }
             </a>
             <div class="bag-item-copy">
               <h3><a [routerLink]="['/producto', row.line.handle]">{{ row.line.name }}</a></h3>
               @if (row.line.variantLabel) { <p class="bag-variant">{{ row.line.variantLabel }}</p> }
-              <p class="bag-unit-price">{{ row.unitCents | money }} <span>por unidad</span></p>
-              <div class="quantity" role="group" [attr.aria-label]="'Cantidad de ' + row.line.name">
-                <button type="button" (click)="change(row.line, -1)" [attr.aria-label]="(row.line.quantity === 1 ? 'Quitar ' : 'Reducir cantidad de ') + row.line.name"><app-icon name="minus" /></button>
-                <span aria-live="polite" aria-atomic="true">{{ row.line.quantity }}</span>
-                <button type="button" (click)="change(row.line, 1)" [disabled]="row.line.quantity >= row.max" [attr.aria-label]="'Aumentar cantidad de ' + row.line.name"><app-icon name="plus" /></button>
-              </div>
-              @if (row.max === 0) {
-                <p class="error">Este producto ya no está disponible. Retíralo antes de continuar.</p>
-              } @else if (row.line.quantity > row.max) {
-                <p class="error">Disponibles: {{ row.max }}. Ajusta la cantidad.</p>
+              @if (row.line.quantity > 1) {
+                <p class="bag-unit-price tw:tabular-nums">{{ row.unitCents | money }} <span>por unidad</span></p>
               }
             </div>
-            <div class="bag-item-end">
-              <strong class="bag-line-total">{{ row.unitCents * row.line.quantity | money }}</strong>
-              <button type="button" class="text-link bag-remove" (click)="cart.remove(row.line.key)" [attr.aria-label]="'Quitar ' + row.line.name"><app-icon name="trash" />Quitar</button>
+            <strong class="bag-line-total tw:tabular-nums">{{ row.unitCents * row.line.quantity | money }}</strong>
+            <div class="quantity" role="group" [attr.aria-label]="'Cantidad de ' + row.label">
+              <button type="button" (click)="change(row.line, -1)" [attr.aria-label]="(row.line.quantity === 1 ? 'Quitar la última unidad de ' : 'Reducir cantidad de ') + row.label"><app-icon name="minus" /></button>
+              <span aria-live="polite" aria-atomic="true">{{ row.line.quantity }}</span>
+              <button type="button" (click)="change(row.line, 1)" [disabled]="row.line.quantity >= row.max" [attr.aria-label]="'Aumentar cantidad de ' + row.label"><app-icon name="plus" /></button>
             </div>
+            <button type="button" class="text-link bag-remove" (click)="cart.remove(row.line.key)" [attr.aria-label]="'Quitar ' + row.label"><app-icon name="trash" />Quitar</button>
+            @if (row.max === 0) {
+              <p class="error" role="status">Este producto ya no está disponible. Retíralo antes de continuar.</p>
+            } @else if (row.line.quantity > row.max) {
+              <p class="error" role="status">Disponibles: {{ row.max }}. Ajusta la cantidad.</p>
+            }
           </article>
         }
       </div>
       <aside class="order-summary" aria-labelledby="bag-summary-title">
-        <h2 id="bag-summary-title">El siguiente paso.</h2>
-        <div class="total-line bag-subtotal" aria-live="polite" aria-atomic="true"><span>Subtotal</span><strong>{{ total() | money }}</strong></div>
-        <p class="bag-cost-note">El envío y los descuentos aplicables se calculan al finalizar la compra.</p>
+        <h2 id="bag-summary-title">Resumen de compra</h2>
+        <div class="total-line bag-subtotal tw:tabular-nums" aria-live="polite" aria-atomic="true"><span>Subtotal</span><strong>{{ total() | money }}</strong></div>
         @if (freeFrom() > 0) {
           <div class="free-ship" [class.done]="missing() <= 0">
             <p>
@@ -83,11 +85,11 @@
           </div>
         }
         @if (online()) {
-          <p>
+          <p class="bag-cost-note">
             @if (freeFrom() <= 0 || missing() > 0) {
-              Escoge tu distrito para calcular el envío al finalizar tu compra.
+              El envío y los descuentos se calculan al finalizar la compra.
             } @else {
-              Solo elige tu distrito en el siguiente paso; el envío corre por nuestra cuenta.
+              Los descuentos se aplican al finalizar la compra.
             }
           </p>
           @if (invalid()) {
@@ -97,7 +99,6 @@
             <a class="button full" routerLink="/checkout">Finalizar compra <app-icon name="arrow" /></a>
           }
           <p class="secure"><app-icon name="lock" />Compra sin crear cuenta</p>
-          <div class="summary-trust"><app-icon name="package" /><span>Datos, entrega y pago en una sola página.</span></div>
         } @else if (orderHref(); as href) {
           <p>Te confirmamos el stock, el envío y el pago por WhatsApp.</p>
           @if (invalid()) {
@@ -113,11 +114,10 @@
     </div>
     <store-recommendations [handles]="recommendationHandles()" />
   } @else {
-    <div class="empty">
+    <div class="empty tw:grid tw:justify-items-center">
       <app-icon name="bag" />
-      <h2>Tu próximo favorito te espera.</h2>
-      <p>Explora la colección y reúne aquí tus favoritos.</p>
-      <a class="button" routerLink="/tienda">Explorar la selección <app-icon name="arrow" /></a>
+      <h2>Tu bolsa está vacía</h2>
+      <a class="button" routerLink="/tienda">Explorar la tienda <app-icon name="arrow" /></a>
     </div>
   }
 </section>

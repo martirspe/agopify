@@ -14,16 +14,15 @@ import type { CommercePlatformId } from './commerce-platform.types';
 import { PlatformRegistryService } from './platform-registry.service';
 import { externalVariantKey } from './product-normalizer';
 import { catalogContentMode } from './catalog-content-policy';
-import { stockAllocationSnapshot } from '../orders/stock';
-import { reservedLine } from '../live/live-reservations';
-
-type CheckoutSelection = {
-  productId: string;
-  variantId: string | null;
-  quantity: number;
-  unitCents: number;
-  currency: string;
-};
+import {
+  checkoutHeldItems,
+  checkoutLiveHolds,
+  checkoutOriginQuantities,
+  type CheckoutSelection,
+  type CheckoutStockEvidence,
+  type OriginStock,
+  type VerifiedCheckoutOrigin,
+} from './checkout-origin-stock';
 
 type SyncJob = {
   tenantId: string;
@@ -128,7 +127,77 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
     sourceId: string,
     selections: CheckoutSelection[],
     signal: AbortSignal,
-  ): Promise<boolean | 'price_updated' | { availableQuantities: number[] }> {
+  ): Promise<VerifiedCheckoutOrigin | 'price_updated' | { availableQuantities: number[] } | false> {
+    return this.verifyOriginSelection(tenantId, sourceId, selections, signal, false);
+  }
+
+  async verifyDraftSelection(
+    tenantId: string,
+    sourceId: string,
+    selections: CheckoutSelection[],
+    signal: AbortSignal,
+    orderId: string,
+  ): Promise<VerifiedCheckoutOrigin | 'price_updated' | false> {
+    const result = await this.verifyOriginSelection(tenantId, sourceId, selections, signal, true, orderId);
+    return typeof result === 'object' && 'availableQuantities' in result ? false : result;
+  }
+
+  /** Recheck evidence with the caller's catalog locks in place, without any provider I/O. */
+  async revalidateCheckoutStock(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    evidence: CheckoutStockEvidence,
+    orderId?: string,
+  ): Promise<boolean> {
+    const productId = evidence.selections[0]?.productId;
+    if (!productId) return false;
+    const { sourceId, sourceRevision, integrationId, integrationRevision } = evidence;
+    await tx.$queryRaw`SELECT id FROM "CommerceIntegration" WHERE id = ${integrationId} AND "tenantId" = ${tenantId} FOR SHARE`;
+    await tx.$queryRaw`SELECT id FROM "CommerceIntegrationResource" WHERE id = ${sourceId} AND "tenantId" = ${tenantId} FOR SHARE`;
+    const source = await tx.commerceIntegrationResource.findFirst({
+      where: {
+        id: sourceId, tenantId, internalId: productId, updatedAt: sourceRevision,
+        resourceType: 'PRODUCT', syncStatus: 'active',
+        integration: {
+          id: integrationId, tenantId, updatedAt: integrationRevision,
+          status: { in: ['CONNECTED', 'SYNCING', 'ERROR'] },
+        },
+      },
+      select: { id: true },
+    });
+    if (!source) return false;
+    const local = await tx.product.findFirst({
+      where: { id: productId, tenantId, status: 'ACTIVE' },
+      select: {
+        currency: true, basePriceCents: true, stockQty: true, stockUnlimited: true,
+        variants: { select: { id: true, combinationKey: true, priceCents: true, stockQty: true } },
+      },
+    });
+    if (!local || !evidence.selections.every((selection) => {
+      const variant = local.variants.find(({ id }) => id === selection.variantId);
+      return local.currency === selection.currency &&
+        (selection.variantId
+          ? !!variant &&
+            (!('combinationKey' in selection) || variant.combinationKey === selection.combinationKey) &&
+            (variant.priceCents ?? local.basePriceCents) === selection.unitCents
+          : local.variants.length === 0 && local.basePriceCents === selection.unitCents);
+    })) return false;
+    const quantities = checkoutOriginQuantities(
+      productId, local, evidence.selections,
+      await checkoutHeldItems(tx, tenantId, productId, orderId),
+      await checkoutLiveHolds(tx, tenantId, productId),
+    );
+    return quantities?.every((quantity, index) => quantity >= evidence.selections[index].quantity) ?? false;
+  }
+
+  private async verifyOriginSelection(
+    tenantId: string,
+    sourceId: string,
+    selections: CheckoutSelection[],
+    signal: AbortSignal,
+    draft: boolean,
+    orderId?: string,
+  ): Promise<VerifiedCheckoutOrigin | 'price_updated' | { availableQuantities: number[] } | false> {
     const productId = selections[0]?.productId;
     if (!productId || signal.aborted) return false;
     try {
@@ -215,38 +284,8 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
             },
           },
         }),
-            this.prisma.orderItem.findMany({
-              where: {
-                order: { tenantId, stockState: 'held' },
-                OR: [
-                  { productId },
-                  { allocations: { array_contains: [{ productId }] } },
-                ],
-              },
-              select: {
-                productId: true,
-                variantId: true,
-                quantity: true,
-                allocations: true,
-              },
-            }),
-            this.prisma.liveReservation.findMany({
-              where: {
-                tenantId,
-                status: 'PENDING',
-                orderId: null,
-                OR: [
-                  { offer: { tenantId, productId } },
-                  {
-                    line: {
-                      path: ['allocations'],
-                      array_contains: [{ productId }],
-                    },
-                  },
-                ],
-              },
-              select: { line: true },
-            }),
+            checkoutHeldItems(this.prisma, tenantId, productId, orderId),
+            checkoutLiveHolds(this.prisma, tenantId, productId),
           ],
           { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
         );
@@ -257,32 +296,8 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
         new Date(remote.source.externalUpdatedAt) < source.externalUpdatedAt
       )
         return false;
-      const held = new Map<string | null, number>();
-      for (const line of [
-        ...heldItems,
-        ...liveHolds.map(({ line }) => reservedLine(line)),
-      ]) {
-        const pieces = stockAllocationSnapshot(line.allocations);
-        const variantId =
-          !pieces &&
-          local.variants.some(
-            (variant) =>
-              variant.id === line.variantId && variant.stockQty != null,
-          )
-            ? line.variantId
-            : null;
-        const quantity = pieces
-          ? pieces
-              .filter((piece) => piece.productId === productId)
-              .reduce((sum, piece) => sum + piece.quantity, 0)
-          : line.productId === productId
-            ? line.quantity
-            : 0;
-        held.set(variantId, (held.get(variantId) ?? 0) + quantity);
-      }
       const priceUpdates = new Map<string | null, { from: number; to: number }>();
-      const remaining = new Map<string | null, number>();
-      const availableQuantities: number[] = [];
+      const originStocks: OriginStock[] = [];
       const matches = selections.every((selection) => {
         if (
           local.currency !== selection.currency ||
@@ -293,11 +308,15 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
           ({ id }) => id === selection.variantId,
         );
         if (selection.variantId && !variant) return false;
-        const offer = variant
-          ? remote.variants.find(
+        const matchesByKey = variant
+          ? remote.variants.filter(
               (candidate) =>
                 externalVariantKey(candidate) === variant.combinationKey,
             )
+          : [];
+        if (draft && variant && matchesByKey.length !== 1) return false;
+        const offer = variant
+          ? matchesByKey[0]
           : remote.variants.length || local.variants.length
             ? undefined
             : remote;
@@ -305,24 +324,17 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
             (variant?.priceCents ?? local.basePriceCents) !== selection.unitCents ||
             !Number.isSafeInteger(offer.priceCents) || offer.priceCents < 0 ||
             offer.priceCents > 2_147_483_647) return false;
-        const stockKey = variant?.stockQty != null ? variant.id : null;
-        const localStock =
-          variant?.stockQty ?? (local.stockUnlimited ? null : local.stockQty);
-        const heldQuantity = held.get(stockKey) ?? 0;
-        const reported = offer.availableQuantity;
-        if (reported == null && (localStock != null || heldQuantity > 0))
-          return false;
-        if (
-          reported != null &&
-          (!Number.isSafeInteger(reported) || reported < 0)
-        )
-          return false;
-        const balance =
-          remaining.get(selection.variantId) ??
-          (reported == null ? Infinity : Math.max(0, reported - heldQuantity));
-        const quantity = Math.min(balance, selection.quantity);
-        availableQuantities.push(quantity);
-        remaining.set(selection.variantId, balance - quantity);
+        if (draft) {
+          const rawPrice = variant
+            ? external.variants?.find((row) => row.id === matchesByKey[0].externalVariantId)?.priceCents
+            : external.priceCents;
+          if (offer.availableQuantity == null || !rawPrice || !Number.isSafeInteger(rawPrice) ||
+              rawPrice <= 0 || rawPrice !== offer.priceCents) return false;
+        }
+        originStocks.push({
+          ...selection, combinationKey: variant?.combinationKey ?? null,
+          reported: offer.availableQuantity ?? null,
+        });
         if (offer.priceCents !== selection.unitCents) {
           // Adapters may normalize an omitted amount to zero.
           if (offer.priceCents === 0) return false;
@@ -334,13 +346,21 @@ export class CommerceSyncService implements OnModuleInit, OnModuleDestroy {
         return true;
       });
       if (!matches || signal.aborted) return false;
+      const availableQuantities = checkoutOriginQuantities(productId, local, originStocks, heldItems, liveHolds);
+      if (!availableQuantities) return false;
       if (
         availableQuantities.some(
           (quantity, index) => quantity < selections[index].quantity,
         )
       )
         return { availableQuantities };
-      if (!priceUpdates.size) return true;
+      if (!priceUpdates.size) {
+        return {
+          sourceId: source.id, sourceRevision: source.updatedAt,
+          integrationId: integration.id, integrationRevision: integration.updatedAt,
+          selections: originStocks,
+        };
+      }
       await this.prisma.$transaction(async (tx) => {
         const current = await tx.commerceIntegrationResource.findFirst({
           where: {

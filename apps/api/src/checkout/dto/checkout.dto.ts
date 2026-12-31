@@ -144,6 +144,18 @@ export class ShippingQuoteQueryDto {
   ubigeo!: string;
 }
 
+export class AnonymousCartRevisionDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('4')
+  sessionId!: string;
+
+  @ApiProperty({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER })
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  revision!: number;
+}
+
 class CheckoutMarketingContactDto {
   @Matches(/^[A-Za-z0-9_-]{32}$/)
   token!: string;
@@ -169,6 +181,11 @@ export class CreateCheckoutDto {
   @Matches(/^[A-Za-z0-9_-]{32}$/)
   marketingRef?: string;
 
+  @ApiPropertyOptional({ type: AnonymousCartRevisionDto })
+  @ValidateIf((dto: CreateCheckoutDto) => dto.anonymousCart !== undefined)
+  @ValidateNested()
+  @Type(() => AnonymousCartRevisionDto)
+  anonymousCart?: AnonymousCartRevisionDto;
 
   @ApiPropertyOptional({ description: 'Signed LIVE stock reservation; prices and units come from the backend.' })
   @IsOptional()

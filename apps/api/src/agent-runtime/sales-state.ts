@@ -62,6 +62,12 @@ export type SalesState = {
   missingInformation: string[];
   pendingLines: PendingLine[];
   orderId?: string;
+  draftEditProposal?: {
+    edit: import('../orders/chat-draft-edit').ChatDraftEdit;
+    offer: import('../orders/chat-draft-edit').ChatDraftOffer;
+    code: string;
+    expiresAt: number;
+  };
   /** Simulated orders have no database row. Production always reads the actual order. */
   previewOrder?: Pick<import('./order-follow-up').OrderFollowUp, 'id' | 'items' | 'totalLabel' | 'destination'>;
   /** SHA-256 of the last confirmed chat cart; pairs with Order.checkoutKey for idempotency. */
@@ -119,6 +125,7 @@ export function readSalesState(value: unknown): SalesState {
   if (raw.version !== 1 || !SALES_STAGES.includes(raw.stage as SalesStage))
     return initialSalesState();
   const merged = { ...initialSalesState(), ...structuredClone(raw) };
+  Reflect.deleteProperty(merged, 'draftQuantityChange');
   if (!Array.isArray(merged.intents)) merged.intents = [];
   return merged;
 }

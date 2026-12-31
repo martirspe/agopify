@@ -47,6 +47,11 @@
                 <span>Personalizar las sugerencias con los productos que veo en esta sesión.</span>
               </label>
               <p>Es opcional. El historial se guarda hasta 7 días; al desactivar esta opción, lo eliminamos. Las sugerencias del carrito funcionan sin activarla.</p>
+              <label class="personalization-choice">
+                <input type="checkbox" [checked]="conversion.cartConsent()" (change)="conversion.setCartConsent($any($event.target).checked, cart.count() > 0)" />
+                <span>Permitir que la tienda registre la actividad de mi carrito en esta sesión para probar automatizaciones.</span>
+              </label>
+              <p>La tienda registra si el carrito tiene productos y cuándo cambia. Puedes retirar el permiso aquí. Esta opción no autoriza mensajes.</p>
             </section>
           }
 

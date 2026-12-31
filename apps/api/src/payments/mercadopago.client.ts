@@ -37,9 +37,18 @@ export type MercadoPagoOrder = {
 export type MercadoPagoPayment = {
   id: number | string;
   status?: string;
+  status_detail?: string;
   external_reference?: string;
   transaction_amount?: number;
+  transaction_amount_refunded?: number;
   currency_id?: string;
+};
+
+type MercadoPagoRefund = {
+  id?: number | string;
+  payment_id?: number | string;
+  amount?: number;
+  status?: string;
 };
 
 export type MercadoPagoPreference = {
@@ -72,9 +81,14 @@ async function request<T>(
 }
 
 export const mercadoPago = {
-  me: (accessToken: string) => request<MercadoPagoUser>(accessToken, '/users/me'),
+  me: (accessToken: string) =>
+    request<MercadoPagoUser>(accessToken, '/users/me'),
 
-  createPreference: (accessToken: string, body: unknown, idempotencyKey: string) =>
+  createPreference: (
+    accessToken: string,
+    body: unknown,
+    idempotencyKey: string,
+  ) =>
     request<MercadoPagoPreference>(accessToken, '/checkout/preferences', {
       method: 'POST',
       headers: { 'X-Idempotency-Key': idempotencyKey },
@@ -86,6 +100,15 @@ export const mercadoPago = {
       throw new MercadoPagoError('Invalid payment id', 400);
     }
     return request<MercadoPagoPayment>(accessToken, `/v1/payments/${id}`);
+  },
+
+  refundPayment: (accessToken: string, id: string, idempotencyKey: string, balanceCents?: number) => {
+    if (!/^\d{1,20}$/.test(id)) throw new MercadoPagoError('Invalid payment id', 400);
+    return request<MercadoPagoRefund>(accessToken, `/v1/payments/${id}/refunds`, {
+      method: 'POST',
+      headers: { 'X-Idempotency-Key': idempotencyKey },
+      body: balanceCents === undefined ? '{}' : JSON.stringify({ amount: balanceCents / 100 }),
+    });
   },
 
   createOrder: (accessToken: string, body: unknown, idempotencyKey: string) =>
@@ -135,7 +158,9 @@ export function verifyMercadoPagoSignature(params: {
     return false;
   }
   const expected = createHmac('sha256', params.secret)
-    .update(`id:${params.dataId.toLowerCase()};request-id:${params.requestId};ts:${ts};`)
+    .update(
+      `id:${params.dataId.toLowerCase()};request-id:${params.requestId};ts:${ts};`,
+    )
     .digest();
   return timingSafeEqual(expected, Buffer.from(v1, 'hex'));
 }
