@@ -31,6 +31,15 @@ export class ProductCardComponent {
   readonly purchase = input<PublicCatalogCard | null>(null);
   readonly selection = input<PublicCatalogSelection[]>([]);
   readonly listView = input(false);
+  readonly stride = computed(() => this.store()?.template === "stride");
+  readonly optionName = computed(() => {
+    const variants = this.purchase()?.variants ?? [];
+    const name = variants[0]?.options[0]?.name;
+    const singleGroup = variants.every(
+      ({ options }) => options.length === 1 && options[0].name === name,
+    );
+    return singleGroup && name ? name : "Opción";
+  });
   readonly options = computed(() => {
     const groups = this.selection().filter((group) =>
       group.key.startsWith("variant:"),

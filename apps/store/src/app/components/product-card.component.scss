@@ -225,6 +225,9 @@
   color: var(--store-text);
   font: inherit;
 }
+.card__actions {
+  display: contents;
+}
 .card__add {
   width: 100%;
   font-size: var(--store-type-caption);

@@ -12,7 +12,7 @@ export function strideCopy(store: StorefrontView | null) {
       text: text(
         'hero',
         'text',
-        'Prendas, calzado y accesorios para combinar a tu manera.',
+        'Prendas, calzado y accesorios para el día a día.',
       ),
       cta: text('hero', 'cta', 'Explorar la tienda'),
     },
@@ -28,7 +28,7 @@ export function strideCopy(store: StorefrontView | null) {
         text: text(
           'editorial',
           'text1',
-          'Encuentra prendas y calzado para combinar a tu manera.',
+          'Combina prendas ligeras con calzado cómodo.',
         ),
         cta: text('editorial', 'cta1', 'Explorar la tienda'),
       },
@@ -39,7 +39,7 @@ export function strideCopy(store: StorefrontView | null) {
         text: text(
           'editorial',
           'text2',
-          'Descubre lo último de la tienda. Tu próximo look empieza con una buena elección.',
+          'Descubre las últimas incorporaciones a la colección.',
         ),
         cta: text('editorial', 'cta2', 'Ver novedades'),
       },
@@ -53,7 +53,7 @@ export function strideCopy(store: StorefrontView | null) {
       text: text(
         'spotlight',
         'text',
-        'Consulta los detalles del producto y elige tus opciones.',
+        'Explora los detalles y las opciones disponibles.',
       ),
       cta: text('spotlight', 'cta', 'Ver producto'),
     },

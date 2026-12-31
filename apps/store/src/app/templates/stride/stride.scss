@@ -753,6 +753,88 @@ body.tpl-stride {
       margin-bottom: var(--ds-space-3);
     }
   }
+  // Align each product row, reserving a variant track only in the catalog.
+  .stride-selection-grid store-product-card,
+  .catalog--stride .catalog__grid:not(.catalog__grid--list) store-product-card {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: var(--ds-space-2);
+    min-width: 0;
+    .card {
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+      row-gap: inherit;
+    }
+    .card__body {
+      display: grid;
+      grid-row: 2 / -1;
+      grid-template-rows: subgrid;
+      min-width: 0;
+    }
+    .card__copy {
+      align-content: start;
+      min-width: 0;
+    }
+    .card__price {
+      margin-top: 0;
+      align-self: start;
+    }
+    .card__actions,
+    .card__action {
+      grid-row: -2 / -1;
+    }
+  }
+  .catalog--stride .catalog__grid:not(.catalog__grid--list) store-product-card {
+    grid-row: span 5;
+  }
+  .catalog--stride {
+    .card__variants {
+      align-content: end;
+      overflow-wrap: anywhere;
+    }
+    .card__actions {
+      display: grid;
+      align-content: start;
+      gap: var(--ds-space-2);
+      min-width: 0;
+    }
+    .card__add:disabled,
+    .card__buy:disabled {
+      color: var(--store-muted);
+      cursor: not-allowed;
+    }
+    .card__add:disabled {
+      background: var(--store-surface);
+      opacity: 1;
+    }
+    .card__buy:not(:disabled):hover {
+      text-decoration: underline;
+      text-underline-offset: var(--ds-space-1);
+    }
+    .card__feedback {
+      min-height: 0;
+    }
+    .card__feedback:empty {
+      display: none;
+    }
+  }
+  @media (max-width: 760px) {
+    .catalog--stride .card:not(.card--list) .card__add ds-icon {
+      display: none;
+    }
+    store-product-page .buy {
+      flex-wrap: wrap;
+    }
+    store-product-page .buy__add {
+      flex-basis: max-content;
+      padding-inline: var(--ds-space-3);
+    }
+    store-product-page .quantity {
+      flex-grow: 1;
+      justify-content: space-between;
+    }
+  }
   @media (min-width: 80rem) {
     .catalog--stride .catalog__grid:not(.catalog__grid--list) {
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -771,7 +853,8 @@ body.tpl-stride {
     color: var(--store-on-brand);
   }
   :is(store-cart-page, store-checkout-page, store-order-page) .summary__total dd {
-    font-weight: 700;
+    font-weight: var(--store-stride-display-weight);
+    font-variant-numeric: tabular-nums;
   }
   :is(store-cart-page, store-checkout-page, store-order-page) .summary__total dt {
     font-size: var(--store-type-body);
