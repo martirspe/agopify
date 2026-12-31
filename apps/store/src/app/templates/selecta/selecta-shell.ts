@@ -1,3 +1,4 @@
+import { ViewportScroller } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +10,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { CartService } from '../../core/cart.service';
@@ -32,7 +33,7 @@ const STYLESHEET = '/selecta.css';
 
 @Component({
   selector: 'selecta-shell',
-  imports: [ThemeSocialLinksComponent, RouterOutlet, RouterLink, SelectaIcon, STORE_EDITOR],
+  imports: [ThemeSocialLinksComponent, RouterOutlet, RouterLink, RouterLinkActive, SelectaIcon, STORE_EDITOR],
   hostDirectives: [StoreThemeTokens],
   templateUrl: './selecta-shell.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,6 +125,7 @@ export class SelectaShell {
       renderer.appendChild(document.head, link);
     }
     const destroyRef = inject(DestroyRef);
+    const viewport = inject(ViewportScroller);
     destroyRef.onDestroy(() => renderer.removeClass(document.body, BODY_CLASS));
 
     this.router.events
@@ -134,6 +136,12 @@ export class SelectaShell {
       .subscribe((event) => this.currentUrl.set(event.urlAfterRedirects));
 
     afterNextRender(() => {
+      // Angular scrolls to fragments by coordinates, independently of CSS scroll-padding.
+      const header = document.querySelector<HTMLElement>('selecta-shell > .header');
+      if (header) {
+        viewport.setOffset(() => [0, header.offsetHeight]);
+        destroyRef.onDestroy(() => viewport.setOffset([0, 0]));
+      }
       const store = this.store();
       if (store) this.cart.load(store.slug);
       const onScroll = () => this.showTop.set(scrollY > 700);

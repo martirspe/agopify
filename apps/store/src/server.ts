@@ -17,6 +17,12 @@ import { LEGAL_SLUGS } from './app/features/legal/legal-slugs';
 import { TEMPLATE_DEMO_PREFIX, templateDemoFromPath } from './app/core/template-demo-path';
 
 const API_URL = (process.env['STORE_API_URL'] ?? 'http://localhost:3000/api/v1').replace(/\/$/, '');
+const OLD_CATALOG_PATHS = ['/productos', '/catalogo'];
+
+function catalogRedirect(req: Request, res: Response, base = ''): void {
+  const query = new URL(req.originalUrl, 'http://store.local').search;
+  res.redirect(301, `${base}/tienda${query}`);
+}
 const ALLOWED_HOSTS = (process.env['STORE_ALLOWED_HOSTS'] ?? 'localhost,*.localhost')
   .split(',')
   .map((host) => host.trim())
@@ -152,6 +158,10 @@ app.use(async (req: Request, res: Response, next: NextFunction) => {
   if (req.path.startsWith(base + '/_api')) { res.status(404).end(); return; }
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader('Cache-Control', 'private, no-store');
+  if (OLD_CATALOG_PATHS.includes(req.path.slice(base.length).replace(/\/$/, '').toLowerCase())) {
+    catalogRedirect(req, res, base);
+    return;
+  }
   if (req.path === base + '/robots.txt') { res.type('text/plain').send('User-agent: *\nDisallow: /'); return; }
   if (req.path === base + '/sitemap.xml') { res.status(404).end(); return; }
   const context: StoreRequestContext = {
@@ -286,10 +296,7 @@ app.get('/robots.txt', (req: Request, res: Response) => {
 });
 
 // Canonical redirects keep previously shared buyer links working without a second page renderer.
-app.get(['/productos', '/catalogo'], (req: Request, res: Response) => {
-  const query = new URL(req.originalUrl, 'http://store.local').search;
-  res.redirect(301, `/tienda${query}`);
-});
+app.get(OLD_CATALOG_PATHS, (req, res) => catalogRedirect(req, res));
 
 app.get('/productos/:handle', (req: Request, res: Response) => {
   const handle = req.params['handle'];

@@ -25,8 +25,7 @@
     .summary-product h3, .cart-row h3 { font-size: var(--store-type-body); line-height: 1.4; }
 
     .collection { padding-block: 0; margin-block: var(--store-section-space); }
-    .section-heading { gap: var(--ds-space-6); margin-bottom: var(--ds-space-6); }
-    .section-heading h2 { margin-top: var(--ds-space-3); }
+    .section-heading .eyebrow + h2 { margin-top: var(--ds-space-3); }
     .section-heading > p { font-size: var(--store-type-caption); line-height: var(--store-leading-body); }
     .hero-copy > p:not(.eyebrow), .ritual-banner p:not(.eyebrow), .faq-intro > p:not(.eyebrow), .faq-a p,
     .product-info .benefits li, .usage {
@@ -41,7 +40,57 @@
     .faq summary { font-size: var(--store-type-subheading); }
     .faq-num { font-size: var(--store-type-product); }
     .faq-help strong { font-size: var(--store-type-body); }
-    .product-grid { gap: var(--ds-space-8) var(--ds-space-6); }
+    .legal-head {
+      display: grid;
+      gap: var(--ds-space-3);
+      margin-block: var(--ds-space-6) var(--ds-space-10);
+    }
+    .legal-head > * { margin: 0; }
+    .legal-head .text-link { justify-self: start; }
+    .legal-index {
+      gap: var(--ds-space-5);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--store-legal-card-min)), 1fr));
+    }
+    .legal-index > :is(a, .legal-index-book) {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ds-space-3);
+      padding: var(--ds-space-6);
+      border: var(--store-border-width) solid var(--store-border);
+      border-radius: var(--store-radius-card);
+      background: var(--store-bg);
+      overflow-wrap: anywhere;
+    }
+    .legal-index h2 {
+      font-size: var(--store-type-product);
+      text-wrap: balance;
+    }
+    .legal-index > a:hover { border-color: var(--store-brand); }
+    .legal-index > a > span { min-height: var(--ds-touch-target); }
+    .legal-index .legal-index-book {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      background: var(--store-surface);
+      color: var(--store-text);
+    }
+    .legal-index-book > :is(p, span) { grid-column: 2; }
+    .legal-index-book > app-icon { justify-self: start; }
+    .legal-index-book p { color: var(--store-muted); }
+    .legal-toc { top: var(--store-sticky-offset); max-height: calc(100dvh - var(--store-sticky-offset) - var(--ds-space-6)); }
+    .legal-body section { scroll-margin-top: 0; }
+    .legal-body h2 {
+      gap: var(--ds-space-3);
+      margin-block-end: var(--ds-space-4);
+      font-size: var(--store-type-product);
+      text-wrap: balance;
+    }
+    .legal-body h2 span { flex-shrink: 0; }
+    .legal-toc a { min-height: var(--ds-touch-target); align-items: center; }
+    @media (max-width: 900px) {
+      .legal-toc { max-height: none; }
+    }
     .load-more { display: flex; margin: var(--ds-space-8) auto 0; min-height: var(--store-control-height); }
 
     .catalog--selecta {
@@ -148,6 +197,8 @@
       }
 
       .catalog__drawer .catalog__drawer-actions {
+        background: var(--store-bg);
+        border-block-start: var(--store-border-width) solid var(--store-border);
         position: static;
         grid-template-columns: auto minmax(0, 1fr);
         align-items: center;
@@ -369,7 +420,7 @@
     }
     .cart-layout .free-ship-bar span { background: var(--store-brand); }
     .cart-layout .free-ship.done .free-ship-bar span { background: var(--store-success); }
-    .cart-page > store-recommendations { display: block; margin-top: var(--store-section-space); }
+    .cart-page > store-recommendations { display: block; margin-top: var(--ds-space-10); }
     .cart-page .empty { gap: var(--ds-space-5); padding: var(--store-section-space) 0; }
     .cart-page .empty > * { margin: 0; }
     .cart-page .empty h2 { font-size: var(--store-type-section); text-wrap: balance; }
@@ -437,15 +488,17 @@
     }
     .receipt-line small { display: block; color: var(--store-muted); font-size: var(--store-type-caption); }
     .order-receipt .total-line { flex-wrap: wrap; }
+    .order-receipt .total-line:not(.grand-total) { font-size: var(--store-type-caption); }
     .order-receipt .grand-total { margin-bottom: 0; }
-    .order-details { display: grid; gap: var(--ds-space-2); }
+    .order-details { display: grid; gap: var(--ds-space-2); overflow-wrap: anywhere; }
+    .order-details:empty { display: none; }
     .order-details > * { margin: 0; }
     @media (max-width: 900px) {
       .order-confirmation { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-5); padding-block-start: var(--ds-space-5); }
     }
 
     .checkout-page {
-      --checkout-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      --checkout-columns: minmax(0, 1fr) minmax(0, var(--store-summary-width));
       --checkout-gap: var(--ds-space-10);
       padding-block-start: var(--ds-space-8);
     }
@@ -547,11 +600,7 @@
     .checkout-layout .coupon-row :is(input, button) { min-height: var(--store-control-height); }
     .checkout-layout .coupon-toggle { min-height: var(--ds-touch-target); }
 
-    .header { gap: var(--ds-space-4); }
-    .header > .brand { flex: 0 1 auto; min-width: 0; }
-    .header .brand-logo { min-width: 0; max-width: 100%; object-position: left center; }
-    .header nav { flex-shrink: 0; font-size: var(--store-type-caption); }
-    .header .brand-word { min-width: 0; overflow-wrap: anywhere; }
+    .header .brand-logo { min-width: 0; object-position: left center; }
     footer .brand-logo { display: block; max-width: min(100%, var(--store-summary-width)); width: auto; height: var(--ds-touch-target); object-fit: contain; }
 
     @media (max-width: 900px) {
@@ -590,8 +639,6 @@
       .catalog-controls .segmented { flex: 1 1 var(--store-filter-width); min-width: 0; max-width: 100%; width: auto; }
       .segmented button { flex: 1 1 auto; min-width: 0; padding-inline: var(--ds-space-3); }
       .catalog-controls .select-field { width: var(--store-filter-width); max-width: none; flex: 1 1 var(--store-filter-width); }
-      .section-heading { align-items: start; gap: var(--ds-space-4); }
-      .product-grid { column-gap: var(--ds-space-4); }
       .faq { gap: var(--ds-space-8); }
       .funnel-close { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-6); padding: var(--ds-space-6); }
       .funnel-close .button { width: 100%; }

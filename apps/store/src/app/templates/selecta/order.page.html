@@ -189,6 +189,7 @@
         <section class="order-details" aria-label="Detalles de la compra">
           @if (o.delivery; as delivery) {
             <h2>Tu entrega</h2>
+            <p>{{ delivery.label }}</p>
             @if (delivery.address) {
               <p>{{ delivery.address }}</p>
             }

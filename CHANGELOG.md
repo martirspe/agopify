@@ -4,6 +4,10 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Las demos de tienda redirigen los enlaces antiguos del catálogo a su ruta canónica y conservan los parámetros de búsqueda y filtros.
+
+- Selecta centra la navegación y la selección de inicio, alinea los precios y las acciones por fila, mejora el encuadre de las fotos y adapta los controles de compra y las páginas legales a pantallas estrechas.
+
 - Impulso alinea precios, variantes y acciones del catálogo por fila, simplifica la selección en móvil y acorta los textos de portada.
 
 - Selecta e Impulso refinan los acordeones del catálogo con cheurones y estados de filtro visibles.

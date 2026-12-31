@@ -33,8 +33,14 @@
     </a>
     @if (!inCheckout()) {
       <nav class="header-nav" aria-label="Principal" storeSection="navigation">
-        @if (navigation(); as links) { @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> } }
-        @else { <a routerLink="/">Inicio</a><a routerLink="/tienda">Tienda</a> }
+        @if (navigation(); as links) {
+          @for (link of links; track $index) {
+            <a [routerLink]="link.to" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">{{ link.label }}</a>
+          }
+        } @else {
+          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Inicio</a>
+          <a routerLink="/tienda" routerLinkActive="active" ariaCurrentWhenActive="page">Tienda</a>
+        }
       </nav>
     }
     <a routerLink="/carrito" class="cart-link" [attr.aria-label]="'Mi bolsa, ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')">

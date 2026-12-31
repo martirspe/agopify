@@ -48,7 +48,7 @@
     @if (categoryLinks().length) {
       <nav class="category-discovery tw:mb-(--ds-space-10)" aria-label="Explorar por categoría">
         @for (category of categoryLinks(); track category.value) {
-          <a class="category-discovery__link" routerLink="/tienda" [queryParams]="{ categoria: category.value }">
+          <a class="category-discovery__link tw:min-w-0" routerLink="/tienda" [queryParams]="{ categoria: category.value }">
             @if (category.image) {
               <div class="category-discovery__media">
                 <img [src]="category.image" alt="" width="480" height="480" loading="lazy" />
@@ -59,7 +59,7 @@
         }
       </nav>
     }
-    <div class="section-heading" storeSection="collection">
+    <div class="section-heading tw:grid tw:justify-items-center tw:text-center" storeSection="collection">
       <div>
         @if (c.collectionEyebrow) {
           <p class="eyebrow" storeEditText="collection.eyebrow" [editValue]="c.collectionEyebrow"></p>
@@ -72,10 +72,10 @@
         <p storeEditText="collection.text" editKind="multiline" [editValue]="c.collectionText"></p>
       }
     </div>
-    <div class="product-grid">
+    <div class="product-grid tw:justify-center">
       @for (p of featured(); track p.handle) {
         <article class="product-card">
-          <a [routerLink]="['/producto', p.handle]" class="card-image">
+          <a [routerLink]="['/producto', p.handle]" class="card-image" [attr.aria-label]="'Ver ' + p.name">
             <app-product-image [product]="p" />
             @if (!p.isAvailable) {
               <span class="badge">Agotado</span>
@@ -83,12 +83,16 @@
               <span class="badge">Set de {{ p.includes.length }} piezas</span>
             }
           </a>
-          <p class="eyebrow">@if (p.brand) {{{ p.brand }} · }{{ categoryOf(p) }}</p>
-          <a [routerLink]="['/producto', p.handle]"><h3>{{ p.name }}</h3></a>
-          <p class="card-summary">{{ p.descriptionShort }}</p>
-          @if (p.isAvailable && scarcity(p)) {
-            <p class="card-stock"><span class="stock-dot" aria-hidden="true"></span>{{ scarcity(p) }}</p>
-          }
+          <div class="card-copy tw:grid tw:content-start tw:gap-(--ds-space-2)">
+            <p class="eyebrow">@if (p.brand) {{{ p.brand }} · }{{ categoryOf(p) }}</p>
+            <a [routerLink]="['/producto', p.handle]"><h3>{{ p.name }}</h3></a>
+            @if (p.descriptionShort) {
+              <p class="card-summary">{{ p.descriptionShort }}</p>
+            }
+            @if (p.isAvailable && scarcity(p)) {
+              <p class="card-stock"><span class="stock-dot" aria-hidden="true"></span>{{ scarcity(p) }}</p>
+            }
+          </div>
           <div class="card-bottom">
             <div class="card-price">
               <strong>@if (p.priceVaries) {Desde }{{ p.priceCents | money }}</strong>
@@ -100,9 +104,9 @@
               }
             </div>
             @if (directBuy(p)) {
-              <button type="button" [disabled]="buying()" (click)="buyNow(p)" class="card-cta">Comprar ahora <app-icon name="arrow" /></button>
+              <button type="button" [disabled]="buying()" (click)="buyNow(p)" class="card-cta" [attr.aria-label]="'Comprar ahora ' + p.name">Comprar ahora <app-icon name="arrow" /></button>
             } @else {
-              <a [routerLink]="['/producto', p.handle]" class="card-cta secondary">Ver detalle <app-icon name="arrow" /></a>
+              <a [routerLink]="['/producto', p.handle]" class="card-cta secondary" [attr.aria-label]="'Ver detalle de ' + p.name">Ver detalle <app-icon name="arrow" /></a>
             }
           </div>
         </article>
@@ -119,7 +123,7 @@
         </div>
       }
     </div>
-    <div class="selection-more"><a class="button secondary" routerLink="/tienda">Explorar toda la tienda <app-icon name="arrow" /></a></div>
+    <div class="selection-more tw:flex tw:justify-center tw:mt-(--ds-space-10)"><a class="button secondary" routerLink="/tienda">Explorar toda la tienda <app-icon name="arrow" /></a></div>
   </section>
   }
 
