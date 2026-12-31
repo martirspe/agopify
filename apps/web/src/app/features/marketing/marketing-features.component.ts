@@ -16,7 +16,7 @@ const TEMPLATE_PREVIEWS = [
   },
   {
     name: 'Impulso',
-    image: 'stride.webp',
+    image: 'stride.webp?v=7a2d3ae',
     alt: 'Portada de Impulso con una campaña de moda y calzado',
   },
 ] as const;
