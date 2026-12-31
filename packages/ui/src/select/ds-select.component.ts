@@ -23,6 +23,7 @@ export class DsSelectComponent {
   private originalAriaHidden: string | null = null;
   private search = '';
   private searchTime = 0;
+  private storefront = false;
   readonly enhanced = signal(false);
   readonly options = signal<SelectOption[]>([]);
   readonly selectedLabel = signal('');
@@ -42,14 +43,15 @@ export class DsSelectComponent {
       const win = this.host.nativeElement.ownerDocument.defaultView;
       if (!select || !win || select.multiple || select.size > 1) return;
       this.native = select;
+      this.storefront = Boolean(this.host.nativeElement.closest('.tpl-selecta, .tpl-stride'));
       this.originalTabIndex = select.getAttribute('tabindex');
       this.originalAriaHidden = select.getAttribute('aria-hidden');
       this.panelId.set(`ds-select-options-${++nextSelectId}`);
-      // Keep the usable native control on older browsers and mobile devices.
+      // Storefront rows are touch-sized. Other callers keep their native mobile control.
       const media = win.matchMedia('(max-width: 47.5rem), (hover: none), (pointer: coarse)');
       const adapt = () => {
         this.close();
-        const enhance = (!media.matches || Boolean(select.querySelector('option[data-description], option[data-icon]'))) && typeof select.showPopover === 'function';
+        const enhance = (this.storefront || !media.matches || Boolean(select.querySelector('option[data-description], option[data-icon]'))) && typeof select.showPopover === 'function';
         this.enhanced.set(enhance);
         if (enhance) { select.tabIndex = -1; select.setAttribute('aria-hidden', 'true'); }
         else {
@@ -138,11 +140,16 @@ export class DsSelectComponent {
     const rect = trigger.getBoundingClientRect();
     if (rect.bottom <= 0 || rect.top >= win.innerHeight) { this.close(); return; }
     const gap = 8;
-    const below = win.innerHeight - rect.bottom - gap * 2;
-    const above = rect.top - gap * 2;
+    const viewport = win.visualViewport;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportLeft = viewport?.offsetLeft ?? 0;
+    const viewportBottom = viewportTop + (viewport?.height ?? win.innerHeight);
+    const viewportRight = viewportLeft + (viewport?.width ?? win.innerWidth);
+    const below = viewportBottom - rect.bottom - gap * 2;
+    const above = rect.top - viewportTop - gap * 2;
     const upward = below < 180 && above > below;
-    const maxHeight = Math.min(320, Math.max(80, upward ? above : below));
-    const viewportMax = win.innerWidth - gap * 2;
+    const maxHeight = Math.min(320, Math.max(0, upward ? above : below));
+    const viewportMax = Math.max(0, viewportRight - viewportLeft - gap * 2);
     const triggerWidth = Math.min(Math.round(rect.width), viewportMax);
 
     panel.style.maxHeight = `${maxHeight}px`;
@@ -170,13 +177,15 @@ export class DsSelectComponent {
     const width = Math.min(Math.max(intrinsic, triggerWidth), viewportMax);
     panel.style.maxWidth = `${viewportMax}px`;
     panel.style.width = `${width}px`;
-    panel.style.left = `${Math.max(gap, Math.min(Math.round(rect.left), win.innerWidth - width - gap))}px`;
+    panel.style.left = `${Math.max(viewportLeft + gap, Math.min(Math.round(rect.left), viewportRight - width - gap))}px`;
   }
 
   readonly close = () => {
     const panel = this.panel();
     if (panel?.matches(':popover-open')) panel.hidePopover();
     this.open.set(false);
+    this.search = '';
+    this.searchTime = 0;
   };
 
   onToggle(event: Event) {

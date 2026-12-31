@@ -11,6 +11,7 @@ import type {
   PublicCatalogFacets,
   PublicCatalogSelection,
 } from "@agopify/contracts";
+import { DsIconComponent } from "@agopify/ui";
 import { MoneyPipe } from "../core/money.pipe";
 
 type CategoryNode = {
@@ -22,7 +23,7 @@ type CategoryNode = {
 
 @Component({
   selector: "store-catalog-filters",
-  imports: [NgTemplateOutlet, MoneyPipe],
+  imports: [NgTemplateOutlet, MoneyPipe, DsIconComponent],
   templateUrl: "./catalog-filters.component.html",
   styleUrl: "./catalog-filters.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

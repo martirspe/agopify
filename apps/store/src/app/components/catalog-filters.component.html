@@ -1,6 +1,9 @@
 @if (categories().length) {
   <details class="filter-group" open>
-    <summary>Categorías</summary>
+    <summary>
+      <span>Categorías</span>
+      <ds-icon class="filter-chevron" name="chevronDown" [size]="1" aria-hidden="true" />
+    </summary>
     <button
       class="category"
       type="button"
@@ -43,7 +46,10 @@
 
 @if (facets().price; as price) {
   <details class="filter-group" open>
-    <summary>Precio</summary>
+    <summary>
+      <span>Precio</span>
+      <ds-icon class="filter-chevron" name="chevronDown" [size]="1" aria-hidden="true" />
+    </summary>
     <p class="price-hint">
       {{ price.minCents | money: price.currency }} –
       {{ price.maxCents | money: price.currency }}
@@ -122,7 +128,10 @@
 
 @for (group of facets().groups; track group.key; let index = $index) {
   <details class="filter-group" [open]="index < 3 || hasSelection(group.key)">
-    <summary>{{ group.label }}</summary>
+    <summary>
+      <span>{{ group.label }}</span>
+      <ds-icon class="filter-chevron" name="chevronDown" [size]="1" aria-hidden="true" />
+    </summary>
     <div class="filter-values">
       @for (option of group.values; track option.value) {
         <label class="filter-option">

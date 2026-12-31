@@ -4,6 +4,10 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Selecta e Impulso refinan los acordeones del catálogo con cheurones y estados de filtro visibles.
+
+- Selecta e Impulso muestran desplegables adaptados al tacto, con selección visible y opciones que se ajustan al ancho disponible.
+
 - Impulso compacta la navegación y la búsqueda móvil, destaca la talla seleccionada y simplifica el catálogo y el resumen de compra.
 
 - La demo de Impulso muestra las zapatillas en primer plano y conserva la vista lateral en la galería.

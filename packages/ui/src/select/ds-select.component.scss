@@ -126,3 +126,56 @@ ds-select .ds-select-option-copy small {
   font-size: var(--ds-type-caption);
   font-weight: 400;
 }
+
+:is(.tpl-selecta, .tpl-stride) ds-select {
+  --select-highlight: color-mix(in srgb, var(--select-brand) 9%, var(--select-bg));
+
+  & > select,
+  & .ds-select-trigger {
+    min-height: var(--store-control-height);
+    font-family: var(--store-font-body);
+    font-size: var(--store-type-body);
+  }
+
+  &.ds-select-enhanced > select {
+    min-height: 0;
+  }
+
+  & .ds-select-trigger[aria-expanded=true] {
+    border-color: var(--select-brand);
+    background: var(--select-highlight);
+  }
+
+  & .ds-select-options {
+    border-color: var(--select-border);
+    border-radius: var(--select-radius);
+    background: var(--select-bg);
+    font-family: var(--store-font-body);
+    font-size: var(--store-type-body);
+    scrollbar-width: thin;
+  }
+
+  & .ds-select-option {
+    min-width: 0;
+    min-height: var(--ds-touch-target);
+    padding-block: var(--ds-space-2);
+    border-radius: var(--select-radius);
+    white-space: normal;
+  }
+
+  & .ds-select-option > span {
+    overflow-wrap: anywhere;
+  }
+
+  & .ds-select-option[aria-selected=true] {
+    background: var(--select-highlight);
+  }
+
+  & .ds-select-option.is-active {
+    box-shadow: inset 0 0 0 var(--ds-border-width) var(--select-brand);
+  }
+
+  & .ds-select-option > ds-icon {
+    color: var(--select-brand);
+  }
+}
