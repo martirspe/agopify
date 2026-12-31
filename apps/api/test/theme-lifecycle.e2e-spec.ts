@@ -73,7 +73,7 @@ const isolated = process.env.RUN_ISOLATED_COMMERCE_TESTS === '1';
     const base = { template: 'classic', version: '1.1.0', savedAt: view.savedAt };
     expect((await store.request('POST', '/store/themes/draft', { ...base, tenantId: 'other' })).statusCode).toBe(400);
     expect((await store.request('POST', '/store/themes/draft', { ...base, version: '9.0.0' })).statusCode).toBe(400);
-    expect((await store.request('POST', '/store/themes/draft', { ...base, template: 'stride' })).statusCode).toBe(400);
+    expect((await store.request('POST', '/store/themes/draft', { ...base, template: 'unknown-theme' })).statusCode).toBe(400);
     expect((await prisma.storefront.findUniqueOrThrow({ where: { tenantId: store.tenantId } })).themeDraftTemplate).toBeNull();
   });
 

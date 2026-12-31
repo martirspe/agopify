@@ -90,7 +90,7 @@ suite('catalog commerce persistence (isolated PostgreSQL)', () => {
     const variant = product.variants[0];
     const edited = await catalog.update(tenantId, product.id, { variants: [{ id: variant.id, options, priceCents: 9500, stockQty: 1, sku: `sku-${run}`, imageUrl: variant.imageUrl }] });
     expect(edited.variants[0]).toMatchObject({ id: variant.id, options, priceCents: 9500, stockQty: 1, imageUrl: variant.imageUrl });
-    const competing = await Promise.allSettled([1, 2].map(() => prisma.$transaction((tx) => reserveStock(tx, [{ productId: product.id, variantId: variant.id, quantity: 1 }]))));
+    const competing = await Promise.allSettled([1, 2].map(() => prisma.$transaction((tx) => reserveStock(tx, tenantId, [{ productId: product.id, variantId: variant.id, quantity: 1 }]))));
     expect(competing.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect((await catalog.getById(tenantId, product.id)).variants[0].stockQty).toBe(0);
     await catalog.update(tenantId, product.id, { variants: [{ id: variant.id, options, priceCents: 9500, isAvailable: false, stockQty: 0 }] });
