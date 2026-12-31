@@ -37,39 +37,53 @@
       </a>
       <nav class="stride-nav" aria-label="Principal" storeSection="navigation">
         @if (navigation(); as links) {
-          @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> }
+          @for (link of links; track $index) {
+            <a [routerLink]="link.to" routerLinkActive="is-active" ariaCurrentWhenActive="page"
+              [routerLinkActiveOptions]="{ exact: true }">{{ link.label }}</a>
+          }
         } @else {
         <a
           routerLink="/tienda"
           routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: true }"
           >Explorar</a
         >
         @for (category of s.categories.slice(0, 2); track category) {
         <a routerLink="/tienda" [queryParams]="{ categoria: category }"
+          routerLinkActive="is-active" ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: true }"
           >{{ category }}</a
         >
         }
         <a routerLink="/tienda" [queryParams]="{ orden: 'newest' }"
+          routerLinkActive="is-active" ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: true }"
           >Novedades</a
         >
         }
       </nav>
-      <a
-        class="stride-bag"
-        routerLink="/carrito"
-        [attr.aria-label]="'Carrito: ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')"
-        ><ds-icon name="shoppingBag" /><span class="stride-bag__count"
-          >{{ cart.count() }}</span
-        ></a
-      >
       @if (showHeaderSearch()) {
+      <button
+        #searchToggle
+        type="button"
+        class="stride-search-toggle"
+        aria-controls="stride-search-form"
+        [attr.aria-expanded]="searchOpen()"
+        [attr.aria-label]="searchOpen() ? 'Cerrar búsqueda' : 'Abrir búsqueda'"
+        (click)="toggleSearch(query)"
+      >
+        <ds-icon [name]="searchOpen() ? 'x' : 'search'" />
+      </button>
       <form
+        id="stride-search-form"
         class="stride-search"
+        [class.is-open]="searchOpen()"
+        (keydown.escape)="closeSearch(searchToggle)"
         role="search"
         action="/tienda"
         method="get"
-        (submit)="search($event, query.value)"
+        (submit)="search($event, query.value); searchOpen.set(false)"
       >
         <label class="visually-hidden" for="stride-search"
           >Buscar en la tienda</label
@@ -87,6 +101,14 @@
         </button>
       </form>
       }
+      <a
+        class="stride-bag"
+        routerLink="/carrito"
+        [attr.aria-label]="'Carrito: ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')"
+      >
+        <ds-icon name="shoppingBag" />
+        <span class="stride-bag__count">{{ cart.count() }}</span>
+      </a>
     </div>
   </header>
   @if (announcement() || editor.active()) {
@@ -193,7 +215,7 @@
       </nav>
     </div>
     <div class="store-container stride-footer__bottom">
-      <span>© 2026 {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></span>
+      <span>© {{ year }} {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></span>
     </div>
   </footer>
 </div>

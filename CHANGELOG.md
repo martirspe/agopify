@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Impulso compacta la navegación y la búsqueda móvil, destaca la talla seleccionada y simplifica el catálogo y el resumen de compra.
+
 - La demo de Impulso muestra las zapatillas en primer plano y conserva la vista lateral en la galería.
 
 - La galería móvil de Impulso aprovecha el ancho de la ficha y muestra cada foto con su proporción original.

@@ -12,16 +12,12 @@ export function strideCopy(store: StorefrontView | null) {
       text: text(
         'hero',
         'text',
-        'Moda y calzado que van contigo. Encuentra ese próximo favorito y hazlo parte de tus días.',
+        'Prendas, calzado y accesorios para combinar a tu manera.',
       ),
-      cta: text('hero', 'cta', 'Encontrar mi estilo'),
+      cta: text('hero', 'cta', 'Explorar la tienda'),
     },
     featured: {
-      eyebrow: text(
-        'featured',
-        'eyebrow',
-        'EL SIGUIENTE FAVORITO PODRÍA ESTAR AQUÍ',
-      ),
+      eyebrow: text('featured', 'eyebrow', ''),
       title: text('featured', 'title', 'Nuestra selección'),
     },
     editorial: [
@@ -57,9 +53,9 @@ export function strideCopy(store: StorefrontView | null) {
       text: text(
         'spotlight',
         'text',
-        'Mira los detalles, elige tus opciones y revisa su disponibilidad. El próximo paso es tuyo.',
+        'Consulta los detalles del producto y elige tus opciones.',
       ),
-      cta: text('spotlight', 'cta', 'Quiero verlo'),
+      cta: text('spotlight', 'cta', 'Ver producto'),
     },
     stories: {
       title: text('stories', 'title', 'Más formas de llevarlo'),

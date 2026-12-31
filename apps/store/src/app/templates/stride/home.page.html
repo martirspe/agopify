@@ -71,11 +71,12 @@
   >
     <div class="stride-heading">
       <div>
-        @if (c.featured.eyebrow) {
+        @if (c.featured.eyebrow || editing()) {
         <p
           class="stride-eyebrow"
           storeEditText="featured.eyebrow"
           [editValue]="c.featured.eyebrow"
+          editPlaceholder="Agregar subtítulo"
         ></p>
         }@if (c.featured.title) {
         <h2 storeEditText="featured.title" [editValue]="c.featured.title"></h2>
@@ -255,14 +256,12 @@
         ><ds-icon name="arrowRight" [size]="1.1"
       /></a>
       }
-      <span class="stride-spotlight__available">
-        @if (scarcity(); as left) {
+      @if (scarcity(); as left) {
+        <span class="stride-spotlight__available">
           <ds-icon name="check" [size]="1" />
           {{ left === 1 ? 'Queda' : 'Quedan' }} {{ left }} {{ left === 1 ? 'unidad' : 'unidades' }} en total · Revisa tus opciones
-        } @else {
-          Revisa las opciones disponibles
-        }
-      </span>
+        </span>
+      }
     </div>
     @if (campaign || editing()) {
     <div class="stride-spotlight__media">

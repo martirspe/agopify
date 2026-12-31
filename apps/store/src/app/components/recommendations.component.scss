@@ -3,6 +3,9 @@
   color: var(--store-text);
   margin-block: var(--ds-space-6);
 }
+:host([hidden]) {
+  display: none;
+}
 section {
   padding: var(--ds-space-4);
   border: var(--store-border-width) solid var(--store-border);

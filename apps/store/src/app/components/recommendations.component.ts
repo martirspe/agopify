@@ -27,6 +27,7 @@ import { computed } from "@angular/core";
   templateUrl: "./recommendations.component.html",
   styleUrl: "./recommendations.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { "[hidden]": "hideEmpty()" },
 })
 export class RecommendationsComponent {
   readonly handles = input<string[]>([]);
@@ -54,6 +55,13 @@ export class RecommendationsComponent {
   readonly status = signal<"idle" | "loading" | "ready" | "error">("idle");
   readonly adding = signal<string | null>(null);
   readonly feedback = signal("");
+  readonly hideEmpty = computed(() =>
+    this.store()?.template === "stride" &&
+    this.status() === "ready" &&
+    !this.result().items.length &&
+    !this.missingForFree() &&
+    !this.feedback()
+  );
   private readonly rendered = signal(false);
   private request = 0;
   constructor() {

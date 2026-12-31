@@ -8,7 +8,7 @@
       </nav>
       <a class="catalog__collections" routerLink="/colecciones">Ver colecciones</a>
     </div>
-    @if (store()?.template !== "selecta") {
+    @if (store()?.template !== "selecta" && store()?.template !== "stride") {
       <p class="store-eyebrow">Toda la tienda</p>
     }
     <h1>{{ heading() }}</h1>

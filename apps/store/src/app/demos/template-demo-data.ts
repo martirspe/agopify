@@ -48,10 +48,11 @@ function product(
   category: string,
   price: number,
   file: string,
-  details: Partial<PublicProductDetails> = {},
+  details: Partial<PublicProductDetails> & { description?: string } = {},
   options: string[] = [],
   secondary?: string,
 ): StoreCatalogProduct {
+  const { description, ...facts } = details;
   const variants = options.map((value) => ({
     id: `${handle}-${value}`,
     label: value,
@@ -63,8 +64,8 @@ function product(
   return {
     handle,
     name,
-    descriptionShort: details.benefits?.[0] ?? null,
-    descriptionFull: details.benefits?.join(". ") ?? null,
+    descriptionShort: description ?? facts.benefits?.[0] ?? null,
+    descriptionFull: description ? null : facts.benefits?.join(". ") ?? null,
     brand: null,
     categories: [category],
     currency: "PEN",
@@ -87,7 +88,7 @@ function product(
       kind: "image" as const,
     })),
     variants,
-    details: { ...DETAILS, ...details },
+    details: { ...DETAILS, ...facts },
     includes: [],
     seoTitle: null,
     seoDescription: null,
@@ -163,7 +164,8 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       11900,
       "cotton-shirt",
       {
-        benefits: ["Una pieza versátil para cada día"],
+        description: "Manga larga y bolsillo frontal.",
+        benefits: ["Corte holgado para llevar sobre una camiseta."],
         attributes: [
           { name: "Material", value: "Algodón" },
           { name: "Color", value: "Marfil" },
@@ -178,7 +180,8 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       14900,
       renderer === "stride" ? "canvas-sneakers-detail" : "sneakers",
       {
-        benefits: ["Líneas sencillas para combinar a tu manera"],
+        description: "Lona blanca y suela de goma.",
+        benefits: ["Ajuste con cordones."],
         attributes: [
           { name: "Material", value: "Lona" },
           { name: "Color", value: "Blanco" },
@@ -188,7 +191,8 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       renderer === "stride" ? "canvas-sneakers" : undefined,
     ),
     product("bolso-lona", "Bolso de lona", "Accesorios", 6900, renderer === "stride" ? "canvas-tote" : "tote", {
-      benefits: ["Lleva lo esencial contigo"],
+      description: "Dos asas y base amplia.",
+      benefits: ["Asas largas para llevar al hombro."],
       attributes: [
         { name: "Material", value: "Algodón" },
         { name: "Color", value: "Natural" },
@@ -201,7 +205,8 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
       13900,
       "straight-trousers",
       {
-        benefits: ["Una silueta cómoda para tus planes"],
+        description: "Pinzas y trabillas para cinturón.",
+        benefits: ["Corte amplio en la pierna."],
         attributes: [{ name: "Color", value: "Negro" }],
       },
       ["S", "M", "L"],

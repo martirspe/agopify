@@ -6,6 +6,7 @@ import {
   Renderer2,
   computed,
   inject,
+  signal,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DsIconComponent } from '@agopify/ui';
@@ -31,6 +32,19 @@ import { ThemeSocialLinksComponent } from '../../components/theme-social-links.c
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StrideShell extends StoreShellLayout {
+  readonly searchOpen = signal(false);
+
+  toggleSearch(input: HTMLInputElement): void {
+    this.searchOpen.update((open) => !open);
+    if (this.searchOpen()) requestAnimationFrame(() => input.focus());
+  }
+
+  closeSearch(trigger: HTMLButtonElement): void {
+    if (!this.searchOpen()) return;
+    this.searchOpen.set(false);
+    trigger.focus();
+  }
+
   readonly showHeaderSearch = computed(
     () => !this.inCheckout() && this.currentUrl().split(/[?#]/)[0] !== '/tienda',
   );
