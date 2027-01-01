@@ -4,10 +4,12 @@
   align-items: center;
   justify-content: center;
   gap: var(--ds-space-2);
-  min-height: var(--ds-touch-target);
+  min-height: var(--store-control-height);
   padding: var(--ds-space-2) var(--ds-space-5);
   font: inherit;
+  font-size: var(--store-type-action);
   font-weight: 700;
+  line-height: var(--store-leading-label);
   text-align: center;
   border: 1px solid transparent;
   border-radius: var(--store-radius-control);
@@ -46,4 +48,46 @@
 
 .store-btn--block {
   width: 100%;
+}
+
+/* Shared quantity stepper for the product, cart and header preview. */
+.quantity {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border: var(--store-border-width) solid var(--store-border);
+  border-radius: var(--store-radius-control);
+  overflow: hidden;
+  font-size: var(--store-type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.quantity button {
+  display: grid;
+  place-items: center;
+  width: var(--store-control-height);
+  height: var(--store-control-height);
+  min-width: var(--ds-touch-target);
+  min-height: var(--ds-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--store-radius-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--ds-motion-fast);
+}
+
+.quantity button:focus-visible { outline-offset: calc(-1 * var(--store-focus-width)); }
+.quantity button:disabled { opacity: .5; cursor: not-allowed; }
+.quantity :is(output, span) {
+  min-width: var(--ds-space-8);
+  text-align: center;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quantity button:enabled:hover { background: var(--store-surface); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quantity button { transition: none; }
 }

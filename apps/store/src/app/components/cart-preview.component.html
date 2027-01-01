@@ -1,0 +1,65 @@
+<button #trigger type="button" class="preview-trigger" popovertarget="cart-preview"
+  [attr.aria-label]="label() + ', ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')"
+  (click)="activate($event)">
+  <ng-content />
+</button>
+
+<section #panel id="cart-preview" popover="auto" aria-labelledby="cart-preview-title"
+  (beforetoggle)="$event.newState === 'open' ? position() : pin()" (focusin)="pin()">
+  <div class="preview-heading">
+    <h2 id="cart-preview-title">{{ label() }} <span>({{ cart.count() }})</span></h2>
+    <button type="button" class="preview-close" aria-label="Cerrar carrito" popovertarget="cart-preview" popovertargetaction="hide">
+      <ds-icon name="x" />
+    </button>
+  </div>
+  @if (!cart.ready()) {
+    <p role="status">Cargando carrito…</p>
+  } @else if (cart.lines().length) {
+    <ul class="preview-lines">
+      @for (line of cart.lines(); track line.key) {
+        <li>
+          <a class="preview-image" [routerLink]="['/producto', line.handle]" [attr.aria-label]="'Ver ' + line.name" tabindex="-1">
+              @if (line.imageUrl) {
+                <img [src]="line.imageUrl" alt="" loading="lazy" />
+              } @else {
+                <ds-icon name="shoppingBag" />
+              }
+          </a>
+          <div class="preview-copy">
+              <a [routerLink]="['/producto', line.handle]">{{ line.name }}</a>
+              @if (line.variantLabel) { <span>{{ line.variantLabel }}</span> }
+              @if (!editable()) { <span>Cantidad {{ line.quantity }}</span> }
+          </div>
+          <strong class="preview-price tw:tabular-nums">{{ line.unitCents * line.quantity | money: line.currency }}</strong>
+          @if (editable()) {
+            <div class="preview-actions">
+              <div class="quantity" role="group" [attr.aria-label]="'Cantidad de ' + line.name">
+                <button type="button" [disabled]="line.quantity <= 1" [attr.aria-disabled]="pending() !== null"
+                  [attr.aria-label]="'Reducir cantidad de ' + line.name" (click)="change(line, -1)">
+                  <ds-icon name="minus" [size]="1" />
+                </button>
+                <output>{{ line.quantity }}</output>
+                <button type="button" [disabled]="line.quantity >= maxQuantity()" [attr.aria-disabled]="pending() !== null"
+                  [attr.aria-label]="'Aumentar cantidad de ' + line.name" (click)="change(line, 1)">
+                  <ds-icon name="plus" [size]="1" />
+                </button>
+              </div>
+              <button type="button" class="preview-remove" [attr.aria-disabled]="pending() !== null"
+                [attr.aria-label]="'Quitar ' + line.name + ' del carrito'" (click)="remove(line)">
+                <ds-icon name="trash" [size]="1" />
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    <div class="preview-summary">
+      @if (feedback()) { <p class="preview-message" role="status">{{ feedback() }}</p> }
+      <p class="tw:tabular-nums" aria-live="polite"><span>Subtotal</span><strong>{{ cart.subtotalCents() | money }}</strong></p>
+      <a class="store-btn store-btn--primary store-btn--block" routerLink="/carrito">Ver carrito</a>
+    </div>
+  } @else {
+    <p>{{ emptyText() }}</p>
+    <a class="store-btn store-btn--secondary store-btn--block" routerLink="/tienda">Explorar la tienda</a>
+  }
+</section>

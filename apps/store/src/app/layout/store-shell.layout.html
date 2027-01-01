@@ -66,12 +66,12 @@
           <input #query id="store-search" type="search" name="q" [placeholder]="'Buscar ' + catalogNoun().param" maxlength="80" />
         </form>
 
-        <a class="cart-link" routerLink="/carrito" [attr.aria-label]="'Carrito: ' + cart.count() + ' productos'">
+        <store-cart-preview class="cart-link" [editable]="!inCheckout()">
           <ds-icon name="shoppingBag" />
           @if (cart.count() > 0) {
             <span class="cart-link__badge" aria-hidden="true">{{ cart.count() }}</span>
           }
-        </a>
+        </store-cart-preview>
       </div>
     </header>
 
@@ -79,45 +79,64 @@
       <router-outlet />
     </main>
 
-    <footer class="footer" storeSection="footer">
-      <div class="store-container footer__inner">
-        <div class="footer__brand">
-          <strong>{{ s.displayName }}</strong>
-          @if (footerCopy().closing; as closing) {
-            <p storeEditText="footer.closing" [editValue]="closing"></p>
+    <footer class="store-footer" [class.store-footer--checkout]="inCheckout()" storeSection="footer">
+      <div class="store-container">
+        <div class="store-footer__grid">
+          @if (!inCheckout()) {
+            <div class="store-footer__identity">
+              <a class="store-footer__wordmark" routerLink="/" [attr.aria-label]="s.displayName + ', inicio'">
+                @if (brand()?.logo; as logo) {
+                  <img class="brand__logo" [src]="logo" [alt]="s.displayName" height="40" loading="lazy" />
+                } @else { {{ s.displayName }} }
+              </a>
+              @if (footerCopy().closing; as closing) {
+                <p class="store-footer__closing" storeEditText="footer.closing" [editValue]="closing"></p>
+              }
+              <store-complaints-link [url]="s.legal.complaintsBookUrl" [storeName]="s.legal.legalName || s.displayName" />
+              <store-social-links />
+            </div>
+            @if (navigation() === null || navigation()?.length) {
+              <nav class="store-footer__nav" aria-label="Explorar la tienda">
+                <h2>Explorar</h2>
+                @if (navigation(); as links) {
+                  @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> }
+                } @else {
+                  <a routerLink="/">Inicio</a>
+                  <a routerLink="/tienda">Tienda</a>
+                }
+              </nav>
+            }
           }
-          @if (footerCopy().note; as note) { <p storeEditText="footer.note" editKind="multiline" [editValue]="note"></p> }
-          <store-social-links />
+          <nav class="store-footer__nav" aria-label="Información de compra">
+            <h2>Tu compra</h2>
+            <a routerLink="/envios-y-entregas">Envíos y entregas</a>
+            <a routerLink="/cambios-y-devoluciones">Cambios y devoluciones</a>
+            <a routerLink="/promociones-y-cupones">Promociones</a>
+            @if (!inCheckout()) {
+              @if (whatsappHref(); as href) {
+                <a [href]="href" target="_blank" rel="noopener noreferrer"><ds-icon name="message" [size]="1" /> WhatsApp</a>
+              }
+              @if (s.contactEmail) {
+                <a [href]="'mailto:' + s.contactEmail"><ds-icon name="mail" [size]="1" /> Escríbenos por correo</a>
+              }
+            }
+          </nav>
+          <nav class="store-footer__nav" aria-label="Información legal">
+            <h2>Información legal</h2>
+            <a routerLink="/legal">Centro legal</a>
+            <a routerLink="/terminos">Términos y condiciones</a>
+            <a routerLink="/privacidad">Privacidad</a>
+            <a routerLink="/cookies">Cookies</a>
+            @if (inCheckout() && s.legal.complaintsBookUrl; as book) {
+              <a [href]="book" target="_blank" rel="noopener noreferrer"><ds-icon name="book" [size]="1" /> Libro de Reclamaciones</a>
+            }
+          </nav>
         </div>
-        <ul class="footer__contact" aria-label="Contacto">
-          @if (whatsappHref(); as href) {
-            <li>
-              <a [href]="href" target="_blank" rel="noopener">
-                <ds-icon name="message" [size]="1" /> WhatsApp
-              </a>
-            </li>
+        <div class="store-footer__bottom">
+          <small>© {{ year }} {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></small>
+          @if (footerCopy().note; as note) {
+            <small storeEditText="footer.note" editKind="multiline" [editValue]="note"></small>
           }
-          @if (s.contactEmail) {
-            <li>
-              <a [href]="'mailto:' + s.contactEmail">
-                <ds-icon name="mail" [size]="1" /> {{ s.contactEmail }}
-              </a>
-            </li>
-          }
-        </ul>
-        <nav class="footer__docs" aria-label="Información legal">
-          <a routerLink="/legal">Centro legal</a>
-          @for (doc of legalLinks; track doc.slug) {
-            <a [routerLink]="'/' + doc.slug">{{ doc.label }}</a>
-          }
-        </nav>
-        @if (s.legal.complaintsBookUrl) {
-          <a class="footer__book" [href]="s.legal.complaintsBookUrl" target="_blank" rel="noopener">
-            <ds-icon name="book" [size]="1.1" /> Libro de Reclamaciones
-          </a>
-        }
-        <div class="footer__legal">
-          <span>© 2026 {{ s.displayName }} · Powered by <a class="footer__badge" href="https://agopify.com/">Agopify</a></span>
         </div>
       </div>
     </footer>

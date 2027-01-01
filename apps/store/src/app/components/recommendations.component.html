@@ -1,8 +1,7 @@
 <section aria-label="Recomendaciones para tu selección">
   @if (missingForFree()) {
     <p>
-      Te faltan {{ missingForFree() | money }} en productos para alcanzar el
-      mínimo de envío gratis. Se confirma al elegir la entrega.
+      Te faltan {{ missingForFree() | money }} para el envío gratis. Confirma la cobertura al elegir la entrega.
     </p>
   }
   @if (status() === "loading") {
@@ -10,39 +9,44 @@
   } @else if (status() === "error") {
     <p>
       No pudimos cargar las sugerencias.
-      <button type="button" (click)="retry()">Reintentar</button>
+      <button type="button" class="store-btn store-btn--secondary" (click)="retry()">Reintentar</button>
     </p>
   } @else if (result().items.length) {
     <h2>Completa tu selección</h2>
     <div class="offers">
       @for (item of result().items; track item.product.handle) {
         <article>
-          <a [routerLink]="['/producto', item.product.handle]">
+          <a class="offer-product" [routerLink]="['/producto', item.product.handle]">
             @if (item.product.imageUrl) {
               <img
                 [src]="item.product.imageUrl"
-                [alt]="item.product.name"
+                alt=""
                 loading="lazy"
               />
             }
-            <strong>{{ item.product.name }}</strong>
+            <h3>{{ item.product.name }}</h3>
+            <div class="offer-details">
+              <p class="recommendation-price tw:tabular-nums">
+                {{ item.product.priceVaries ? "Desde " : ""
+                }}{{ item.product.priceCents | money: item.product.currency }}
+              </p>
+              @if (item.reason === "bought-together") {
+                <small>Comprados juntos en esta tienda</small>
+              } @else if (item.reason === "upgrade") {
+                <small>Una opción más completa</small>
+              }
+            </div>
           </a>
-          <p>
-            {{ item.product.priceVaries ? "Desde " : ""
-            }}{{ item.product.priceCents | money: item.product.currency }}
-          </p>
-          @if (item.reason === "bought-together") {
-            <small>Comprados juntos en esta tienda</small>
-          } @else if (item.reason === "upgrade") {
-            <small>Una opción más completa</small>
-          }
           @if (item.product.hasVariants) {
-            <a [routerLink]="['/producto', item.product.handle]"
+            <a class="store-btn store-btn--secondary" [routerLink]="['/producto', item.product.handle]"
+              [attr.aria-label]="'Elegir opciones de ' + item.product.name"
               >Elegir opciones</a
             >
           } @else {
             <button
+              class="store-btn store-btn--secondary"
               type="button"
+              [attr.aria-label]="(adding() === item.product.handle ? 'Agregando ' : 'Agregar al carrito ') + item.product.name"
               (click)="add(item.product)"
               [disabled]="disabled() || !!adding()"
             >
@@ -56,10 +60,10 @@
         </article>
       }
     </div>
-  } @else if (status() === "ready") {
+  } @else if (status() === "ready" && !feedback() && !missingForFree()) {
     <p>
       Por ahora no hay complementos para esta selección.
-      <a routerLink="/tienda">Explorar la tienda</a>
+      <a class="text-link" routerLink="/tienda">Explorar la tienda</a>
     </p>
   }
   @if (feedback()) {

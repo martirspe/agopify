@@ -49,7 +49,4 @@ export class CartPage {
     inject(SeoService).set({ title: 'Tu carrito', path: '/carrito', noindex: true });
   }
 
-  changeQuantity(key: string, current: number, delta: number): void {
-    this.cart.setQuantity(key, current + delta);
-  }
 }

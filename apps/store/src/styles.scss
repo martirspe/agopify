@@ -3,9 +3,43 @@
 @use 'sass:meta';
 // Shared controls stay above template reset layers and inherit each store's tokens.
 @use 'store-buttons';
+@use 'store-footer';
 @use '../../../packages/ui/src/checkbox/checkbox-control' as checkbox;
 
 @include checkbox.native-checkboxes;
+
+input[type='checkbox']:not(ds-checkbox input) {
+  --ds-color-selected: var(--store-checkbox-fill, var(--store-brand));
+  --ds-color-on-selected: var(--store-checkbox-mark, var(--store-on-brand));
+
+  border-radius: min(var(--store-radius-control), var(--store-checkbox-radius, var(--ds-radius-sm)));
+  outline-offset: var(--store-focus-offset);
+
+  @media (forced-colors: none) {
+    background-color: var(--store-bg);
+    border-color: var(--store-muted);
+
+    &:is(:checked, :indeterminate) {
+      background-color: var(--ds-color-selected);
+      border-color: var(--store-brand);
+    }
+
+    &:focus-visible { outline-color: var(--store-text); }
+    &[aria-invalid='true'] { border-color: var(--store-danger); }
+  }
+
+  @media (hover: hover) and (forced-colors: none) {
+    label:hover > &:enabled:not(:checked, :indeterminate, [aria-invalid='true']),
+    &:hover:enabled:not(:checked, :indeterminate, [aria-invalid='true']) {
+      background-color: var(--store-surface);
+      border-color: var(--store-brand);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, &::before { transition: none; }
+  }
+}
 
 @font-face {
   font-family: 'Manrope';
@@ -17,6 +51,10 @@
 
 @layer store-base {
   @include meta.load-css('store-base');
+}
+
+@media (max-width: 40rem) {
+  html:has(store-cart-preview :popover-open) { overflow: hidden; }
 }
 
 /* Thin native scrollbars inherit each storefront's palette. */

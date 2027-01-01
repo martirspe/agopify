@@ -100,60 +100,63 @@ export function demoProducts(template: StoreTemplate): StoreCatalogProduct[] {
   const beauty = [
     product(
       "set-icono",
-      "Set Ícono: perfume y loción",
-      "Fragancias > Sets",
+      "Dúo Ámbar Suave",
+      "Belleza > Sets de regalo",
       15900,
-      "icono-set",
+      renderer === "selecta" ? "selecta-product-duo" : "icono-set",
       {
-        benefits: ["Un ritual para regalar o disfrutar"],
+        description: "El perfume Ámbar Suave y la loción Rosa Seda reunidos en un dúo de regalo.",
         contents: ["Perfume", "Loción corporal"],
         size: "Set de 2 piezas",
-        family: "Floral",
+        family: renderer === "selecta" ? "Ambarada" : "Floral",
       },
       [],
-      "icono-ritual",
+      renderer === "selecta" ? "selecta-product-duo-detail" : "icono-ritual",
     ),
     product(
       "perfume-icono",
-      "Ícono Eau de Parfum",
-      "Fragancias > Perfumes",
+      renderer === "selecta" ? "Eau de Parfum Ámbar Suave" : "Ícono Eau de Parfum",
+      renderer === "selecta" ? "Belleza > Perfumes" : "Fragancias > Perfumes",
       9900,
-      "icono-perfume",
+      renderer === "selecta" ? "selecta-product-perfume" : "icono-perfume",
       {
-        benefits: ["Una fragancia con personalidad"],
+        description: renderer === "selecta" ? "Perfume de ejemplo con un acorde de ámbar cálido en un frasco de 50 ml." : undefined,
+        benefits: renderer === "selecta" ? [] : ["Una fragancia con personalidad"],
         size: "50 ml",
-        family: "Floral",
+        family: renderer === "selecta" ? "Ambarada" : "Floral",
         usage: ["Aplica sobre la piel, en las zonas de pulsación."],
       },
       [],
-      "icono-manos",
+      renderer === "selecta" ? "selecta-product-perfume-detail" : "icono-manos",
     ),
     product(
       "locion-icono",
-      "Loción corporal Ícono",
-      "Cuidado personal > Cuerpo",
+      renderer === "selecta" ? "Loción corporal Rosa Seda" : "Loción corporal Ícono",
+      renderer === "selecta" ? "Belleza > Cuidado corporal" : "Cuidado personal > Cuerpo",
       5900,
-      "icono-locion",
+      renderer === "selecta" ? "selecta-product-lotion" : "icono-locion",
       {
-        benefits: ["Completa tu ritual de cuidado"],
+        description: renderer === "selecta" ? "Loción corporal de ejemplo en un tubo rosa mate de 200 ml." : undefined,
+        benefits: renderer === "selecta" ? [] : ["Completa tu ritual de cuidado"],
         size: "200 ml",
         attributes: [{ name: "Formato", value: "Loción" }],
       },
       [],
-      "icono-locion-manos",
+      renderer === "selecta" ? "selecta-product-lotion-detail" : "icono-locion-manos",
     ),
     product(
       "set-osadia",
-      "Set Osadía Infinita",
-      "Fragancias > Sets",
+      "Dúo Luz de Rosa",
+      "Belleza > Sets de regalo",
       17900,
-      "osadia-set",
+      renderer === "selecta" ? "selecta-product-gift" : "osadia-set",
       {
-        benefits: ["Un detalle para alguien especial"],
+        description: "Un dúo de regalo con un perfume floral y una loción corporal en envase marfil.",
+        contents: ["Perfume", "Loción corporal"],
         size: "Set de 2 piezas",
       },
       [],
-      "osadia-ritual",
+      renderer === "selecta" ? "selecta-product-gift-detail" : "osadia-ritual",
     ),
   ];
   const fashion = [
@@ -227,7 +230,7 @@ export function demoStore(template: StoreTemplate): StorefrontView {
     renderer === "stride"
       ? "fashion-hero"
       : renderer === "selecta"
-        ? "icono-ritual"
+        ? "selecta-hero"
         : "tote";
   return {
     slug: `template-demo-${template}`,
@@ -301,7 +304,25 @@ export function demoStore(template: StoreTemplate): StorefrontView {
       sections: {
         hero: { image: media(hero) },
         ...(renderer === "selecta"
-          ? { banner: { image: media("osadia-ritual") } }
+          ? {
+              hero: {
+                image: media(hero),
+                eyebrow: "FRAGANCIAS Y CUIDADO",
+                title: "Rituales para",
+                emphasis: "cada día.",
+                text: "Descubre perfumes, cuidado corporal y sets para regalar.",
+                note: "",
+                photoNote: "",
+              },
+              collection: { eyebrow: "", title: "Explora la selección", text: "" },
+              banner: {
+                image: media("selecta-story"),
+                eyebrow: "EL RITUAL COMPLETO",
+                title: "Del cuidado",
+                emphasis: "a la fragancia.",
+                text: "Encuentra un set con perfume y loción corporal, y consulta qué incluye antes de elegir.",
+              },
+            }
           : {}),
         ...(renderer === "stride"
           ? {

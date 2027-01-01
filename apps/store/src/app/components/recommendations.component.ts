@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -19,7 +20,6 @@ import { ConversionSession } from "../core/conversion-session.service";
 import { MoneyPipe } from "../core/money.pipe";
 import { StoreApiService } from "../core/store-api.service";
 import { StoreStateService } from "../core/store-state.service";
-import { computed } from "@angular/core";
 
 @Component({
   selector: "store-recommendations",
@@ -56,7 +56,7 @@ export class RecommendationsComponent {
   readonly adding = signal<string | null>(null);
   readonly feedback = signal("");
   readonly hideEmpty = computed(() =>
-    this.store()?.template === "stride" &&
+    (this.store()?.template === "stride" || this.store()?.template === "selecta") &&
     this.status() === "ready" &&
     !this.result().items.length &&
     !this.missingForFree() &&

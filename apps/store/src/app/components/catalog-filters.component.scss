@@ -64,10 +64,6 @@
     padding: var(--ds-space-2);
   }
 
-  .filter-option input {
-    accent-color: var(--store-brand);
-  }
-
   .filter-option:has(input:checked) {
     background: var(--store-hero-surface);
   }
@@ -125,13 +121,6 @@
   cursor: pointer;
   font-size: var(--store-type-caption);
   color: var(--store-text);
-}
-.filter-option input {
-  width: var(--ds-space-4);
-  height: var(--ds-space-4);
-  margin: 0;
-  padding: 0;
-  flex-shrink: 0;
 }
 .filter-option > span:first-of-type {
   flex: 1;

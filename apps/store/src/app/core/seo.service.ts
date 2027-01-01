@@ -2,7 +2,7 @@ import { DOCUMENT, Injectable, REQUEST_CONTEXT, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { StoreRequestContext } from './store-context';
 import { StoreStateService } from './store-state.service';
-import { storeBrand } from './theme';
+import { storeBrand, storeTheme } from './theme';
 import { TemplateDemo } from './template-demo';
 
 export type SeoInput = {
@@ -71,17 +71,19 @@ export class SeoService {
     this.canonical(url);
     this.jsonLd(input.jsonLd ?? null);
     this.preconnect(imageUrl);
-    this.favicon(store?.templateContent.theme?.favicon ?? store?.themeRelease?.tokens.favicon);
+    const renderer = store?.themeRelease?.renderer ?? store?.template ?? 'classic';
+    const configuredIcon = store ? storeTheme(store).favicon : undefined;
+    this.favicon(configuredIcon || `/favicons/${renderer}.svg`);
   }
 
-  private favicon(url: string | undefined): void {
+  private favicon(url: string): void {
     let link = this.document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!link) {
       link = this.document.createElement('link');
       link.rel = 'icon';
       this.document.head.appendChild(link);
     }
-    link.href = url || '/favicon.ico';
+    link.href = url;
   }
 
   /** Photos come from the media CDN (CloudFront): open that connection before the hero image is parsed. */

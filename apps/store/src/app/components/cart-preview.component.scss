@@ -1,0 +1,130 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ds-touch-target);
+  min-height: var(--ds-touch-target);
+}
+
+.preview-trigger, .preview-close, .preview-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ds-touch-target);
+  min-height: var(--ds-touch-target);
+  gap: var(--ds-space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.preview-trigger { position: relative; }
+.preview-close { border-radius: var(--store-radius-control); }
+.preview-close:hover { background: var(--store-surface); }
+
+section {
+  position: fixed;
+  inset: var(--preview-top) max(var(--ds-gutter), var(--preview-right)) auto auto;
+  margin: 0;
+  width: min(var(--store-summary-width), calc(100% - 2 * var(--ds-gutter)));
+  max-height: calc(100dvh - var(--preview-top) - var(--ds-gutter));
+  padding: var(--ds-space-5);
+  background: var(--store-bg);
+  color: var(--store-text);
+  border: var(--store-border-width) solid var(--store-border);
+  border-radius: var(--store-radius-card);
+  box-shadow: var(--store-shadow-card);
+  font: var(--store-type-caption)/var(--store-leading-body) var(--store-font-body);
+  overflow-wrap: anywhere;
+}
+
+section:popover-open {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--ds-space-3);
+}
+
+.preview-heading, .preview-summary p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+
+h2, p { margin: 0; }
+h2 {
+  font-family: var(--store-font-display);
+  font-size: var(--store-type-product);
+  line-height: var(--store-leading-heading);
+}
+h2 span { color: var(--store-muted); font-size: var(--store-type-caption); }
+
+.preview-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  border-block: var(--store-border-width) solid var(--store-border);
+}
+
+.preview-lines li {
+  display: grid;
+  grid-template-columns: var(--store-recommendation-thumb) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  padding-block: var(--ds-space-4);
+  padding-inline-end: var(--ds-space-4);
+}
+.preview-lines li + li { border-top: var(--store-border-width) solid var(--store-border); }
+.preview-actions {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+.preview-remove { border-radius: var(--store-radius-control); }
+.preview-remove:hover { color: var(--store-danger); background: var(--store-surface); }
+.preview-summary .preview-message { font-size: var(--store-type-caption); color: var(--store-muted); }
+.preview-lines a:focus-visible { outline-offset: calc(-1 * var(--store-focus-width)); }
+@media (hover: hover) and (pointer: fine) {
+  .preview-copy a:hover { text-decoration: underline; }
+}
+.preview-image {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  aspect-ratio: var(--store-media-ratio);
+  background: var(--store-surface);
+  border-radius: var(--store-card-media-radius);
+  overflow: hidden;
+}
+.preview-image img { width: 100%; height: 100%; object-fit: var(--store-media-fit); }
+.preview-copy { display: grid; gap: var(--ds-space-1); color: var(--store-muted); }
+.preview-copy a { color: var(--store-text); font-weight: 600; line-height: 1.4; }
+.preview-price { line-height: 1.4; }
+.preview-summary { display: grid; gap: var(--ds-space-4); }
+.preview-summary p { font-size: var(--store-type-body); color: var(--store-text); }
+.preview-summary strong { font-size: var(--store-type-subheading); }
+
+@media (max-width: 40rem) {
+  section {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: calc(100dvh - var(--store-safe-top) - var(--ds-gutter));
+    padding: var(--store-mobile-panel-padding);
+    padding-bottom: calc(var(--store-mobile-panel-padding) + var(--store-safe-bottom));
+    border-radius: var(--store-radius-card) var(--store-radius-card) 0 0;
+  }
+  section::backdrop { background: var(--store-overlay); }
+}
+
+@media (max-width: 22rem) {
+  .preview-lines li { grid-template-columns: var(--store-recommendation-thumb) minmax(0, 1fr); }
+  .preview-price { grid-column: 2; }
+}

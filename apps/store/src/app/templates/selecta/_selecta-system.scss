@@ -22,8 +22,11 @@
     }
     h1 { font-size: var(--store-type-title); line-height: var(--store-leading-heading); }
     h2 { font-size: var(--store-type-section); line-height: var(--store-leading-heading); }
-    h3 { font-size: var(--store-type-product); line-height: 1.35; }
-    .category-discovery__link > span { line-height: 1.35; }
+    :is(store-recommendations, store-cart-preview) h2 { font-size: var(--store-type-product); }
+    store-product-facts h2 { font-size: var(--store-type-section); }
+    store-product-facts h3 { font-size: var(--store-type-subheading); }
+    h3 { font-size: var(--store-type-product); line-height: var(--store-leading-label); }
+    .category-discovery__link > span { line-height: var(--store-leading-label); }
     :is(p, li) { line-height: var(--store-leading-body); }
     :is(.eyebrow, .store-eyebrow, .card__brand) {
       color: var(--store-brand);
@@ -170,7 +173,7 @@
       font-family: var(--store-card-name-font);
       font-size: var(--store-card-name-size);
       font-weight: var(--store-card-name-weight);
-      line-height: 1.3;
+      line-height: var(--store-leading-label);
       letter-spacing: -0.02em;
     }
     .store-collection-card img { border-radius: var(--store-card-media-radius); }
@@ -212,7 +215,7 @@
       text-underline-offset: var(--ds-space-1);
     }
     .card__feedback:empty { display: none; }
-    :is(.order-summary, .included, .offer-card, .notice, .legal-summary) {
+    :is(.order-summary, .offer-card, .notice, .legal-summary) {
       background-color: var(--store-surface);
       border-color: var(--store-border);
       border-radius: var(--store-radius-card);
@@ -229,8 +232,6 @@
     }
 
     @media (max-width: 600px) {
-      --store-card-name-size: var(--store-type-subheading);
-      --store-card-price-size: var(--store-type-body);
       :is(.card-cta, .card__add) { gap: var(--ds-space-1); }
       .product-card .card-copy .eyebrow { letter-spacing: normal; }
     }

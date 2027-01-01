@@ -222,8 +222,6 @@
                 <p class="muted" aria-busy="true">Calculando la tarifa a tu distrito…</p>
               } @else if (quoteState() === 'error') {
                 <p class="notice" role="alert">No pudimos calcular la tarifa. Elige el distrito otra vez.</p>
-              } @else if (carrierChosen()) {
-                <p class="shipping-policy">La tarifa es referencial. Confirmaremos la cobertura antes del despacho y cualquier diferencia requerirá tu aprobación.</p>
               } @else if (!ubigeo()) {
                 <p class="muted">Selecciona tu distrito para ver las opciones de envío.</p>
               } @else if (!choices().length) {
@@ -235,7 +233,14 @@
 
           <label class="check-label terms-check">
             <input type="checkbox" formControlName="consent" [attr.aria-invalid]="form.controls.consent.touched && form.controls.consent.invalid" />
-            <span>Soy mayor de edad y acepto los <a routerLink="/terminos" target="_blank">Términos y Condiciones</a> y la <a routerLink="/cambios-y-devoluciones" target="_blank">Política de Cambios y Devoluciones</a>. He leído la <a routerLink="/privacidad" target="_blank">Política de Privacidad</a>.@if (carrierChosen()) { <span class="consent-shipping">También acepto la tarifa referencial de envío; cualquier diferencia requerirá mi aprobación antes del despacho.</span> }</span>
+            <span>
+              Soy mayor de edad y acepto los <a routerLink="/terminos" target="_blank">términos</a>
+              y la política de <a routerLink="/cambios-y-devoluciones" target="_blank">cambios y devoluciones</a>.
+              He leído la <a routerLink="/privacidad" target="_blank">política de privacidad</a>.
+              @if (carrierChosen()) {
+                <span class="tw:block tw:mt-(--ds-space-2)">Acepto la tarifa referencial de envío. Cualquier diferencia requiere mi aprobación antes del despacho.</span>
+              }
+            </span>
           </label>
           @if (conversion.hasMarketingReference() && !reservedOrder()) {
             <label class="check-label terms-check">
@@ -243,7 +248,7 @@
               <span>Permito que la tienda vincule este pedido con los enlaces de Marketing que abrí en esta sesión.</span>
             </label>
           }
-          @if (invalid('consent')) { <small class="field-error" role="alert">Acepta los términos y revisa la política de privacidad para continuar.</small> }
+          @if (invalid('consent')) { <small class="field-error" role="alert">Marca la casilla para continuar.</small> }
           <store-recommendations [handles]="recommendationHandles()" context="checkout" [addToCart]="false" [disabled]="busy() || !!reservedOrder()" (selected)="selectRecommendation($event)" />
           @if (!reservedOrder() && bumpOffer(); as b) {
             <label class="order-bump" [class.on]="bump() === b.handle">

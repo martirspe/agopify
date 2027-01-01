@@ -3,7 +3,9 @@
     <a routerLink="/tienda" class="breadcrumb"><app-icon name="back" /> Volver a la tienda</a>
     <div class="pdp-main">
       <div class="product-intro">
-        <p class="eyebrow">{{ categoryOf(p) }}@if (p.brand) { · {{ p.brand }}} · {{ isService() ? 'Servicio' : isDigital() ? 'Digital' : p.format === 'set' ? 'Set' : 'Individual' }}</p>
+        @if (p.categories[0] || p.brand) {
+          <p class="eyebrow">{{ p.categories[0] }}@if (p.categories[0] && p.brand) { · }{{ p.brand }}</p>
+        }
         <h1>{{ p.name }}</h1>
         <p class="summary">{{ p.descriptionShort }}</p>
       </div>
@@ -120,15 +122,6 @@
             }
           </div>
         }
-        @if (distinctBenefits(); as benefits) {
-          @if (benefits.length) {
-          <ul class="benefits">
-            @for (b of benefits; track b) {
-              <li><app-icon name="check" />{{ b }}</li>
-            }
-          </ul>
-          }
-        }
         @if (upsell(); as s) {
           <aside class="offer-card">
             <p class="offer-kicker">COMPLETA EL RITUAL</p>
@@ -197,62 +190,13 @@
       </section>
     </div>
 
-    <section class="product-details">
-      <div>
-        @if (p.includes.length) {
-          <p class="eyebrow">CADA DETALLE CUENTA</p>
-          <h2>{{ p.format === 'set' ? 'Las piezas de tu set.' : 'Presentación y detalles.' }}</h2>
-          @for (c of p.includes; track $index) {
-            <article class="included">
-              <div><app-icon name="package" /></div>
-              <section>
-                <h3>{{ c.quantity > 1 ? c.quantity + ' × ' : '' }}{{ c.name }}</h3>
-                @if (c.size || c.code) {
-                  <p>{{ c.size }}@if (c.size && c.code) { · }@if (c.code) {Código {{ c.code }}}</p>
-                }
-                <ul>
-                  @for (d of c.details; track d) {
-                    <li>{{ d }}</li>
-                  }
-                </ul>
-                @if (c.handle && c.handle !== p.handle) {
-                  <a class="text-link" [routerLink]="['/producto', c.handle]">Ver esta pieza individual <app-icon name="arrow" /></a>
-                }
-              </section>
-            </article>
-          }
-        }
-      </div>
-      <div>
-        @if (p.details.scent.length) {
-          <p class="eyebrow">SU FIRMA OLFATIVA</p>
-          <h2>Un aroma con carácter.</h2>
-          <div class="scent-list">
-            @for (s of p.details.scent; track s.name) {
-              <div><h3>{{ s.name }}</h3><p>{{ s.description }}</p></div>
-            }
-          </div>
-        }
-        @if (p.details.usage.length) {
-          <h2>Cómo disfrutarlo.</h2>
-          <ol class="usage">
-            @for (u of p.details.usage; track u) {
-              <li>{{ u }}</li>
-            }
-          </ol>
-        }
-        @for (n of p.details.notes; track n) {
-          <p class="notice">{{ n }}</p>
-        }
-        @for (photo of relatedPhotos(); track photo.url) {
-          <div class="related-note">
-            <img [src]="photo.url" [alt]="photo.alt || ''" width="100" height="100" loading="lazy" />
-            <p>{{ photo.caption || 'Referencia de la línea. No está incluido en este set.' }}</p>
-          </div>
-        }
-        <store-product-facts [details]="p.details" [isService]="isService()" [showBasics]="false" />
-      </div>
-    </section>
+    <store-product-facts [product]="p" [pieces]="p.format === 'set' ? p.includes : []" />
+    @for (photo of relatedPhotos(); track photo.url) {
+      <figure class="related-note tw:flex tw:items-center tw:gap-(--ds-space-4)">
+        <img [src]="photo.url" [alt]="photo.alt || ''" width="100" height="100" loading="lazy" />
+        @if (photo.caption) { <figcaption>{{ photo.caption }}</figcaption> }
+      </figure>
+    }
 
     <store-recommendations [handles]="[p.handle]" context="product" />
   </div>

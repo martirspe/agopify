@@ -27,7 +27,7 @@ Selecta comparte una identidad visual desde inicio hasta confirmación y documen
 | Campos | Fuente de cuerpo, fondo `--store-bg`, borde y radio semánticos. Búsqueda, compra y selectores comparten altura de control. Checkbox/radio conservan su contrato nativo. |
 | Superficie | `--store-bg` para página; `--store-surface` para fotografía y agrupaciones; `--store-border` para divisiones. |
 | Estados | Foco visible, disabled nativo, errores legibles y movimiento reducido. Ninguna interacción depende solo de hover. |
-| Responsive | Roles constantes; cambia la composición. Nombre de tarjeta pasa al tamaño de subtítulo en móvil, con el mismo token para inicio y tienda. |
+| Responsive | El nombre de tarjeta usa una escala fluida compartida entre inicio y tienda. La rejilla ajusta el número de columnas al espacio disponible cuando crece el texto. |
 
 La portada y la campaña dividen el ancho en dos columnas iguales desde 48 rem. En móvil, el texto y la acción principal preceden a la fotografía. La altura se adapta al contenido editable. La franja de compra distribuye uniformemente los mensajes disponibles.
 

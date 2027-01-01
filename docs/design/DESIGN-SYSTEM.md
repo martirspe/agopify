@@ -34,6 +34,8 @@ Detalle del vendedor: cabecera de identidad con inicial, estado guardado y resum
 
 ### Storefront · Fundamentos compartidos e Impulso
 
+La cabecera de Clásica, Selecta e Impulso usa `store-cart-preview`. El panel muestra las líneas del carrito, sus variantes, cantidades, importes y subtotal. Permite ajustar cantidades y quitar productos fuera del pago. La lista se desplaza de forma independiente y mantiene visible el subtotal. El cursor abre la vista rápida y el clic la mantiene abierta. En móvil se abre desde el borde inferior. Escape, el botón de cierre y la pulsación exterior cierran el panel. «Ver carrito» lleva a la página del carrito.
+
 La cuadrícula `.store-grid` usa `--store-grid-item-min` y márgenes de `--ds-gutter` a través de `.store-container`. Los catálogos con filtros o modo lista componen la cuadrícula según el espacio disponible. Las tarjetas comparten formato de precio, proporción y ajuste de imagen del tema.
 
 El foco de teclado del storefront usa `--store-focus-width` y `--store-focus-offset`. El contorno base sigue el color del elemento. La tarjeta usa el texto del tema para que un botón oscuro pueda mantener un indicador visible sobre la superficie clara.

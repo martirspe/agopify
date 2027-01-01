@@ -28,7 +28,6 @@ import {
   SelectaCatalog,
   bagLine,
   buyable,
-  category,
   maxUnits,
   photos,
   piecesOf,
@@ -69,14 +68,6 @@ export class SelectaProductPage {
 
   readonly handle = signal(this.route.snapshot.paramMap.get('handle'));
   readonly product = computed(() => this.catalog.find(this.handle()));
-  readonly distinctBenefits = computed(() => {
-    const product = this.product();
-    if (!product) return [];
-    const descriptions = [product.descriptionShort, product.descriptionFull]
-      .filter((value): value is string => !!value)
-      .map((value) => value.trim());
-    return product.details.benefits.filter((benefit) => !descriptions.includes(benefit.trim()));
-  });
   readonly qty = signal(1);
   readonly selected = signal(0);
   readonly added = signal('');
@@ -169,7 +160,6 @@ export class SelectaProductPage {
 
   readonly stockOf = stockOf;
   readonly scarcity = scarcity;
-  readonly categoryOf = category;
 
   constructor() {
     if (!this.product()) markNotFound();

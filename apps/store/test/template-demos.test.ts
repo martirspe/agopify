@@ -108,12 +108,12 @@ test("hierarchical categories and empty search use real example counts", () => {
   const categorized = demoResponse(
     "selecta",
     "/products",
-    new URLSearchParams("category=Fragancias"),
+    new URLSearchParams("category=Belleza"),
   ) as PublicProductList;
-  assert.equal(categorized.total, 3);
+  assert.equal(categorized.total, 4);
   assert.equal(
-    categorized.facets.categories.find((c) => c.value === "Fragancias")?.count,
-    3,
+    categorized.facets.categories.find((c) => c.value === "Belleza")?.count,
+    4,
   );
   const empty = demoResponse(
     "selecta",

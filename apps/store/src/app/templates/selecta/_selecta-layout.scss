@@ -4,13 +4,13 @@
     selecta-shell[data-theme-container] :is(.wrap, .hero, .header) {
       max-width: var(--store-max-width);
     }
-    selecta-shell[data-theme-surface] :is(input, select, textarea, .order-summary, .included, .search, .segmented, .select-field, .pills button:not(.active)) {
+    selecta-shell[data-theme-surface] :is(input, select, textarea, .order-summary, .search, .segmented, .select-field, .pills button:not(.active)) {
       background-color: var(--store-surface);
     }
     selecta-shell[data-theme-corners] :is(.button, input:not([type=checkbox]):not([type=radio]), select, textarea, .notice, .search, .select-field) {
       border-radius: var(--store-radius-control);
     }
-    selecta-shell[data-theme-corners] :is(.card-image, .ritual-banner, .included, .order-summary, .catalog-tools) {
+    selecta-shell[data-theme-corners] :is(.card-image, .ritual-banner, .order-summary, .catalog-tools) {
       border-radius: var(--store-radius-card);
     }
     .announcement, .button:not(.secondary), .cart-link b, .pills button.active, .segmented button.active, .faq-help-icon {
@@ -28,12 +28,12 @@
     .section-heading .eyebrow + h2 { margin-top: var(--ds-space-3); }
     .section-heading > p { font-size: var(--store-type-caption); line-height: var(--store-leading-body); }
     .hero-copy > p:not(.eyebrow), .ritual-banner p:not(.eyebrow), .faq-intro > p:not(.eyebrow), .faq-a p,
-    .product-info .benefits li, .usage {
+    .product-info .description {
       font-size: var(--store-type-body);
       line-height: var(--store-leading-body);
     }
     .pills button, .clear-filters, .faq-help > span:not(.faq-help-icon), .faq-terms,
-    .fragrance-tags span, .included p, .included ul, .scent-list p, .related-note p {
+    .fragrance-tags span {
       font-size: var(--store-type-caption);
       line-height: var(--store-leading-body);
     }
@@ -385,7 +385,6 @@
       align-self: end;
       margin: 0;
     }
-    .cart-row .quantity button:focus-visible { outline-offset: calc(-1 * var(--store-focus-width)); }
     .cart-row .bag-line-total {
       grid-area: total;
       font-size: var(--store-type-body);

@@ -169,14 +169,14 @@
           }
         }
 
-        @if (p.descriptionFull) {
+        @if (p.descriptionFull?.trim() && p.descriptionFull.trim() !== p.descriptionShort?.trim()) {
           <div class="description">
             <h2>Descripción</h2>
             <ds-rich-text [value]="p.descriptionFull" />
           </div>
         }
 
-        <store-product-facts [details]="p.details" [isService]="isService()" />
+        <store-product-facts [product]="p" />
       </section>
     </div>
 

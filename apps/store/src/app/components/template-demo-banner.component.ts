@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, inject } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
 import { TemplateDemo } from "../core/template-demo";
 import { CartService } from "../core/cart.service";
@@ -14,15 +14,6 @@ export class TemplateDemoBannerComponent {
   readonly demo = inject(TemplateDemo);
   readonly cart = inject(CartService);
   private readonly router = inject(Router);
-
-  constructor() {
-    if (!this.demo.active) return;
-    const document = inject(DOCUMENT);
-    const icon = document.createElement('link');
-    icon.rel = 'icon';
-    icon.href = '/template-demos/favicon.svg';
-    document.head.appendChild(icon);
-  }
 
   async previewPayment(): Promise<void> {
     if (!this.demo.template || !this.cart.ready()) return;

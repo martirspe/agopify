@@ -101,14 +101,10 @@
         </button>
       </form>
       }
-      <a
-        class="stride-bag"
-        routerLink="/carrito"
-        [attr.aria-label]="'Carrito: ' + cart.count() + (cart.count() === 1 ? ' producto' : ' productos')"
-      >
+      <store-cart-preview class="stride-bag" [editable]="!inCheckout()">
         <ds-icon name="shoppingBag" />
         <span class="stride-bag__count">{{ cart.count() }}</span>
-      </a>
+      </store-cart-preview>
     </div>
   </header>
   @if (announcement() || editor.active()) {
@@ -130,7 +126,7 @@
   }
   <main id="contenido"><router-outlet /></main>
   <aside
-    class="tw:grid tw:grid-cols-1 tw:sm:grid-cols-2 tw:lg:grid-cols-4 stride-reassurance store-container"
+    class="stride-reassurance store-container"
     aria-label="Información de compra"
   >
     <div>
@@ -168,54 +164,64 @@
       </a>
     }
   </aside>
-  <footer class="stride-footer" storeSection="footer">
-    <div class="store-container stride-footer__grid">
-      <div class="stride-footer__brand">
-        <a class="stride-brand" routerLink="/">
-          @if (brand()?.logo; as logo) {
-            <img [src]="logo" [alt]="s.displayName" width="160" height="48" loading="lazy" />
-          } @else {
-            <span>{{ s.displayName }}<span class="stride-brand__dot" aria-hidden="true">.</span></span>
+  <footer class="store-footer store-footer--stride" storeSection="footer">
+    <div class="store-container">
+      <div class="store-footer__grid">
+        <div class="store-footer__identity">
+          <a class="stride-brand store-footer__wordmark" routerLink="/" [attr.aria-label]="s.displayName + ', inicio'">
+            @if (brand()?.logo; as logo) {
+              <img [src]="logo" [alt]="s.displayName" width="160" height="48" loading="lazy" />
+            } @else {
+              <span>{{ s.displayName }}<span class="stride-brand__dot" aria-hidden="true">.</span></span>
+            }
+          </a>
+          @if (strideFooterCopy().closing; as closing) {
+            <p class="store-footer__closing" storeEditText="footer.closing" [editValue]="closing"></p>
           }
-        </a>
-        <p storeEditText="footer.closing" [editValue]="strideFooterCopy().closing"></p>
-        @if (strideFooterCopy().note; as note) { <p storeEditText="footer.note" editKind="multiline" [editValue]="note"></p> }
-        <store-social-links />
+          <store-complaints-link [url]="s.legal.complaintsBookUrl" [storeName]="s.legal.legalName || s.displayName" />
+          <store-social-links />
+        </div>
+        @if (navigation() === null || navigation()?.length) {
+          <nav class="store-footer__nav" aria-label="Explorar la tienda">
+            <h2>Explorar</h2>
+            @if (navigation(); as links) {
+              @for (link of links; track $index) { <a [routerLink]="link.to">{{ link.label }}</a> }
+            } @else {
+              <a routerLink="/tienda">Toda la tienda</a>
+              <a routerLink="/tienda" [queryParams]="{ orden: 'newest' }">Novedades</a>
+              @for (category of s.categories.slice(0, 4); track category) {
+                <a routerLink="/tienda" [queryParams]="{ categoria: category }">{{ category }}</a>
+              }
+            }
+          </nav>
+        }
+        <nav class="store-footer__nav" aria-label="Información de compra">
+          <h2>Tu compra</h2>
+          <a routerLink="/carrito">Mi carrito</a>
+          <a routerLink="/envios-y-entregas">Envíos y entregas</a>
+          <a routerLink="/cambios-y-devoluciones">Cambios y devoluciones</a>
+          <a routerLink="/promociones-y-cupones">Promociones</a>
+          @if (whatsappHref(); as href) {
+            <a [href]="href" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp <ds-icon name="arrowRight" [size]="0.9" /></a>
+          }
+          @if (s.contactEmail) {
+            <a [href]="'mailto:' + s.contactEmail">Escríbenos por correo</a>
+          }
+        </nav>
+        <nav class="store-footer__nav" aria-label="Información legal">
+          <h2>Información legal</h2>
+          <a routerLink="/legal">Centro legal</a>
+          <a routerLink="/terminos">Términos y condiciones</a>
+          <a routerLink="/privacidad">Privacidad</a>
+          <a routerLink="/cookies">Cookies</a>
+        </nav>
       </div>
-      <nav aria-label="Colecciones">
-        <strong>ENCUENTRA TU ESTILO</strong
-        ><a routerLink="/tienda">Toda la tienda</a
-        ><a routerLink="/tienda" [queryParams]="{ orden: 'newest' }"
-          >Novedades</a
-        >@for (category of s.categories.slice(0, 4); track category) {
-        <a routerLink="/tienda" [queryParams]="{ categoria: category }"
-          >{{ category }}</a
-        >
+      <div class="store-footer__bottom">
+        <small>© {{ year }} {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></small>
+        @if (strideFooterCopy().note; as note) {
+          <small storeEditText="footer.note" editKind="multiline" [editValue]="note"></small>
         }
-      </nav>
-      <nav aria-label="Ayuda de compra">
-        <strong>COMPRA CON CONFIANZA</strong
-        ><a routerLink="/carrito">Mi carrito</a
-        ><a routerLink="/legal">Información de compra</a>@if (whatsappHref(); as
-        href) {
-        <a [href]="href" target="_blank" rel="noopener"
-          >Consultar por WhatsApp <ds-icon name="arrowRight" [size]="0.9"
-        /></a>
-        }@if (s.contactEmail) {
-        <a [href]="'mailto:' + s.contactEmail">Escríbenos por correo</a> }
-      </nav>
-      <nav aria-label="Información legal">
-        <strong>POLÍTICAS DE LA TIENDA</strong>@for (doc of legalLinks; track
-        doc.slug) { <a [routerLink]="'/' + doc.slug">{{ doc.label }}</a> }@if
-        (s.legal.complaintsBookUrl) {
-        <a [href]="s.legal.complaintsBookUrl" target="_blank" rel="noopener"
-          >Libro de Reclamaciones</a
-        >
-        }
-      </nav>
-    </div>
-    <div class="store-container stride-footer__bottom">
-      <span>© {{ year }} {{ s.displayName }} · Powered by <a href="https://agopify.com/">Agopify</a></span>
+      </div>
     </div>
   </footer>
 </div>

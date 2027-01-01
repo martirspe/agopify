@@ -25,6 +25,7 @@
   gap: var(--ds-space-2);
   align-items: center;
   width: fit-content;
+  min-block-size: var(--ds-touch-target);
   color: var(--store-muted);
   font-weight: 600;
 }
@@ -96,7 +97,7 @@ h1 {
 .field select,
 .coupon input {
   min-width: 0;
-  min-height: var(--ds-touch-target);
+  min-height: var(--store-control-height);
   padding: 0 var(--ds-space-4);
   border: 1px solid var(--store-border);
   border-radius: var(--store-radius-control);
@@ -208,6 +209,7 @@ h1 {
 .summary dl div {
   display: flex;
   gap: var(--ds-space-3);
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: start;
   min-width: 0;
@@ -225,7 +227,9 @@ h1 {
 
 .summary dd {
   margin: 0;
+  margin-inline-start: auto;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .summary__discount dd {
@@ -322,8 +326,8 @@ h1 {
 .checkout__layout > * { min-width: 0; }
 .summary__items img { width: var(--ds-touch-target); height: var(--ds-touch-target); border-radius: var(--store-radius-control); object-fit: contain; background: var(--store-bg); }
 .summary__items li { align-items: center; }
-.summary__items li > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.summary__items li > span:last-child { flex: 0 0 auto; white-space: nowrap; }
+.summary__items li > span:first-of-type { flex: 1 1 min(100%, 7ch); min-width: 0; overflow-wrap: anywhere; }
+.summary__items li > span:last-child { margin-inline-start: auto; max-inline-size: 100%; overflow-wrap: anywhere; }
 .summary__items img { flex: 0 0 auto; }
 .summary__total { font-size: var(--store-type-price); }
 @media (max-width: 400px) {

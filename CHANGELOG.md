@@ -4,6 +4,30 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- Los pies muestran las redes sociales del comercio como botones con etiqueta visible y foco de teclado.
+
+- Impulso separa la franja de información de compra de la galería del producto y reagrupa sus elementos según el espacio disponible.
+
+- Los temas aplican una escala tipográfica adaptable a títulos, tarjetas, precios y acciones. Los nombres de producto pueden ocupar más líneas cuando crece el texto.
+
+- Los pies de Clásica, Selecta e Impulso organizan la identidad, la navegación y la información de compra en una composición compartida que se adapta a cada tema.
+
+- Clásica, Selecta e Impulso tienen iconos de pestaña propios cuando el comercio usa el favicon predeterminado.
+
+- Las casillas de Clásica, Selecta e Impulso comparten estados de interacción y adoptan el color y la forma del tema en filtros y checkout.
+
+- La demo de Selecta incorpora fotografía editorial para la portada, las categorías y la campaña de cuidado. La portada entrega una imagen adaptada al ancho de pantalla. El catálogo de muestra usa productos ficticios con fotografía propia, títulos, descripciones y categorías de ejemplo.
+
+- El carrito rápido alinea la foto con los datos y controles de cada producto. El selector de cantidad comparte los estados de interacción con la ficha de producto.
+
+- Clásica, Selecta e Impulso muestran una vista rápida del carrito desde la cabecera, con productos, cantidades, subtotal y acceso al carrito completo.
+
+- En Selecta, solo el botón del producto elegido muestra el estado de compra mientras se abre el pago.
+
+- Las fichas de producto muestran las características disponibles sin repetir la descripción. Selecta reserva el desglose de piezas para los sets y omite los códigos internos del bloque descriptivo.
+
+- Selecta simplifica la aceptación de términos y muestra la tarifa referencial de envío una sola vez. Las recomendaciones alinean fotos, precios y acciones según el espacio disponible.
+
 - Las demos de tienda redirigen los enlaces antiguos del catálogo a su ruta canónica y conservan los parámetros de búsqueda y filtros.
 
 - Selecta centra la navegación y la selección de inicio, alinea los precios y las acciones por fila, mejora el encuadre de las fotos y adapta los controles de compra y las páginas legales a pantallas estrechas.

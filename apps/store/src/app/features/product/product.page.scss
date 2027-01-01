@@ -120,6 +120,7 @@
 
 .info h1 {
   font-size: var(--store-type-title);
+  text-wrap: balance;
 }
 
 .info__price {
@@ -132,17 +133,19 @@
 
 .info__from {
   color: var(--store-muted);
-  font-size: 0.95rem;
+  font-size: var(--store-type-caption);
 }
 
 .info__price s {
   color: var(--store-muted);
-  font-size: 1.05rem;
+  font-size: var(--store-type-body);
 }
 
 .info__lead {
   color: var(--store-muted);
-  font-size: 1.05rem;
+  font-size: var(--store-type-body);
+  line-height: var(--store-leading-body);
+  max-inline-size: var(--store-reading-width);
 }
 
 .options {
@@ -154,7 +157,7 @@
 .options legend {
   margin-bottom: var(--ds-space-2);
   padding: 0;
-  font-size: 0.95rem;
+  font-size: var(--store-type-caption);
   color: var(--store-muted);
 }
 
@@ -230,40 +233,12 @@
 
 .buy {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--ds-space-3);
 }
 
 .buy__add {
   flex: 1;
-}
-
-.quantity {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--store-border);
-  border-radius: 999px;
-}
-
-.quantity button {
-  display: grid;
-  place-items: center;
-  width: var(--ds-touch-target);
-  height: var(--ds-touch-target);
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.quantity button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.quantity output {
-  min-width: 2rem;
-  text-align: center;
-  font-weight: 700;
 }
 
 .added {
@@ -340,7 +315,7 @@
 
 @media (max-width: 860px) {
   .product__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .gallery {

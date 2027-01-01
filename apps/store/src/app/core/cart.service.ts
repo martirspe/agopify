@@ -20,7 +20,7 @@ export type CartLine = {
   isDigital?: boolean;
 };
 
-const MAX_QUANTITY = 99;
+export const MAX_QUANTITY = 99;
 const STORAGE_PREFIX = 'agopify-cart:';
 
 /** Browser-only cart, one per store (keyed by slug in localStorage). */
@@ -107,14 +107,18 @@ export class CartService {
     );
   }
 
-  setQuantity(key: string, quantity: number): void {
-    this.update((lines) =>
-      lines.map((item) => (item.key === key ? { ...item, quantity: clamp(quantity) } : item)),
-    );
+  /** Resolve the delta under the same lock as the latest stored cart. */
+  changeQuantity(key: string, delta: number, max = MAX_QUANTITY): Promise<void> {
+    return this.update((lines) => lines.map((line) => {
+      if (line.key !== key) return line;
+      const quantity = clamp(line.quantity + delta);
+      if (delta > 0 && quantity > max) return line;
+      return { ...line, quantity };
+    }));
   }
 
-  remove(key: string): void {
-    this.update((lines) => lines.filter((item) => item.key !== key));
+  remove(key: string): Promise<void> {
+    return this.update((lines) => lines.filter((item) => item.key !== key));
   }
 
   clear(): void {

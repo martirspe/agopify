@@ -89,7 +89,7 @@ export class SelectaCartPage {
   change(line: CartLine, delta: number): void {
     const quantity = line.quantity + delta;
     if (quantity <= 0) this.cart.remove(line.key);
-    else this.cart.setQuantity(line.key, quantity);
+    else void this.cart.changeQuantity(line.key, delta);
   }
 
 }

@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
   color: var(--store-text);
   margin-block: var(--ds-space-6);
 }
@@ -7,62 +8,118 @@
   display: none;
 }
 section {
-  padding: var(--ds-space-4);
-  border: var(--store-border-width) solid var(--store-border);
-  border-radius: var(--store-radius-card);
+  display: grid;
+  gap: var(--ds-space-6);
+  padding-block-start: var(--ds-space-6);
+  border-block-start: var(--store-border-width) solid var(--store-border);
 }
 .offers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--store-grid-item-min)), 1fr));
+  gap: var(--ds-space-6);
 }
 article {
-  flex: 1;
-  min-width: min(100%, var(--store-legal-card-min));
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: var(--ds-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-article a {
-  display: flex;
-  align-items: center;
+.offer-product {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   gap: var(--ds-space-3);
   color: inherit;
+  align-items: start;
 }
 img {
-  width: var(--store-recommendation-thumb);
-  height: var(--store-recommendation-thumb);
+  width: 100%;
+  aspect-ratio: 1;
   object-fit: contain;
+  background: var(--store-surface);
+  border-radius: var(--store-card-media-radius);
 }
 h2 {
-  font-size: var(--store-type-subheading);
+  font-size: var(--store-type-section);
+  font-family: var(--store-font-display);
+  line-height: var(--store-leading-heading);
 }
+h3 {
+  grid-row: 2;
+  font: var(--store-card-name-weight) var(--store-card-name-size)/1.3 var(--store-card-name-font);
+  letter-spacing: normal;
+}
+.offer-product:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: var(--ds-space-1);
+}
+h2, h3, p { margin: 0; }
 p,
 small {
   font-size: var(--store-type-caption);
 }
+.offer-details {
+  grid-row: 3;
+  display: grid;
+  gap: var(--ds-space-1);
+}
+.recommendation-price {
+  font-size: var(--store-card-price-size);
+  font-weight: 600;
+  color: var(--store-text);
+}
 small {
-  display: block;
   color: var(--store-muted);
 }
-button,
-article > a {
-  min-height: var(--ds-touch-target);
+.store-btn {
+  font-size: var(--store-type-caption);
 }
-button {
-  cursor: pointer;
-  padding: var(--ds-space-2) var(--ds-space-3);
-  background: var(--store-surface);
-  color: var(--store-text);
-  border: var(--store-border-width) solid var(--store-border);
-  border-radius: var(--store-radius-control);
-  transition: background var(--ds-motion-fast);
+article .store-btn {
+  grid-row: 4;
+  align-self: end;
 }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible {
+button:focus-visible, a:focus-visible {
   outline: var(--store-focus-width) solid var(--store-accent);
-  outline-offset: var(--ds-space-1);
+  outline-offset: var(--store-focus-offset);
 }
-@media (prefers-reduced-motion: reduce) {
-  button {
-    transition: none;
+// Keep four offers paired when the container cannot fit four cards and their gaps.
+@container (width < 59.5rem) {
+  .offers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  article {
+    grid-row: span 3;
+    grid-template-columns: var(--store-recommendation-thumb) minmax(0, 1fr);
+    column-gap: var(--ds-space-4);
+  }
+  .offer-product {
+    grid-column: 1 / -1;
+    grid-row: span 2;
+    grid-template-columns: subgrid;
+    row-gap: var(--ds-space-1);
+  }
+  img {
+    grid-row: 1 / 3;
+  }
+  h3 {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: var(--store-type-subheading);
+  }
+  .offer-details, article .store-btn {
+    grid-column: 2;
+  }
+  .offer-details { grid-row: 2; }
+  article .store-btn {
+    grid-row: 3;
+    justify-self: start;
+    padding-inline: var(--ds-space-3);
+  }
+}
+@container (width < 39rem) {
+  .offers {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

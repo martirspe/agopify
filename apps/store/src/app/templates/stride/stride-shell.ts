@@ -15,12 +15,15 @@ import { StoreStateService } from '../../core/store-state.service';
 import { readableTextOn, storeTheme } from '../../core/theme';
 import { StoreShellLayout } from '../../layout/store-shell.layout';
 import { StoreThemeTokens } from '../../core/theme-tokens.directive';
+import { StoreComplaintsLinkComponent } from '../../components/store-complaints-link.component';
 import { ThemeSocialLinksComponent } from '../../components/theme-social-links.component';
+import { CartPreviewComponent } from '../../components/cart-preview.component';
 
 @Component({
   selector: 'stride-shell',
   imports: [
-    ThemeSocialLinksComponent,
+    CartPreviewComponent,
+    ThemeSocialLinksComponent, StoreComplaintsLinkComponent,
     StoreThemeTokens,
     RouterLink,
     RouterLinkActive,

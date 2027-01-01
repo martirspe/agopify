@@ -531,22 +531,31 @@ body.tpl-stride {
     max-width: var(--store-reading-width);
   }
   .stride-reassurance {
-    gap: var(--ds-space-5);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4) var(--ds-space-8);
     border-top: var(--store-stride-rule) solid var(--store-border);
-    padding-block: var(--ds-space-8);
+    padding-block: var(--store-theme-space-compact);
+  }
+  .stride-shell:has(store-product-page) .stride-reassurance {
+    margin-block-start: var(--store-theme-space-compact);
   }
   .stride-shell:has(store-cart-page) .stride-reassurance {
     margin-block-start: var(--store-section-space);
   }
   .stride-reassurance > div,
   .stride-reassurance > a {
-    display: flex;
-    align-items: center;
-    gap: var(--ds-space-4);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--ds-space-3);
+    min-block-size: var(--ds-touch-target);
   }
   .stride-reassurance span {
     display: grid;
     gap: var(--ds-space-1);
+    overflow-wrap: anywhere;
+    line-height: var(--store-leading-label);
   }
   .stride-reassurance strong {
     font-size: var(--store-type-caption);
@@ -555,57 +564,21 @@ body.tpl-stride {
     font-size: var(--store-type-caption);
     color: var(--store-muted);
   }
-  .stride-footer {
-    padding-top: var(--ds-space-8);
-    background: var(--store-surface);
-  }
-  .stride-footer__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-8);
-    padding-bottom: var(--ds-space-8);
-  }
-  .stride-footer__brand p {
-    margin-top: var(--ds-space-3);
-    color: var(--store-muted);
-    max-width: var(--store-stride-copy-width);
-  }
-  .stride-footer nav {
-    display: flex;
-    flex-direction: column;
-    align-items: start;
-    gap: var(--ds-space-1);
-    font-size: var(--store-type-caption);
-  }
-  .stride-footer nav strong {
-    margin-bottom: var(--ds-space-3);
-    font-size: var(--store-type-micro);
-  }
-  .stride-footer nav a {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ds-space-2);
-    min-height: var(--ds-touch-target);
-    color: var(--store-muted);
-  }
-  .stride-footer nav a:hover {
-    color: var(--store-text);
-    text-decoration: underline;
-  }
-  .stride-footer nav a:focus-visible,
   .stride-reassurance a:is(:hover, :focus-visible) strong {
     text-decoration: underline;
     text-underline-offset: var(--ds-space-1);
   }
-  .stride-footer__bottom {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--ds-space-4);
-    padding-block: var(--ds-space-6);
-    border-top: var(--store-stride-rule) solid var(--store-border);
-    font-size: var(--store-type-caption);
-    color: var(--store-muted);
+  @media (width < 36rem) {
+    .stride-reassurance > :not(:first-child) {
+      padding-block-start: var(--ds-space-4);
+      border-block-start: var(--store-stride-rule) solid var(--store-border);
+    }
+  }
+  @media (width >= 36rem) {
+    .stride-reassurance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (width >= 64rem) {
+    .stride-reassurance { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .stride-library-image {
     display: grid;
@@ -650,10 +623,6 @@ body.tpl-stride {
   store-product-page .gallery,
   store-checkout-page .summary {
     top: var(--store-sticky-offset);
-  }
-  :is(store-product-page, store-cart-page) .quantity,
-  :is(store-product-page, store-cart-page) .quantity button {
-    border-radius: var(--store-radius-control);
   }
   @media (max-width: 860px) {
     store-product-page .gallery__main:has(img) {
@@ -904,11 +873,11 @@ body.tpl-stride {
     display: none;
   }
   .stride-shell:has(:is(store-cart-page, store-checkout-page, store-order-page))
-    :is(.stride-header__inner, .stride-reassurance, .stride-footer .store-container) {
+    :is(.stride-header__inner, .stride-reassurance, .store-footer .store-container) {
     max-width: var(--store-commerce-max-width);
   }
   .stride-shell:has(store-product-page)
-    :is(.stride-header__inner, .stride-reassurance, .stride-footer .store-container) {
+    :is(.stride-header__inner, .stride-reassurance, .store-footer .store-container) {
     max-width: var(--store-product-max-width);
   }
   @media (min-width: 40rem) {
@@ -926,11 +895,6 @@ body.tpl-stride {
     }
   }
 
-  @media (min-width: 600px) {
-    .stride-footer__grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
   @media (min-width: 900px) {
     .stride-hero--image {
       grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -953,12 +917,6 @@ body.tpl-stride {
     .stride-faq {
       grid-template-columns: 0.8fr 1.2fr;
       gap: var(--ds-space-8);
-    }
-    .stride-footer__grid {
-      grid-template-columns: var(--store-stride-footer-brand) repeat(
-          3,
-          minmax(0, 1fr)
-        );
     }
     .stride-library-image {
       grid-template-columns: repeat(2, minmax(0, 1fr));

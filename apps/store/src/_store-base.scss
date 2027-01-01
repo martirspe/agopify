@@ -20,9 +20,9 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: var(--ds-font-ui);
-  font-size: 1rem;
-  line-height: 1.55;
+  font-family: var(--store-font-body);
+  font-size: var(--store-type-body);
+  line-height: var(--store-leading-body);
   color: var(--store-text);
   background: var(--store-bg);
   -webkit-font-smoothing: antialiased;
@@ -32,9 +32,10 @@ h1,
 h2,
 h3 {
   font-family: var(--ds-font-display);
-  line-height: 1.15;
+  line-height: var(--store-leading-heading);
   letter-spacing: -0.02em;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 p {

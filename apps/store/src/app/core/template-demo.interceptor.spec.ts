@@ -15,7 +15,7 @@ describe('Template demo catalog queries', () => {
 
   it('applies category parameters supplied through HttpClient', async () => {
     const result = await firstValueFrom(TestBed.inject(HttpClient).get<PublicProductList>(`${STORE_PROXY_PREFIX}/products`, {
-      params: { category: 'Fragancias > Sets' },
+      params: { category: 'Belleza > Sets de regalo' },
     }));
     expect(result.total).toBe(2);
     expect(result.items.map(p => p.handle)).toEqual(['set-icono', 'set-osadia']);
@@ -33,10 +33,10 @@ describe('Template demo catalog queries', () => {
     const http = TestBed.inject(HttpClient);
     const url = `${STORE_PROXY_PREFIX}/collections`;
     const collections = await firstValueFrom(http.get<PublicCollection[]>(url));
-    expect(collections.map(({ handle }) => handle)).toContain('fragancias');
+    expect(collections.map(({ handle }) => handle)).toContain('belleza');
 
-    const collection = await firstValueFrom(http.get<PublicCollectionDetail>(`${url}/fragancias`));
-    expect(collection.items).toHaveLength(3);
+    const collection = await firstValueFrom(http.get<PublicCollectionDetail>(`${url}/belleza`));
+    expect(collection.items).toHaveLength(4);
     await expect(firstValueFrom(http.get(`${url}/otra-tienda`))).rejects.toMatchObject({ status: 404 });
   });
 });

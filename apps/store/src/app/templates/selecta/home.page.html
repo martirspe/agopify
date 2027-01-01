@@ -2,7 +2,8 @@
   @for (item of sections(); track item.id) {
   @switch (item.type) {
   @case ('hero') {
-  <section class="hero editorial-hero" [class.editorial-hero--text-only]="!heroImage()" storeSection="hero">
+  <section class="hero editorial-hero" [class.editorial-hero--text-only]="!heroImage()"
+    [class.editorial-campaign-media]="demoHero()" storeSection="hero">
     <div class="hero-copy tw:grid tw:content-center tw:justify-items-start">
       @if (c.heroEyebrow) {
         <p class="eyebrow" storeEditText="hero.eyebrow" [editValue]="c.heroEyebrow"></p>
@@ -20,7 +21,10 @@
     </div>
     <div class="hero-photo">
       @if (heroImage(); as src) {
-        <img [src]="src" alt="" width="1024" height="1024" fetchpriority="high" storeEditImage="hero.image" [editValue]="src" />
+        <img [src]="src" alt="" [width]="demoHero() ? 1280 : 1024" [height]="demoHero() ? 960 : 1024"
+          [attr.srcset]="demoHero() ? '/template-demos/media/selecta-hero-small.webp 720w, ' + src + ' 1280w' : null"
+          [attr.sizes]="demoHero() ? '(min-width: 48rem) 50vw, 100vw' : null"
+          fetchpriority="high" storeEditImage="hero.image" [editValue]="src" />
       }
       @if (c.heroPhotoNote) {
         <span class="photo-note" storeEditText="hero.photoNote" [editValue]="c.heroPhotoNote"></span>
@@ -104,7 +108,12 @@
               }
             </div>
             @if (directBuy(p)) {
-              <button type="button" [disabled]="buying()" (click)="buyNow(p)" class="card-cta" [attr.aria-label]="'Comprar ahora ' + p.name">Comprar ahora <app-icon name="arrow" /></button>
+              @let pending = buyingHandle() === p.handle;
+              <button type="button" class="card-cta" (click)="buyNow(p)"
+                [disabled]="pending" [attr.aria-busy]="pending"
+                [attr.aria-label]="(pending ? 'Abriendo compra de ' : 'Comprar ahora ') + p.name">
+                {{ pending ? 'Abriendo compra…' : 'Comprar ahora' }} <app-icon name="arrow" />
+              </button>
             } @else {
               <a [routerLink]="['/producto', p.handle]" class="card-cta secondary" [attr.aria-label]="'Ver detalle de ' + p.name">Ver detalle <app-icon name="arrow" /></a>
             }
@@ -128,7 +137,8 @@
   }
 
   @case ('banner') {
-  <section class="ritual-banner editorial-story wrap" [class.no-image]="!bannerImage()" storeSection="banner">
+  <section class="ritual-banner editorial-story wrap" [class.no-image]="!bannerImage()"
+    [class.editorial-campaign-media]="demoCampaign()" storeSection="banner">
     <div>
       @if (c.bannerEyebrow) {
         <p class="eyebrow" storeEditText="banner.eyebrow" [editValue]="c.bannerEyebrow"></p>
@@ -140,7 +150,8 @@
       <a class="text-link" routerLink="/tienda">Explorar la selección <app-icon name="arrow" /></a>
     </div>
     @if (bannerImage(); as src) {
-      <img [src]="src" alt="" width="1024" height="1024" loading="lazy" storeEditImage="banner.image" [editValue]="src" />
+      <img [src]="src" alt="" [width]="demoCampaign() ? 1280 : 1024" [height]="demoCampaign() ? 960 : 1024"
+        loading="lazy" storeEditImage="banner.image" [editValue]="src" />
     }
   </section>
   }

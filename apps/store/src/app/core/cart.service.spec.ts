@@ -104,6 +104,18 @@ describe('Cart purchase persistence', () => {
     expect(cart.lines()[0].handle).toBe('b');
   });
 
+  it('applies concurrent quantity changes against the latest cart and respects the limit', async () => {
+    await cart.add(line('a'), 1);
+    const key = cart.lines()[0].key;
+    await Promise.all([cart.changeQuantity(key, 1, 3), cart.changeQuantity(key, 1, 3)]);
+    await cart.changeQuantity(key, 1, 3);
+    expect(cart.count()).toBe(3);
+    expect(cart.subtotalCents()).toBe(3000);
+    await cart.remove(key);
+    await cart.changeQuantity(key, 1);
+    expect(cart.lines()).toEqual([]);
+  });
+
   it('CART-003 combines repeated variants and respects the stock cap', async () => {
     await cart.add({ ...line('a'), variantId: 'small' }, 2, 3);
     await cart.add({ ...line('a'), variantId: 'small' }, 2, 3);

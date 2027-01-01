@@ -52,7 +52,7 @@
               <div class="quantity" role="group" [attr.aria-label]="'Cantidad de ' + line.name">
                 <button
                   type="button"
-                  (click)="changeQuantity(line.key, line.quantity, -1)"
+                  (click)="cart.changeQuantity(line.key, -1)"
                   [disabled]="line.quantity <= 1"
                   aria-label="Quitar uno"
                 >
@@ -61,7 +61,7 @@
                 <output>{{ line.quantity }}</output>
                 <button
                   type="button"
-                  (click)="changeQuantity(line.key, line.quantity, 1)"
+                  (click)="cart.changeQuantity(line.key, 1)"
                   [disabled]="line.quantity >= 99"
                   aria-label="Agregar uno"
                 >

@@ -7,6 +7,7 @@ import { SeoService } from '../../core/seo.service';
 import { STORE_EDITOR, StoreEditorBridge } from '../../core/store-editor';
 import { HomeBlock, homeBlock, storeHomeSections } from '../../core/store-layout';
 import { StoreStateService } from '../../core/store-state.service';
+import { TemplateDemo } from '../../core/template-demo';
 import { whatsappUrl } from '../../core/whatsapp';
 import { Product, SelectaCatalog, bagLine, maxUnits, category, photos, scarcity, setSaving } from './selecta-catalog';
 import { wholeMoney } from '../../core/store-faq';
@@ -17,6 +18,12 @@ import { SelectaProductImage } from './selecta-photo';
 /** Home sections of the template in default order (API `TEMPLATE_SECTIONS.selecta`). */
 const BUILTINS = ['hero', 'collection', 'banner', 'faq'];
 
+const DEMO_CATEGORY_IMAGES = new Map([
+  ['Belleza > Perfumes', '/template-demos/media/selecta-perfumes.webp'],
+  ['Belleza > Cuidado corporal', '/template-demos/media/selecta-body.webp'],
+  ['Belleza > Sets de regalo', '/template-demos/media/selecta-sets.webp'],
+]);
+
 @Component({
   selector: 'selecta-home',
   imports: [RouterLink, MoneyPipe, SelectaIcon, SelectaProductImage, HomeBlockComponent, STORE_EDITOR],
@@ -26,16 +33,16 @@ const BUILTINS = ['hero', 'collection', 'banner', 'faq'];
 export class SelectaHomePage {
   private readonly cart = inject(CartService);
   private readonly router = inject(Router);
-  readonly buying = signal(false);
+  readonly buyingHandle = signal<string | null>(null);
 
   async buyNow(product: Product): Promise<void> {
-    if (!this.directBuy(product) || this.buying()) return;
-    this.buying.set(true);
+    if (!this.directBuy(product) || this.buyingHandle() !== null) return;
+    this.buyingHandle.set(product.handle);
     try {
       await this.cart.add(bagLine(product), 1, maxUnits(product));
       await this.router.navigate(['/checkout']);
     } finally {
-      this.buying.set(false);
+      this.buyingHandle.set(null);
     }
   }
 
@@ -53,6 +60,7 @@ export class SelectaHomePage {
     return store ? storeHomeSections(store, BUILTINS) : [];
   });
   readonly editing = inject(StoreEditorBridge).active;
+  private readonly demo = inject(TemplateDemo);
   readonly sharedType = sharedBlockType;
   readonly online = computed(() => this.store()?.checkout.mode === 'online');
   readonly freeLabel = computed(() => {
@@ -66,6 +74,7 @@ export class SelectaHomePage {
     if (own !== undefined) return own || null;
     return this.store()?.heroImageUrl ?? this.products().flatMap((p) => photos(p))[0]?.url ?? null;
   });
+  readonly demoHero = computed(() => this.demo.active && this.heroImage() === '/template-demos/media/selecta-hero.webp');
   readonly bannerImage = computed(() => {
     const own = this.copy()?.bannerImage;
     if (own !== undefined) return own || null;
@@ -75,10 +84,23 @@ export class SelectaHomePage {
       null
     );
   });
+  readonly demoCampaign = computed(() => this.demo.active && this.bannerImage() === '/template-demos/media/selecta-story.webp');
 
   /** Home selection stays editorial (not the full shop); denser on large screens without claiming curation. */
   readonly featured = computed(() => this.products().slice(0, 6));
-  readonly categoryLinks = computed(() => [...new Set(this.products().map(category))].slice(0, 6).map(value => ({ value, label: value.split(/\s*[>/]\s*/).at(-1) || value, image: photos(this.products().find(p => category(p) === value)!)[0]?.url })));
+  readonly categoryLinks = computed(() => {
+    const categories = new Map<string, Product>();
+    for (const product of this.products()) {
+      const value = category(product);
+      if (!categories.has(value)) categories.set(value, product);
+      if (categories.size === 6) break;
+    }
+    return Array.from(categories, ([value, product]) => ({
+      value,
+      label: value.split(/\s*[>/]\s*/).at(-1) || value,
+      image: (this.demo.active ? DEMO_CATEGORY_IMAGES.get(value) : undefined) ?? photos(product)[0]?.url,
+    }));
+  });
   private readonly savings = computed(
     () =>
       new Map(

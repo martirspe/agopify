@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { DsIconComponent } from '@agopify/ui';
 import { CartService } from '../core/cart.service';
+import { CartPreviewComponent } from '../components/cart-preview.component';
 import { catalogNoun, visibleKindTabs } from '../core/catalog-kinds';
 import { markNotFound } from '../core/not-found-status';
 import { announcementText } from '../core/page-copy';
@@ -20,12 +21,12 @@ import { THEME_CORNERS, THEME_FONTS, readableTextOn, storeBrand, storeTheme } fr
 import { whatsappUrl } from '../core/whatsapp';
 import { StoreThemeTokens } from '../core/theme-tokens.directive';
 import { themeNavigation } from '../core/theme-navigation';
+import { StoreComplaintsLinkComponent } from '../components/store-complaints-link.component';
 import { ThemeSocialLinksComponent } from '../components/theme-social-links.component';
-import { LEGAL_LINKS } from '../features/legal/legal-slugs';
 
 @Component({
   selector: 'store-shell',
-  imports: [ThemeSocialLinksComponent, StoreThemeTokens, RouterOutlet, RouterLink, RouterLinkActive, DsIconComponent, STORE_EDITOR],
+  imports: [CartPreviewComponent, ThemeSocialLinksComponent, StoreComplaintsLinkComponent, StoreThemeTokens, RouterOutlet, RouterLink, RouterLinkActive, DsIconComponent, STORE_EDITOR],
   templateUrl: './store-shell.layout.html',
   styleUrl: './store-shell.layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,7 +49,6 @@ export class StoreShellLayout {
     return { closing: store?.templateContent.sections['footer']?.['closing'] ?? store?.tagline ?? '', note: store?.templateContent.sections['footer']?.['note'] ?? '' };
   });
   readonly year = new Date().getFullYear();
-  readonly legalLinks = LEGAL_LINKS;
   readonly brand = computed(() => {
     const store = this.store();
     return store ? storeBrand(store) : null;

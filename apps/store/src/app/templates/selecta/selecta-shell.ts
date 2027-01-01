@@ -14,17 +14,19 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { CartService } from '../../core/cart.service';
+import { CartPreviewComponent } from '../../components/cart-preview.component';
 import { announcementText } from '../../core/page-copy';
 import { STORE_EDITOR, StoreEditorBridge } from '../../core/store-editor';
 import { StoreStateService } from '../../core/store-state.service';
 import { readableTextOn, storeTheme, THEME_FONTS } from '../../core/theme';
 import { productReference, whatsappUrl } from '../../core/whatsapp';
-import { SelectaCatalog } from './selecta-catalog';
+import { MAX_UNITS, SelectaCatalog } from './selecta-catalog';
 import { wholeMoney } from '../../core/store-faq';
 import { selectaCopy } from './selecta-copy';
 import { SelectaIcon } from './selecta-icon';
 import { StoreThemeTokens } from '../../core/theme-tokens.directive';
 import { themeNavigation } from '../../core/theme-navigation';
+import { StoreComplaintsLinkComponent } from '../../components/store-complaints-link.component';
 import { ThemeSocialLinksComponent } from '../../components/theme-social-links.component';
 
 const BODY_CLASS = 'tpl-selecta';
@@ -33,7 +35,7 @@ const STYLESHEET = '/selecta.css';
 
 @Component({
   selector: 'selecta-shell',
-  imports: [ThemeSocialLinksComponent, RouterOutlet, RouterLink, RouterLinkActive, SelectaIcon, STORE_EDITOR],
+  imports: [CartPreviewComponent, ThemeSocialLinksComponent, StoreComplaintsLinkComponent, RouterOutlet, RouterLink, RouterLinkActive, SelectaIcon, STORE_EDITOR],
   hostDirectives: [StoreThemeTokens],
   templateUrl: './selecta-shell.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +53,7 @@ export class SelectaShell {
   private readonly state = inject(StoreStateService);
   private readonly catalog = inject(SelectaCatalog);
   readonly cart = inject(CartService);
+  readonly maxUnits = MAX_UNITS;
   readonly editor = inject(StoreEditorBridge);
 
   readonly store = this.state.store;

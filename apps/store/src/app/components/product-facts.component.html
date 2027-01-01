@@ -1,6 +1,29 @@
 @if (hasContent()) {
   @let d = details();
   <div class="facts">
+    @if (pieces().length) {
+      <section class="facts__block">
+        <h2>Qué incluye el set</h2>
+        <ul class="facts__pieces">
+          @for (piece of pieces(); track $index) {
+            <li>
+              <h3>
+                @if (piece.quantity > 1) { {{ piece.quantity }} × }
+                @if (piece.handle) {
+                  <a [routerLink]="['/producto', piece.handle]">{{ piece.name }}</a>
+                } @else {
+                  {{ piece.name }}
+                }
+              </h3>
+              @if (piece.size) { <p>{{ piece.size }}</p> }
+              @if (piece.details.length) {
+                <ul>@for (detail of piece.details; track $index) { <li>{{ detail }}</li> }</ul>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
     @if (d.audience) {
       <p class="facts__audience"><strong>Ideal para:</strong> {{ d.audience }}</p>
     }
@@ -24,11 +47,12 @@
       <section class="facts__block"><h2>Cambios y devoluciones</h2><p>{{ d.returns }}</p></section>
     }
 
-    @if (d.attributes.length || (showBasics() && d.size)) {
+    @if (d.attributes.length || d.size || d.highlights.length) {
       <section class="facts__block">
         <h2>Características</h2>
+        @if (d.size || d.attributes.length) {
         <dl class="facts__specs">
-          @if (showBasics() && d.size) {
+          @if (d.size) {
             <div>
               <dt>Presentación</dt>
               <dd>{{ d.size }}</dd>
@@ -41,32 +65,45 @@
             </div>
           }
         </dl>
+        }
+        @if (d.highlights.length) {
+          <ul>@for (item of d.highlights; track $index) { <li>{{ item }}</li> }</ul>
+        }
       </section>
     }
 
-    @if (d.contents.length) {
+    @if (contents().length) {
       <section class="facts__block">
-        <h2>{{ isService() ? 'Qué incluye el servicio' : 'Qué incluye' }}</h2>
+        <h2>{{ isService() ? 'Qué incluye el servicio' : pieces().length ? 'Contenido adicional' : 'Qué incluye' }}</h2>
         <ul>
-          @for (item of d.contents; track $index) {
+          @for (item of contents(); track $index) {
             <li>{{ item }}</li>
           }
         </ul>
       </section>
     }
 
-    @if (showBasics()) {
-      @if (d.benefits.length) {
+    @if (d.scent.length) {
+      <section class="facts__block">
+        <h2>Notas olfativas</h2>
+        <dl class="facts__specs">
+          @for (note of d.scent; track $index) {
+            <div><dt>{{ note.name }}</dt><dd>{{ note.description }}</dd></div>
+          }
+        </dl>
+      </section>
+    }
+    @if (benefits().length) {
         <section class="facts__block">
           <h2>Beneficios</h2>
           <ul>
-            @for (item of d.benefits; track $index) {
+            @for (item of benefits(); track $index) {
               <li>{{ item }}</li>
             }
           </ul>
         </section>
-      }
-      @if (d.usage.length) {
+    }
+    @if (d.usage.length) {
         <section class="facts__block">
           <h2>Modo de uso</h2>
           <ol>
@@ -75,17 +112,16 @@
             }
           </ol>
         </section>
-      }
-      @if (d.notes.length) {
+    }
+    @if (d.notes.length) {
         <section class="facts__block">
-          <h2>Ingredientes y notas</h2>
+          <h2>Información adicional</h2>
           <ul>
             @for (item of d.notes; track $index) {
               <li>{{ item }}</li>
             }
           </ul>
         </section>
-      }
     }
 
     @if (d.requirements.length) {
