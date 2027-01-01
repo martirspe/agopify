@@ -221,11 +221,14 @@
     padding: var(--ds-space-3) var(--ds-space-4);
     font-size: var(--ds-type-sm);
     font-weight: 700;
-    span {
+      .storefront__demo {
       margin-inline-start: auto;
-      font-size: var(--ds-marketing-type-detail);
-      font-weight: 400;
-      color: var(--ds-color-marketing-muted);
+        display: inline-flex;
+        align-items: center;
+        gap: var(--ds-space-2);
+        min-block-size: var(--ds-touch-target);
+        text-decoration: underline;
+        text-underline-offset: var(--ds-space-1);
     }
   }
 }

@@ -5,7 +5,7 @@ import type { PublicCollection, PublicCollectionDetail, PublicOrder, PublicProdu
 import { STORE_PROXY_PREFIX } from './store-context';
 import { TemplateDemo } from './template-demo';
 import { templateDemoInterceptor } from './template-demo.interceptor';
-import { STRIDE_DEMO_ORDER } from '../demos/template-demo-data';
+import { TEMPLATE_DEMO_ORDER } from '../demos/template-demo-data';
 
 describe('Template demo catalog queries', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [
@@ -41,15 +41,15 @@ describe('Template demo catalog queries', () => {
   });
 });
 
-describe('Impulso demo order confirmation', () => {
-  it('serves only the read-only sample with its demo capability', async () => {
+describe('Demo order confirmation', () => {
+  it.each(['classic', 'selecta', 'stride'])('serves the read-only confirmation for %s', async template => {
     TestBed.configureTestingModule({ providers: [
       provideHttpClient(withInterceptors([templateDemoInterceptor])),
-      { provide: TemplateDemo, useValue: { template: 'stride', origin: 'http://localhost' } },
+      { provide: TemplateDemo, useValue: { template, origin: 'http://localhost' } },
     ] });
     const http = TestBed.inject(HttpClient);
-    const url = `${STORE_PROXY_PREFIX}/orders/${STRIDE_DEMO_ORDER.id}`;
-    const params = { token: STRIDE_DEMO_ORDER.token };
+    const url = `${STORE_PROXY_PREFIX}/orders/${TEMPLATE_DEMO_ORDER.id}`;
+    const params = { token: TEMPLATE_DEMO_ORDER.token };
 
     await expect(firstValueFrom(http.get(url))).rejects.toMatchObject({ status: 404 });
     const order = await firstValueFrom(http.get<PublicOrder>(url, { params }));

@@ -105,7 +105,7 @@
       </div>
       <figure class="storefront__preview">
         <img
-          [src]="'/template-previews/' + selectedTemplate().image"
+          [src]="'/template-previews/' + selectedTemplate().image + '?v=storefront-demo'"
           [alt]="selectedTemplate().alt"
           width="720"
           height="500"
@@ -114,7 +114,10 @@
         />
         <figcaption aria-live="polite">
           <ds-icon name="store" [size]="1" /> {{ selectedTemplate().name }}
-          <span>Vista de la plantilla</span>
+          <a class="storefront__demo" [href]="templateDemoBaseUrl + selectedTemplate().slug + '/'"
+            target="_blank" rel="noopener" [attr.aria-label]="'Explorar demo de ' + selectedTemplate().name + ' (abre en otra pestaña)'">
+            Explorar demo <ds-icon name="externalLink" [size]="0.875" />
+          </a>
         </figcaption>
       </figure>
     </div>

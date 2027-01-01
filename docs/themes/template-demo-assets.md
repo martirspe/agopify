@@ -4,7 +4,7 @@ The console cards are captures of the actual storefront demos, not generated int
 
 Media lives in `apps/store/public/template-demos/media/`; card captures live in `apps/web/public/template-previews/`.
 
-Beauty photos reuse the existing Selecta seed assets from `apps/api/seed-data/selecta/images/set-icono-yanbal/` and `set-osadia-infinita-yanbal/`. They depict their original products and are used only in the demonstration.
+Selecta uses generated beauty photography for its editorial campaign, category tiles and fictional product galleries. The images use a shared palette of ivory, amber and burgundy and are encoded as WebP. The original pack photos used by Clásica remain separate.
 
 Fashion photos were generated with the built-in image tool and re-encoded to WebP without visual edits. Prompts:
 

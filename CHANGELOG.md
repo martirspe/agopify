@@ -4,6 +4,8 @@ Historial de cambios relevantes de Agopify. El contenido más reciente aparece p
 
 ## [Unreleased]
 
+- La página principal enlaza a las demos interactivas de los tres temas y muestra capturas actualizadas. Las demos permiten abrir una ficha, el carrito, el pago de muestra, la confirmación y el centro legal.
+
 - Los pies muestran las redes sociales del comercio como botones con etiqueta visible y foco de teclado.
 
 - Impulso separa la franja de información de compra de la galería del producto y reagrupa sus elementos según el espacio disponible.

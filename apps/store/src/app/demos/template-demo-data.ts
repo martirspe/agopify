@@ -12,7 +12,7 @@ import type {
 } from "@agopify/contracts";
 import { getTheme } from '@agopify/themes/catalog';
 
-export const STRIDE_DEMO_ORDER = { id: 'confirmacion-demo', token: 'demo' } as const;
+export const TEMPLATE_DEMO_ORDER = { id: 'confirmacion-demo', token: 'demo' } as const;
 
 const media = (file: string) => `/template-demos/media/${file}.webp`;
 const DETAILS: PublicProductDetails = {
@@ -490,11 +490,11 @@ export function demoResponse(
   query = new URLSearchParams(),
 ): unknown | null {
   const products = demoProducts(template);
-  if ((template === 'stride' || template === 'selecta') && path === `/orders/${STRIDE_DEMO_ORDER.id}` &&
-      query.get('token') === STRIDE_DEMO_ORDER.token) {
+  if (path === `/orders/${TEMPLATE_DEMO_ORDER.id}` &&
+      query.get('token') === TEMPLATE_DEMO_ORDER.token) {
     const item = products[0];
     return {
-      ...STRIDE_DEMO_ORDER,
+      ...TEMPLATE_DEMO_ORDER,
       code: 'DEMO',
       status: 'PAID',
       paymentState: null,

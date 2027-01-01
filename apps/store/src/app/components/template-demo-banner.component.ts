@@ -37,11 +37,18 @@ export class TemplateDemoBannerComponent {
     void this.router.navigate(["/checkout"]);
   }
 
+  async previewProduct(): Promise<void> {
+    if (!this.demo.template) return;
+    const { demoProducts } = await import("../demos/template-demo-data");
+    const product = demoProducts(this.demo.template)[0];
+    void this.router.navigate(['/producto', product.handle]);
+  }
+
   async previewConfirmation(): Promise<void> {
-    if (this.demo.template !== 'stride') return;
-    const { STRIDE_DEMO_ORDER } = await import('../demos/template-demo-data');
-    void this.router.navigate(['/pedido', STRIDE_DEMO_ORDER.id], {
-      queryParams: { t: STRIDE_DEMO_ORDER.token },
+    if (!this.demo.active) return;
+    const { TEMPLATE_DEMO_ORDER } = await import('../demos/template-demo-data');
+    void this.router.navigate(['/pedido', TEMPLATE_DEMO_ORDER.id], {
+      queryParams: { t: TEMPLATE_DEMO_ORDER.token },
     });
   }
 }

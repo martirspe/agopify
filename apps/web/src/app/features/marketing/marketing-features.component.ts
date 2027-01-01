@@ -1,22 +1,26 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { DsButtonComponent, DsIconComponent, DsIconName } from '@agopify/ui';
+import { environment } from '../../../environments/environment';
 
 type MarketingIntegration = { icon: DsIconName; title: string; text: string };
 
 const TEMPLATE_PREVIEWS = [
   {
     name: 'Selecta',
+    slug: 'selecta',
     image: 'selecta.webp',
     alt: 'Portada editorial de Selecta con una colección de perfumería',
   },
   {
     name: 'Clásica',
+    slug: 'classic',
     image: 'classic.webp',
     alt: 'Portada de Clásica con un bolso de tela y acceso a productos',
   },
   {
     name: 'Impulso',
-    image: 'stride.webp?v=7a2d3ae',
+    slug: 'stride',
+    image: 'stride.webp',
     alt: 'Portada de Impulso con una campaña de moda y calzado',
   },
 ] as const;
@@ -32,6 +36,7 @@ type TemplatePreview = (typeof TEMPLATE_PREVIEWS)[number];
 })
 export class MarketingFeaturesComponent {
   readonly templates = TEMPLATE_PREVIEWS;
+  readonly templateDemoBaseUrl = environment.templateDemoBaseUrl;
   readonly selectedTemplate = signal<TemplatePreview>(TEMPLATE_PREVIEWS[0]);
 
   readonly features = [

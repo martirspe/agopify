@@ -5,18 +5,14 @@
       <p>Productos y precios de ejemplo. No se realizan pedidos ni cobros.</p>
     </div>
     <nav aria-label="Páginas de la vista previa">
-      <a routerLink="/">Inicio</a><a routerLink="/tienda">Tienda</a
-      ><a routerLink="/carrito">Carrito</a>
-      <button
-        type="button"
-        [disabled]="!cart.ready()"
-        (click)="previewPayment()"
-      >
-        Ver pago
-      </button>
-      @if (demo.template === 'stride') {
-        <button type="button" (click)="previewConfirmation()">Ver confirmación</button>
-      }
+      <a routerLink="/">Inicio</a>
+      <a routerLink="/tienda">Tienda</a>
+      <a routerLink="/colecciones">Colecciones</a>
+      <button type="button" (click)="previewProduct()">Ver producto</button>
+      <a routerLink="/carrito">Carrito</a>
+      <button type="button" [disabled]="!cart.ready()" (click)="previewPayment()">Ver pago</button>
+      <button type="button" (click)="previewConfirmation()">Ver confirmación</button>
+      <a routerLink="/legal">Centro legal</a>
     </nav>
   </aside>
 }

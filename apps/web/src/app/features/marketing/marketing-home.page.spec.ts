@@ -81,15 +81,16 @@ describe('Marketing commercial landing', () => {
       (button) => button.textContent?.trim() === 'Clásica',
     )!;
     expect(storefront.querySelector('img')?.getAttribute('src')).toBe(
-      '/template-previews/selecta.webp',
+      '/template-previews/selecta.webp?v=storefront-demo',
     );
     classic.click();
     fixture.detectChanges();
     expect(classic.getAttribute('aria-pressed')).toBe('true');
     expect(storefront.querySelector('img')?.getAttribute('src')).toBe(
-      '/template-previews/classic.webp',
+      '/template-previews/classic.webp?v=storefront-demo',
     );
     expect(storefront.querySelector('figcaption')?.textContent).toContain('Clásica');
+    expect(storefront.querySelector('.storefront__demo')?.getAttribute('href')).toMatch(/\/_templates\/classic\/$/);
     fixture.destroy();
   });
 });
